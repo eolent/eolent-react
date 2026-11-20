@@ -1,0 +1,19 @@
+{
+  "name": "@eolent/core",
+  "version": "0.1.0-alpha.0",
+  "description": "Eolent frontend core: module registry, permissions, authentication and tenant context. Empty until R3.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eolent/eolent-react.git",
+    "directory": "packages/core"
+  },
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
