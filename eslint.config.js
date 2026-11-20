@@ -10,6 +10,7 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
+        // eslint.config.js is not part of a tsconfig; it is linted through the default project.
         projectService: { allowDefaultProject: ["*.config.js"] },
         tsconfigRootDir: import.meta.dirname,
       },

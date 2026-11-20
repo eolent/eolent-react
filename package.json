@@ -13,7 +13,7 @@
   },
   "type": "module",
   "scripts": {
-    "build": "pnpm -r run build",
+    "build": "pnpm -r --if-present run build",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r run typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
