@@ -1,7 +1,7 @@
 {
   "name": "@eolent/core",
   "version": "0.1.0-alpha.0",
-  "description": "Eolent frontend core: module registry, permissions, authentication and tenant context.  The framework-free part (R3a); the React bindings and the OIDC client follow.",
+  "description": "Eolent frontend core: module registry, access model and tenant context, and React bindings in the @eolent/core/react entry point. The OIDC client follows.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -15,5 +15,26 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.tsx"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "29.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }
