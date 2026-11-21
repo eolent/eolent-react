@@ -578,12 +578,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/merge-patch+json": {
-                    /** @default null */
-                    name?: string | null;
+                    name?: string;
                 };
                 "application/json": {
-                    /** @default null */
-                    name?: string | null;
+                    name?: string;
                 };
             };
         };

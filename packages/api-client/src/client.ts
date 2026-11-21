@@ -64,7 +64,7 @@ type FilterValue = string | number | boolean | readonly (string | number | boole
 type RangeOperator = "gte" | "gt" | "lte" | "lt";
 type FilterKey<F extends string> = F | `${F}[${RangeOperator}]`;
 
-// The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, with a range operator where the property allows one.
+// The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, each also with a range operator (spec/api-conventions.md section 5 defines gte, gt, lte and lt for filters in general and the description does not say which properties are ordered, so the type offers them on every filterable property and the backend answers a bound that does not apply with a validation error).
 type FilterOption<P extends string> = P extends keyof FilterableProperties
   ? { filter?: Partial<Record<FilterKey<FilterableProperties[P]>, FilterValue>> }
   : unknown;

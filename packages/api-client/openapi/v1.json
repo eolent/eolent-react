@@ -832,11 +832,7 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "default": null
+                    "type": "string"
                   }
                 }
               }
@@ -846,11 +842,7 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "default": null
+                    "type": "string"
                   }
                 }
               }
