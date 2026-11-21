@@ -1,7 +1,7 @@
 {
   "name": "@eolent/core",
   "version": "0.1.0-alpha.0",
-  "description": "Eolent frontend core: module registry, permissions, authentication and tenant context. Empty until R3.",
+  "description": "Eolent frontend core: module registry, permissions, authentication and tenant context.  The framework-free part (R3a); the React bindings and the OIDC client follow.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

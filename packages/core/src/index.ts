@@ -1,2 +1,6 @@
-// The public surface of @eolent/core is built in plan item R3.
-export {};
+export { AccessFormatError, createAccess, loadAccess, parseAccessResponse } from "./access.ts";
+export type { Access, AccessResponse, Requirement } from "./access.ts";
+export { RegistryError, createModuleRegistry } from "./registry.ts";
+export type { MenuItemDefinition, ModuleRegistration, ModuleRegistry, RouteDefinition } from "./registry.ts";
+export { createTenantContext } from "./tenant.ts";
+export type { TenantContext } from "./tenant.ts";

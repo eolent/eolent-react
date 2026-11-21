@@ -32,6 +32,15 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 - `createClient({ baseUrl, getToken, getTenant, getLanguage, fetch })` returns `get`, `post`, `put`, `patch`, `delete`; each takes a path of the description and options (`path`, `query`, `filter`, `body`) typed from the operation, and returns the typed success body. A path that does not exist, a missing path parameter or a wrong body is a compile error (the tests check that with `@ts-expect-error`, the one use of it that is allowed). A response that is not a success throws `ApiError` with the problem details (`code`, `status`, `problem.traceId`); a response that is not problem details becomes `Eolent.Unexpected`. A `PATCH` body is sent as `application/merge-patch+json`.
 - The description must say what the client needs: request bodies come from `Accepts<T>` and responses from `Produces<T>` in the backend (D11 part 3). Named component schemas do not exist yet, so the generated types are inline.
 
+## The core (R3)
+
+`@eolent/core` has no runtime dependency and no UI library; R3 comes in slices so that each library gets its ADR 0005 row before it is used (R3a, this one: the framework-free part; R3b: React bindings such as `usePermission()`; R3c: the OIDC client).
+
+- `createModuleRegistry()`: a frontend module registers `{ name, routes, menu }` (the counterpart of a backend manifest). Names, paths, ids and requirements are checked at registration (a route's `permission` and `feature` must belong to the registering module; a menu item must point to a registered route); a failed registration leaves the registry unchanged. `routes(access)` and `menu(access)` return only what the caller may see.
+- `createAccess(response)` / `loadAccess(getBody)`: the caller's access from `GET /api/v1/me/access` (spec/permissions.md section 4). Permissions are matched exactly because the list is already expanded by the backend; a feature requirement is met only by a boolean `true`. A body of another shape throws `AccessFormatError`.
+- `createTenantContext()`: the current tenant as an observable value (`get`, `set`, `subscribe`), shaped for `useSyncExternalStore`.
+- The sample's description does not type the `me/access` response yet, so `loadAccess` takes a getter of the JSON body and validates it at run time.
+
 ## Rules
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.
