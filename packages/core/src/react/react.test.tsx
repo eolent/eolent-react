@@ -95,7 +95,9 @@ describe("access hooks", () => {
 describe("tenant hook", () => {
   it("re-renders when the tenant changes", () => {
     const tenant = createTenantContext("a");
+    let renders = 0;
     function Show(): React.ReactNode {
+      renders += 1;
       return <p>{`tenant ${useTenantId() ?? "none"}`}</p>;
     }
     render(
@@ -104,6 +106,11 @@ describe("tenant hook", () => {
       </TenantProvider>,
     );
     expect(screen.getByText("tenant a")).toBeTruthy();
+    const before = renders;
+    act(() => {
+      tenant.set("a");
+    });
+    expect(renders).toBe(before);
     act(() => {
       tenant.set("b");
     });
