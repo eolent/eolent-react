@@ -1,0 +1,81 @@
+import { permissionNamePattern } from "./names.ts";
+
+/** What `GET /api/v1/me/access` returns (spec/permissions.md section 4). */
+export interface AccessResponse {
+  readonly tenantId: string;
+  readonly permissions: readonly string[];
+  readonly features: Readonly<Record<string, boolean | number | string>>;
+}
+
+/** What a route or a menu item needs from the caller: a permission, a boolean feature, or both. */
+export interface Requirement {
+  readonly permission?: string;
+  readonly feature?: string;
+}
+
+/** The caller's access in one tenant, with the tests the UI needs. Permissions are matched exactly: the list the backend sends is already expanded. */
+export interface Access {
+  readonly tenantId: string;
+  has(permission: string): boolean;
+  hasAny(permissions: readonly string[]): boolean;
+  /** The effective value of a feature, or undefined when no installed module declares it. */
+  feature(name: string): boolean | number | string | undefined;
+  /** Whether the requirement is met; no requirement is always met. A feature requirement needs the feature to be boolean `true`. */
+  allows(requirement: Requirement): boolean;
+}
+
+/** Thrown when the access response does not have the documented shape, so a wrong backend fails loudly instead of showing wrong menus. */
+export class AccessFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AccessFormatError";
+  }
+}
+
+/** Reads a decoded JSON body as an access response, or throws {@link AccessFormatError}. */
+export function parseAccessResponse(body: unknown): AccessResponse {
+  if (typeof body !== "object" || body === null) {
+    throw new AccessFormatError("The access response is not an object.");
+  }
+  const { tenantId, permissions, features } = body as Record<string, unknown>;
+  if (typeof tenantId !== "string" || tenantId.length === 0) {
+    throw new AccessFormatError("The access response has no tenantId.");
+  }
+  if (!Array.isArray(permissions) || !permissions.every((p) => typeof p === "string")) {
+    throw new AccessFormatError("The access response has no list of permissions.");
+  }
+  if (typeof features !== "object" || features === null || Array.isArray(features)) {
+    throw new AccessFormatError("The access response has no features object.");
+  }
+  const values = Object.entries(features);
+  if (!values.every(([, v]) => typeof v === "boolean" || typeof v === "number" || typeof v === "string")) {
+    throw new AccessFormatError("A feature of the access response is not a boolean, an integer or a string.");
+  }
+  return { tenantId, permissions, features: Object.fromEntries(values) };
+}
+
+/** Builds the {@link Access} tests of a response. */
+export function createAccess(response: AccessResponse): Access {
+  const permissions = new Set(response.permissions);
+  const features = new Map(Object.entries(response.features));
+  const has = (permission: string): boolean => permissions.has(permission);
+  return {
+    tenantId: response.tenantId,
+    has,
+    hasAny: (list) => list.some(has),
+    feature: (name) => features.get(name),
+    allows: (requirement) =>
+      (requirement.permission === undefined || has(requirement.permission)) &&
+      (requirement.feature === undefined || features.get(requirement.feature) === true),
+  };
+}
+
+/** Loads the caller's access with a function that gets the endpoint's JSON body (the API client's `get`, a test double). */
+export async function loadAccess(getBody: () => Promise<unknown>): Promise<Access> {
+  return createAccess(parseAccessResponse(await getBody()));
+}
+
+/** Whether a name looks like a permission or feature name; the registry uses it to refuse typos at registration. */
+export function isValidName(name: string): boolean {
+  return permissionNamePattern.test(name);
+}

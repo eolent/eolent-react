@@ -1,0 +1,152 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  AccessFormatError,
+  RegistryError,
+  createAccess,
+  createModuleRegistry,
+  createTenantContext,
+  loadAccess,
+  parseAccessResponse,
+} from "./index.ts";
+
+const access = createAccess({
+  tenantId: "t1",
+  permissions: ["Widgets.Widgets.Read", "Widgets.Widgets"],
+  features: { "Widgets.Export": true, "Widgets.Limit": 5, "Widgets.Banner": "hi" },
+});
+
+describe("access", () => {
+  it("matches permissions exactly", () => {
+    expect(access.has("Widgets.Widgets.Read")).toBe(true);
+    expect(access.has("Widgets.Widgets.Create")).toBe(false);
+    expect(access.has("Widgets")).toBe(false);
+    expect(access.hasAny(["Widgets.Widgets.Create", "Widgets.Widgets"])).toBe(true);
+  });
+
+  it("allows a requirement only when permission and boolean feature are met", () => {
+    expect(access.allows({})).toBe(true);
+    expect(access.allows({ permission: "Widgets.Widgets.Read", feature: "Widgets.Export" })).toBe(true);
+    expect(access.allows({ permission: "Widgets.Widgets.Read", feature: "Widgets.Limit" })).toBe(false);
+    expect(access.allows({ feature: "Widgets.Unknown" })).toBe(false);
+    expect(access.feature("Widgets.Limit")).toBe(5);
+    expect(access.feature("Widgets.Unknown")).toBeUndefined();
+  });
+
+  it("parses the documented response and refuses other shapes", () => {
+    expect(
+      parseAccessResponse({ tenantId: "t", permissions: ["A.B"], features: { "A.F": false } }).tenantId,
+    ).toBe("t");
+    for (const body of [
+      null,
+      "x",
+      {},
+      { tenantId: "t", permissions: [1], features: {} },
+      { tenantId: "t", permissions: [], features: [] },
+      { tenantId: "t", permissions: [], features: { "A.F": null } },
+    ]) {
+      expect(() => parseAccessResponse(body)).toThrow(AccessFormatError);
+    }
+  });
+
+  it("loads access through a getter", async () => {
+    const loaded = await loadAccess(() =>
+      Promise.resolve({ tenantId: "t", permissions: ["A.B"], features: {} }),
+    );
+    expect(loaded.has("A.B")).toBe(true);
+  });
+});
+
+describe("module registry", () => {
+  const widgets = {
+    name: "Widgets",
+    routes: [
+      { id: "widgets.list", path: "/widgets", component: "List", permission: "Widgets.Widgets.Read" },
+      { id: "widgets.export", path: "/widgets/export", component: "Export", feature: "Widgets.Export" },
+    ],
+    menu: [
+      { id: "widgets.menu", label: "widgets.menu", route: "widgets.list", order: 20 },
+      {
+        id: "widgets.export.menu",
+        label: "widgets.export",
+        route: "widgets.export",
+        order: 10,
+        feature: "Widgets.Export",
+      },
+    ],
+  };
+
+  it("collects routes and menu and filters them by access", () => {
+    const registry = createModuleRegistry<string>();
+    registry.register(widgets);
+    expect(registry.modules()).toEqual(["Widgets"]);
+    expect(registry.routes()).toHaveLength(2);
+    expect(registry.menu().map((m) => m.id)).toEqual(["widgets.export.menu", "widgets.menu"]);
+    const reader = createAccess({ tenantId: "t", permissions: ["Widgets.Widgets.Read"], features: {} });
+    expect(registry.routes(reader).map((r) => r.id)).toEqual(["widgets.list"]);
+    expect(registry.menu(reader).map((m) => m.id)).toEqual(["widgets.menu"]);
+    expect(registry.menu(access).map((m) => m.id)).toEqual(["widgets.export.menu", "widgets.menu"]);
+    expect(registry.routeAt("/widgets")?.component).toBe("List");
+    expect(registry.routeAt("/nope")).toBeUndefined();
+  });
+
+  it("hides a menu item whose route the caller may not see", () => {
+    const registry = createModuleRegistry<string>();
+    registry.register({
+      name: "Widgets",
+      routes: [{ id: "widgets.list", path: "/widgets", component: "L", permission: "Widgets.Widgets.Read" }],
+      menu: [{ id: "widgets.menu", label: "m", route: "widgets.list" }],
+    });
+    expect(registry.menu(createAccess({ tenantId: "t", permissions: [], features: {} }))).toEqual([]);
+  });
+
+  it("refuses bad or clashing registrations and leaves the registry unchanged", () => {
+    const registry = createModuleRegistry<string>();
+    registry.register(widgets);
+    const bad: unknown[] = [
+      { name: "widgets" },
+      { name: "Widgets" },
+      { name: "Other", routes: [{ id: "widgets.list", path: "/other", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/widgets", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/Bad", component: "x" }] },
+      {
+        name: "Other",
+        routes: [{ id: "other.a", path: "/other", component: "x", permission: "Widgets.Widgets.Read" }],
+      },
+      {
+        name: "Other",
+        routes: [{ id: "other.a", path: "/other", component: "x", permission: "other.read" }],
+      },
+      { name: "Other", menu: [{ id: "other.menu", label: "m", route: "missing" }] },
+      {
+        name: "Other",
+        routes: [{ id: "other.a", path: "/other", component: "x" }],
+        menu: [{ id: "widgets.menu", label: "m", route: "other.a" }],
+      },
+    ];
+    for (const module of bad) {
+      expect(() => {
+        registry.register(module as Parameters<typeof registry.register>[0]);
+      }).toThrow(RegistryError);
+    }
+    expect(registry.modules()).toEqual(["Widgets"]);
+    expect(registry.routes()).toHaveLength(2);
+    expect(registry.routeAt("/other")).toBeUndefined();
+  });
+});
+
+describe("tenant context", () => {
+  it("tells listeners about changes only", () => {
+    const tenant = createTenantContext("a");
+    const listener = vi.fn();
+    const stop = tenant.subscribe(listener);
+    tenant.set("a");
+    expect(listener).not.toHaveBeenCalled();
+    tenant.set("b");
+    expect(tenant.get()).toBe("b");
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    tenant.set(undefined);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(tenant.get()).toBeUndefined();
+  });
+});
