@@ -71,6 +71,25 @@ describe("access hooks", () => {
     expect(screen.queryByText("hidden")).toBeNull();
     expect(screen.getByText(/no/)).toBeTruthy();
   });
+
+  it("Allowed with no requirement fails closed, with and without access", () => {
+    render(
+      <AccessProvider access={access}>
+        <Allowed fallback="closed">open</Allowed>
+      </AccessProvider>,
+    );
+    expect(screen.getByText("closed")).toBeTruthy();
+    expect(screen.queryByText(/open/)).toBeNull();
+    cleanup();
+    render(
+      <AccessProvider access={null}>
+        <Allowed permission="Widgets.Widgets.Read" fallback="nobody">
+          open
+        </Allowed>
+      </AccessProvider>,
+    );
+    expect(screen.getByText("nobody")).toBeTruthy();
+  });
 });
 
 describe("tenant hook", () => {

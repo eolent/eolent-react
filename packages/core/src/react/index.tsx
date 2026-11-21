@@ -58,12 +58,16 @@ export function useTenantId(): string | undefined {
   return useSyncExternalStore(tenant.subscribe, tenant.get);
 }
 
-/** Renders the children only when the caller meets the requirement; otherwise the fallback (nothing by default). */
+/** Renders the children only when the caller meets the requirement; otherwise the fallback (nothing by default). Without any requirement it renders the fallback, never the children. */
 export function Allowed(
   props: Requirement & { readonly fallback?: ReactNode; readonly children?: ReactNode },
 ): ReactNode {
   const access = useAccess();
   const { permission, feature } = props;
+  // An empty requirement is a wiring mistake (often a prop that came from a lookup and is undefined), so the gate fails closed instead of showing the children to everyone.
+  if (permission === undefined && feature === undefined) {
+    return props.fallback ?? null;
+  }
   const requirement: Requirement = {
     ...(permission === undefined ? {} : { permission }),
     ...(feature === undefined ? {} : { feature }),
