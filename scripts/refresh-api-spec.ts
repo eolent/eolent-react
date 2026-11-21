@@ -15,8 +15,6 @@ if (!description.openapi?.startsWith("3.1")) {
   process.exit(1);
 }
 
-writeFileSync(
-  new URL("../packages/api-client/openapi/v1.json", import.meta.url),
-  `${JSON.stringify(description, null, 2)}\n`,
-);
+// Written as it came (after the check that it is OpenAPI 3.1), so the copy equals the golden file byte for byte.
+writeFileSync(new URL("../packages/api-client/openapi/v1.json", import.meta.url), text);
 console.log("packages/api-client/openapi/v1.json written. Run: pnpm api:generate");

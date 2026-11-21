@@ -1,3 +1,4 @@
+import type { FilterableProperties } from "./generated/filterable.ts";
 import type { components, paths } from "./generated/schema.ts";
 
 /** The error format of the API (spec/error-format.md): what every non-success response says. */
@@ -51,13 +52,22 @@ type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Re
  * The options of a call, as far as the operation needs them: `path` when it has path parameters, `body` when it takes one, `query` for its query parameters, and `filter` for the
  * `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound).
  */
-export type RequestOptions<O> = Required_<"path", PathParameters<O>> &
+export type RequestOptions<O, P extends string = string> = Required_<"path", PathParameters<O>> &
   Optional_<"query", QueryParameters<O>> &
-  Required_<"body", BodyContent<O>> & {
-    filter?: Record<string, string | number | boolean | readonly (string | number | boolean)[]>;
+  Required_<"body", BodyContent<O>> &
+  FilterOption<P> & {
     headers?: Record<string, string>;
     signal?: AbortSignal;
   };
+
+type FilterValue = string | number | boolean | readonly (string | number | boolean)[];
+type RangeOperator = "gte" | "gt" | "lte" | "lt";
+type FilterKey<F extends string> = F | `${F}[${RangeOperator}]`;
+
+// The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, with a range operator where the property allows one.
+type FilterOption<P extends string> = P extends keyof FilterableProperties
+  ? { filter?: Partial<Record<FilterKey<FilterableProperties[P]>, FilterValue>> }
+  : unknown;
 
 export interface ClientOptions {
   /** The base URL of the backend, for example `https://api.example.com`. */
@@ -73,9 +83,9 @@ export interface ClientOptions {
 }
 
 type Args<M extends Method, P extends PathsFor<M>> =
-  object extends RequestOptions<OperationOf<P, M>>
-    ? [options?: RequestOptions<OperationOf<P, M>>]
-    : [options: RequestOptions<OperationOf<P, M>>];
+  object extends RequestOptions<OperationOf<P, M>, P>
+    ? [options?: RequestOptions<OperationOf<P, M>, P>]
+    : [options: RequestOptions<OperationOf<P, M>, P>];
 
 export interface Client {
   get: <P extends PathsFor<"get">>(
@@ -212,7 +222,15 @@ export function createClient(options: ClientOptions): Client {
     if (!response.ok) {
       throw new ApiError(problemOf(response.status, text, response.headers.get("content-type") ?? ""));
     }
-    return text.length === 0 ? undefined : (JSON.parse(text) as unknown);
+    if (text.length === 0) {
+      return undefined;
+    }
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      // A success that is not JSON (a proxy's page answered with 200, say) is still an error of this client, never a raw SyntaxError.
+      throw new ApiError(problemOf(response.status, text, "text/plain"));
+    }
   };
 
   const on = (method: Method) => (path: string, given?: Untyped) => call(method, path, given);

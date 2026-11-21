@@ -116,6 +116,18 @@ describe("the typed client", () => {
     expect((failure as ApiError).status).toBe(502);
   });
 
+  it("turns a success that is not JSON into an ApiError", async () => {
+    const { fetch } = fake(
+      () => new Response("<html>proxy</html>", { status: 200, headers: { "content-type": "text/html" } }),
+    );
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    const failure = await client.get("/api/v1/widgets").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe("Eolent.Unexpected");
+  });
+
   it("returns nothing for a 204 and refuses a path parameter that is missing", async () => {
     const { fetch } = fake(() => new Response(null, { status: 204 }));
     const client = createClient({ baseUrl: "https://api.example.com", fetch });
@@ -148,6 +160,10 @@ describe("the typed client", () => {
       void client.post("/api/v1/widgets", { body: { nom: "gear" } });
       // @ts-expect-error a create needs its body
       void client.post("/api/v1/widgets");
+      // @ts-expect-error widgets can be filtered by name only, as the description declares
+      void client.get("/api/v1/widgets", { filter: { nonsense: "x" } });
+      // @ts-expect-error a path that declares no filterable properties takes no filter
+      void client.get("/api/v1/me/access", { filter: { name: "x" } });
       // @ts-expect-error a widget cannot be deleted: the description has no such operation
       void client.delete("/api/v1/widgets/{widgetId}", { path: { widgetId: "x" } });
     };

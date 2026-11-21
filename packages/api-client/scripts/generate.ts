@@ -13,13 +13,34 @@ const header =
 const generated =
   header + astToString(await openapiTS(new URL(specUrl), { alphabetize: false, defaultNonNullable: false }));
 
+// openapi-typescript does not carry the extensions of an operation into its types, so the properties a list can be filtered by (x-eolent-filterable) are written out here: they type the filter option of the client.
+interface Description {
+  paths: Record<string, Record<string, { "x-eolent-filterable"?: string[] } | undefined>>;
+}
+const description = JSON.parse(readFileSync(specUrl, "utf8")) as Description;
+const filterable = Object.entries(description.paths)
+  .map(([path, item]) => [path, item.get?.["x-eolent-filterable"]] as const)
+  .filter((entry): entry is readonly [string, string[]] => (entry[1]?.length ?? 0) > 0);
+const filterableOutput =
+  header.replace("schema.d.ts", "filterable.ts") +
+  `// The properties a list operation can be filtered by (x-eolent-filterable), by path.\nexport interface FilterableProperties {\n${filterable
+    .map(([path, names]) => `  "${path}": ${names.map((name) => JSON.stringify(name)).join(" | ")};`)
+    .join("\n")}\n}\n`;
+const filterableUrl = new URL("../src/generated/filterable.ts", import.meta.url);
+
 if (process.argv.includes("--check")) {
-  if (readFileSync(outputUrl, "utf8") !== generated) {
-    console.error("src/generated/schema.d.ts is not what openapi/v1.json generates. Run: pnpm api:generate");
+  if (
+    readFileSync(outputUrl, "utf8") !== generated ||
+    readFileSync(filterableUrl, "utf8") !== filterableOutput
+  ) {
+    console.error(
+      "The files of src/generated are not what openapi/v1.json generates. Run: pnpm api:generate",
+    );
     process.exit(1);
   }
   console.log("The generated types match the description.");
 } else {
   writeFileSync(outputUrl, generated);
-  console.log("src/generated/schema.d.ts written.");
+  writeFileSync(filterableUrl, filterableOutput);
+  console.log("src/generated/schema.d.ts and filterable.ts written.");
 }
