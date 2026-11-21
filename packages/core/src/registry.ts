@@ -49,7 +49,8 @@ export interface ModuleRegistry<TComponent = unknown> {
   routeAt(path: string): RouteDefinition<TComponent> | undefined;
 }
 
-const pathPattern = /^\/([a-z0-9-]+(\/[a-z0-9-:]+)*)?$/;
+// Static paths only: routeAt matches exactly, so a parameterized path would register and never be served. Parameters arrive with the shell's router (R5).
+const pathPattern = /^\/([a-z0-9-]+(\/[a-z0-9-]+)*)?$/;
 
 /** Creates an empty registry. A shell holds one; each frontend module registers into it once at start-up. */
 export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TComponent> {

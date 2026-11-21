@@ -108,6 +108,8 @@ describe("module registry", () => {
       { name: "Other", routes: [{ id: "widgets.list", path: "/other", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/widgets", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/Bad", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/other/:id", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/other", component: "x", permission: "Other" }] },
       {
         name: "Other",
         routes: [{ id: "other.a", path: "/other", component: "x", permission: "Widgets.Widgets.Read" }],
