@@ -19,10 +19,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm api:check && pnpm test",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "scan:licences": "node scripts/check-licenses.ts"
+    "scan:licences": "node scripts/check-licenses.ts",
+    "api:generate": "pnpm --filter @eolent/api-client run generate",
+    "api:check": "pnpm --filter @eolent/api-client run check:generated",
+    "api:refresh": "node scripts/refresh-api-spec.ts"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
