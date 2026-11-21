@@ -24,6 +24,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      - name: The generated API types match the OpenAPI description
+        run: pnpm api:check
 
   licences:
     name: licences

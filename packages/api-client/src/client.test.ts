@@ -1,0 +1,156 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { ApiError, createClient } from "./index.ts";
+
+interface Seen {
+  url: string;
+  method: string;
+  headers: Headers;
+  body: string | undefined;
+}
+
+// A fetch that records the request and answers with what the test says.
+function fake(answer: () => Response): { fetch: typeof fetch; seen: Seen[] } {
+  const seen: Seen[] = [];
+  const fetchFake: typeof fetch = (input, init) => {
+    seen.push({
+      url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      method: init?.method ?? "GET",
+      headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? init.body : undefined,
+    });
+    return Promise.resolve(answer());
+  };
+  return { fetch: fetchFake, seen };
+}
+
+const json = (body: unknown, status = 200, type = "application/json"): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": type } });
+
+const widget = {
+  id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+  name: "gear",
+  createdAt: "2026-11-21T10:00:00Z",
+  updatedAt: "2026-11-21T10:00:00Z",
+};
+
+describe("the typed client", () => {
+  it("fills path parameters, writes the query and the filters, and sends the bearer token, tenant and language", async () => {
+    const { fetch, seen } = fake(() => json(widget));
+    const client = createClient({
+      baseUrl: "https://api.example.com/",
+      getToken: () => "t0ken",
+      getTenant: () => "tenant-1",
+      getLanguage: () => "cs",
+      fetch,
+    });
+
+    const result = await client.get("/api/v1/widgets/{widgetId}", { path: { widgetId: "a/b c" } });
+
+    expect(result).toEqual(widget);
+    expect(seen[0]?.url).toBe("https://api.example.com/api/v1/widgets/a%2Fb%20c");
+    expect(seen[0]?.headers.get("authorization")).toBe("Bearer t0ken");
+    expect(seen[0]?.headers.get("x-eolent-tenant")).toBe("tenant-1");
+    expect(seen[0]?.headers.get("accept-language")).toBe("cs");
+  });
+
+  it("serialises query parameters and filters as the API conventions say", async () => {
+    const { fetch, seen } = fake(() => json({ items: [], nextCursor: null }));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    await client.get("/api/v1/audit-logs", {
+      query: { limit: 25, includeTotal: true, sort: "-occurredAt" },
+      filter: { kind: ["create", "update"], "occurredAt[gte]": "2026-11-01T00:00:00Z", "actor.id": "u1" },
+    });
+
+    expect(decodeURIComponent(seen[0]?.url ?? "")).toBe(
+      "https://api.example.com/api/v1/audit-logs?limit=25&includeTotal=true&sort=-occurredAt&filter[kind]=create,update&filter[occurredAt][gte]=2026-11-01T00:00:00Z&filter[actor.id]=u1",
+    );
+  });
+
+  it("sends a JSON body, and a merge patch for a change", async () => {
+    const { fetch, seen } = fake(() => json(widget, 201));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    await client.post("/api/v1/widgets", { body: { name: "gear" } });
+    await client.patch("/api/v1/widgets/{widgetId}", {
+      path: { widgetId: widget.id },
+      body: { name: "cog" },
+    });
+
+    expect(seen[0]?.headers.get("content-type")).toBe("application/json");
+    expect(seen[0]?.body).toBe('{"name":"gear"}');
+    expect(seen[1]?.method).toBe("PATCH");
+    expect(seen[1]?.headers.get("content-type")).toBe("application/merge-patch+json");
+  });
+
+  it("throws the problem details of a failed response, with its code", async () => {
+    const problem = {
+      type: "urn:eolent:error:Eolent.Forbidden",
+      title: "Not permitted",
+      status: 403,
+      code: "Eolent.Forbidden",
+      traceId: "abc",
+    };
+    const { fetch } = fake(() => json(problem, 403, "application/problem+json"));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    const failure = await client.get("/api/v1/widgets").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe("Eolent.Forbidden");
+    expect((failure as ApiError).status).toBe(403);
+    expect((failure as ApiError).problem.traceId).toBe("abc");
+  });
+
+  it("makes a problem of a failure that is not problem details, so a caller always gets an ApiError", async () => {
+    const { fetch } = fake(
+      () =>
+        new Response("<html>Bad gateway</html>", { status: 502, headers: { "content-type": "text/html" } }),
+    );
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    const failure = await client.get("/api/v1/widgets").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe("Eolent.Unexpected");
+    expect((failure as ApiError).status).toBe(502);
+  });
+
+  it("returns nothing for a 204 and refuses a path parameter that is missing", async () => {
+    const { fetch } = fake(() => new Response(null, { status: 204 }));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    await expect(client.get("/api/v1/widgets")).resolves.toBeUndefined();
+    // @ts-expect-error the path parameter is required by the type, and checked at run time as well
+    await expect(client.get("/api/v1/widgets/{widgetId}", { path: {} })).rejects.toThrow(TypeError);
+  });
+
+  it("types the result of an operation from the description", () => {
+    const client = createClient({ baseUrl: "https://api.example.com", fetch: fake(() => json({})).fetch });
+
+    // Only the types are under test here: nothing is called.
+    type List = Awaited<ReturnType<typeof client.get<"/api/v1/widgets">>>;
+    type One = Awaited<ReturnType<typeof client.get<"/api/v1/widgets/{widgetId}">>>;
+    type Create = Awaited<ReturnType<typeof client.post<"/api/v1/widgets">>>;
+
+    expectTypeOf<List["items"][number]["name"]>().toEqualTypeOf<string>();
+    expectTypeOf<One["createdAt"]>().toEqualTypeOf<string>();
+    expectTypeOf<Create["id"]>().toEqualTypeOf<string>();
+    expect(client).toBeDefined();
+  });
+
+  it("rejects, at compile time, a path that does not exist, a wrong body and a missing body", () => {
+    const client = createClient({ baseUrl: "https://api.example.com", fetch: fake(() => json({})).fetch });
+    const never = (): void => {
+      // @ts-expect-error there is no such path in the description
+      void client.get("/api/v1/nothing");
+      // @ts-expect-error the body of a create must have a name
+      void client.post("/api/v1/widgets", { body: { nom: "gear" } });
+      // @ts-expect-error a create needs its body
+      void client.post("/api/v1/widgets");
+      // @ts-expect-error a widget cannot be deleted: the description has no such operation
+      void client.delete("/api/v1/widgets/{widgetId}", { path: { widgetId: "x" } });
+    };
+    expect(never).toBeTypeOf("function");
+  });
+});

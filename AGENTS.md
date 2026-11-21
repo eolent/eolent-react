@@ -21,7 +21,16 @@ tests/                    repository-level tests (the layout test)
 packages/<name>/          one package per folder; folder name = package name without the scope
 ```
 
-Planned packages (ADR 0004, plan items R2 to R5): `@eolent/api-client`, `@eolent/core`, `@eolent/ui`, `@eolent/shell`. Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
+Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@eolent/core`, `@eolent/ui`, `@eolent/shell` (planned). Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
+
+## The API client (R2)
+
+`@eolent/api-client` is a small typed `fetch` client with **no runtime dependency**. Its types are generated from the backend's OpenAPI description by `openapi-typescript` (a development tool, ADR 0005):
+
+- `packages/api-client/openapi/v1.json` is a verbatim copy of a backend's description: the sample's golden file, `samples/minimal/openapi.v1.json` in eolent-dotnet (which that repository's CI keeps equal to what the sample serves). Take a newer one with `pnpm api:refresh <path or URL>`, then `pnpm api:generate`; commit both.
+- `packages/api-client/src/generated/schema.d.ts` is generated and never edited. CI runs `pnpm api:check`, which fails when the file is not what the description generates, so a stale or hand-edited file cannot merge. Generated files are not linted or formatted (they are checked by regenerating).
+- `createClient({ baseUrl, getToken, getTenant, getLanguage, fetch })` returns `get`, `post`, `put`, `patch`, `delete`; each takes a path of the description and options (`path`, `query`, `filter`, `body`) typed from the operation, and returns the typed success body. A path that does not exist, a missing path parameter or a wrong body is a compile error (the tests check that with `@ts-expect-error`, the one use of it that is allowed). A response that is not a success throws `ApiError` with the problem details (`code`, `status`, `problem.traceId`); a response that is not problem details becomes `Eolent.Unexpected`. A `PATCH` body is sent as `application/merge-patch+json`.
+- The description must say what the client needs: request bodies come from `Accepts<T>` and responses from `Produces<T>` in the backend (D11 part 3). Named component schemas do not exist yet, so the generated types are inline.
 
 ## Rules
 

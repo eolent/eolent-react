@@ -3,7 +3,8 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["**/dist/**", "**/node_modules/**", ".changeset/**", "pnpm-lock.yaml"] },
+  // Generated files (the API types) are the generator's output: they are checked by regenerating them (pnpm api:check), not by lint rules.
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/generated/**", ".changeset/**", "pnpm-lock.yaml"] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

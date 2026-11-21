@@ -1,0 +1,226 @@
+import type { components, paths } from "./generated/schema.ts";
+
+/** The error format of the API (spec/error-format.md): what every non-success response says. */
+export type Problem = components["schemas"]["Problem"];
+
+/** A response that was not a success: the problem details the backend sent, or a synthetic one when the body was not problem details. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly problem: Problem;
+
+  constructor(problem: Problem) {
+    super(`${String(problem.status)} ${problem.code}: ${problem.title}`);
+    this.name = "ApiError";
+    this.status = problem.status;
+    this.problem = problem;
+  }
+
+  /** The code of the error, for branching: clients branch on the code, never on the title or the detail. */
+  get code(): string {
+    return this.problem.code;
+  }
+}
+
+export type Method = "get" | "post" | "put" | "patch" | "delete";
+
+/** The paths of the description that have an operation for the method. */
+export type PathsFor<M extends Method> = {
+  [P in keyof paths]: paths[P][M] extends undefined ? never : P;
+}[keyof paths];
+
+type OperationOf<P extends keyof paths, M extends Method> = paths[P][M];
+
+type PathParameters<O> = O extends { parameters: { path: infer T } } ? T : never;
+type QueryParameters<O> = O extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never;
+
+type BodyContent<O> = O extends { requestBody: { content: infer C } } ? C[keyof C] : never;
+
+type SuccessStatus = 200 | 201 | 202;
+type ResponseBody<O> = O extends { responses: infer R }
+  ? {
+      [S in keyof R & SuccessStatus]: R[S] extends { content: { "application/json": infer B } }
+        ? B
+        : undefined;
+    }[keyof R & SuccessStatus]
+  : never;
+
+type Required_<K extends string, V> = [V] extends [never] ? unknown : Record<K, V>;
+type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Record<K, V>>;
+
+/**
+ * The options of a call, as far as the operation needs them: `path` when it has path parameters, `body` when it takes one, `query` for its query parameters, and `filter` for the
+ * `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound).
+ */
+export type RequestOptions<O> = Required_<"path", PathParameters<O>> &
+  Optional_<"query", QueryParameters<O>> &
+  Required_<"body", BodyContent<O>> & {
+    filter?: Record<string, string | number | boolean | readonly (string | number | boolean)[]>;
+    headers?: Record<string, string>;
+    signal?: AbortSignal;
+  };
+
+export interface ClientOptions {
+  /** The base URL of the backend, for example `https://api.example.com`. */
+  baseUrl: string;
+  /** The bearer token of the caller, read for each request (so a refreshed token is used at once). */
+  getToken?: () => string | undefined | Promise<string | undefined>;
+  /** The tenant to name in `X-Eolent-Tenant`, for a host principal acting within a tenant. */
+  getTenant?: () => string | undefined;
+  /** The language to ask for in `Accept-Language`. */
+  getLanguage?: () => string | undefined;
+  /** The `fetch` to use; the global one by default. */
+  fetch?: typeof fetch;
+}
+
+type Args<M extends Method, P extends PathsFor<M>> =
+  object extends RequestOptions<OperationOf<P, M>>
+    ? [options?: RequestOptions<OperationOf<P, M>>]
+    : [options: RequestOptions<OperationOf<P, M>>];
+
+export interface Client {
+  get: <P extends PathsFor<"get">>(
+    path: P,
+    ...args: Args<"get", P>
+  ) => Promise<ResponseBody<OperationOf<P, "get">>>;
+  post: <P extends PathsFor<"post">>(
+    path: P,
+    ...args: Args<"post", P>
+  ) => Promise<ResponseBody<OperationOf<P, "post">>>;
+  put: <P extends PathsFor<"put">>(
+    path: P,
+    ...args: Args<"put", P>
+  ) => Promise<ResponseBody<OperationOf<P, "put">>>;
+  patch: <P extends PathsFor<"patch">>(
+    path: P,
+    ...args: Args<"patch", P>
+  ) => Promise<ResponseBody<OperationOf<P, "patch">>>;
+  delete: <P extends PathsFor<"delete">>(
+    path: P,
+    ...args: Args<"delete", P>
+  ) => Promise<ResponseBody<OperationOf<P, "delete">>>;
+}
+
+type Scalar = string | number | boolean;
+
+interface Untyped {
+  path?: Record<string, Scalar | null | undefined>;
+  query?: Record<string, Scalar | readonly Scalar[] | null | undefined>;
+  body?: unknown;
+  filter?: Record<string, Scalar | readonly Scalar[]>;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+function fill(template: string, parameters: Untyped["path"]): string {
+  return template.replace(/\{([^}]+)\}/g, (_match, name: string) => {
+    const value = parameters?.[name];
+    if (value === undefined || value === null) {
+      throw new TypeError(`The path ${template} needs the parameter ${name}.`);
+    }
+    return encodeURIComponent(String(value));
+  });
+}
+
+function queryString(query: Untyped["query"], filter: Untyped["filter"]): string {
+  const pairs: string[] = [];
+  const add = (name: string, value: Scalar | readonly Scalar[] | null | undefined): void => {
+    if (value === undefined || value === null) {
+      return;
+    }
+    const text = Array.isArray(value) ? value.map(String).join(",") : String(value);
+    pairs.push(
+      `${encodeURIComponent(name).replace(/%5B/gi, "[").replace(/%5D/gi, "]")}=${encodeURIComponent(text)}`,
+    );
+  };
+  for (const [name, value] of Object.entries(query ?? {})) {
+    add(name, value);
+  }
+  for (const [property, value] of Object.entries(filter ?? {})) {
+    // filter[occurredAt][gte] is written "occurredAt[gte]": the property name and the operator.
+    const bracket = property.indexOf("[");
+    add(
+      bracket < 0 ? `filter[${property}]` : `filter[${property.slice(0, bracket)}]${property.slice(bracket)}`,
+      value,
+    );
+  }
+  return pairs.length === 0 ? "" : `?${pairs.join("&")}`;
+}
+
+function problemOf(status: number, text: string, contentType: string): Problem {
+  if (contentType.includes("json")) {
+    try {
+      const parsed = JSON.parse(text) as Partial<Problem>;
+      if (typeof parsed.code === "string" && typeof parsed.title === "string") {
+        return { type: `urn:eolent:error:${parsed.code}`, traceId: "", ...parsed, status } as Problem;
+      }
+    } catch {
+      // Not JSON after all: fall through to the synthetic problem.
+    }
+  }
+  return {
+    type: "urn:eolent:error:Eolent.Unexpected",
+    title: "The response was not an Eolent error",
+    status,
+    code: "Eolent.Unexpected",
+    traceId: "",
+    detail: text.slice(0, 200),
+  };
+}
+
+/**
+ * Creates the client: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that
+ * does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an {@link ApiError}; a `204` returns `undefined`.
+ */
+export function createClient(options: ClientOptions): Client {
+  const base = options.baseUrl.replace(/\/+$/, "");
+
+  const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
+    const headers: Record<string, string> = {
+      accept: "application/json, application/problem+json",
+      ...given?.headers,
+    };
+    const token = await options.getToken?.();
+    if (token) {
+      headers.authorization = `Bearer ${token}`;
+    }
+    const tenant = options.getTenant?.();
+    if (tenant) {
+      headers["x-eolent-tenant"] = tenant;
+    }
+    const language = options.getLanguage?.();
+    if (language) {
+      headers["accept-language"] = language;
+    }
+    const init: RequestInit = { method: method.toUpperCase(), headers };
+    if (given?.body !== undefined) {
+      init.body = JSON.stringify(given.body);
+      // A change by JSON Merge Patch says so (spec/api-conventions.md section 3); every other body is JSON.
+      headers["content-type"] ??= method === "patch" ? "application/merge-patch+json" : "application/json";
+    }
+    if (given?.signal) {
+      init.signal = given.signal;
+    }
+    const response = await (options.fetch ?? fetch)(
+      `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter)}`,
+      init,
+    );
+
+    if (response.status === 204) {
+      return undefined;
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      throw new ApiError(problemOf(response.status, text, response.headers.get("content-type") ?? ""));
+    }
+    return text.length === 0 ? undefined : (JSON.parse(text) as unknown);
+  };
+
+  const on = (method: Method) => (path: string, given?: Untyped) => call(method, path, given);
+  return {
+    get: on("get"),
+    post: on("post"),
+    put: on("put"),
+    patch: on("patch"),
+    delete: on("delete"),
+  } as unknown as Client;
+}
