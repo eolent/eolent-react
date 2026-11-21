@@ -22,7 +22,7 @@ const filterable = Object.entries(description.paths)
   .map(([path, item]) => [path, item.get?.["x-eolent-filterable"]] as const)
   .filter((entry): entry is readonly [string, string[]] => (entry[1]?.length ?? 0) > 0);
 const filterableOutput =
-  header.replace("schema.d.ts", "filterable.ts") +
+  header +
   `// The properties a list operation can be filtered by (x-eolent-filterable), by path.\nexport interface FilterableProperties {\n${filterable
     .map(([path, names]) => `  "${path}": ${names.map((name) => JSON.stringify(name)).join(" | ")};`)
     .join("\n")}\n}\n`;

@@ -20,9 +20,6 @@ importers:
       eslint:
         specifier: 10.15.0
         version: 10.15.0
-      openapi-typescript:
-        specifier: 7.13.0
-        version: 7.13.0(typescript@6.0.3)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -36,7 +33,11 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
 
-  packages/api-client: {}
+  packages/api-client:
+    devDependencies:
+      openapi-typescript:
+        specifier: 7.13.0
+        version: 7.13.0(typescript@6.0.3)
 
   packages/core: {}
 

@@ -17,5 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "generate": "node scripts/generate.ts",
     "check:generated": "node scripts/generate.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
   }
 }
