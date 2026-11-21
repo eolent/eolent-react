@@ -1,10 +1,10 @@
 /** The tenant a session works in: a small observable value, shaped for React's `useSyncExternalStore` (`subscribe` and `get`) without depending on React. */
 export interface TenantContext {
   /** The current tenant id, or undefined while none is chosen (a host principal, a signed-out visitor). */
-  get(): string | undefined;
-  set(tenantId: string | undefined): void;
+  readonly get: () => string | undefined;
+  readonly set: (tenantId: string | undefined) => void;
   /** Calls the listener after every change; returns the function that stops it. */
-  subscribe(listener: () => void): () => void;
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function createTenantContext(initial?: string): TenantContext {
