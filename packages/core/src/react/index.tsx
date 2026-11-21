@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import type { Access, Requirement } from "../access.ts";
+import type { AuthSession, AuthUser } from "../auth.ts";
 import type { TenantContext } from "../tenant.ts";
 
 /** Thrown by the hooks when no provider is above them, a wiring mistake that must not look like "no permission". */
@@ -73,4 +74,29 @@ export function Allowed(
     ...(feature === undefined ? {} : { feature }),
   };
   return access?.allows(requirement) === true ? props.children : (props.fallback ?? null);
+}
+
+const AuthReactContext = createContext<AuthSession | undefined>(undefined);
+
+/** Provides the sign-in session to {@link useAuthSession} and {@link useAuthUser}. */
+export function AuthProvider(props: {
+  readonly session: AuthSession;
+  readonly children?: ReactNode;
+}): ReactNode {
+  return <AuthReactContext value={props.session}>{props.children}</AuthReactContext>;
+}
+
+/** The session itself, for `signIn`, `signOut` and the API client's `getToken`. */
+export function useAuthSession(): AuthSession {
+  const session = useContext(AuthReactContext);
+  if (session === undefined) {
+    throw new MissingProviderError("AuthProvider");
+  }
+  return session;
+}
+
+/** The signed-in user, or undefined; re-renders when the session changes. */
+export function useAuthUser(): AuthUser | undefined {
+  const session = useAuthSession();
+  return useSyncExternalStore(session.subscribe, session.getUser);
 }

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { createAccess, createTenantContext } from "../index.ts";
+import { createAccess, createStaticAuthSession, createTenantContext } from "../index.ts";
 import {
   Allowed,
   AccessProvider,
+  AuthProvider,
   MissingProviderError,
+  useAuthUser,
   TenantProvider,
   useFeature,
   usePermission,
@@ -119,5 +121,24 @@ describe("tenant hook", () => {
       tenant.set(undefined);
     });
     expect(screen.getByText("tenant none")).toBeTruthy();
+  });
+});
+
+describe("auth hook", () => {
+  it("shows the user and follows sign-out", async () => {
+    const session = createStaticAuthSession("t", { subject: "u1", name: "Una" });
+    function Who(): React.ReactNode {
+      return <p>{`user ${useAuthUser()?.name ?? "nobody"}`}</p>;
+    }
+    render(
+      <AuthProvider session={session}>
+        <Who />
+      </AuthProvider>,
+    );
+    expect(screen.getByText("user Una")).toBeTruthy();
+    await act(async () => {
+      await session.signOut();
+    });
+    expect(screen.getByText("user nobody")).toBeTruthy();
   });
 });
