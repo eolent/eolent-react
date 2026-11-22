@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ApiError, createClient } from "./index.ts";
+import { ApiError, createClient, ifMatch } from "./index.ts";
+import type { RequestOptions } from "./index.ts";
 
 interface Seen {
   url: string;
@@ -67,6 +68,27 @@ describe("the typed client", () => {
     );
   });
 
+  it("requires only the header parameters that are required, in the type of the options", () => {
+    interface None {
+      parameters: { header?: never };
+    }
+    interface OnlyOptional {
+      parameters: { header: { "X-Trace"?: string } };
+    }
+    interface Mixed {
+      parameters: { header: { "If-Match": string; "X-Trace"?: string } };
+    }
+    expectTypeOf<object>().toExtend<RequestOptions<None>>();
+    expectTypeOf<object>().toExtend<RequestOptions<OnlyOptional>>();
+    expectTypeOf<object>().not.toExtend<RequestOptions<Mixed>>();
+    expectTypeOf<{ headers: { "If-Match": string } }>().toExtend<RequestOptions<Mixed>>();
+    expectTypeOf<{ headers: { "X-Trace": string } }>().not.toExtend<RequestOptions<Mixed>>();
+  });
+
+  it("builds the If-Match value from the version of a resource", () => {
+    expect(ifMatch({ version: "abc123" })).toBe('"abc123"');
+  });
+
   it("sends a JSON body, and a merge patch for a change", async () => {
     const { fetch, seen } = fake(() => json(widget, 201));
     const client = createClient({ baseUrl: "https://api.example.com", fetch });
@@ -75,6 +97,7 @@ describe("the typed client", () => {
     await client.patch("/api/v1/widgets/{widgetId}", {
       path: { widgetId: widget.id },
       body: { name: "cog" },
+      headers: { "If-Match": '"v1"' },
     });
 
     expect(seen[0]?.headers.get("content-type")).toBe("application/json");
@@ -160,6 +183,12 @@ describe("the typed client", () => {
       void client.post("/api/v1/widgets", { body: { nom: "gear" } });
       // @ts-expect-error a create needs its body
       void client.post("/api/v1/widgets");
+      const change = { path: { widgetId: "1" }, body: { name: "x" } };
+      // @ts-expect-error a change must send If-Match, the description declares the header as required
+      void client.patch("/api/v1/widgets/{widgetId}", change);
+      // @ts-expect-error the required header must be the If-Match header
+      void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { Other: "x" } });
+      void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { "If-Match": '"v1"' } });
       // @ts-expect-error widgets can be filtered by name only, as the description declares
       void client.get("/api/v1/widgets", { filter: { nonsense: "x" } });
       // @ts-expect-error a path that declares no filterable properties takes no filter

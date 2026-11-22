@@ -34,6 +34,14 @@ type OperationOf<P extends keyof paths, M extends Method> = paths[P][M];
 type PathParameters<O> = O extends { parameters: { path: infer T } } ? T : never;
 type QueryParameters<O> = O extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never;
 
+// Only the header parameters the description marks as required become required options; optional ones (`"X-Trace"?: string`) stay optional.
+type RequiredHeaders<H> = { [K in keyof H as object extends Pick<H, K> ? never : K]: H[K] };
+type HeaderParameters<O> = O extends { parameters: { header: infer H } }
+  ? [keyof RequiredHeaders<H>] extends [never]
+    ? never
+    : RequiredHeaders<H>
+  : never;
+
 type BodyContent<O> = O extends { requestBody: { content: infer C } } ? C[keyof C] : never;
 
 type SuccessStatus = 200 | 201 | 202;
@@ -55,14 +63,19 @@ type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Re
 export type RequestOptions<O, P extends string = string> = Required_<"path", PathParameters<O>> &
   Optional_<"query", QueryParameters<O>> &
   Required_<"body", BodyContent<O>> &
-  FilterOption<P> & {
-    headers?: Record<string, string>;
+  FilterOption<P> &
+  HeaderOption<O> & {
     signal?: AbortSignal;
   };
 
 type FilterValue = string | number | boolean | readonly (string | number | boolean)[];
 type RangeOperator = "gte" | "gt" | "lte" | "lt";
 type FilterKey<F extends string> = F | `${F}[${RangeOperator}]`;
+
+// An operation that declares header parameters (If-Match on a change, spec/api-conventions.md section 7) requires them in `headers`; the others take optional extra headers.
+type HeaderOption<O> = [HeaderParameters<O>] extends [never]
+  ? { headers?: Record<string, string> }
+  : { headers: HeaderParameters<O> & Record<string, string> };
 
 // The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, each also with a range operator (spec/api-conventions.md section 5 defines gte, gt, lte and lt for filters in general and the description does not say which properties are ordered, so the type offers them on every filterable property and the backend answers a bound that does not apply with a validation error).
 type FilterOption<P extends string> = P extends keyof FilterableProperties
@@ -175,6 +188,14 @@ function problemOf(status: number, text: string, contentType: string): Problem {
     traceId: "",
     detail: text.slice(0, 200),
   };
+}
+
+/**
+ * The `If-Match` value for a change of a versioned resource: its `version` in double quotes, the same as the `ETag` the backend sent
+ * (spec/api-conventions.md section 7). The client returns response bodies and not headers, so this is how a caller gets the value: `headers: { "If-Match": ifMatch(widget) }`.
+ */
+export function ifMatch(resource: { readonly version: string }): string {
+  return `"${resource.version}"`;
 }
 
 /**
