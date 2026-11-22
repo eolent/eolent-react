@@ -12,6 +12,10 @@ function fake(initial: OidcUser | null) {
     getUser: () => Promise.resolve(stored),
     signinRedirect: vi.fn(() => Promise.resolve()),
     signinCallback: vi.fn(() => Promise.resolve(stored ?? undefined)),
+    removeUser: vi.fn(() => {
+      stored = null;
+      return Promise.resolve();
+    }),
     signoutRedirect: vi.fn(() => {
       stored = null;
       return Promise.resolve();
@@ -90,6 +94,19 @@ describe("OIDC session", () => {
     await session.signOut();
     expect(seen).toBeTruthy();
     expect(session.getUser()).toBeUndefined();
+  });
+
+  it("signs the user out locally when the provider cannot be asked, and reports the error", async () => {
+    const f = fake(user);
+    const manager: OidcManager = {
+      ...f.manager,
+      signoutRedirect: () => Promise.reject(new Error("no end_session_endpoint")),
+    };
+    const session = createOidcSession({ ...options, manager });
+    await session.getToken();
+    await expect(session.signOut()).rejects.toThrow(/end_session_endpoint/);
+    expect(session.getUser()).toBeUndefined();
+    expect(await session.getToken()).toBeUndefined();
   });
 
   it("refreshes when the library reports a new, expired or removed user", async () => {

@@ -8,6 +8,7 @@ export interface OidcManager {
   readonly signinRedirect: (args?: { state?: unknown }) => Promise<void>;
   readonly signinCallback: (url?: string) => Promise<OidcUser | undefined>;
   readonly signoutRedirect: () => Promise<void>;
+  readonly removeUser: () => Promise<void>;
   readonly events: {
     readonly addUserLoaded: (callback: () => void) => void;
     readonly addUserUnloaded: (callback: () => void) => void;
@@ -140,10 +141,17 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     },
     signOut: async () => {
       // The library builds the end-session request from the stored user (its id token is the hint) and removes the user itself; removing it first would lose the hint.
-      await manager.signoutRedirect();
-      sequence += 1;
-      apply(null);
-      notify();
+      try {
+        await manager.signoutRedirect();
+      } catch (error) {
+        // The provider could not be asked (no end-session endpoint, a request that cannot be built): the user still leaves locally, and the error goes on to the caller.
+        await manager.removeUser().catch(() => undefined);
+        throw error;
+      } finally {
+        sequence += 1;
+        apply(null);
+        notify();
+      }
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -169,6 +177,7 @@ function adapt(manager: UserManager): OidcManager {
     signinRedirect: (args) => manager.signinRedirect(args),
     signinCallback: async (url) => asUser(await manager.signinCallback(url)) ?? undefined,
     signoutRedirect: () => manager.signoutRedirect(),
+    removeUser: () => manager.removeUser(),
     events: {
       addUserLoaded: (cb) => {
         manager.events.addUserLoaded(cb);
