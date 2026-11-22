@@ -48,7 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
-      EOLENT_DOTNET_READ_TOKEN: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
     services:
       postgres:
         image: postgres:17-alpine
@@ -65,8 +64,18 @@ jobs:
     steps:
       - name: Is the read token for eolent-dotnet available?
         id: token
+        # The secret is read here and in the checkout of eolent-dotnet only, never by the steps that run this repository's code (install, tests).
+        env:
+          EOLENT_DOTNET_READ_TOKEN: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
         run: |
-          if [ -n "$EOLENT_DOTNET_READ_TOKEN" ]; then echo "available=true" >> "$GITHUB_OUTPUT"; else echo "available=false" >> "$GITHUB_OUTPUT"; echo "::notice::The secret EOLENT_DOTNET_READ_TOKEN is not set, so the end-to-end job is skipped."; fi
+          if [ -n "$EOLENT_DOTNET_READ_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The secret EOLENT_DOTNET_READ_TOKEN is not set: the end-to-end tests did NOT run, so this check is not a gate."
+            echo "### End-to-end tests did not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "The secret \`EOLENT_DOTNET_READ_TOKEN\` is not set, so the sample backend was not built and no test ran. This check passes without being a gate." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v4
         if: steps.token.outputs.available == 'true'
       - uses: actions/checkout@v4
@@ -74,6 +83,8 @@ jobs:
         with:
           repository: eolent/eolent-dotnet
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
+          # The token is not left in eolent-dotnet/.git/config for the later steps.
+          persist-credentials: false
           path: eolent-dotnet
       - uses: actions/setup-dotnet@v4
         if: steps.token.outputs.available == 'true'

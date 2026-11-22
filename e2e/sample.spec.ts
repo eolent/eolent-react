@@ -29,6 +29,11 @@ test("tenant A signs in, lists and creates a widget, and sees the backend's vali
 
 test("the create is audited and the audit log shows it", async ({ page }) => {
   await signInAs(page, "tenant a");
+  // The test makes the entry it looks for, so it does not depend on another test having run.
+  const name = `e2e audited widget ${String(Date.now())}`;
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("cell", { name })).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "widgetsWidgetsCreate" }).first()).toBeVisible();
