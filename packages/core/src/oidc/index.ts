@@ -8,11 +8,11 @@ export interface OidcManager {
   readonly signinRedirect: (args?: { state?: unknown }) => Promise<void>;
   readonly signinCallback: (url?: string) => Promise<OidcUser | undefined>;
   readonly signoutRedirect: () => Promise<void>;
-  readonly removeUser: () => Promise<void>;
   readonly events: {
     readonly addUserLoaded: (callback: () => void) => void;
     readonly addUserUnloaded: (callback: () => void) => void;
     readonly addAccessTokenExpired: (callback: () => void) => void;
+    readonly addSilentRenewError: (callback: () => void) => void;
   };
 }
 
@@ -34,6 +34,11 @@ export interface OidcSessionOptions {
   /** Where the identity provider sends the browser back to; the page there calls `completeSignIn(window.location.href)`. */
   readonly redirectUri: string;
   readonly postLogoutRedirectUri?: string;
+  /**
+   * Renewal without leaving the page. Either give the page that the library loads in a hidden frame for a silent renewal (it must call `signinSilentCallback()` of oidc-client-ts), or ask for the `offline_access` scope in `scope` so that the provider issues a refresh token and no page is needed.
+   * With neither, the session does not renew: the token expires and `getToken` then returns undefined, so the user signs in again.
+   */
+  readonly silentRedirectUri?: string;
   /** Default `openid profile`. Add the scope your API needs. */
   readonly scope?: string;
   /** For tests and special set-ups: a ready-made manager in place of one built from the options above. */
@@ -49,7 +54,7 @@ function toUser(user: OidcUser | null | undefined): AuthUser | undefined {
 }
 
 /**
- * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal by the library.
+ * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal by the library when the options allow it (see `silentRedirectUri`).
  * No oidc-client-ts type is part of the interface the application sees.
  */
 export function createOidcSession(options: OidcSessionOptions): AuthSession {
@@ -65,7 +70,12 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
           : { post_logout_redirect_uri: options.postLogoutRedirectUri }),
         response_type: "code",
         scope: options.scope ?? "openid profile",
-        automaticSilentRenew: true,
+        ...(options.silentRedirectUri === undefined
+          ? {}
+          : { silent_redirect_uri: options.silentRedirectUri }),
+        automaticSilentRenew:
+          options.silentRedirectUri !== undefined ||
+          (options.scope ?? "").split(" ").includes("offline_access"),
         userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       }),
     );
@@ -109,6 +119,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   manager.events.addUserLoaded(refresh);
   manager.events.addUserUnloaded(refresh);
   manager.events.addAccessTokenExpired(refresh);
+  manager.events.addSilentRenewError(refresh);
   refresh();
 
   return {
@@ -128,11 +139,11 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       return typeof state === "string" ? state : undefined;
     },
     signOut: async () => {
-      await manager.removeUser();
+      // The library builds the end-session request from the stored user (its id token is the hint) and removes the user itself; removing it first would lose the hint.
+      await manager.signoutRedirect();
       sequence += 1;
       apply(null);
       notify();
-      await manager.signoutRedirect();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -158,7 +169,6 @@ function adapt(manager: UserManager): OidcManager {
     signinRedirect: (args) => manager.signinRedirect(args),
     signinCallback: async (url) => asUser(await manager.signinCallback(url)) ?? undefined,
     signoutRedirect: () => manager.signoutRedirect(),
-    removeUser: () => manager.removeUser(),
     events: {
       addUserLoaded: (cb) => {
         manager.events.addUserLoaded(cb);
@@ -168,6 +178,9 @@ function adapt(manager: UserManager): OidcManager {
       },
       addAccessTokenExpired: (cb) => {
         manager.events.addAccessTokenExpired(cb);
+      },
+      addSilentRenewError: (cb) => {
+        manager.events.addSilentRenewError(cb);
       },
     },
   };

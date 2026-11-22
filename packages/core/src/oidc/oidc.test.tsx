@@ -12,8 +12,7 @@ function fake(initial: OidcUser | null) {
     getUser: () => Promise.resolve(stored),
     signinRedirect: vi.fn(() => Promise.resolve()),
     signinCallback: vi.fn(() => Promise.resolve(stored ?? undefined)),
-    signoutRedirect: vi.fn(() => Promise.resolve()),
-    removeUser: vi.fn(() => {
+    signoutRedirect: vi.fn(() => {
       stored = null;
       return Promise.resolve();
     }),
@@ -21,6 +20,7 @@ function fake(initial: OidcUser | null) {
       addUserLoaded: (cb) => callbacks.push(cb),
       addUserUnloaded: (cb) => callbacks.push(cb),
       addAccessTokenExpired: (cb) => callbacks.push(cb),
+      addSilentRenewError: (cb) => callbacks.push(cb),
     },
   };
   return {
@@ -73,6 +73,23 @@ describe("OIDC session", () => {
     await session.signOut();
     expect(session.getUser()).toBeUndefined();
     expect(f.manager.signoutRedirect).toHaveBeenCalled();
+  });
+
+  it("lets the provider redirect see the stored user: nothing is removed before signoutRedirect", async () => {
+    const f = fake(user);
+    let seen: unknown;
+    const manager: OidcManager = {
+      ...f.manager,
+      signoutRedirect: () => {
+        seen = session.getUser();
+        return Promise.resolve();
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await session.getToken();
+    await session.signOut();
+    expect(seen).toBeTruthy();
+    expect(session.getUser()).toBeUndefined();
   });
 
   it("refreshes when the library reports a new, expired or removed user", async () => {
