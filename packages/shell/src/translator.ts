@@ -21,6 +21,11 @@ export interface TranslatorOptions {
   readonly onMissing?: (key: string) => void;
 }
 
+// Only a message's own entries count: a key such as `constructor` or `toString` must not find a function of Object.prototype.
+function own(source: Readonly<Record<string, string>> | undefined, key: string): string | undefined {
+  return source !== undefined && Object.hasOwn(source, key) ? source[key] : undefined;
+}
+
 /** Creates a translator. A message that is not valid ICU is shown as written rather than breaking the page. */
 export function createTranslator(options: TranslatorOptions): Translator {
   const formatters = new Map<string, IntlMessageFormat | null>();
@@ -44,7 +49,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   return {
     culture: options.culture,
     t: (key, values) => {
-      const text = options.messages[key] ?? options.fallback?.[key];
+      const text = own(options.messages, key) ?? own(options.fallback, key);
       if (text === undefined) {
         if (!reported.has(key)) {
           reported.add(key);

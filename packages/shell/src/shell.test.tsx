@@ -107,6 +107,13 @@ describe("translator", () => {
     expect(missing).toEqual(["nothing"]);
   });
 
+  it("finds only own messages, never members of Object.prototype", () => {
+    const { t } = createTranslator({ culture: "en", messages: {}, fallback: {} });
+    for (const key of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      expect(t(key)).toBe(key);
+    }
+  });
+
   it("uses the culture's plural rules", () => {
     const { t } = createTranslator({
       culture: "cs",
