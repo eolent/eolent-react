@@ -107,6 +107,20 @@ describe("translator", () => {
     expect(missing).toEqual(["nothing"]);
   });
 
+  it("refuses a culture that is not a language tag, and reports a message that is not ICU once", () => {
+    expect(() => createTranslator({ culture: "not a culture", messages: {} })).toThrow(RangeError);
+    expect(() => parseResources({ culture: "not a culture", messages: {} })).toThrow(ResourcesFormatError);
+    const invalid: string[] = [];
+    const { t } = createTranslator({
+      culture: "en",
+      messages: { bad: "{unclosed" },
+      onInvalid: (key) => invalid.push(key),
+    });
+    expect(t("bad")).toBe("{unclosed");
+    expect(t("bad")).toBe("{unclosed");
+    expect(invalid).toEqual(["bad"]);
+  });
+
   it("finds only own messages, never members of Object.prototype", () => {
     const { t } = createTranslator({ culture: "en", messages: {}, fallback: {} });
     for (const key of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {

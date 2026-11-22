@@ -19,6 +19,8 @@ export interface TranslatorOptions {
   readonly fallback?: Readonly<Record<string, string>>;
   /** Called once per missing key, for logging. */
   readonly onMissing?: (key: string) => void;
+  /** Called once per key whose message is not valid ICU (it is then shown as written), for logging. */
+  readonly onInvalid?: (key: string) => void;
 }
 
 // Only a message's own entries count: a key such as `constructor` or `toString` must not find a function of Object.prototype.
@@ -28,10 +30,12 @@ function own(source: Readonly<Record<string, string>> | undefined, key: string):
 
 /** Creates a translator. A message that is not valid ICU is shown as written rather than breaking the page. */
 export function createTranslator(options: TranslatorOptions): Translator {
+  // A culture that is not a language tag is a mistake of the caller or of the backend, and formatting would then fail for every message without saying why: refuse it here (RangeError).
+  Intl.getCanonicalLocales(options.culture);
   const formatters = new Map<string, IntlMessageFormat | null>();
   const reported = new Set<string>();
 
-  function formatterFor(text: string): IntlMessageFormat | null {
+  function formatterFor(key: string, text: string): IntlMessageFormat | null {
     const cached = formatters.get(text);
     if (cached !== undefined) {
       return cached;
@@ -41,6 +45,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       formatter = new IntlMessageFormat(text, options.culture);
     } catch {
       formatter = null;
+      options.onInvalid?.(key);
     }
     formatters.set(text, formatter);
     return formatter;
@@ -57,7 +62,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         }
         return key;
       }
-      const formatter = formatterFor(text);
+      const formatter = formatterFor(key, text);
       if (formatter === null) {
         return text;
       }
@@ -93,6 +98,11 @@ export function parseResources(body: unknown): LocalizationResources {
   const { culture, messages } = body as Record<string, unknown>;
   if (typeof culture !== "string" || culture.length === 0) {
     throw new ResourcesFormatError("The localization resources have no culture.");
+  }
+  try {
+    Intl.getCanonicalLocales(culture);
+  } catch {
+    throw new ResourcesFormatError("The culture of the localization resources is not a language tag.");
   }
   if (typeof messages !== "object" || messages === null || Array.isArray(messages)) {
     throw new ResourcesFormatError("The localization resources have no messages object.");
