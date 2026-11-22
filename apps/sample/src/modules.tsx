@@ -82,11 +82,16 @@ function WidgetsPage(): ReactNode {
   const [version, setVersion] = useState(0);
   const [name, setName] = useState("");
   const [failure, setFailure] = useState<Problem | undefined>();
+  const [pending, setPending] = useState(false);
   const load = useCallback(() => api.get("/api/v1/widgets", { query: { limit: 50 } }), [api]);
   const widgets = useLoaded(load, version);
 
   async function create(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
+    if (pending) {
+      return;
+    }
+    setPending(true);
     setFailure(undefined);
     try {
       await api.post("/api/v1/widgets", { body: { name } });
@@ -94,6 +99,8 @@ function WidgetsPage(): ReactNode {
       setVersion((v) => v + 1);
     } catch (error) {
       setFailure(problemOf(error));
+    } finally {
+      setPending(false);
     }
   }
 
@@ -122,7 +129,9 @@ function WidgetsPage(): ReactNode {
                   aria-invalid={failure !== undefined}
                 />
               </div>
-              <Button type="submit">{t("sample.widgets.create")}</Button>
+              <Button type="submit" disabled={pending}>
+                {t("sample.widgets.create")}
+              </Button>
             </form>
             {failure === undefined ? null : (
               <div className="mt-4">

@@ -148,7 +148,9 @@ export function App(): ReactNode {
   const [path, navigate] = usePath();
   // The client asks the backend for error texts in the culture chosen now, not the one at sign-in.
   const cultureRef = useRef(culture);
-  cultureRef.current = culture;
+  useEffect(() => {
+    cultureRef.current = culture;
+  }, [culture]);
 
   useEffect(() => {
     applyTheme(document.documentElement, theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
