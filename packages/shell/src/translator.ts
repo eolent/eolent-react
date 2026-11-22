@@ -1,0 +1,129 @@
+import { IntlMessageFormat } from "intl-messageformat";
+
+/** What a message can be given for its named arguments (`Hello, {name}`). */
+export type MessageValues = Readonly<Record<string, string | number | boolean | Date | null | undefined>>;
+
+/** Turns a message key into text for one culture. The kit knows only this interface; ICU MessageFormat is behind it. */
+export interface Translator {
+  /** The culture the messages are for, for example `cs`. */
+  readonly culture: string;
+  /** The text of a key with its arguments filled in; a key nobody defines gives the key itself, so a gap is visible and never blank. */
+  readonly t: (key: string, values?: MessageValues) => string;
+}
+
+export interface TranslatorOptions {
+  readonly culture: string;
+  /** The messages of the culture: key to ICU MessageFormat text (the `messages` of the localization operation). */
+  readonly messages: Readonly<Record<string, string>>;
+  /** Used for a key the messages lack: the shell's own English texts, so it works before a backend knows its keys. */
+  readonly fallback?: Readonly<Record<string, string>>;
+  /** Called once per missing key, for logging. */
+  readonly onMissing?: (key: string) => void;
+}
+
+/** Creates a translator. A message that is not valid ICU is shown as written rather than breaking the page. */
+export function createTranslator(options: TranslatorOptions): Translator {
+  const formatters = new Map<string, IntlMessageFormat | null>();
+  const reported = new Set<string>();
+
+  function formatterFor(text: string): IntlMessageFormat | null {
+    const cached = formatters.get(text);
+    if (cached !== undefined) {
+      return cached;
+    }
+    let formatter: IntlMessageFormat | null;
+    try {
+      formatter = new IntlMessageFormat(text, options.culture);
+    } catch {
+      formatter = null;
+    }
+    formatters.set(text, formatter);
+    return formatter;
+  }
+
+  return {
+    culture: options.culture,
+    t: (key, values) => {
+      const text = options.messages[key] ?? options.fallback?.[key];
+      if (text === undefined) {
+        if (!reported.has(key)) {
+          reported.add(key);
+          options.onMissing?.(key);
+        }
+        return key;
+      }
+      const formatter = formatterFor(text);
+      if (formatter === null) {
+        return text;
+      }
+      try {
+        const formatted = formatter.format(values === undefined ? undefined : { ...values });
+        return typeof formatted === "string" ? formatted : text;
+      } catch {
+        // A message that needs an argument the caller did not give.
+        return text;
+      }
+    },
+  };
+}
+
+/** The body of `GET /api/v1/localization/resources/{culture}` (spec/localization.md section 6). */
+export interface LocalizationResources {
+  readonly culture: string;
+  readonly messages: Readonly<Record<string, string>>;
+}
+
+export class ResourcesFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ResourcesFormatError";
+  }
+}
+
+/** Reads the localization operation's body, or throws {@link ResourcesFormatError}. */
+export function parseResources(body: unknown): LocalizationResources {
+  if (typeof body !== "object" || body === null) {
+    throw new ResourcesFormatError("The localization resources are not an object.");
+  }
+  const { culture, messages } = body as Record<string, unknown>;
+  if (typeof culture !== "string" || culture.length === 0) {
+    throw new ResourcesFormatError("The localization resources have no culture.");
+  }
+  if (typeof messages !== "object" || messages === null || Array.isArray(messages)) {
+    throw new ResourcesFormatError("The localization resources have no messages object.");
+  }
+  const entries = Object.entries(messages);
+  if (!entries.every(([, text]) => typeof text === "string")) {
+    throw new ResourcesFormatError("A message of the localization resources is not text.");
+  }
+  return { culture, messages: Object.fromEntries(entries) };
+}
+
+/** Loads the messages of a culture with a function that gets the operation's JSON body (the API client's `get`, a test double). */
+export async function loadTranslator(
+  getBody: (culture: string) => Promise<unknown>,
+  culture: string,
+  fallback?: Readonly<Record<string, string>>,
+): Promise<Translator> {
+  const resources = parseResources(await getBody(culture));
+  return createTranslator({
+    culture: resources.culture,
+    messages: resources.messages,
+    ...(fallback === undefined ? {} : { fallback }),
+  });
+}
+
+/** The shell's own English texts, used for a key the loaded messages lack. They use the frontend's `shell.` prefix; a backend can override any of them by shipping the same key. */
+export const shellMessages: Readonly<Record<string, string>> = {
+  "shell.loading": "Loading…",
+  "shell.signOut": "Sign out",
+  "shell.signedInAs": "Signed in as {name}",
+  "shell.menu": "Main menu",
+  "shell.notFound.title": "Page not found",
+  "shell.notFound.detail": "There is nothing at {path}.",
+  "shell.forbidden.title": "No access",
+  "shell.forbidden.detail": "Your account may not open this page.",
+  "shell.error.title": "Something went wrong",
+  "shell.error.reference": "Reference: {traceId}",
+  "shell.error.retry": "Try again",
+};

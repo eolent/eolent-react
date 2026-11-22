@@ -1,0 +1,78 @@
+import { Component } from "react";
+import type { ErrorInfo, ReactNode } from "react";
+import { ApiError } from "@eolent/api-client";
+import type { Problem } from "@eolent/api-client";
+import { Alert, AlertDescription, AlertTitle, Button } from "@eolent/ui";
+import { useT } from "./i18n.tsx";
+
+/** Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display. */
+export function ProblemAlert(props: { readonly problem: Problem; readonly onRetry?: () => void }): ReactNode {
+  const t = useT();
+  const { problem } = props;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{problem.title}</AlertTitle>
+      {problem.detail === undefined ? null : <AlertDescription>{problem.detail}</AlertDescription>}
+      <AlertDescription>
+        <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>
+      </AlertDescription>
+      {props.onRetry === undefined ? null : (
+        <Button variant="outline" size="sm" className="mt-3" onClick={props.onRetry}>
+          {t("shell.error.retry")}
+        </Button>
+      )}
+    </Alert>
+  );
+}
+
+/** An error that is not an ApiError: the page never shows its message (it can hold internals), only that something went wrong. */
+function UnexpectedError(props: { readonly onRetry: () => void }): ReactNode {
+  const t = useT();
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{t("shell.error.title")}</AlertTitle>
+      <Button variant="outline" size="sm" className="mt-3" onClick={props.onRetry}>
+        {t("shell.error.retry")}
+      </Button>
+    </Alert>
+  );
+}
+
+interface BoundaryProps {
+  readonly children?: ReactNode;
+  /** Called with every error the boundary catches, for logging. */
+  readonly onError?: ((error: unknown, info: ErrorInfo) => void) | undefined;
+}
+
+interface BoundaryState {
+  readonly error: unknown;
+  readonly failed: boolean;
+}
+
+/** Catches errors thrown while rendering below it. An `ApiError` shows as problem details; anything else as a plain failure. "Try again" renders the children again. */
+export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = { error: undefined, failed: false };
+
+  static getDerivedStateFromError(error: unknown): BoundaryState {
+    return { error, failed: true };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo): void {
+    this.props.onError?.(error, info);
+  }
+
+  private readonly retry = (): void => {
+    this.setState({ error: undefined, failed: false });
+  };
+
+  override render(): ReactNode {
+    if (!this.state.failed) {
+      return this.props.children;
+    }
+    return this.state.error instanceof ApiError ? (
+      <ProblemAlert problem={this.state.error.problem} onRetry={this.retry} />
+    ) : (
+      <UnexpectedError onRetry={this.retry} />
+    );
+  }
+}
