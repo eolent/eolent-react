@@ -133,7 +133,6 @@ describe("translator", () => {
     const translator = await loadTranslator(
       () => Promise.resolve({ culture: "cs", messages: { "shell.signOut": "Odhlásit" } }),
       "cs-CZ",
-      shellMessages,
     );
     expect(translator.culture).toBe("cs");
     expect(translator.t("shell.signOut")).toBe("Odhlásit");
@@ -216,6 +215,24 @@ describe("error boundary", () => {
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("recovered")).toBeTruthy();
+  });
+
+  it("problem alert hides the made-up problem of a response that was not an Eolent error, and an empty trace id", () => {
+    render(
+      <ProblemAlert
+        problem={{
+          type: "t",
+          title: "The response was not an Eolent error",
+          status: 502,
+          code: "Eolent.Unexpected",
+          traceId: "",
+          detail: "<html>proxy at 10.0.0.7</html>",
+        }}
+      />,
+    );
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    expect(screen.queryByText(/proxy/)).toBeNull();
+    expect(screen.queryByText(/Reference/)).toBeNull();
   });
 
   it("problem alert omits the detail when there is none", () => {

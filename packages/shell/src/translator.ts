@@ -103,13 +103,13 @@ export function parseResources(body: unknown): LocalizationResources {
 export async function loadTranslator(
   getBody: (culture: string) => Promise<unknown>,
   culture: string,
-  fallback?: Readonly<Record<string, string>>,
+  fallback: Readonly<Record<string, string>> = shellMessages,
 ): Promise<Translator> {
   const resources = parseResources(await getBody(culture));
   return createTranslator({
     culture: resources.culture,
     messages: resources.messages,
-    ...(fallback === undefined ? {} : { fallback }),
+    fallback,
   });
 }
 

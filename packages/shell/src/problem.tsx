@@ -9,13 +9,19 @@ import { useT } from "./i18n.tsx";
 export function ProblemAlert(props: { readonly problem: Problem; readonly onRetry?: () => void }): ReactNode {
   const t = useT();
   const { problem } = props;
+  // The client makes up this problem when a response was not an Eolent error (a proxy's page, a gateway message): its title and detail are not the backend's words and its detail can hold internals, so the page shows only that something went wrong.
+  const synthetic = problem.code === "Eolent.Unexpected";
   return (
     <Alert variant="destructive">
-      <AlertTitle>{problem.title}</AlertTitle>
-      {problem.detail === undefined ? null : <AlertDescription>{problem.detail}</AlertDescription>}
-      <AlertDescription>
-        <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>
-      </AlertDescription>
+      <AlertTitle>{synthetic ? t("shell.error.title") : problem.title}</AlertTitle>
+      {synthetic || problem.detail === undefined ? null : (
+        <AlertDescription>{problem.detail}</AlertDescription>
+      )}
+      {problem.traceId === "" ? null : (
+        <AlertDescription>
+          <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>
+        </AlertDescription>
+      )}
       {props.onRetry === undefined ? null : (
         <Button variant="outline" size="sm" className="mt-3" onClick={props.onRetry}>
           {t("shell.error.retry")}
