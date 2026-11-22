@@ -36,15 +36,20 @@ test("the create is audited and the audit log shows it", async ({ page }) => {
   await expect(page.getByRole("cell", { name })).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "widgetsWidgetsCreate" }).first()).toBeVisible();
+  // The log is newest first and the tests run one after another, so the newest entry is the create this test just made.
+  await expect(page.getByRole("row").nth(1)).toContainText("widgetsWidgetsCreate");
 });
 
 test("a user with no permissions gets no menu and no access to the page", async ({ page }) => {
   await signInAs(page, "tenant a limited");
+  // Wait until the shell has rendered for the signed-in user, so "no links" is about the permissions and not about a page that has not loaded yet.
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(0);
   await page.goto("/widgets");
   // A full page load drops the session (it lives in memory), so the sign-in page is back; sign in again at the page.
   await page.getByRole("button", { name: "tenant a limited", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByText("No access")).toBeVisible();
   await expect(page.getByRole("heading", { name: "New widget" })).toHaveCount(0);
 });

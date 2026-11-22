@@ -1,4 +1,8 @@
+import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
+
+// Output paths are absolute: Playwright resolves relative ones against the config file, which would put them in e2e/e2e/.
+const out = (name: string): string => join(import.meta.dirname, name);
 
 // The end-to-end tests drive the sample application against the sample backend of eolent-dotnet.
 //   EOLENT_API_URL               where the backend listens (default http://localhost:18080)
@@ -10,12 +14,12 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   fullyParallel: false,
   workers: 1,
-  outputDir: "e2e/test-results",
+  outputDir: out("test-results"),
   retries: process.env.CI === undefined ? 0 : 1,
   reporter:
     process.env.CI === undefined
       ? "list"
-      : [["list"], ["html", { open: "never", outputFolder: "e2e/playwright-report" }]],
+      : [["list"], ["html", { open: "never", outputFolder: out("playwright-report") }]],
   use: {
     baseURL: "http://localhost:5173",
     trace: "retain-on-failure",
