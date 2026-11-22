@@ -75,6 +75,7 @@ describe("the typed client", () => {
     await client.patch("/api/v1/widgets/{widgetId}", {
       path: { widgetId: widget.id },
       body: { name: "cog" },
+      headers: { "If-Match": '"v1"' },
     });
 
     expect(seen[0]?.headers.get("content-type")).toBe("application/json");
@@ -160,6 +161,12 @@ describe("the typed client", () => {
       void client.post("/api/v1/widgets", { body: { nom: "gear" } });
       // @ts-expect-error a create needs its body
       void client.post("/api/v1/widgets");
+      const change = { path: { widgetId: "1" }, body: { name: "x" } };
+      // @ts-expect-error a change must send If-Match, the description declares the header as required
+      void client.patch("/api/v1/widgets/{widgetId}", change);
+      // @ts-expect-error the required header must be the If-Match header
+      void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { Other: "x" } });
+      void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { "If-Match": '"v1"' } });
       // @ts-expect-error widgets can be filtered by name only, as the description declares
       void client.get("/api/v1/widgets", { filter: { nonsense: "x" } });
       // @ts-expect-error a path that declares no filterable properties takes no filter

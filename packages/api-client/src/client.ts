@@ -34,6 +34,12 @@ type OperationOf<P extends keyof paths, M extends Method> = paths[P][M];
 type PathParameters<O> = O extends { parameters: { path: infer T } } ? T : never;
 type QueryParameters<O> = O extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never;
 
+type HeaderParameters<O> = O extends { parameters: { header: infer H } }
+  ? [keyof H] extends [never]
+    ? never
+    : H
+  : never;
+
 type BodyContent<O> = O extends { requestBody: { content: infer C } } ? C[keyof C] : never;
 
 type SuccessStatus = 200 | 201 | 202;
@@ -55,14 +61,19 @@ type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Re
 export type RequestOptions<O, P extends string = string> = Required_<"path", PathParameters<O>> &
   Optional_<"query", QueryParameters<O>> &
   Required_<"body", BodyContent<O>> &
-  FilterOption<P> & {
-    headers?: Record<string, string>;
+  FilterOption<P> &
+  HeaderOption<O> & {
     signal?: AbortSignal;
   };
 
 type FilterValue = string | number | boolean | readonly (string | number | boolean)[];
 type RangeOperator = "gte" | "gt" | "lte" | "lt";
 type FilterKey<F extends string> = F | `${F}[${RangeOperator}]`;
+
+// An operation that declares header parameters (If-Match on a change, spec/api-conventions.md section 7) requires them in `headers`; the others take optional extra headers.
+type HeaderOption<O> = [HeaderParameters<O>] extends [never]
+  ? { headers?: Record<string, string> }
+  : { headers: HeaderParameters<O> & Record<string, string> };
 
 // The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, each also with a range operator (spec/api-conventions.md section 5 defines gte, gt, lte and lt for filters in general and the description does not say which properties are ordered, so the type offers them on every filterable property and the backend answers a bound that does not apply with a validation error).
 type FilterOption<P extends string> = P extends keyof FilterableProperties

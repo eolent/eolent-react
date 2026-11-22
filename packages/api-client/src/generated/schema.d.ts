@@ -399,6 +399,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            version: string;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
@@ -457,6 +458,8 @@ export interface operations {
             /** @description Create a widget. */
             201: {
                 headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -464,6 +467,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         name: string;
+                        version: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
@@ -514,6 +518,8 @@ export interface operations {
             /** @description One widget of the current tenant. */
             200: {
                 headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -521,6 +527,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         name: string;
+                        version: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
@@ -569,7 +576,10 @@ export interface operations {
     widgetsWidgetsUpdate: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
             path: {
                 widgetId: string;
             };
@@ -589,6 +599,8 @@ export interface operations {
             /** @description Change a widget (JSON Merge Patch). */
             200: {
                 headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -596,6 +608,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         name: string;
+                        version: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
@@ -632,6 +645,24 @@ export interface operations {
             };
             /** @description The resource does not exist or is not visible to the caller. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
