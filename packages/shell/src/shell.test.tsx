@@ -1,0 +1,268 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@eolent/api-client";
+import { createAccess, createModuleRegistry } from "@eolent/core";
+import type { Access } from "@eolent/core";
+import type { ComponentType } from "react";
+import {
+  ErrorBoundary,
+  I18nProvider,
+  ProblemAlert,
+  Shell,
+  createTranslator,
+  loadTranslator,
+  parseResources,
+  ResourcesFormatError,
+  shellMessages,
+} from "./index.ts";
+
+afterEach(cleanup);
+
+function Widgets(): React.ReactNode {
+  return <p>widgets page</p>;
+}
+function Boom(): React.ReactNode {
+  throw new ApiError({
+    type: "t",
+    title: "Conflict",
+    status: 409,
+    detail: "The widget changed.",
+    code: "Eolent.Conflict",
+    traceId: "trace-1",
+  });
+}
+
+function registry() {
+  const r = createModuleRegistry<ComponentType>();
+  r.register({
+    name: "Widgets",
+    routes: [
+      { id: "widgets.list", path: "/widgets", component: Widgets, permission: "Widgets.Widgets.Read" },
+      { id: "widgets.boom", path: "/boom", component: Boom },
+      { id: "widgets.admin", path: "/admin", component: Widgets, permission: "Widgets.Widgets.Admin" },
+    ],
+    menu: [
+      { id: "widgets.menu", label: "widgets.menu", route: "widgets.list", order: 1 },
+      {
+        id: "admin.menu",
+        label: "admin.menu",
+        route: "widgets.admin",
+        permission: "Widgets.Widgets.Admin",
+        order: 2,
+      },
+    ],
+  });
+  return r;
+}
+
+const reader: Access = createAccess({ tenantId: "t", permissions: ["Widgets.Widgets.Read"], features: {} });
+
+function shell(
+  path: string,
+  access: Access | null = reader,
+  onNavigate: (p: string) => void = () => undefined,
+) {
+  const translator = createTranslator({
+    culture: "en",
+    messages: { "widgets.menu": "Widgets", "admin.menu": "Admin" },
+    fallback: shellMessages,
+  });
+  return render(
+    <I18nProvider translator={translator}>
+      <Shell
+        registry={registry()}
+        access={access}
+        path={path}
+        onNavigate={onNavigate}
+        title="Eolent"
+        user={{ subject: "u1", name: "Una" }}
+        onSignOut={() => undefined}
+      />
+    </I18nProvider>,
+  );
+}
+
+describe("translator", () => {
+  it("formats ICU messages with plurals and arguments, falls back and shows a missing key", () => {
+    const missing: string[] = [];
+    const { t } = createTranslator({
+      culture: "en",
+      messages: {
+        items: "{count, plural, one {# item} other {# items}}",
+        hello: "Hello, {name}",
+        bad: "{unclosed",
+      },
+      fallback: { only: "fallback text" },
+      onMissing: (key) => missing.push(key),
+    });
+    expect(t("items", { count: 1 })).toBe("1 item");
+    expect(t("items", { count: 3 })).toBe("3 items");
+    expect(t("hello", { name: "Una" })).toBe("Hello, Una");
+    expect(t("hello")).toBe("Hello, {name}");
+    expect(t("bad")).toBe("{unclosed");
+    expect(t("only")).toBe("fallback text");
+    expect(t("nothing")).toBe("nothing");
+    expect(t("nothing")).toBe("nothing");
+    expect(missing).toEqual(["nothing"]);
+  });
+
+  it("refuses a culture that is not a language tag, and reports a message that is not ICU once", () => {
+    expect(() => createTranslator({ culture: "not a culture", messages: {} })).toThrow(RangeError);
+    expect(() => parseResources({ culture: "not a culture", messages: {} })).toThrow(ResourcesFormatError);
+    const invalid: string[] = [];
+    const { t } = createTranslator({
+      culture: "en",
+      messages: { bad: "{unclosed" },
+      onInvalid: (key) => invalid.push(key),
+    });
+    expect(t("bad")).toBe("{unclosed");
+    expect(t("bad")).toBe("{unclosed");
+    expect(invalid).toEqual(["bad"]);
+  });
+
+  it("finds only own messages, never members of Object.prototype", () => {
+    const { t } = createTranslator({ culture: "en", messages: {}, fallback: {} });
+    for (const key of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      expect(t(key)).toBe(key);
+    }
+  });
+
+  it("uses the culture's plural rules", () => {
+    const { t } = createTranslator({
+      culture: "cs",
+      messages: {
+        items: "{count, plural, one {# položka} few {# položky} many {# položky} other {# položek}}",
+      },
+    });
+    expect(t("items", { count: 1 })).toBe("1 položka");
+    expect(t("items", { count: 3 })).toBe("3 položky");
+    expect(t("items", { count: 5 })).toBe("5 položek");
+  });
+
+  it("parses the resources body and refuses other shapes", async () => {
+    expect(parseResources({ culture: "cs", messages: { a: "b" } }).culture).toBe("cs");
+    for (const body of [
+      null,
+      {},
+      { culture: "cs" },
+      { culture: "cs", messages: [] },
+      { culture: "cs", messages: { a: 1 } },
+    ]) {
+      expect(() => parseResources(body)).toThrow(ResourcesFormatError);
+    }
+    const translator = await loadTranslator(
+      () => Promise.resolve({ culture: "cs", messages: { "shell.signOut": "Odhlásit" } }),
+      "cs-CZ",
+    );
+    expect(translator.culture).toBe("cs");
+    expect(translator.t("shell.signOut")).toBe("Odhlásit");
+    expect(translator.t("shell.loading")).toBe("Loading…");
+  });
+});
+
+describe("shell", () => {
+  it("shows the menu the caller may see, the user and the current page", () => {
+    shell("/widgets");
+    expect(screen.getByText("widgets page")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Widgets" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
+    expect(screen.getByText("Signed in as Una")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("navigates through the application's router on a plain click only", () => {
+    const onNavigate = vi.fn();
+    shell("/widgets", reader, onNavigate);
+    fireEvent.click(screen.getByRole("link", { name: "Widgets" }), { ctrlKey: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("link", { name: "Widgets" }));
+    expect(onNavigate).toHaveBeenCalledWith("/widgets");
+  });
+
+  it("shows not found, no access and loading", () => {
+    shell("/nowhere");
+    expect(screen.getByText("Page not found")).toBeTruthy();
+    expect(screen.getByText("There is nothing at /nowhere.")).toBeTruthy();
+    cleanup();
+    shell("/admin");
+    expect(screen.getByText("No access")).toBeTruthy();
+    expect(screen.queryByText("widgets page")).toBeNull();
+    cleanup();
+    shell("/widgets", null);
+    expect(screen.getByRole("status").textContent).toBe("Loading…");
+    expect(screen.queryByText("widgets page")).toBeNull();
+  });
+
+  it("shows an API error of a page as problem details with the trace id, without crashing the shell", () => {
+    const error = console.error;
+    console.error = () => undefined;
+    try {
+      shell("/boom");
+    } finally {
+      console.error = error;
+    }
+    expect(screen.getByText("Conflict")).toBeTruthy();
+    expect(screen.getByText("The widget changed.")).toBeTruthy();
+    expect(screen.getByText("Reference: trace-1")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Widgets" })).toBeTruthy();
+  });
+});
+
+describe("error boundary", () => {
+  it("hides the message of an unexpected error and can try again", () => {
+    let fail = true;
+    function Flaky(): React.ReactNode {
+      if (fail) {
+        throw new Error("secret internals");
+      }
+      return <p>recovered</p>;
+    }
+    const onError = vi.fn();
+    const error = console.error;
+    console.error = () => undefined;
+    try {
+      render(
+        <ErrorBoundary onError={onError}>
+          <Flaky />
+        </ErrorBoundary>,
+      );
+    } finally {
+      console.error = error;
+    }
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    expect(screen.queryByText(/secret internals/)).toBeNull();
+    expect(onError).toHaveBeenCalledTimes(1);
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("recovered")).toBeTruthy();
+  });
+
+  it("problem alert hides the made-up problem of a response that was not an Eolent error, and an empty trace id", () => {
+    render(
+      <ProblemAlert
+        problem={{
+          type: "t",
+          title: "The response was not an Eolent error",
+          status: 502,
+          code: "Eolent.Unexpected",
+          traceId: "",
+          detail: "<html>proxy at 10.0.0.7</html>",
+        }}
+      />,
+    );
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    expect(screen.queryByText(/proxy/)).toBeNull();
+    expect(screen.queryByText(/Reference/)).toBeNull();
+  });
+
+  it("problem alert omits the detail when there is none", () => {
+    render(
+      <ProblemAlert
+        problem={{ type: "t", title: "Not found", status: 404, code: "Eolent.NotFound", traceId: "x" }}
+      />,
+    );
+    expect(screen.getByText("Not found")).toBeTruthy();
+    expect(screen.getByText("Reference: x")).toBeTruthy();
+  });
+});

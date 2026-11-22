@@ -21,7 +21,7 @@ tests/                    repository-level tests (the layout test)
 packages/<name>/          one package per folder; folder name = package name without the scope
 ```
 
-Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@eolent/core` (R3, exists), `@eolent/ui` (R4, exists), `@eolent/shell` (planned). Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
+Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@eolent/core` (R3, exists), `@eolent/ui` (R4, exists), `@eolent/shell` (R5, exists). Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
 
 ## The API client (R2)
 
@@ -51,6 +51,15 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 - `applyTheme(element, mode, prefersDark)` sets the `dark` class; `resolveTheme` resolves `system`.
 - Components take the standard props of their element and a `className` that overrides the defaults (`cn()` = clsx + tailwind-merge). Variants use class-variance-authority. Text a component shows (a spinner's label) is passed in by the caller, already localized: the kit has no strings of its own.
 - Runtime dependencies are class-variance-authority, clsx and tailwind-merge only. Adding Radix UI or another component library for a dialog, a select or a menu needs its ADR 0005 row first.
+
+## The shell (R5)
+
+`@eolent/shell` is the admin shell. It depends on `@eolent/core` (registry, access, auth user), `@eolent/ui` (components) and `@eolent/api-client` (`ApiError`), and has one third-party runtime dependency, intl-messageformat (ADR 0005).
+
+- `Shell({ registry, access, path, onNavigate, user, onSignOut, title })` is router-agnostic: the application owns the router (TanStack Router is the architecture's choice) and passes the current `path` and an `onNavigate`; menu entries are real links that navigate through `onNavigate` on a plain click. A registry of `ComponentType` routes renders the page of `path` after an access check; `access === null` shows a spinner, an unknown path "not found", a path the caller may not open "no access".
+- Every page renders inside an `ErrorBoundary`: an `ApiError` shows as `ProblemAlert` (title, detail, trace id, "Try again"); any other error shows only "Something went wrong", because its message can hold internals.
+- Messages are ICU MessageFormat behind the kit's own `Translator` (`t(key, values)`). `loadTranslator(getBody, culture, shellMessages)` reads `GET /api/v1/localization/resources/{culture}` (spec/localization.md section 6) and falls back to the shell's own English `shell.*` texts for keys a backend lacks; a key nobody defines shows as itself. An invalid message is shown as written, a missing argument leaves the message unformatted; neither throws. Components never hold display text: menu labels are keys, passed through `t`.
+- i18next, named in the architecture overview, was replaced by intl-messageformat behind `Translator` (ADR 0005, a decision change; the exit option is i18next-icu behind the same interface).
 
 ## Rules
 
