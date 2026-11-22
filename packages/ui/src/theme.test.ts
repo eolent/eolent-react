@@ -41,6 +41,7 @@ describe("theme.css", () => {
     const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
     const block = (selector: string): string[] => {
       const start = css.indexOf(`${selector} {`);
+      expect(start, `${selector} block exists in theme.css`).toBeGreaterThanOrEqual(0);
       const body = css.slice(start, css.indexOf("}", start));
       return [...body.matchAll(/--([a-z-]+):/g)]
         .map((match) => match[1] ?? "")
