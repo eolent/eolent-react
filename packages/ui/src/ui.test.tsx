@@ -58,6 +58,17 @@ describe("components", () => {
     expect(button.className).not.toContain("px-4");
   });
 
+  it("outline and ghost buttons set their own text colour, so they stay readable outside a themed wrapper", () => {
+    render(
+      <>
+        <Button variant="outline">Outline</Button>
+        <Button variant="ghost">Ghost</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Outline" }).className).toContain("text-foreground");
+    expect(screen.getByRole("button", { name: "Ghost" }).className).toContain("text-foreground");
+  });
+
   it("labels an input", () => {
     render(
       <>
