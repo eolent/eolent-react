@@ -40,3 +40,102 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check runtime dependency licences against ADR 0005
         run: pnpm scan:licences
+
+  # The cross-repository gate (plan item R6): the sample application is driven in a real browser against the sample backend of eolent-dotnet, built from its main branch on a real PostgreSQL.
+  # eolent-dotnet is private, so the job needs a read token in the secret EOLENT_DOTNET_READ_TOKEN (a fine-grained token with read access to the contents of eolent/eolent-dotnet). Without the secret (a fork, or before it is added) the job reports that it is skipped and passes: set the secret to make it a gate.
+  e2e:
+    name: e2e (sample app against the sample backend)
+    runs-on: ubuntu-latest
+    env:
+      SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: eolent_sample
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Is the read token for eolent-dotnet available?
+        id: token
+        # The secret is read here and in the checkout of eolent-dotnet only, never by the steps that run this repository's code (install, tests).
+        env:
+          EOLENT_DOTNET_READ_TOKEN: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
+        run: |
+          if [ -n "$EOLENT_DOTNET_READ_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The secret EOLENT_DOTNET_READ_TOKEN is not set: the end-to-end tests did NOT run, so this check is not a gate."
+            echo "### End-to-end tests did not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "The secret \`EOLENT_DOTNET_READ_TOKEN\` is not set, so the sample backend was not built and no test ran. This check passes without being a gate." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.available == 'true'
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.available == 'true'
+        with:
+          repository: eolent/eolent-dotnet
+          token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
+          # The token is not left in eolent-dotnet/.git/config for the later steps.
+          persist-credentials: false
+          path: eolent-dotnet
+      - uses: actions/setup-dotnet@v4
+        if: steps.token.outputs.available == 'true'
+        with:
+          global-json-file: eolent-dotnet/global.json
+      - name: Build the sample backend
+        if: steps.token.outputs.available == 'true'
+        working-directory: eolent-dotnet
+        run: |
+          dotnet restore --locked-mode
+          dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
+      - name: Start the sample backend
+        if: steps.token.outputs.available == 'true'
+        run: |
+          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_sample" \
+          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
+          ASPNETCORE_URLS=http://localhost:18080 \
+          nohup dotnet run --no-build -c Release --project "$SAMPLE" > "$RUNNER_TEMP/sample.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:18080/openapi/v1.json; then exit 0; fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo "The sample backend exited while starting"; cat "$RUNNER_TEMP/sample.log"; exit 1; fi
+            sleep 1
+          done
+          echo "The sample backend did not answer within 60 seconds"; cat "$RUNNER_TEMP/sample.log"; exit 1
+      - uses: pnpm/action-setup@v4
+        if: steps.token.outputs.available == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.token.outputs.available == 'true'
+      - name: Install the browser
+        if: steps.token.outputs.available == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: The OpenAPI copy of this repository is the backend's golden file
+        if: steps.token.outputs.available == 'true'
+        run: diff -u packages/api-client/openapi/v1.json eolent-dotnet/samples/minimal/openapi.v1.json
+      - name: End-to-end tests
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+        run: pnpm e2e
+      - name: The backend's log
+        if: failure() && steps.token.outputs.available == 'true'
+        run: cat "$RUNNER_TEMP/sample.log"
+      - name: Playwright report
+        if: failure() && steps.token.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report

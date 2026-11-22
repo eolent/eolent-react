@@ -85,6 +85,19 @@ pnpm --filter @eolent/sample-app dev      # http://localhost:5173
 - The application owns what the kit leaves open: the router (here `history.pushState`, three lines, the shell only needs `path` and `onNavigate`), the sign-in (a static session over a test token; a real application uses `@eolent/core/oidc`) and the page components of its modules.
 - Its backend responses are typed from the golden OpenAPI file (`pnpm api:refresh` to update), so the pages break at compile time when the backend contract changes.
 
+## The end-to-end tests (R6b)
+
+`e2e/` holds the Playwright tests that drive `apps/sample` in a real browser against the sample backend of eolent-dotnet: sign-in as tenant A, create a widget, the backend's validation error as problem details, the audit log showing the create, a user without permissions getting no menu and "No access", Czech and dark mode, sign-out. They find elements by role and text, the way a user does.
+
+```bash
+pnpm e2e                                   # the backend must be running (see the sample application above)
+E2E_BROWSER_CHANNEL=chrome pnpm e2e        # use an installed Chrome instead of Playwright's Chromium
+```
+
+`pnpm e2e` starts the sample's dev server itself unless one already runs on port 5173. Locally Playwright's own Chromium needs a one-time `pnpm exec playwright install chromium` (a download of a few hundred MB); `E2E_BROWSER_CHANNEL=chrome` avoids it.
+
+In CI the job `e2e (sample app against the sample backend)` checks out eolent-dotnet (main), builds and starts the sample backend on PostgreSQL, checks that this repository's OpenAPI copy equals the backend's golden file, and runs the tests. eolent-dotnet is private, so the job needs the secret `EOLENT_DOTNET_READ_TOKEN` (a fine-grained token with read access to the contents of eolent/eolent-dotnet); without it the job says so and passes, so it is a gate only once the secret exists.
+
 ## Rules
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.
