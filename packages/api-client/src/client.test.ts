@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ApiError, createClient, ifMatch } from "./index.ts";
+import type { RequestOptions } from "./index.ts";
 
 interface Seen {
   url: string;
@@ -65,6 +66,23 @@ describe("the typed client", () => {
     expect(decodeURIComponent(seen[0]?.url ?? "")).toBe(
       "https://api.example.com/api/v1/audit-logs?limit=25&includeTotal=true&sort=-occurredAt&filter[kind]=create,update&filter[occurredAt][gte]=2026-11-01T00:00:00Z&filter[actor.id]=u1",
     );
+  });
+
+  it("requires only the header parameters that are required, in the type of the options", () => {
+    interface None {
+      parameters: { header?: never };
+    }
+    interface OnlyOptional {
+      parameters: { header: { "X-Trace"?: string } };
+    }
+    interface Mixed {
+      parameters: { header: { "If-Match": string; "X-Trace"?: string } };
+    }
+    expectTypeOf<object>().toExtend<RequestOptions<None>>();
+    expectTypeOf<object>().toExtend<RequestOptions<OnlyOptional>>();
+    expectTypeOf<object>().not.toExtend<RequestOptions<Mixed>>();
+    expectTypeOf<{ headers: { "If-Match": string } }>().toExtend<RequestOptions<Mixed>>();
+    expectTypeOf<{ headers: { "X-Trace": string } }>().not.toExtend<RequestOptions<Mixed>>();
   });
 
   it("builds the If-Match value from the version of a resource", () => {

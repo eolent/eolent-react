@@ -34,10 +34,12 @@ type OperationOf<P extends keyof paths, M extends Method> = paths[P][M];
 type PathParameters<O> = O extends { parameters: { path: infer T } } ? T : never;
 type QueryParameters<O> = O extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never;
 
+// Only the header parameters the description marks as required become required options; optional ones (`"X-Trace"?: string`) stay optional.
+type RequiredHeaders<H> = { [K in keyof H as object extends Pick<H, K> ? never : K]: H[K] };
 type HeaderParameters<O> = O extends { parameters: { header: infer H } }
-  ? [keyof H] extends [never]
+  ? [keyof RequiredHeaders<H>] extends [never]
     ? never
-    : H
+    : RequiredHeaders<H>
   : never;
 
 type BodyContent<O> = O extends { requestBody: { content: infer C } } ? C[keyof C] : never;
