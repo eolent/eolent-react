@@ -5,7 +5,14 @@ import type { Problem } from "@eolent/api-client";
 import { createStaticAuthSession, loadAccess } from "@eolent/core";
 import type { Access, AuthSession } from "@eolent/core";
 import { AccessProvider, AuthProvider } from "@eolent/core/react";
-import { I18nProvider, ProblemAlert, Shell, loadTranslator, shellMessages } from "@eolent/shell";
+import {
+  I18nProvider,
+  ProblemAlert,
+  Shell,
+  createTranslator,
+  loadTranslator,
+  shellMessages,
+} from "@eolent/shell";
 import type { Translator } from "@eolent/shell";
 import {
   Alert,
@@ -163,7 +170,12 @@ export function App(): ReactNode {
           setTranslator(loaded);
         }
       },
-      () => undefined,
+      () => {
+        // The backend is not reachable (the usual case: the frontend started first) or answered something else: the pages still render, with the texts the application carries, and the sign-in explains where the backend is expected.
+        if (current) {
+          setTranslator(createTranslator({ culture, messages: {}, fallback }));
+        }
+      },
     );
     return () => {
       current = false;
