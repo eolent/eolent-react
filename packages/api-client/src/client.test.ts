@@ -85,6 +85,17 @@ describe("the typed client", () => {
     expectTypeOf<{ headers: { "X-Trace": string } }>().not.toExtend<RequestOptions<Mixed>>();
   });
 
+  it("passes an optional Idempotency-Key header on a create, and a create without one still compiles", async () => {
+    const { fetch, seen } = fake(() => json(widget, 201));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    await client.post("/api/v1/widgets", { body: { name: "gear" }, headers: { "Idempotency-Key": "key-1" } });
+    await client.post("/api/v1/widgets", { body: { name: "gear" } });
+
+    expect(seen[0]?.headers.get("idempotency-key")).toBe("key-1");
+    expect(seen[1]?.headers.get("idempotency-key")).toBeNull();
+  });
+
   it("builds the If-Match value from the version of a resource", () => {
     expect(ifMatch({ version: "abc123" })).toBe('"abc123"');
   });
