@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ApiError, createClient } from "./index.ts";
+import { ApiError, createClient, ifMatch } from "./index.ts";
 
 interface Seen {
   url: string;
@@ -65,6 +65,10 @@ describe("the typed client", () => {
     expect(decodeURIComponent(seen[0]?.url ?? "")).toBe(
       "https://api.example.com/api/v1/audit-logs?limit=25&includeTotal=true&sort=-occurredAt&filter[kind]=create,update&filter[occurredAt][gte]=2026-11-01T00:00:00Z&filter[actor.id]=u1",
     );
+  });
+
+  it("builds the If-Match value from the version of a resource", () => {
+    expect(ifMatch({ version: "abc123" })).toBe('"abc123"');
   });
 
   it("sends a JSON body, and a merge patch for a change", async () => {

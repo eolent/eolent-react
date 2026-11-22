@@ -189,6 +189,14 @@ function problemOf(status: number, text: string, contentType: string): Problem {
 }
 
 /**
+ * The `If-Match` value for a change of a versioned resource: its `version` in double quotes, the same as the `ETag` the backend sent
+ * (spec/api-conventions.md section 7). The client returns response bodies and not headers, so this is how a caller gets the value: `headers: { "If-Match": ifMatch(widget) }`.
+ */
+export function ifMatch(resource: { readonly version: string }): string {
+  return `"${resource.version}"`;
+}
+
+/**
  * Creates the client: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that
  * does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an {@link ApiError}; a `204` returns `undefined`.
  */
