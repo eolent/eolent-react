@@ -25,11 +25,13 @@
     "scan:licences": "node scripts/check-licenses.ts",
     "api:generate": "pnpm --filter @eolent/api-client run generate",
     "api:check": "pnpm --filter @eolent/api-client run check:generated",
-    "api:refresh": "node scripts/refresh-api-spec.ts"
+    "api:refresh": "node scripts/refresh-api-spec.ts",
+    "e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
