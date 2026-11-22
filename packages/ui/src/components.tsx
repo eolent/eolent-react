@@ -123,12 +123,12 @@ export function Skeleton({ className, ...props }: ComponentProps<"div">): ReactN
   return <div aria-hidden="true" className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />;
 }
 
-/** A spinner with an accessible label (a localization key's text, passed by the caller). */
+/** A spinner with an accessible label (already localized text, passed by the caller). It takes no children: the label is its only content. */
 export function Spinner({
   label,
   className,
   ...props
-}: ComponentProps<"span"> & { readonly label: string }): ReactNode {
+}: Omit<ComponentProps<"span">, "children"> & { readonly label: string }): ReactNode {
   return (
     <span role="status" className={cn("inline-flex items-center gap-2", className)} {...props}>
       <span
