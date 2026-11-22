@@ -61,6 +61,30 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 - Messages are ICU MessageFormat behind the kit's own `Translator` (`t(key, values)`). `loadTranslator(getBody, culture, shellMessages)` reads `GET /api/v1/localization/resources/{culture}` (spec/localization.md section 6) and falls back to the shell's own English `shell.*` texts for keys a backend lacks; a key nobody defines shows as itself. An invalid message is shown as written, a missing argument leaves the message unformatted; neither throws. Components never hold display text: menu labels are keys, passed through `t`.
 - i18next, named in the architecture overview, was replaced by intl-messageformat behind `Translator` (ADR 0005, a decision change; the exit option is i18next-icu behind the same interface).
 
+## The sample application (R6a)
+
+`apps/sample` (`@eolent/sample-app`, private, never published) is a Vite + React application that wires the whole kit against the sample backend of eolent-dotnet (`samples/minimal`): the shell, a Widgets module (list and create, with the backend's validation errors shown as problem details) and an Audit log viewer, English and Czech, light and dark.
+
+Run it:
+
+```bash
+# 1. the backend (eolent-dotnet): PostgreSQL, then the sample host, which writes test tokens to a file
+docker run -d --name eolent-sample-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine
+docker exec eolent-sample-pg psql -U postgres -c "create database eolent_sample"
+cd samples/minimal/Eolent.Samples.Minimal
+EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=55432;Username=postgres;Password=postgres;Database=eolent_sample" \
+EOLENT_SAMPLE_TOKENS_FILE=/tmp/eolent-sample-tokens.env ASPNETCORE_URLS=http://localhost:18080 dotnet run -c Release
+
+# 2. this repository
+pnpm install
+pnpm --filter @eolent/sample-app dev      # http://localhost:5173
+```
+
+- The dev server proxies `/api` and `/openapi` to `EOLENT_API_URL` (default `http://localhost:18080`), so the browser makes same-origin requests and the backend needs no CORS.
+- The backend issues new test tokens at every start. The dev server serves them at `/dev/tokens` (from `EOLENT_SAMPLE_TOKENS_FILE`, default `/tmp/eolent-sample-tokens.env`; development server only, not in the build), and the sign-in page offers one button per token (tenant A, tenant B, a limited user, a host principal and so on) or a pasted token. They are test tokens of the sample backend, not credentials of anything. The tokens endpoint answers 403 to any request that does not come from the loopback address, so `--host` does not put them on the network.
+- The application owns what the kit leaves open: the router (here `history.pushState`, three lines, the shell only needs `path` and `onNavigate`), the sign-in (a static session over a test token; a real application uses `@eolent/core/oidc`) and the page components of its modules.
+- Its backend responses are typed from the golden OpenAPI file (`pnpm api:refresh` to update), so the pages break at compile time when the backend contract changes.
+
 ## Rules
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.

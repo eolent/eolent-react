@@ -1,24 +1,29 @@
-// The CI licence scan of ADR 0005: every runtime (production) dependency of every workspace package
+// The CI licence scan of ADR 0005: every runtime (production) dependency of every workspace package and application
 // must have a licence listed in allowed-licenses.json. Development tools are not redistributed with
 // the packages and are not scanned.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { type ByLicence, mergeLicences, outsideAllowed, parsePnpmLicences } from "./licences.ts";
 
 const allowed = new Set(
   JSON.parse(readFileSync(new URL("../allowed-licenses.json", import.meta.url), "utf8")) as string[],
 );
 
-const packages = readdirSync(new URL("../packages/", import.meta.url), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map(
-    (entry) =>
-      (
-        JSON.parse(
-          readFileSync(new URL(`../packages/${entry.name}/package.json`, import.meta.url), "utf8"),
-        ) as { name: string }
-      ).name,
-  );
+// packages/* are the published packages; apps/* are the applications (the sample), whose runtime dependencies are scanned too.
+const packages = ["packages", "apps"].flatMap((folder) =>
+  existsSync(new URL(`../${folder}/`, import.meta.url))
+    ? readdirSync(new URL(`../${folder}/`, import.meta.url), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(
+          (entry) =>
+            (
+              JSON.parse(
+                readFileSync(new URL(`../${folder}/${entry.name}/package.json`, import.meta.url), "utf8"),
+              ) as { name: string }
+            ).name,
+        )
+    : [],
+);
 
 // pnpm reports one workspace package at a time; merge the results by licence.
 const merged: ByLicence = {};
