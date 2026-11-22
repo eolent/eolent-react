@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { AuthProvider, useAuthUser } from "../react/index.tsx";
+import { createOidcSession } from "./index.ts";
+import type { OidcManager, OidcUser } from "./index.ts";
+
+function fake(initial: OidcUser | null) {
+  let stored = initial;
+  const callbacks: (() => void)[] = [];
+  const manager: OidcManager = {
+    getUser: () => Promise.resolve(stored),
+    signinRedirect: vi.fn(() => Promise.resolve()),
+    signinCallback: vi.fn(() => Promise.resolve(stored ?? undefined)),
+    removeUser: vi.fn(() => {
+      stored = null;
+      return Promise.resolve();
+    }),
+    signoutRedirect: vi.fn(() => {
+      stored = null;
+      return Promise.resolve();
+    }),
+    events: {
+      addUserLoaded: (cb) => callbacks.push(cb),
+      addUserUnloaded: (cb) => callbacks.push(cb),
+      addAccessTokenExpired: (cb) => callbacks.push(cb),
+      addSilentRenewError: (cb) => callbacks.push(cb),
+    },
+  };
+  return {
+    manager,
+    set: (user: OidcUser | null) => {
+      stored = user;
+    },
+    fire: () => {
+      callbacks.forEach((cb) => {
+        cb();
+      });
+    },
+  };
+}
+
+const options = { authority: "https://idp", clientId: "app", redirectUri: "https://app/cb" };
+const user: OidcUser = { access_token: "at", profile: { sub: "u1", name: "Una", email: "u@x" } };
+
+describe("OIDC session", () => {
+  it("serves the stored user's token and profile", async () => {
+    const { manager } = fake(user);
+    const session = createOidcSession({ ...options, manager });
+    expect(await session.getToken()).toBe("at");
+    expect(session.getUser()).toEqual({ subject: "u1", name: "Una", email: "u@x" });
+  });
+
+  it("gives no token for nobody or an expired user", async () => {
+    expect(await createOidcSession({ ...options, manager: fake(null).manager }).getToken()).toBeUndefined();
+    const expired = createOidcSession({ ...options, manager: fake({ ...user, expired: true }).manager });
+    expect(await expired.getToken()).toBeUndefined();
+    expect(expired.getUser()).toBeUndefined();
+  });
+
+  it("starts a sign-in with the return path as state and completes it", async () => {
+    const f = fake({ ...user, state: "/widgets" });
+    const session = createOidcSession({ ...options, manager: f.manager });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    await session.signIn("/widgets");
+    expect(f.manager.signinRedirect).toHaveBeenCalledWith({ state: "/widgets" });
+    expect(await session.completeSignIn("https://app/cb?code=1")).toBe("/widgets");
+    expect(listener).toHaveBeenCalled();
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("signs out: forgets the user, then goes to the provider", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    await session.signOut();
+    expect(session.getUser()).toBeUndefined();
+    expect(f.manager.signoutRedirect).toHaveBeenCalled();
+  });
+
+  it("lets the provider redirect see the stored user: nothing is removed before signoutRedirect", async () => {
+    const f = fake(user);
+    let seen: unknown;
+    const manager: OidcManager = {
+      ...f.manager,
+      signoutRedirect: () => {
+        seen = session.getUser();
+        return Promise.resolve();
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await session.getToken();
+    await session.signOut();
+    expect(seen).toBeTruthy();
+    expect(session.getUser()).toBeUndefined();
+  });
+
+  it("signs the user out locally when the provider cannot be asked, and reports the error", async () => {
+    const f = fake(user);
+    const manager: OidcManager = {
+      ...f.manager,
+      signoutRedirect: () => Promise.reject(new Error("no end_session_endpoint")),
+    };
+    const session = createOidcSession({ ...options, manager });
+    await session.getToken();
+    await expect(session.signOut()).rejects.toThrow(/end_session_endpoint/);
+    expect(session.getUser()).toBeUndefined();
+    expect(await session.getToken()).toBeUndefined();
+  });
+
+  it("refreshes when the library reports a new, expired or removed user", async () => {
+    const f = fake(null);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    await session.getToken();
+    f.set(user);
+    f.fire();
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalled();
+    });
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("serves one user object between changes, so a React subscription does not loop", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    expect(session.getUser()).toBe(session.getUser());
+    const first = session.getUser();
+    await session.getToken();
+    expect(session.getUser()).toBe(first);
+    let renders = 0;
+    function Who(): React.ReactNode {
+      renders += 1;
+      return <p>{`user ${useAuthUser()?.name ?? "nobody"}`}</p>;
+    }
+    render(
+      <AuthProvider session={session}>
+        <Who />
+      </AuthProvider>,
+    );
+    expect(screen.getByText("user Una")).toBeTruthy();
+    expect(renders).toBeLessThan(4);
+    await act(async () => {
+      await session.signOut();
+    });
+    expect(screen.getByText("user nobody")).toBeTruthy();
+    cleanup();
+  });
+
+  it("reads the stored user again for every token, so an expiry after the first read is seen", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBe("at");
+    f.set({ ...user, expired: true });
+    expect(await session.getToken()).toBeUndefined();
+  });
+
+  it("keeps the newest read when an older one finishes late, and survives a failed read", async () => {
+    let resolveOld: (value: OidcUser | null) => void = () => undefined;
+    const f = fake(null);
+    let calls = 0;
+    const manager: OidcManager = {
+      ...f.manager,
+      signinCallback: () => Promise.resolve(user),
+      getUser: () => {
+        calls += 1;
+        return calls === 2
+          ? new Promise((resolve) => {
+              resolveOld = resolve;
+            })
+          : Promise.resolve(null);
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await Promise.resolve();
+    const slow = session.getToken();
+    await session.completeSignIn("https://app/cb?code=1");
+    resolveOld(null);
+    await slow;
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("keeps the known user when a read after an event is rejected", async () => {
+    const f = fake(user);
+    let calls = 0;
+    const manager: OidcManager = {
+      ...f.manager,
+      getUser: () => {
+        calls += 1;
+        return calls === 1 ? Promise.resolve(user) : Promise.reject(new Error("storage"));
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await vi.waitFor(() => {
+      expect(session.getUser()?.subject).toBe("u1");
+    });
+    f.fire();
+    await vi.waitFor(() => {
+      expect(calls).toBeGreaterThan(1);
+    });
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+});

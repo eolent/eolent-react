@@ -1,7 +1,7 @@
 {
   "name": "@eolent/core",
   "version": "0.1.0-alpha.0",
-  "description": "Eolent frontend core: module registry, access model and tenant context, and React bindings in the @eolent/core/react entry point. The OIDC client follows.",
+  "description": "Eolent frontend core: module registry, access model, tenant context and the AuthSession interface, with React bindings in @eolent/core/react and the OIDC sign-in in @eolent/core/oidc.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -18,17 +18,22 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react/index.tsx"
+    "./react": "./src/react/index.tsx",
+    "./oidc": "./src/oidc/index.ts"
   },
   "peerDependencies": {
+    "@types/react": "^19.0.0",
     "react": "^19.0.0",
-    "@types/react": "^19.0.0"
+    "oidc-client-ts": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "react": {
       "optional": true
     },
     "@types/react": {
+      "optional": true
+    },
+    "oidc-client-ts": {
       "optional": true
     }
   },
@@ -38,6 +43,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "jsdom": "29.1.1",
+    "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
