@@ -55,7 +55,7 @@ describe("OIDC session", () => {
   });
 
   it("starts a sign-in with the return path as state and completes it", async () => {
-    const f = fake({ ...user, url_state: "/widgets" });
+    const f = fake({ ...user, state: "/widgets" });
     const session = createOidcSession({ ...options, manager: f.manager });
     const listener = vi.fn();
     session.subscribe(listener);
@@ -149,12 +149,24 @@ describe("OIDC session", () => {
     expect(session.getUser()?.subject).toBe("u1");
   });
 
-  it("does not fail on an event when the read is rejected", async () => {
+  it("keeps the known user when a read after an event is rejected", async () => {
     const f = fake(user);
-    const manager: OidcManager = { ...f.manager, getUser: () => Promise.reject(new Error("storage")) };
-    createOidcSession({ ...options, manager });
+    let calls = 0;
+    const manager: OidcManager = {
+      ...f.manager,
+      getUser: () => {
+        calls += 1;
+        return calls === 1 ? Promise.resolve(user) : Promise.reject(new Error("storage"));
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await vi.waitFor(() => {
+      expect(session.getUser()?.subject).toBe("u1");
+    });
     f.fire();
-    await Promise.resolve();
-    expect(true).toBe(true);
+    await vi.waitFor(() => {
+      expect(calls).toBeGreaterThan(1);
+    });
+    expect(session.getUser()?.subject).toBe("u1");
   });
 });

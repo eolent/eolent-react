@@ -19,7 +19,6 @@ export interface OidcManager {
 export interface OidcUser {
   readonly access_token: string;
   readonly expired?: boolean | undefined;
-  readonly url_state?: string | undefined;
   readonly state?: unknown;
   readonly profile: {
     readonly sub: string;
@@ -50,7 +49,7 @@ function toUser(user: OidcUser | null | undefined): AuthUser | undefined {
 }
 
 /**
- * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in memory-and-sessionStorage by the library's defaults for the session, silent renewal by the library.
+ * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal by the library.
  * No oidc-client-ts type is part of the interface the application sees.
  */
 export function createOidcSession(options: OidcSessionOptions): AuthSession {
@@ -125,7 +124,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       sequence += 1;
       apply(signedIn);
       notify();
-      const state = signedIn?.url_state ?? signedIn?.state;
+      const state = signedIn?.state;
       return typeof state === "string" ? state : undefined;
     },
     signOut: async () => {
@@ -151,7 +150,6 @@ function adapt(manager: UserManager): OidcManager {
       : {
           access_token: user.access_token,
           expired: user.expired,
-          url_state: user.url_state,
           state: user.state,
           profile: user.profile,
         };
