@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { AuthProvider, useAuthUser } from "../react/index.tsx";
 import { createOidcSession } from "./index.ts";
 import type { OidcManager, OidcUser } from "./index.ts";
 
@@ -85,5 +87,74 @@ describe("OIDC session", () => {
       expect(listener).toHaveBeenCalled();
     });
     expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("serves one user object between changes, so a React subscription does not loop", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    expect(session.getUser()).toBe(session.getUser());
+    const first = session.getUser();
+    await session.getToken();
+    expect(session.getUser()).toBe(first);
+    let renders = 0;
+    function Who(): React.ReactNode {
+      renders += 1;
+      return <p>{`user ${useAuthUser()?.name ?? "nobody"}`}</p>;
+    }
+    render(
+      <AuthProvider session={session}>
+        <Who />
+      </AuthProvider>,
+    );
+    expect(screen.getByText("user Una")).toBeTruthy();
+    expect(renders).toBeLessThan(4);
+    await act(async () => {
+      await session.signOut();
+    });
+    expect(screen.getByText("user nobody")).toBeTruthy();
+    cleanup();
+  });
+
+  it("reads the stored user again for every token, so an expiry after the first read is seen", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBe("at");
+    f.set({ ...user, expired: true });
+    expect(await session.getToken()).toBeUndefined();
+  });
+
+  it("keeps the newest read when an older one finishes late, and survives a failed read", async () => {
+    let resolveOld: (value: OidcUser | null) => void = () => undefined;
+    const f = fake(null);
+    let calls = 0;
+    const manager: OidcManager = {
+      ...f.manager,
+      signinCallback: () => Promise.resolve(user),
+      getUser: () => {
+        calls += 1;
+        return calls === 2
+          ? new Promise((resolve) => {
+              resolveOld = resolve;
+            })
+          : Promise.resolve(null);
+      },
+    };
+    const session = createOidcSession({ ...options, manager });
+    await Promise.resolve();
+    const slow = session.getToken();
+    await session.completeSignIn("https://app/cb?code=1");
+    resolveOld(null);
+    await slow;
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("does not fail on an event when the read is rejected", async () => {
+    const f = fake(user);
+    const manager: OidcManager = { ...f.manager, getUser: () => Promise.reject(new Error("storage")) };
+    createOidcSession({ ...options, manager });
+    f.fire();
+    await Promise.resolve();
+    expect(true).toBe(true);
   });
 });

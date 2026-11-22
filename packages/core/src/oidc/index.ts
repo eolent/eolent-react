@@ -70,49 +70,68 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
         userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       }),
     );
-  let user: OidcUser | null = null;
-  let loaded: Promise<void> | undefined;
+  // The user as the UI sees it is kept as one object and replaced only when the stored user changes, because `useSyncExternalStore` compares snapshots by identity.
+  let current: AuthUser | undefined;
+  let sequence = 0;
   const listeners = new Set<() => void>();
   const notify = (): void => {
     [...listeners].forEach((listener) => {
       listener();
     });
   };
-  const load = (): Promise<void> => {
-    loaded ??= manager.getUser().then((found) => {
-      user = found;
-    });
-    return loaded;
+  const apply = (user: OidcUser | null | undefined): OidcUser | null => {
+    const next = toUser(user);
+    const changed =
+      next?.subject !== current?.subject || next?.name !== current?.name || next?.email !== current?.email;
+    if (changed) {
+      current = next;
+    }
+    return user ?? null;
+  };
+  // Reads the stored user, and keeps only the newest read: a slow read that was started before a sign-in or a sign-out finished must not overwrite their result.
+  const read = async (): Promise<OidcUser | null> => {
+    const started = ++sequence;
+    const found = await manager.getUser();
+    if (started !== sequence) {
+      return found;
+    }
+    const before = current;
+    apply(found);
+    if (before !== current) {
+      notify();
+    }
+    return found;
   };
   const refresh = (): void => {
-    void manager.getUser().then((found) => {
-      user = found;
-      notify();
+    read().catch(() => {
+      // A failed read keeps what is known; the next token request reads again.
     });
   };
   manager.events.addUserLoaded(refresh);
   manager.events.addUserUnloaded(refresh);
   manager.events.addAccessTokenExpired(refresh);
+  refresh();
 
   return {
+    // Reads the stored user on every call, so the expiry is the library's at this moment, not at the time of an earlier read; the library renews in the background before expiry.
     getToken: async () => {
-      await load();
-      return user === null || user.expired === true ? undefined : user.access_token;
+      const found = await read();
+      return found === null || found.expired === true ? undefined : found.access_token;
     },
-    getUser: () => toUser(user),
+    getUser: () => current,
     signIn: (returnTo) => manager.signinRedirect(returnTo === undefined ? undefined : { state: returnTo }),
     completeSignIn: async (url) => {
       const signedIn = await manager.signinCallback(url);
-      user = signedIn ?? null;
-      loaded = Promise.resolve();
+      sequence += 1;
+      apply(signedIn);
       notify();
       const state = signedIn?.url_state ?? signedIn?.state;
       return typeof state === "string" ? state : undefined;
     },
     signOut: async () => {
       await manager.removeUser();
-      user = null;
-      loaded = Promise.resolve();
+      sequence += 1;
+      apply(null);
       notify();
       await manager.signoutRedirect();
     },
