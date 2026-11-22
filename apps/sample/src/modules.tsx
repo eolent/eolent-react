@@ -3,8 +3,9 @@ import type { ReactNode, SyntheticEvent } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Client, Problem } from "@eolent/api-client";
 import { createModuleRegistry } from "@eolent/core";
+import { Allowed } from "@eolent/core/react";
 import type { ModuleRegistry } from "@eolent/core";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, useCulture, useT } from "@eolent/shell";
 import {
   Button,
   Card,
@@ -76,6 +77,7 @@ function useLoaded<T>(load: () => Promise<T>, version: number): Loaded<T> {
 
 function WidgetsPage(): ReactNode {
   const t = useT();
+  const culture = useCulture();
   const api = getClient();
   const [version, setVersion] = useState(0);
   const [name, setName] = useState("");
@@ -97,37 +99,39 @@ function WidgetsPage(): ReactNode {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("sample.widgets.new")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex items-end gap-3"
-            onSubmit={(event) => {
-              void create(event);
-            }}
-          >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="widget-name">{t("sample.widgets.name")}</Label>
-              <Input
-                id="widget-name"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
-                aria-invalid={failure !== undefined}
-              />
-            </div>
-            <Button type="submit">{t("sample.widgets.create")}</Button>
-          </form>
-          {failure === undefined ? null : (
-            <div className="mt-4">
-              <ProblemAlert problem={failure} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Allowed permission="Widgets.Widgets.Create">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("sample.widgets.new")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="flex items-end gap-3"
+              onSubmit={(event) => {
+                void create(event);
+              }}
+            >
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="widget-name">{t("sample.widgets.name")}</Label>
+                <Input
+                  id="widget-name"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                  }}
+                  aria-invalid={failure !== undefined}
+                />
+              </div>
+              <Button type="submit">{t("sample.widgets.create")}</Button>
+            </form>
+            {failure === undefined ? null : (
+              <div className="mt-4">
+                <ProblemAlert problem={failure} />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </Allowed>
       <Card>
         <CardHeader>
           <CardTitle>{t("sample.widgets.title")}</CardTitle>
@@ -147,7 +151,7 @@ function WidgetsPage(): ReactNode {
                 {widgets.value.items.map((widget) => (
                   <TableRow key={widget.id}>
                     <TableCell>{widget.name}</TableCell>
-                    <TableCell>{new Date(widget.createdAt).toLocaleString()}</TableCell>
+                    <TableCell>{new Date(widget.createdAt).toLocaleString(culture)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -161,6 +165,7 @@ function WidgetsPage(): ReactNode {
 
 function AuditPage(): ReactNode {
   const t = useT();
+  const culture = useCulture();
   const api = getClient();
   const load = useCallback(() => api.get("/api/v1/audit-logs", { query: { limit: 50 } }), [api]);
   const entries = useLoaded(load, 0);
@@ -185,7 +190,7 @@ function AuditPage(): ReactNode {
             <TableBody>
               {entries.value.items.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell>{new Date(entry.occurredAt).toLocaleString()}</TableCell>
+                  <TableCell>{new Date(entry.occurredAt).toLocaleString(culture)}</TableCell>
                   <TableCell>{entry.kind}</TableCell>
                   <TableCell>{entry.operation}</TableCell>
                   <TableCell>{entry.outcome}</TableCell>
