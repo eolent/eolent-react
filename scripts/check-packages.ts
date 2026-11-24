@@ -4,10 +4,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const folder = process.argv[2] ?? "artifacts";
 const expectedVersion = process.argv[3];
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const problems: string[] = [];
 
 rmSync(folder, { recursive: true, force: true });

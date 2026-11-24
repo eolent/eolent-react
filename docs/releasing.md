@@ -34,7 +34,14 @@ When both hold, the job publishes the tarballs with `npm publish --provenance` a
 3. Read the `pack` job: the checked tarballs and the SBOM are its artifacts. To rehearse, run the workflow by hand from the Actions tab (`publish` off): the artifacts are produced and nothing is pushed.
 4. With `PUBLISH_ENABLED` on, approve the `release` environment.
 
+Only a version tag publishes: a manual run publishes only when it was started from a tag and with `publish` on, never from a branch. The publish job refuses to run unless the CI workflow has succeeded on the tagged commit. A prerelease version (`0.1.0-alpha.1`) is published under the npm dist-tag `next`, never `latest`. A package whose version is already on npm is skipped, so a run that stopped half way can be run again. The attestation runs in its own job, so the build and the tests have no permission to write attestations.
+
 A published version cannot be changed or reused. A mistake is fixed with a new version, and the bad one is deprecated.
+
+## Known gaps
+
+- **While the repository is private there is no build-origin attestation** (the job is skipped, not failed). The release still has the SBOM and, on npm, the provenance statement that npm creates for a public package. Make the repository public before the first release that should carry both.
+- The workflow's write-permission action (`attest-build-provenance`) is pinned to a commit SHA; the other actions use major tags.
 
 ## Not done yet
 

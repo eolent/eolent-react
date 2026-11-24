@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Also publish to npm (still needs PUBLISH_ENABLED and the approval of the release environment)"
+        description: "Also publish to npm (only from a tag; still needs PUBLISH_ENABLED and the approval of the release environment)"
         type: boolean
         default: false
 
@@ -17,12 +17,10 @@ permissions:
 
 jobs:
   pack:
-    name: pack, check and attest
+    name: pack and check
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
-      attestations: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -53,12 +51,6 @@ jobs:
         run: |
           mkdir -p sbom
           pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm --spec-version 1.6 -o sbom/eolent-react.bom.json .
-      - name: Attest the origin of the packages (GitHub artifact attestation, signed without a key of ours)
-        # Attestations need a public repository or a plan that has them; until then the step is skipped, not failed.
-        if: github.event.repository.private == false
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: artifacts/*.tgz
       - uses: actions/upload-artifact@v4
         with:
           name: packages
@@ -67,17 +59,49 @@ jobs:
             sbom/eolent-react.bom.json
           if-no-files-found: error
 
+  # The attestation has its own job so that the build, the install and the tests run without the permission to write attestations.
+  attest:
+    name: attest the origin of the packages
+    needs: pack
+    # Attestations need a public repository or a plan that has them; until then the job is skipped, not failed.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - name: Attest the origin of the packages (GitHub artifact attestation, signed without a key of ours)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/*.tgz
+
   publish:
     name: publish to npm
-    needs: pack
-    # Both switches must be on: the repository variable (set only after the trademark gate of the release checklist) and, for a manual run, the input.
-    if: vars.PUBLISH_ENABLED == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.publish)
+    needs: [pack, attest]
+    # Only a version tag publishes, never a branch: the variable (set only after the trademark gate of the release checklist) must be on, a pushed tag publishes, and a manual run publishes only from a tag and with the input.
+    # A skipped attest job (private repository) does not stop the publication; a failed one does.
+    if: ${{ !cancelled() && !failure() && vars.PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish) }}
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: read
       id-token: write
+      actions: read
     steps:
+      # The tag must point at a commit whose CI run succeeded.
+      - name: CI is green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status completed --json conclusion --jq '[.[].conclusion] | if length == 0 then "none" elif all(. == "success") then "success" else "failed" end')
+          if [[ "$conclusion" != "success" ]]; then
+            echo "The CI workflow has not succeeded on $GITHUB_SHA ($conclusion). Fix it, then tag a green commit."
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: packages
@@ -86,8 +110,18 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       # Trusted publishing: npm trusts this repository and workflow (set per package on npmjs.com) and accepts the identity token of the job. There is no npm token in the repository, and the provenance statement is created by npm.
+      # A prerelease (a version with a hyphen) goes to the dist-tag "next", never to "latest". A package whose version is already on npm is skipped, so a run that stopped half way can be run again.
       - name: Publish the tarballs
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
         run: |
+          tag=latest
+          case "$VERSION" in *-*) tag=next ;; esac
           for tarball in artifacts/*.tgz; do
-            npm publish "$tarball" --access public --provenance
+            name=$(tar -xzOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name")
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "$name@$VERSION is already on npm, skipped."
+              continue
+            fi
+            npm publish "$tarball" --access public --provenance --tag "$tag"
           done
