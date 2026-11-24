@@ -31,7 +31,7 @@ const walk = (folder: string): string[] =>
 
 for (const file of walk("dist").filter((path) => path.endsWith(".d.ts"))) {
   const text = readFileSync(file, "utf8");
-  const fixed = text.replace(/((?:from|import\()\s*")(\.{1,2}\/[^"]+)\.tsx?(")/g, "$1$2.js$3");
+  const fixed = text.replace(/((?:from|import\()\s*)(["'])(\.{1,2}\/[^"']+)\.tsx?\2/g, "$1$2$3.js$2");
   if (fixed !== text) {
     writeFileSync(file, fixed);
   }
@@ -44,6 +44,16 @@ for (const file of walk("src").filter((path) => path.endsWith(".css") || path.en
   cpSync(file, target);
 }
 
-if (existsSync(join(root, "LICENSE"))) {
-  copyFileSync(join(root, "LICENSE"), "LICENSE");
+// A package without the licence must not be built: the licence is part of what is published.
+if (!existsSync(join(root, "LICENSE"))) {
+  throw new Error("The LICENSE of the repository is missing: " + join(root, "LICENSE"));
+}
+copyFileSync(join(root, "LICENSE"), "LICENSE");
+
+// No relative import may keep a TypeScript extension in what is published, in the JavaScript or in the declarations.
+for (const file of walk("dist").filter((path) => /\.(js|d\.ts)$/.test(path))) {
+  const left = /(?:from|import\()\s*["']\.{1,2}\/[^"']+\.tsx?["']/.exec(readFileSync(file, "utf8"));
+  if (left) {
+    throw new Error(`${file} still imports a TypeScript file: ${left[0]}`);
+  }
 }
