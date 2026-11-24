@@ -111,6 +111,10 @@ In CI the job `e2e (sample app against the sample backend)` checks out eolent-do
 7. Never commit secrets, credentials, tokens or personal data.
 8. Keep pull requests small and tied to one plan item.
 
+## Standards
+
+ReviewBot holds pull requests in this repository to the rules the hub generates from its ADRs. A finding cites a rule id; it is advice, not a gate, and the ADR it comes from is the authority. How this is configured, and how to adopt newer rules, is in the comments of [`.reviewbot.yaml`](.reviewbot.yaml).
+
 ## Checks before proposing a change
 
 ```bash
