@@ -26,15 +26,19 @@
     "api:generate": "pnpm --filter @eolent/api-client run generate",
     "api:check": "pnpm --filter @eolent/api-client run check:generated",
     "api:refresh": "node scripts/refresh-api-spec.ts",
-    "e2e": "playwright test --config e2e/playwright.config.ts"
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "check:packages": "pnpm build && node scripts/check-packages.ts",
+    "check:consumer": "node scripts/consumer-smoke.ts artifacts"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@changesets/cli": "3.0.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
+    "publint": "0.3.25",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",
     "vitest": "5.1.1"

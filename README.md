@@ -19,6 +19,10 @@ Warnings are not tolerated: TypeScript runs in `strict` mode with `noUncheckedIn
 
 See [AGENTS.md](AGENTS.md).
 
+## Releasing
+
+The packages are built, checked, installed into an empty project and described by a software bill of materials on every version tag; publishing is guarded and off. See [docs/releasing.md](docs/releasing.md).
+
 ## Licence
 
 Apache-2.0, see [LICENSE](LICENSE). Contributions are signed off under the Developer Certificate of Origin ([CONTRIBUTING.md](CONTRIBUTING.md)).

@@ -8,7 +8,6 @@
     "url": "git+https://github.com/eolent/eolent-react.git",
     "directory": "packages/api-client"
   },
-  "private": true,
   "type": "module",
   "sideEffects": false,
   "main": "./src/index.ts",
@@ -16,9 +15,33 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "generate": "node scripts/generate.ts",
-    "check:generated": "node scripts/generate.ts --check"
+    "check:generated": "node scripts/generate.ts --check",
+    "build": "node ../../scripts/build-package.ts"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0"
-  }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "keywords": [
+    "eolent",
+    "react",
+    "multi-tenant"
+  ],
+  "homepage": "https://github.com/eolent/eolent"
 }

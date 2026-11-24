@@ -100,6 +100,10 @@ E2E_BROWSER_CHANNEL=chrome pnpm e2e        # use an installed Chrome instead of 
 
 In CI the job `e2e (sample app against the sample backend)` checks out eolent-dotnet (main), builds and starts the sample backend on PostgreSQL, checks that this repository's OpenAPI copy equals the backend's golden file, and runs the tests. eolent-dotnet is private, so the job needs the secret `EOLENT_DOTNET_READ_TOKEN` (a fine-grained token with read access to the contents of eolent/eolent-dotnet); without it the job says so and passes, so it is a gate only once the secret exists.
 
+## Packages and releases (P0)
+
+The packages point at `src` inside the repository and at `dist` when packed (`publishConfig`). `pnpm build` compiles each package with `scripts/build-package.ts` (extensions rewritten to `.js` in the JavaScript and the declarations); a new package needs a `tsconfig.build.json`, the `build` script, `files`, `publishConfig` and a README like the others. `pnpm check:packages` and `pnpm check:consumer` check the tarballs and install them into an empty project; both run in CI. Releases are described in `docs/releasing.md`.
+
 ## Rules
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.
