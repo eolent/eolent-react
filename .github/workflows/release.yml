@@ -33,6 +33,7 @@ jobs:
       - name: The version of the build
         id: version
         run: |
+          # The version of one package stands for all: the packages are one fixed group, and check-packages compares every tarball with this version.
           version=$(node -p "require('./packages/core/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # The packages are versioned together (changesets, fixed group): a tag must equal that version.
@@ -125,11 +126,15 @@ jobs:
           case "$VERSION" in *-*) tag=next ;; esac
           for tarball in artifacts/*.tgz; do
             name=$(tar -xzOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name")
-            # Only "not found" means "not published yet"; any other failure of the check (a network error) stops the run.
-            if lookup=$(npm view "$name@$VERSION" version 2>&1); then
+            # The lookup prints the version when it is on npm, prints nothing (or fails with E404) when it is not; any other failure (a network error) stops the run.
+            status=0
+            lookup=$(npm view "$name@$VERSION" version 2>&1) || status=$?
+            if [[ $status -eq 0 && "$lookup" == "$VERSION" ]]; then
               echo "$name@$VERSION is already on npm, skipped."
               continue
-            elif ! grep -q "E404" <<<"$lookup"; then
+            elif [[ $status -eq 0 && -z "$lookup" ]] || grep -q "E404" <<<"$lookup"; then
+              :
+            else
               echo "Could not look up $name@$VERSION: $lookup"
               exit 1
             fi

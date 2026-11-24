@@ -29,19 +29,20 @@ const walk = (folder: string): string[] =>
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
 
+// Declaration files that are written by hand or generated (the API types) are not emitted by the compiler: copy them, like the stylesheets.
+for (const file of walk("src").filter((path) => path.endsWith(".css") || path.endsWith(".d.ts"))) {
+  const target = join("dist", file.slice("src/".length));
+  mkdirSync(dirname(target), { recursive: true });
+  cpSync(file, target);
+}
+
+// Rewrite the extensions in every declaration file, the copied ones included.
 for (const file of walk("dist").filter((path) => path.endsWith(".d.ts"))) {
   const text = readFileSync(file, "utf8");
   const fixed = text.replace(/((?:from|import\()\s*)(["'])(\.{1,2}\/[^"']+)\.tsx?\2/g, "$1$2$3.js$2");
   if (fixed !== text) {
     writeFileSync(file, fixed);
   }
-}
-
-// Declaration files that are written by hand or generated (the API types) are not emitted by the compiler: copy them, like the stylesheets.
-for (const file of walk("src").filter((path) => path.endsWith(".css") || path.endsWith(".d.ts"))) {
-  const target = join("dist", file.slice("src/".length));
-  mkdirSync(dirname(target), { recursive: true });
-  cpSync(file, target);
 }
 
 // A package without the licence must not be built: the licence is part of what is published.
