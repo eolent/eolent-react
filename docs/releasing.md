@@ -1,0 +1,42 @@
+# Releasing the packages
+
+The four packages (`@eolent/api-client`, `@eolent/core`, `@eolent/ui`, `@eolent/shell`) are released together with one version (ADR 0004, lockstep: the changesets configuration keeps them in one fixed group). The release workflow (`.github/workflows/release.yml`) does everything up to the publication on every version tag, and publishes only when two switches are on. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
+
+## What the pipeline does
+
+| Step                            | Where                                                            | What it guarantees                                                                                                                                                                                                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build every package into `dist` | `pnpm build` (`scripts/build-package.ts`)                        | JavaScript with `.js` import paths, declarations with `.js` import paths, stylesheets and the licence copied in. In the repository the packages still point at `src`; the entry points into `dist` are set by `publishConfig` when a package is packed                                       |
+| Pack and check                  | `pnpm check:packages`, in CI (job `packages`) and in the release | in every tarball: scope `@eolent`, not private, licence, repository, README and LICENSE, compiled files, no sources, no test files, entry points into `dist`; [publint](https://publint.dev) and [are-the-types-wrong](https://arethetypeswrong.github.io) (ESM-only profile) report nothing |
+| Consumer smoke test             | `pnpm check:consumer`, in CI and in the release                  | the tarballs install into an empty project, type-check with strict settings (declaration files included) and every entry point loads in Node                                                                                                                                                 |
+| Pack, SBOM, attestation         | `release.yml`, job `pack`, on a `v*` tag or a manual run         | the tag equals the version of the packages; a CycloneDX bill of materials is written; where the repository is public, GitHub attests where each tarball was built                                                                                                                            |
+| Publish                         | `release.yml`, job `publish`                                     | see below                                                                                                                                                                                                                                                                                    |
+
+## The two switches that guard publication
+
+1. The repository variable **`PUBLISH_ENABLED`** is `true`. It stays unset until the trademark clearance of the release checklist is done.
+2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
+
+When both hold, the job publishes the tarballs with `npm publish --provenance` and **trusted publishing**: there is no npm token in the repository or its secrets.
+
+## One-time setup (the maintainer, on the websites)
+
+1. npmjs.com: the organisation `eolent` exists (it owns the scope `@eolent`).
+2. A package must exist on npm before it can be given a trusted publisher. The first publication of each package is therefore done once by hand from a maintainer's machine, with two-factor authentication, **after the trademark gate** (for example `npm publish --access public` of a tarball that the release job produced). Until the packages exist, do not attempt trusted publishing.
+3. npmjs.com, each package, Settings, Trusted Publisher: GitHub Actions, organisation `eolent`, repository `eolent-react`, workflow `release.yml`, environment `release`.
+4. GitHub, repository settings: create the environment `release` with the maintainer as required reviewer.
+5. Leave `PUBLISH_ENABLED` unset until the release checklist is complete.
+
+## To release
+
+1. Add a changeset for each change (`pnpm changeset`), then `pnpm version-packages` in a pull request that raises the versions and writes the changelogs. All checks green.
+2. Tag the merge commit `vX.Y.Z` (or `vX.Y.Z-alpha.N`) and push the tag. The tag must equal the version, or the workflow stops.
+3. Read the `pack` job: the checked tarballs and the SBOM are its artifacts. To rehearse, run the workflow by hand from the Actions tab (`publish` off): the artifacts are produced and nothing is pushed.
+4. With `PUBLISH_ENABLED` on, approve the `release` environment.
+
+A published version cannot be changed or reused. A mistake is fixed with a new version, and the bad one is deprecated.
+
+## Not done yet
+
+- A real logo for the package pages.
+- The SBOM step uses `@cyclonedx/cdxgen` through `pnpm dlx` and has not run yet: the first manual rehearsal on GitHub proves it.

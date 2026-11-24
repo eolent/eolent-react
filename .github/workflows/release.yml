@@ -1,0 +1,93 @@
+name: Release
+
+# Builds and packs every package, checks it, installs it into an empty project, writes the software bill of materials and attests where the build came from, on every version tag and on request.
+# Nothing is published unless the repository variable PUBLISH_ENABLED is "true" AND a person approves the "release" environment. See docs/releasing.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to npm (still needs PUBLISH_ENABLED and the approval of the release environment)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: pack, check and attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: The version of the build
+        id: version
+        run: |
+          version=$(node -p "require('./packages/core/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The packages are versioned together (changesets, fixed group): a tag must equal that version.
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "The tag $GITHUB_REF_NAME does not match the version $version of the packages."
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build, pack and check the packages
+        run: pnpm check:packages artifacts "${{ steps.version.outputs.version }}"
+      - run: pnpm check:consumer
+      - name: Software bill of materials (CycloneDX)
+        run: |
+          mkdir -p sbom
+          pnpm dlx @cyclonedx/cdxgen@12.9.3 -t pnpm --spec-version 1.6 -o sbom/eolent-react.bom.json .
+      - name: Attest the origin of the packages (GitHub artifact attestation, signed without a key of ours)
+        # Attestations need a public repository or a plan that has them; until then the step is skipped, not failed.
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            artifacts/*.tgz
+            sbom/eolent-react.bom.json
+          if-no-files-found: error
+
+  publish:
+    name: publish to npm
+    needs: pack
+    # Both switches must be on: the repository variable (set only after the trademark gate of the release checklist) and, for a manual run, the input.
+    if: vars.PUBLISH_ENABLED == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.publish)
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing: npm trusts this repository and workflow (set per package on npmjs.com) and accepts the identity token of the job. There is no npm token in the repository, and the provenance statement is created by npm.
+      - name: Publish the tarballs
+        run: |
+          for tarball in artifacts/*.tgz; do
+            npm publish "$tarball" --access public --provenance
+          done

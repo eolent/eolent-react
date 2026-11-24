@@ -27,6 +27,21 @@ jobs:
       - name: The generated API types match the OpenAPI description
         run: pnpm api:check
 
+  # The packages as they will be published (plan item P0): built, packed, checked (metadata, files, entry points), then installed into an empty project and type-checked and loaded as a consumer sees them.
+  packages:
+    name: packages (pack, check, consumer smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:packages
+      - run: pnpm check:consumer
+
   licences:
     name: licences
     runs-on: ubuntu-latest
