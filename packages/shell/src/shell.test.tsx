@@ -84,16 +84,14 @@ function shell(
 }
 
 describe("shell page chrome", () => {
-  it("titles the document and the page from the menu entry of the route", () => {
+  it("titles the document from the menu entry of the route", () => {
     shell("/widgets");
     expect(document.title).toBe("Widgets · Eolent");
-    expect(screen.getByRole("heading", { level: 1, name: "Widgets" })).toBeTruthy();
   });
 
   it("keeps the product name alone as the title for a path without a menu entry", () => {
     shell("/boom");
     expect(document.title).toBe("Eolent");
-    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
   it("has a skip link to the main content", () => {

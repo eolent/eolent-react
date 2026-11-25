@@ -35,7 +35,7 @@ export function Shell(props: ShellProps): ReactNode {
   const menu = access === null ? [] : registry.menu(access);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
   const route = registry.routeAt(path);
-  // The title of the page is the label of its menu entry (the entry may be one the caller cannot see, so the whole menu is read); a path without an entry keeps the product name alone.
+  // The document title is the label of the menu entry of the route (the entry may be one the caller cannot see, so the whole menu is read); a path without an entry keeps the product name alone.
   const entry = route === undefined ? undefined : registry.menu().find((item) => item.route === route.id);
   const pageTitle = entry === undefined ? undefined : t(entry.label);
   const documentTitle = pageTitle === undefined ? props.title : `${pageTitle} · ${props.title}`;
@@ -126,7 +126,6 @@ export function Shell(props: ShellProps): ReactNode {
           </ul>
         </nav>
         <main id="main" tabIndex={-1} className="flex-1 p-6 focus:outline-none">
-          {pageTitle === undefined ? null : <h1 className="sr-only">{pageTitle}</h1>}
           {page}
         </main>
       </div>
