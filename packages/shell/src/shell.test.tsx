@@ -83,6 +83,44 @@ function shell(
   );
 }
 
+describe("shell page chrome", () => {
+  it("titles the document and the page from the menu entry of the route", () => {
+    shell("/widgets");
+    expect(document.title).toBe("Widgets · Eolent");
+    expect(screen.getByRole("heading", { level: 1, name: "Widgets" })).toBeTruthy();
+  });
+
+  it("keeps the product name alone as the title for a path without a menu entry", () => {
+    shell("/boom");
+    expect(document.title).toBe("Eolent");
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("has a skip link to the main content", () => {
+    shell("/widgets");
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    expect(link.getAttribute("href")).toBe("#main");
+    expect(document.getElementById("main")?.tagName).toBe("MAIN");
+  });
+
+  it("shows the application's own controls in the header", () => {
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    render(
+      <I18nProvider translator={translator}>
+        <Shell
+          registry={registry()}
+          access={reader}
+          path="/widgets"
+          onNavigate={() => undefined}
+          title="Eolent"
+          actions={<button type="button">Theme</button>}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("banner").textContent).toContain("Theme");
+  });
+});
+
 describe("translator", () => {
   it("formats ICU messages with plurals and arguments, falls back and shows a missing key", () => {
     const missing: string[] = [];

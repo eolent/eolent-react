@@ -264,6 +264,30 @@ export function App(): ReactNode {
     }
   }, [phase, path, navigate]);
 
+  // The language and theme switches: in the header of the shell when signed in, at the top of the sign-in page otherwise (never floating over the content).
+  const preferences = (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setCulture(culture === "en" ? "cs" : "en");
+        }}
+      >
+        {culture === "en" ? "Česky" : "English"}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setTheme(theme === "dark" ? "light" : "dark");
+        }}
+      >
+        {theme === "dark" ? "Light" : "Dark"}
+      </Button>
+    </>
+  );
+
   if (translator === undefined) {
     return (
       <div className="p-8">
@@ -274,12 +298,15 @@ export function App(): ReactNode {
   return (
     <I18nProvider translator={translator}>
       {phase.kind === "signedOut" ? (
-        <SignIn
-          problem={phase.problem}
-          onToken={(token) => {
-            void signIn(token);
-          }}
-        />
+        <>
+          <div className="flex justify-end gap-2 p-3">{preferences}</div>
+          <SignIn
+            problem={phase.problem}
+            onToken={(token) => {
+              void signIn(token);
+            }}
+          />
+        </>
       ) : phase.kind === "loading" ? (
         <div className="p-8">
           <Spinner label="Loading…" />
@@ -295,6 +322,7 @@ export function App(): ReactNode {
                   path={path}
                   onNavigate={navigate}
                   title="Eolent sales invoicing"
+                  actions={preferences}
                   user={phase.session.getUser()}
                   onSignOut={() => {
                     void signOut();
@@ -305,26 +333,6 @@ export function App(): ReactNode {
           </AccessProvider>
         </AuthProvider>
       )}
-      <div className="fixed bottom-3 right-3 flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setCulture(culture === "en" ? "cs" : "en");
-          }}
-        >
-          {culture === "en" ? "Česky" : "English"}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setTheme(theme === "dark" ? "light" : "dark");
-          }}
-        >
-          {theme === "dark" ? "Light" : "Dark"}
-        </Button>
-      </div>
       {phase.kind === "ready" || !import.meta.env.DEV ? null : (
         <Alert className="mx-auto mt-4 max-w-xl">
           <AlertTitle>Development</AlertTitle>
