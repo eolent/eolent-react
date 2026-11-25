@@ -11,6 +11,8 @@ export interface FieldSpec {
   /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
   readonly type?: "text" | "email" | "textarea" | "select" | "date" | "decimal" | "integer";
   readonly options?: readonly { readonly value: string; readonly label: string }[];
+  /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
+  readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
   readonly help?: string | undefined;
   readonly required?: boolean;
 }
@@ -85,6 +87,9 @@ export function Fields(props: {
               <Input
                 {...common}
                 type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
+                {...(spec.suggestions === undefined
+                  ? {}
+                  : { list: `${id}-suggestions`, autoComplete: "off" })}
                 {...(spec.type === "decimal" || spec.type === "integer"
                   ? {
                       inputMode: spec.type === "decimal" ? ("decimal" as const) : ("numeric" as const),
@@ -95,6 +100,15 @@ export function Fields(props: {
                   props.onChange(spec.name, event.target.value);
                 }}
               />
+            )}
+            {spec.suggestions === undefined ? null : (
+              <datalist id={`${id}-suggestions`}>
+                {spec.suggestions.map((suggestion) => (
+                  <option key={suggestion.value} value={suggestion.value}>
+                    {suggestion.label}
+                  </option>
+                ))}
+              </datalist>
             )}
           </FormField>
         );

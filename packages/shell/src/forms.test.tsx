@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EntityPicker, Fields } from "./forms.tsx";
 import { ProblemAlert } from "./problem.tsx";
 import { useNamesById } from "./data.tsx";
+import { I18nProvider } from "./i18n.tsx";
+import { useIsoSuggestions } from "./iso.ts";
+import { createTranslator, shellMessages } from "./translator.ts";
 
 afterEach(cleanup);
 
@@ -188,5 +191,52 @@ describe("Fields for numbers", () => {
     expect(screen.getByLabelText("Days").getAttribute("inputmode")).toBe("numeric");
     expect(screen.getByLabelText("Price").className).toContain("text-right");
     expect(screen.getByLabelText("Name").getAttribute("inputmode")).toBeNull();
+  });
+});
+
+describe("suggestions of a text field", () => {
+  it("lists the suggestions for the browser to narrow while the field stays free text", () => {
+    const onChange = vi.fn();
+    render(
+      <Fields
+        prefix="f"
+        specs={[
+          {
+            name: "country",
+            label: "Country",
+            suggestions: [
+              { value: "CZ", label: "Czechia" },
+              { value: "DE", label: "Germany" },
+            ],
+          },
+        ]}
+        values={{ country: "" }}
+        errors={{}}
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByLabelText<HTMLInputElement>("Country");
+    expect(input.getAttribute("list")).toBe("f-country-suggestions");
+    const options = document.querySelectorAll("#f-country-suggestions option");
+    expect([...options].map((option) => option.getAttribute("value"))).toEqual(["CZ", "DE"]);
+    fireEvent.change(input, { target: { value: "XX" } });
+    expect(onChange).toHaveBeenCalledWith("country", "XX");
+  });
+});
+
+describe("useIsoSuggestions", () => {
+  it("names the countries, currencies and languages in the culture of the user, sorted by name", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <I18nProvider translator={createTranslator({ culture: "cs", messages: {}, fallback: shellMessages })}>
+        {children}
+      </I18nProvider>
+    );
+    const { result } = renderHook(() => useIsoSuggestions(), { wrapper });
+    expect(result.current.countries.find((item) => item.value === "DE")?.label).toBe("Německo");
+    expect(result.current.languages.find((item) => item.value === "cs")?.label).toBe("čeština");
+    expect(result.current.currencies.some((item) => item.value === "EUR")).toBe(true);
+    expect(result.current.countries.length).toBeGreaterThan(240);
+    const labels = result.current.countries.map((item) => item.label);
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "cs")));
   });
 });

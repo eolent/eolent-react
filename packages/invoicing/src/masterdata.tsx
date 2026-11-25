@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { ProblemAlert, useCulture, useIsoSuggestions, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, createBody } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
@@ -300,6 +300,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
   const culture = useCulture();
   const client = useClient();
   const change = useChange();
+  const iso = useIsoSuggestions();
   const [values, setValues] = useState<Values>({ currency: "CZK" });
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const prices = useResource(
@@ -418,6 +419,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
                   name: "currency",
                   label: t("invoicing.field.currency"),
                   help: t("invoicing.help.currency"),
+                  suggestions: iso.currencies,
                 },
                 { name: "unitPrice", label: t("invoicing.field.unitPrice"), type: "decimal" },
               ]}
