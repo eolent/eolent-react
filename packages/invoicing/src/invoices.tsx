@@ -102,7 +102,7 @@ export function InvoicesPage(): ReactNode {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t("invoicing.invoices.title")}</CardTitle>
+          <CardTitle as="h1">{t("invoicing.invoices.title")}</CardTitle>
           <Allowed permission="Invoicing.Invoices.Create">
             <Button
               onClick={() => {

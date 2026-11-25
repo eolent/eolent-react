@@ -19,7 +19,7 @@ export function CustomerSettingsPage(): ReactNode {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("invoicing.settings.title")}</CardTitle>
+        <CardTitle as="h1">{t("invoicing.settings.title")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <CompanyPicker

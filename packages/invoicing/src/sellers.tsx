@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -86,7 +86,7 @@ export function SellersPage(): ReactNode {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t("invoicing.sellers.title")}</CardTitle>
+          <CardTitle as="h1">{t("invoicing.sellers.title")}</CardTitle>
           <Allowed permission={manage}>
             <Button
               onClick={() => {
@@ -277,7 +277,7 @@ function SellerDetail(props: {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>{props.companyName(seller.companyId)}</CardTitle>
+        <CardTitle as="h2">{props.companyName(seller.companyId)}</CardTitle>
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("invoicing.close")}
         </Button>
@@ -321,6 +321,7 @@ function Defaults(props: {
   const [edits, setEdits] = useState<Values>({});
   const values: Values = { ...original, ...edits };
   const changed = patchBody(values, original, names);
+  useUnsavedChanges(Object.keys(changed).length > 0);
   return (
     <form
       noValidate

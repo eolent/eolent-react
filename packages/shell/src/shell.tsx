@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import type { Access, AuthUser, MenuItemDefinition, ModuleRegistry } from "@eolent/core";
-import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
+import { Alert, AlertDescription, AlertTitle, Button, ConfirmDialog, Spinner, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
 import { CommandPalette } from "./palette.tsx";
 import { RouteProvider } from "./router.tsx";
 import type { NavigateOptions } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
+import { useUnsavedRegistry } from "./unsaved.tsx";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -61,6 +62,11 @@ function componentKey(component: ComponentType): number {
   return key;
 }
 
+/** Whether the shortcut is Cmd + K (Apple devices) rather than Ctrl + K; both open the palette, this only chooses the hint. */
+function onMac(): boolean {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+}
+
 function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
@@ -68,7 +74,26 @@ function isPlainClick(event: MouseEvent): boolean {
 /** The admin shell: a header with the user, a menu built from the registry for what the caller may see, and the page of the current path with an access check and an error boundary. */
 export function Shell(props: ShellProps): ReactNode {
   const t = useT();
-  const { registry, access, path } = props;
+  const { registry, access, path, onNavigate } = props;
+  // A move that would leave a page with unsaved input asks first (`useUnsavedChanges`); typing into a filter replaces the entry and is never held.
+  const unsaved = useUnsavedRegistry();
+  const [leaving, setLeaving] = useState<
+    { readonly path: string; readonly options?: NavigateOptions } | undefined
+  >(undefined);
+  const go = useCallback(
+    (target: string, options?: NavigateOptions) => {
+      if (unsaved.hasUnsaved() && options?.replace !== true) {
+        setLeaving(options === undefined ? { path: target } : { path: target, options });
+        return;
+      }
+      if (options === undefined) {
+        onNavigate(target);
+      } else {
+        onNavigate(target, options);
+      }
+    },
+    [unsaved, onNavigate],
+  );
   const menu = access === null ? [] : registry.menu(access);
   const sections = menuSections(menu);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
@@ -186,12 +211,7 @@ export function Shell(props: ShellProps): ReactNode {
     page = (
       // The boundary starts afresh for another page, and clears a shown error for another record of the same page (`/invoices` and `/invoices/:id` share their component, so the page's state, such as a list's filters, stays).
       <ErrorBoundary key={componentKey(Page)} resetKey={path} onError={props.onError}>
-        <RouteProvider
-          path={path}
-          search={props.search}
-          params={matched?.params ?? {}}
-          navigate={props.onNavigate}
-        >
+        <RouteProvider path={path} search={props.search} params={matched?.params ?? {}} navigate={go}>
           <Page />
         </RouteProvider>
       </ErrorBoundary>
@@ -199,167 +219,192 @@ export function Shell(props: ShellProps): ReactNode {
   }
 
   return (
-    <ToastProvider>
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <a
-          href="#main"
-          inert={menuOpen}
-          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:ring-2 focus:ring-ring"
-        >
-          {t("shell.skipToContent")}
-        </a>
-        <header
-          inert={menuOpen}
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              ref={toggleRef}
-              variant="outline"
-              size="sm"
-              className="md:hidden"
-              aria-expanded={menuOpen}
-              aria-controls="shell-menu"
-              onClick={() => {
-                if (menuOpen) {
-                  closeMenu("toggle");
-                } else {
-                  setMenuOpen(true);
-                }
-              }}
-            >
-              {t("shell.menu.toggle")}
-            </Button>
-            <strong className="truncate">{props.title}</strong>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
-            {menu.length === 0 ? null : (
+    <unsaved.Provider value={unsaved.registry}>
+      <ToastProvider>
+        <div className="flex min-h-screen flex-col bg-background text-foreground">
+          <a
+            href="#main"
+            inert={menuOpen}
+            className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:ring-2 focus:ring-ring"
+          >
+            {t("shell.skipToContent")}
+          </a>
+          <header
+            inert={menuOpen}
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4"
+          >
+            <div className="flex min-w-0 items-center gap-2">
               <Button
+                ref={toggleRef}
                 variant="outline"
                 size="sm"
-                aria-keyshortcuts="Control+K Meta+K"
+                className="md:hidden"
+                aria-expanded={menuOpen}
+                aria-controls="shell-menu"
                 onClick={() => {
-                  setPaletteOpen(true);
+                  if (menuOpen) {
+                    closeMenu("toggle");
+                  } else {
+                    setMenuOpen(true);
+                  }
                 }}
               >
-                {t("shell.palette.open")}
-                <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
-                  {t("shell.palette.shortcut")}
-                </kbd>
+                {t("shell.menu.toggle")}
               </Button>
-            )}
-            {props.actions}
-            {props.user === undefined ? null : (
-              <span
-                className="hidden min-w-0 truncate sm:inline"
-                title={props.user.name ?? props.user.subject}
-              >
-                {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
-              </span>
-            )}
-            {props.onSignOut === undefined ? null : (
-              <Button variant="outline" size="sm" onClick={props.onSignOut}>
-                {t("shell.signOut")}
-              </Button>
-            )}
-          </div>
-        </header>
-        <div className="relative flex flex-1">
-          {menuOpen ? (
-            <div
-              aria-hidden="true"
-              className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
-              onClick={() => {
-                closeMenu("toggle");
-              }}
-            />
-          ) : null}
-          <nav
-            ref={navRef}
-            id="shell-menu"
-            aria-label={t("shell.menu")}
-            className={cn(
-              "w-56 shrink-0 border-r border-border bg-background p-3",
-              menuOpen
-                ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
-                : "hidden md:block",
-            )}
-          >
-            {props.user === undefined ? null : (
-              <p className="mb-2 truncate px-3 text-xs text-muted-foreground md:hidden">
-                {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
-              </p>
-            )}
-            {sections.map((section) => {
-              const headingId = section.group === undefined ? undefined : `shell-menu-${section.group}`;
-              return (
-                <div
-                  key={section.group ?? ""}
-                  role={section.group === undefined ? undefined : "group"}
-                  aria-labelledby={headingId}
-                  className={section.group === undefined ? undefined : "mt-4"}
+              <strong className="truncate">{props.title}</strong>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
+              {menu.length === 0 ? null : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-keyshortcuts="Control+K Meta+K"
+                  onClick={() => {
+                    setPaletteOpen(true);
+                  }}
                 >
-                  {section.group === undefined ? null : (
-                    <p
-                      id={headingId}
-                      className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-                    >
-                      {t(`shell.group.${section.group}`)}
-                    </p>
-                  )}
-                  <ul className="flex flex-col gap-1">
-                    {section.items.map((item) => {
-                      const target = routes.get(item.route);
-                      if (target === undefined) {
-                        return null;
-                      }
-                      // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
-                      const current = target.path === path || path.startsWith(`${target.path}/`);
-                      return (
-                        <li key={item.id}>
-                          <a
-                            href={target.path}
-                            aria-current={current ? "page" : undefined}
-                            className={cn(
-                              "block rounded-md px-3 py-2 text-sm hover:bg-muted",
-                              current && "bg-muted font-medium",
-                            )}
-                            onClick={(event) => {
-                              closeMenu("page");
-                              if (isPlainClick(event)) {
-                                event.preventDefault();
-                                props.onNavigate(target.path);
-                              }
-                            }}
-                          >
-                            {t(item.label)}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-          </nav>
-          <main
-            id="main"
-            tabIndex={-1}
-            inert={menuOpen}
-            className="min-w-0 flex-1 p-3 focus:outline-none md:p-6"
+                  {t("shell.palette.open")}
+                  <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
+                    {onMac() ? "⌘ K" : t("shell.palette.shortcut")}
+                  </kbd>
+                </Button>
+              )}
+              {props.actions}
+              {props.user === undefined ? null : (
+                <span
+                  className="hidden min-w-0 truncate sm:inline"
+                  title={props.user.name ?? props.user.subject}
+                >
+                  {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
+                </span>
+              )}
+              {props.onSignOut === undefined ? null : (
+                <Button variant="outline" size="sm" onClick={props.onSignOut}>
+                  {t("shell.signOut")}
+                </Button>
+              )}
+            </div>
+          </header>
+          <div className="relative flex flex-1">
+            {menuOpen ? (
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
+                onClick={() => {
+                  closeMenu("toggle");
+                }}
+              />
+            ) : null}
+            <nav
+              ref={navRef}
+              id="shell-menu"
+              aria-label={t("shell.menu")}
+              className={cn(
+                "w-56 shrink-0 border-r border-border bg-background p-3",
+                menuOpen
+                  ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
+                  : "hidden md:block",
+              )}
+            >
+              {props.user === undefined ? null : (
+                <p className="mb-2 truncate px-3 text-xs text-muted-foreground md:hidden">
+                  {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
+                </p>
+              )}
+              {sections.map((section) => {
+                const headingId = section.group === undefined ? undefined : `shell-menu-${section.group}`;
+                return (
+                  <div
+                    key={section.group ?? ""}
+                    role={section.group === undefined ? undefined : "group"}
+                    aria-labelledby={headingId}
+                    className={section.group === undefined ? undefined : "mt-4"}
+                  >
+                    {section.group === undefined ? null : (
+                      <p
+                        id={headingId}
+                        className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                      >
+                        {t(`shell.group.${section.group}`)}
+                      </p>
+                    )}
+                    <ul className="flex flex-col gap-1">
+                      {section.items.map((item) => {
+                        const target = routes.get(item.route);
+                        if (target === undefined) {
+                          return null;
+                        }
+                        // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
+                        const current = target.path === path || path.startsWith(`${target.path}/`);
+                        return (
+                          <li key={item.id}>
+                            <a
+                              href={target.path}
+                              aria-current={current ? "page" : undefined}
+                              className={cn(
+                                "block rounded-md px-3 py-2 text-sm hover:bg-muted",
+                                current && "bg-muted font-medium",
+                              )}
+                              onClick={(event) => {
+                                closeMenu("page");
+                                if (isPlainClick(event)) {
+                                  event.preventDefault();
+                                  go(target.path);
+                                }
+                              }}
+                            >
+                              {t(item.label)}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </nav>
+            <main
+              id="main"
+              tabIndex={-1}
+              inert={menuOpen}
+              className="min-w-0 flex-1 p-3 focus:outline-none md:p-6"
+            >
+              {page}
+            </main>
+          </div>
+          <CommandPalette
+            open={paletteOpen}
+            entries={paletteEntries}
+            onClose={() => {
+              setPaletteOpen(false);
+            }}
+            onChoose={go}
+          />
+          <ConfirmDialog
+            open={leaving !== undefined}
+            title={t("shell.unsaved.title")}
+            confirmLabel={t("shell.unsaved.leave")}
+            cancelLabel={t("shell.unsaved.stay")}
+            destructive
+            onCancel={() => {
+              setLeaving(undefined);
+            }}
+            onConfirm={() => {
+              const target = leaving;
+              setLeaving(undefined);
+              if (target !== undefined) {
+                if (target.options === undefined) {
+                  onNavigate(target.path);
+                } else {
+                  onNavigate(target.path, target.options);
+                }
+              }
+            }}
           >
-            {page}
-          </main>
+            {t("shell.unsaved.detail")}
+          </ConfirmDialog>
         </div>
-        <CommandPalette
-          open={paletteOpen}
-          entries={paletteEntries}
-          onClose={() => {
-            setPaletteOpen(false);
-          }}
-          onChoose={props.onNavigate}
-        />
-      </div>
-    </ToastProvider>
+      </ToastProvider>
+    </unsaved.Provider>
   );
 }

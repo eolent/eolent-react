@@ -35,6 +35,15 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
     // The open company is in the address.
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
   }
+  // The page has one h1, and a form with unsaved input asks before the menu leaves the page.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Companies");
+  await page.getByLabel("Name", { exact: true }).fill(`E2E Seller ${stamp} changed`);
+  await open(page, "People");
+  const leave = page.getByRole("dialog", { name: "Leave without saving?" });
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
+  await page.getByLabel("Name", { exact: true }).fill(`E2E Seller ${stamp}`);
   // The reporting tab of the company just made (no memberships yet): the backend answers an empty tree.
   await page.getByRole("tab", { name: "Reporting" }).click();
   await expect(page.getByText("No memberships here for this view.")).toBeVisible();

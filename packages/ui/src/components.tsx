@@ -59,8 +59,13 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">): Reac
   return <div className={cn("flex flex-col gap-1.5 p-6", className)} {...props} />;
 }
 
-export function CardTitle({ className, ...props }: ComponentProps<"h3">): ReactNode {
-  return <h3 className={cn("text-lg font-semibold leading-none", className)} {...props} />;
+/** The title of a card. It is a level 3 heading unless the page says otherwise: the main card of a page passes `as="h1"` (the page's one `h1`), the card of a record that opens under it `as="h2"`. */
+export function CardTitle({
+  className,
+  as: Heading = "h3",
+  ...props
+}: ComponentProps<"h3"> & { readonly as?: "h1" | "h2" | "h3" }): ReactNode {
+  return <Heading className={cn("text-lg font-semibold leading-none", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: ComponentProps<"div">): ReactNode {

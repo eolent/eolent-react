@@ -2,7 +2,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
+import {
+  ProblemAlert,
+  RecordLink,
+  useSearchState,
+  useSelectedRecord,
+  useT,
+  useUnsavedChanges,
+} from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
@@ -80,7 +87,7 @@ export function PeoplePage(): ReactNode {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t("parties.people.title")}</CardTitle>
+          <CardTitle as="h1">{t("parties.people.title")}</CardTitle>
           <Allowed permission="Parties.People.Create">
             <Button
               onClick={() => {
@@ -323,7 +330,7 @@ function PersonDetail(props: {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>
+        <CardTitle as="h2">
           {result.value.firstName} {result.value.lastName}{" "}
           <StatusBadge status={result.value.status} erased={result.value.isErased} />
         </CardTitle>
@@ -355,6 +362,7 @@ function PersonForm(props: {
   const allowed = usePermission("Parties.People.Update");
   const [distinct, setDistinct] = useState(false);
   const body = patchBody(values, original, names);
+  useUnsavedChanges(Object.keys(body).length > 0);
   const namesake = hasErrorCode(change.problem, "Parties.Person.NameExists");
   return (
     <form

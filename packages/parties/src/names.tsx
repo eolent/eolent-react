@@ -54,7 +54,7 @@ export function RelationshipNamesPage(): ReactNode {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>{t("parties.names.title")}</CardTitle>
+        <CardTitle as="h1">{t("parties.names.title")}</CardTitle>
         <div className="flex gap-2">
           <Allowed permission="Parties.RelationshipNames.Manage">
             <Button
