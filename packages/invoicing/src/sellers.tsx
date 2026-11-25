@@ -2,7 +2,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import {
+  ProblemAlert,
+  RecordLink,
+  useIsoSuggestions,
+  useSelectedRecord,
+  useT,
+  useUnsavedChanges,
+} from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -52,16 +59,19 @@ export function numberExample(format: string, counter: number, year: number): st
 
 function useSellerSpecs(): readonly FieldSpec[] {
   const t = useT();
+  const iso = useIsoSuggestions();
   return [
     {
       name: "defaultCurrency",
       label: t("invoicing.field.defaultCurrency"),
       help: t("invoicing.help.currency"),
+      suggestions: iso.currencies,
     },
     {
       name: "accountingCurrency",
       label: t("invoicing.field.accountingCurrency"),
       help: t("invoicing.help.currency"),
+      suggestions: iso.currencies,
     },
     { name: "defaultPaymentTermDays", label: t("invoicing.field.paymentTerm"), type: "integer" },
     {

@@ -9,6 +9,8 @@ export {
   useSelectedRecord,
 } from "./router.tsx";
 export type { NavigateOptions } from "./router.tsx";
+export { useIsoSuggestions } from "./iso.ts";
+export type { Suggestion } from "./iso.ts";
 export { Shell } from "./shell.tsx";
 export { useUnsavedChanges } from "./unsaved.tsx";
 export { ToastProvider, toastDuration, useToast } from "./toast.tsx";

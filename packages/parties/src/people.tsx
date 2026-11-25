@@ -5,6 +5,7 @@ import { Allowed, usePermission } from "@eolent/core/react";
 import {
   ProblemAlert,
   RecordLink,
+  useIsoSuggestions,
   useSearchState,
   useSelectedRecord,
   useT,
@@ -44,13 +45,19 @@ const names = ["firstName", "lastName", "title", "email", "phone", "language", "
 
 function usePersonSpecs(): readonly FieldSpec[] {
   const t = useT();
+  const iso = useIsoSuggestions();
   return [
     { name: "firstName", label: t("parties.field.firstName"), required: true },
     { name: "lastName", label: t("parties.field.lastName"), required: true },
     { name: "title", label: t("parties.field.title") },
     { name: "email", label: t("parties.field.email"), type: "email" },
     { name: "phone", label: t("parties.field.phone") },
-    { name: "language", label: t("parties.field.language"), help: t("parties.help.language") },
+    {
+      name: "language",
+      label: t("parties.field.language"),
+      help: t("parties.help.language"),
+      suggestions: iso.languages,
+    },
     { name: "note", label: t("parties.field.note"), type: "textarea" },
   ];
 }

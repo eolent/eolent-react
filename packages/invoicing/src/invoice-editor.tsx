@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useDate, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, useDate, useIsoSuggestions, useT, useUnsavedChanges } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -183,18 +183,29 @@ function Header(props: {
     note: invoice.note ?? "",
     conversionRate: String(invoice.conversionRate),
   };
+  const iso = useIsoSuggestions();
   const [edits, setEdits] = useState<Values>({});
   const [reverse, setReverse] = useState<boolean | undefined>(undefined);
   const values: Values = { ...original, ...edits };
   const changed = patchBody(values, original, headerNames);
   const reverseCharge = reverse ?? invoice.isReverseCharge;
   const specs: readonly FieldSpec[] = [
-    { name: "currency", label: t("invoicing.field.currency"), help: t("invoicing.help.currency") },
+    {
+      name: "currency",
+      label: t("invoicing.field.currency"),
+      help: t("invoicing.help.currency"),
+      suggestions: iso.currencies,
+    },
     { name: "issueDate", label: t("invoicing.field.issueDate"), type: "date" },
     { name: "taxPointDate", label: t("invoicing.field.taxPointDate"), type: "date" },
     { name: "dueDate", label: t("invoicing.field.dueDate"), type: "date" },
     { name: "paymentTermDays", label: t("invoicing.field.paymentTerm"), type: "integer" },
-    { name: "printLanguage", label: t("invoicing.field.printLanguage"), help: t("invoicing.help.language") },
+    {
+      name: "printLanguage",
+      label: t("invoicing.field.printLanguage"),
+      help: t("invoicing.help.language"),
+      suggestions: iso.languages,
+    },
     {
       name: "bankAccountId",
       label: t("invoicing.field.bankAccount"),

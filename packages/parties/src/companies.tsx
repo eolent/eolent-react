@@ -7,6 +7,7 @@ import {
   RecordLink,
   useCulture,
   useSearchState,
+  useIsoSuggestions,
   useSelectedRecord,
   useT,
   useUnsavedChanges,
@@ -56,6 +57,7 @@ const names = [
 
 function useCompanySpecs(): readonly FieldSpec[] {
   const t = useT();
+  const iso = useIsoSuggestions();
   return [
     { name: "name", label: t("parties.field.name"), required: true },
     {
@@ -69,10 +71,20 @@ function useCompanySpecs(): readonly FieldSpec[] {
     },
     { name: "registrationNumber", label: t("parties.field.registrationNumber") },
     { name: "taxNumber", label: t("parties.field.taxNumber") },
-    { name: "country", label: t("parties.field.country"), help: t("parties.help.country") },
+    {
+      name: "country",
+      label: t("parties.field.country"),
+      help: t("parties.help.country"),
+      suggestions: iso.countries,
+    },
     { name: "email", label: t("parties.field.email"), type: "email" },
     { name: "phone", label: t("parties.field.phone") },
-    { name: "language", label: t("parties.field.language"), help: t("parties.help.language") },
+    {
+      name: "language",
+      label: t("parties.field.language"),
+      help: t("parties.help.language"),
+      suggestions: iso.languages,
+    },
     { name: "note", label: t("parties.field.note"), type: "textarea" },
   ];
 }
@@ -81,6 +93,7 @@ const addressNames = ["type", "line1", "line2", "city", "postalCode", "region", 
 
 function useAddressSpecs(): readonly FieldSpec[] {
   const t = useT();
+  const iso = useIsoSuggestions();
   return [
     {
       name: "type",
@@ -96,7 +109,7 @@ function useAddressSpecs(): readonly FieldSpec[] {
     { name: "city", label: t("parties.field.city"), required: true },
     { name: "postalCode", label: t("parties.field.postalCode") },
     { name: "region", label: t("parties.field.region") },
-    { name: "country", label: t("parties.field.country"), required: true },
+    { name: "country", label: t("parties.field.country"), required: true, suggestions: iso.countries },
   ];
 }
 
