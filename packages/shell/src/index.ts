@@ -10,6 +10,7 @@ export {
 } from "./router.tsx";
 export type { NavigateOptions } from "./router.tsx";
 export { Shell } from "./shell.tsx";
+export { useUnsavedChanges } from "./unsaved.tsx";
 export { ToastProvider, toastDuration, useToast } from "./toast.tsx";
 export type { ToastTone, Toasts } from "./toast.tsx";
 export type { ShellProps } from "./shell.tsx";

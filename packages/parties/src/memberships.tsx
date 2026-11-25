@@ -124,7 +124,7 @@ export function MembershipsPage(): ReactNode {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t("parties.memberships.title")}</CardTitle>
+          <CardTitle as="h1">{t("parties.memberships.title")}</CardTitle>
           <Allowed permission="Parties.Memberships.Create">
             <Button
               onClick={() => {

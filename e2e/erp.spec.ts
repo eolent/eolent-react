@@ -35,6 +35,15 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
     // The open company is in the address.
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
   }
+  // The page has one h1, and a form with unsaved input asks before the menu leaves the page.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Companies");
+  await page.getByLabel("Name", { exact: true }).fill(`E2E Seller ${stamp} changed`);
+  await open(page, "People");
+  const leave = page.getByRole("dialog", { name: "Leave without saving?" });
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
+  await page.getByLabel("Name", { exact: true }).fill(`E2E Seller ${stamp}`);
   // The reporting tab of the company just made (no memberships yet): the backend answers an empty tree.
   await page.getByRole("tab", { name: "Reporting" }).click();
   await expect(page.getByText("No memberships here for this view.")).toBeVisible();
@@ -159,6 +168,8 @@ test("a user who may only read sees no new buttons and no create dialog", async 
   ] as const) {
     await open(page, menu);
     await expect(page.getByRole("heading", { name: menu })).toBeVisible();
+    // Every page has exactly one h1.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByRole("button", { name: button })).toHaveCount(0);
   }
 });

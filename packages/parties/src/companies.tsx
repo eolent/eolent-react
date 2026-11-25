@@ -2,7 +2,15 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useCulture, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
+import {
+  ProblemAlert,
+  RecordLink,
+  useCulture,
+  useSearchState,
+  useSelectedRecord,
+  useT,
+  useUnsavedChanges,
+} from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
@@ -126,7 +134,7 @@ export function CompaniesPage(): ReactNode {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t("parties.companies.title")}</CardTitle>
+          <CardTitle as="h1">{t("parties.companies.title")}</CardTitle>
           <Allowed permission="Parties.Companies.Create">
             <Button
               onClick={() => {
@@ -361,7 +369,7 @@ function CompanyDetail(props: {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>
+        <CardTitle as="h2">
           {company.name} <StatusBadge status={company.status} erased={company.isErased} />
         </CardTitle>
         <Button variant="outline" size="sm" onClick={props.onClose}>
@@ -406,6 +414,7 @@ function CompanyForm(props: {
   const allowed = usePermission("Parties.Companies.Update");
   const body = patchBody(values, original, names);
   const unchanged = Object.keys(body).length === 0;
+  useUnsavedChanges(!unchanged);
   return (
     <form
       noValidate

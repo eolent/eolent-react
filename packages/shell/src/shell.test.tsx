@@ -24,6 +24,7 @@ import {
   useRouteParams,
   useSearchState,
   useSelectedRecord,
+  useUnsavedChanges,
 } from "./index.ts";
 
 afterEach(cleanup);
@@ -403,6 +404,85 @@ describe("filters in the address", () => {
     fireEvent.change(screen.getByLabelText("q"), { target: { value: "x" } });
     expect(screen.getByText("q=x status=active open=none")).toBeTruthy();
     expect(moves).toEqual([]);
+  });
+});
+
+function Editing(): React.ReactNode {
+  const [text, setText] = useState("");
+  useUnsavedChanges(text !== "");
+  return (
+    <input
+      aria-label="text"
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+      }}
+    />
+  );
+}
+
+describe("unsaved changes", () => {
+  function editingShell(onNavigate: (...args: unknown[]) => void) {
+    const r = createModuleRegistry<ComponentType>();
+    r.register({
+      name: "Editing",
+      routes: [
+        { id: "editing.page", path: "/editing", component: Editing },
+        { id: "editing.other", path: "/other", component: () => <p>other</p> },
+      ],
+      menu: [
+        { id: "editing.menu", label: "editing.menu", route: "editing.page" },
+        { id: "editing.menu.other", label: "editing.other", route: "editing.other" },
+      ],
+    });
+    const translator = createTranslator({
+      culture: "en",
+      messages: { "editing.menu": "Editing", "editing.other": "Other" },
+      fallback: shellMessages,
+    });
+    return render(
+      <I18nProvider translator={translator}>
+        <Shell registry={r} access={reader} path="/editing" onNavigate={onNavigate} title="Eolent" />
+      </I18nProvider>,
+    );
+  }
+
+  it("moves at once while nothing is unsaved", () => {
+    const moves: unknown[][] = [];
+    editingShell((...args) => moves.push(args));
+    fireEvent.click(screen.getByRole("link", { name: "Other" }));
+    expect(moves).toEqual([["/other"]]);
+  });
+
+  it("asks before leaving a page with unsaved input; staying keeps the page, leaving moves", () => {
+    const moves: unknown[][] = [];
+    editingShell((...args) => moves.push(args));
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("link", { name: "Other" }));
+    expect(moves).toEqual([]);
+    expect(screen.getByRole("dialog", { name: "Leave without saving?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(moves).toEqual([]);
+    fireEvent.click(screen.getByRole("link", { name: "Other" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(moves).toEqual([["/other"]]);
+  });
+
+  it("does not ask once the input is put back", () => {
+    const moves: unknown[][] = [];
+    editingShell((...args) => moves.push(args));
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: "x" } });
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("link", { name: "Other" }));
+    expect(moves).toEqual([["/other"]]);
+  });
+
+  it("asks the browser before the tab is closed", () => {
+    editingShell(() => undefined);
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: "x" } });
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 });
 

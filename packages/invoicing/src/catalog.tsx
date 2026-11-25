@@ -80,7 +80,7 @@ export function CatalogScreen<T extends CatalogItem>(props: {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>{t(config.title)}</CardTitle>
+          <CardTitle as="h1">{t(config.title)}</CardTitle>
           <Allowed permission={config.managePermission}>
             <Button
               onClick={() => {

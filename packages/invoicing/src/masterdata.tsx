@@ -320,7 +320,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("invoicing.prices.title", { name: props.list.name })}</CardTitle>
+        <CardTitle as="h2">{t("invoicing.prices.title", { name: props.list.name })}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {prices.result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useDate, useT } from "@eolent/shell";
+import { ProblemAlert, useDate, useT, useUnsavedChanges } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -93,7 +93,7 @@ function Loaded(props: {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>
+        <CardTitle as="h2">
           {invoice.documentNumber ?? t("invoicing.invoices.draftNumber")}{" "}
           <Badge variant={draft ? "secondary" : "default"}>{t(`invoicing.status.${invoice.status}`)}</Badge>
         </CardTitle>
@@ -208,6 +208,7 @@ function Header(props: {
     { name: "note", label: t("invoicing.field.note"), type: "textarea" },
   ];
   const hasChanges = Object.keys(changed).length > 0 || reverse !== undefined;
+  useUnsavedChanges(hasChanges);
   return (
     <form
       noValidate
