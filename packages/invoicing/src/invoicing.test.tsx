@@ -137,6 +137,21 @@ describe("numberExample", () => {
   });
 });
 
+describe("the texts", () => {
+  it("has every English text in Czech too, and renders a Czech one", () => {
+    const en = Object.keys(invoicingMessages.en ?? {}).sort();
+    const cs = Object.keys(invoicingMessages.cs ?? {}).sort();
+    expect(cs).toEqual(en);
+    const { t } = createTranslator({
+      culture: "cs",
+      messages: invoicingMessages.cs ?? {},
+      fallback: shellMessages,
+    });
+    expect(t("invoicing.lines.noProducts")).toContain("Zatím žádné produkty");
+    expect(t("invoicing.confirm.detail", { customer: "Acme", lines: 3 })).toContain("Acme, 3 řádky.");
+  });
+});
+
 describe("the module", () => {
   it("registers with the permissions of the backend manifest and every menu entry has a route", () => {
     const registry = createModuleRegistry();

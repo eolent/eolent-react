@@ -129,6 +129,14 @@ const all = [
   "Parties.People.ConfirmDistinct",
 ];
 
+describe("the texts", () => {
+  it("has every English text in Czech too", () => {
+    expect(Object.keys(partiesMessages.cs ?? {}).sort()).toEqual(
+      Object.keys(partiesMessages.en ?? {}).sort(),
+    );
+  });
+});
+
 describe("the module", () => {
   it("registers in a registry with the permissions of the backend manifest, and every menu entry has a route", () => {
     const registry = createModuleRegistry();
