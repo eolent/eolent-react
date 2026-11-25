@@ -72,6 +72,8 @@ function UnexpectedError(props: { readonly onRetry: () => void }): ReactNode {
 
 interface BoundaryProps {
   readonly children?: ReactNode;
+  /** When this changes (the page's path), an error being shown is cleared and the children render again. */
+  readonly resetKey?: string | undefined;
   /** Called with every error the boundary catches, for logging. */
   readonly onError?: ((error: unknown, info: ErrorInfo) => void) | undefined;
 }
@@ -91,6 +93,12 @@ export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
     this.props.onError?.(error, info);
+  }
+
+  override componentDidUpdate(previous: BoundaryProps): void {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) {
+      this.setState({ error: undefined, failed: false });
+    }
   }
 
   private readonly retry = (): void => {

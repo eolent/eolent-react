@@ -6,7 +6,10 @@ import { moduleNamePattern, moduleOf } from "./names.ts";
 export interface RouteDefinition<TComponent = unknown> extends Requirement {
   /** Unique across all modules, for example `widgets.list`. */
   readonly id: string;
-  /** The path inside the shell, starting with `/` and without a trailing slash (except the root). */
+  /**
+   * The path inside the shell, starting with `/` and without a trailing slash (except the root). A segment that starts with `:` is a parameter (`/invoices/:id`): it matches any one segment, and the
+   * value (URL-decoded) is given to the page by name. A static segment wins over a parameter at the same place.
+   */
   readonly path: string;
   readonly component: TComponent;
 }
@@ -45,18 +48,82 @@ export interface ModuleRegistry<TComponent = unknown> {
   routes(access?: Access): readonly RouteDefinition<TComponent>[];
   /** The menu in display order; with an access, only the items the caller may see (and whose route the caller may see). */
   menu(access?: Access): readonly MenuItemDefinition[];
-  /** The route that serves a path, if any (exact match). */
+  /** The route that serves a path, if any. */
   routeAt(path: string): RouteDefinition<TComponent> | undefined;
+  /** The route that serves a path with the values of its parameters (`{ id: "42" }` for `/invoices/42` served by `/invoices/:id`), if any. */
+  matchRoute(path: string): RouteMatch<TComponent> | undefined;
 }
 
-// Static paths only: routeAt matches exactly, so a parameterized path would register and never be served. Parameters arrive with the shell's router (R5).
-const pathPattern = /^\/([a-z0-9-]+(\/[a-z0-9-]+)*)?$/;
+/** A route and the parameters its path took from the requested path. */
+export interface RouteMatch<TComponent = unknown> {
+  readonly route: RouteDefinition<TComponent>;
+  readonly params: Readonly<Record<string, string>>;
+}
+
+// A path is lowercase segments; a segment may instead be a parameter, `:name`.
+const pathPattern = /^\/(([a-z0-9-]+|:[a-z][a-zA-Z0-9]*)(\/([a-z0-9-]+|:[a-z][a-zA-Z0-9]*))*)?$/;
+
+/** The path with every parameter replaced by `:`, so `/a/:x` and `/a/:y` are seen to serve the same requests. */
+function shapeOf(path: string): string {
+  return path
+    .split("/")
+    .map((segment) => (segment.startsWith(":") ? ":" : segment))
+    .join("/");
+}
+
+function decode(segment: string): string | undefined {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Orders two patterns of the same length (patterns are sorted by length first, so only ones that can fit one path are compared): a static segment beats a parameter at the first place they differ. */
+function moreSpecific(a: string, b: string): number {
+  const left = a.split("/");
+  const right = b.split("/");
+  for (const [index, segment] of left.entries()) {
+    const other = right[index] ?? "";
+    const leftParam = segment.startsWith(":");
+    const rightParam = other.startsWith(":");
+    if (leftParam !== rightParam) {
+      return leftParam ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
+/** The parameters of `path` if it fits the pattern, `undefined` if not. */
+function matchPattern(pattern: string, path: string): Record<string, string> | undefined {
+  const wanted = pattern.split("/");
+  const actual = path.split("/");
+  if (wanted.length !== actual.length) {
+    return undefined;
+  }
+  const params: Record<string, string> = {};
+  for (const [index, segment] of wanted.entries()) {
+    const value = actual[index] ?? "";
+    if (segment.startsWith(":")) {
+      const decoded = value === "" ? undefined : decode(value);
+      if (decoded === undefined) {
+        return undefined;
+      }
+      params[segment.slice(1)] = decoded;
+    } else if (segment !== value) {
+      return undefined;
+    }
+  }
+  return params;
+}
 
 /** Creates an empty registry. A shell holds one; each frontend module registers into it once at start-up. */
 export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TComponent> {
   const modules: string[] = [];
   const routes = new Map<string, RouteDefinition<TComponent>>();
+  // The route of each path pattern, and of each pattern's shape (parameters made equal), which is what clashes.
   const paths = new Map<string, string>();
+  const shapes = new Map<string, string>();
   const menu = new Map<string, MenuItemDefinition>();
 
   function checkRequirement(owner: string, what: string, requirement: Requirement): void {
@@ -75,6 +142,27 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
     }
   }
 
+  function match(path: string): RouteMatch<TComponent> | undefined {
+    // A path without parameters first, then the patterns. Of two patterns that fit, the one with a static segment at the first place where they differ wins; patterns of another length cannot both fit.
+    const exact = paths.get(path);
+    const exactRoute = exact === undefined || path.includes(":") ? undefined : routes.get(exact);
+    if (exactRoute !== undefined) {
+      return { route: exactRoute, params: {} };
+    }
+    const patterns = [...paths.keys()]
+      .filter((pattern) => pattern.includes(":"))
+      .sort((a, b) => a.split("/").length - b.split("/").length || moreSpecific(a, b));
+    for (const pattern of patterns) {
+      const params = matchPattern(pattern, path);
+      const id = paths.get(pattern);
+      const route = id === undefined ? undefined : routes.get(id);
+      if (params !== undefined && route !== undefined) {
+        return { route, params };
+      }
+    }
+    return undefined;
+  }
+
   return {
     register(module) {
       if (!moduleNamePattern.test(module.name)) {
@@ -86,6 +174,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
       // Everything is checked before anything is stored, so a failed registration leaves the registry as it was.
       const newRoutes = new Map<string, RouteDefinition<TComponent>>();
       const newPaths = new Map<string, string>();
+      const newShapes = new Map<string, string>();
       for (const route of module.routes ?? []) {
         const what = `Route ${route.id} of ${module.name}`;
         if (routes.has(route.id) || newRoutes.has(route.id)) {
@@ -96,7 +185,8 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
             `${what} has the path "${route.path}", which is not a lowercase path starting with /.`,
           );
         }
-        const clash = paths.get(route.path) ?? newPaths.get(route.path);
+        const shape = shapeOf(route.path);
+        const clash = shapes.get(shape) ?? newShapes.get(shape);
         if (clash !== undefined) {
           throw new RegistryError(
             `${what} has the path "${route.path}", which route ${clash} already serves.`,
@@ -105,6 +195,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
         checkRequirement(module.name, what, route);
         newRoutes.set(route.id, route);
         newPaths.set(route.path, route.id);
+        newShapes.set(shape, route.id);
       }
       const newMenu = new Map<string, MenuItemDefinition>();
       for (const item of module.menu ?? []) {
@@ -121,6 +212,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
       modules.push(module.name);
       newRoutes.forEach((route, id) => routes.set(id, route));
       newPaths.forEach((id, path) => paths.set(path, id));
+      newShapes.forEach((id, shape) => shapes.set(shape, id));
       newMenu.forEach((item, id) => menu.set(id, item));
     },
     modules: () => [...modules],
@@ -132,9 +224,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
             access === undefined || (access.allows(item) && access.allows(routes.get(item.route) ?? {})),
         )
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.label.localeCompare(b.label, "en")),
-    routeAt: (path) => {
-      const id = paths.get(path);
-      return id === undefined ? undefined : routes.get(id);
-    },
+    routeAt: (path) => match(path)?.route,
+    matchRoute: (path) => match(path),
   };
 }

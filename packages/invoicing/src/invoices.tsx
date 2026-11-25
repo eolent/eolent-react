@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Fields } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
+  buttonVariants,
   Card,
   CardContent,
   CardHeader,
@@ -42,7 +43,8 @@ export function InvoicesPage(): ReactNode {
   const [seller, setSeller] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  // The open invoice is in the address (`/invoices/<id>`): it can be linked, reloaded and left with Back.
+  const [selected, setSelected] = useSelectedRecord("/invoices");
   const [creating, setCreating] = useState(false);
   const sellers = useResource((signal) => client.get("/api/v1/sellers", { signal }), [client]);
   const list = useList(
@@ -161,15 +163,16 @@ export function InvoicesPage(): ReactNode {
               {list.items.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
+                    <RecordLink
+                      base="/invoices"
+                      id={invoice.id}
+                      className={buttonVariants({ variant: "ghost", size: "sm" })}
+                      onSelect={() => {
                         setSelected(invoice.id);
                       }}
                     >
                       {invoice.documentNumber ?? t("invoicing.invoices.draftNumber")}
-                    </Button>
+                    </RecordLink>
                   </TableCell>
                   <TableCell>{customerName(invoice.customerCompanyId)}</TableCell>
                   <TableCell>{invoice.issueDate}</TableCell>
