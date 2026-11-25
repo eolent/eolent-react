@@ -1,0 +1,672 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { ifMatch } from "@eolent/api-client";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { useChange, useList, useResource } from "@eolent/shell/data";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  Input,
+  LoadMore,
+  Select,
+  Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+} from "@eolent/ui";
+import { useClient } from "./client.tsx";
+import { Fields, createBody, patchBody, valuesOf } from "./fields.tsx";
+import type { FieldSpec, Values } from "./fields.tsx";
+import { asAddressBody, asCompanyBody } from "./types.ts";
+import type { CompanyResponse } from "./types.ts";
+
+const names = [
+  "name",
+  "kind",
+  "registrationNumber",
+  "taxNumber",
+  "country",
+  "email",
+  "phone",
+  "language",
+  "note",
+] as const;
+
+function useCompanySpecs(): readonly FieldSpec[] {
+  const t = useT();
+  return [
+    { name: "name", label: t("parties.field.name"), required: true },
+    {
+      name: "kind",
+      label: t("parties.field.kind"),
+      type: "select",
+      options: [
+        { value: "legalEntity", label: t("parties.kind.legalEntity") },
+        { value: "naturalPerson", label: t("parties.kind.naturalPerson") },
+      ],
+    },
+    { name: "registrationNumber", label: t("parties.field.registrationNumber") },
+    { name: "taxNumber", label: t("parties.field.taxNumber") },
+    { name: "country", label: t("parties.field.country"), help: t("parties.help.country") },
+    { name: "email", label: t("parties.field.email"), type: "email" },
+    { name: "phone", label: t("parties.field.phone") },
+    { name: "language", label: t("parties.field.language"), help: t("parties.help.language") },
+    { name: "note", label: t("parties.field.note"), type: "textarea" },
+  ];
+}
+
+const addressNames = ["type", "line1", "line2", "city", "postalCode", "region", "country"] as const;
+
+function useAddressSpecs(): readonly FieldSpec[] {
+  const t = useT();
+  return [
+    {
+      name: "type",
+      label: t("parties.field.addressType"),
+      type: "select",
+      options: ["registeredOffice", "postal", "delivery", "other"].map((value) => ({
+        value,
+        label: t(`parties.addressType.${value}`),
+      })),
+    },
+    { name: "line1", label: t("parties.field.line1"), required: true },
+    { name: "line2", label: t("parties.field.line2") },
+    { name: "city", label: t("parties.field.city"), required: true },
+    { name: "postalCode", label: t("parties.field.postalCode") },
+    { name: "region", label: t("parties.field.region") },
+    { name: "country", label: t("parties.field.country"), required: true },
+  ];
+}
+
+/** The companies of the tenant: a searchable list with a state filter, the form of a new company, and the detail of the selected one. */
+export function CompaniesPage(): ReactNode {
+  const t = useT();
+  const culture = useCulture();
+  const client = useClient();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("active");
+  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const list = useList(
+    (cursor, signal) =>
+      client.get("/api/v1/companies", {
+        query: {
+          limit: 25,
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(q.trim() === "" ? {} : { q: q.trim() }),
+        },
+        filter: { status },
+        signal,
+      }),
+    [client, q, status],
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <CardTitle>{t("parties.companies.title")}</CardTitle>
+          <Allowed permission="Parties.Companies.Create">
+            <Button
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              {t("parties.companies.new")}
+            </Button>
+          </Allowed>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <Input
+              aria-label={t("parties.search")}
+              placeholder={t("parties.search")}
+              className="max-w-xs"
+              value={q}
+              onChange={(event) => {
+                setQ(event.target.value);
+              }}
+            />
+            <Select
+              aria-label={t("parties.filter.status")}
+              className="max-w-48"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+              }}
+            >
+              <option value="active">{t("parties.status.active")}</option>
+              <option value="deactivated">{t("parties.status.deactivated")}</option>
+              <option value="active,deactivated">{t("parties.status.all")}</option>
+            </Select>
+          </div>
+          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("parties.field.name")}</TableHead>
+                <TableHead>{t("parties.field.registrationNumber")}</TableHead>
+                <TableHead>{t("parties.field.country")}</TableHead>
+                <TableHead>{t("parties.field.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.items.map((company) => (
+                <TableRow key={company.id} aria-selected={company.id === selected}>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelected(company.id);
+                      }}
+                    >
+                      {company.name}
+                    </Button>
+                  </TableCell>
+                  <TableCell>{company.registrationNumber ?? ""}</TableCell>
+                  <TableCell>{company.country ?? ""}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={company.status} erased={company.isErased} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+            <p className="text-sm text-muted-foreground">{t("parties.empty")}</p>
+          ) : null}
+          <LoadMore
+            hasMore={list.hasMore}
+            loading={list.loading}
+            onMore={list.more}
+            label={t("parties.more")}
+            loadingLabel={t("shell.loading")}
+          />
+        </CardContent>
+      </Card>
+      {selected === undefined ? null : (
+        <CompanyDetail
+          key={selected}
+          id={selected}
+          culture={culture}
+          onChanged={list.reload}
+          onClose={() => {
+            setSelected(undefined);
+          }}
+        />
+      )}
+      <Dialog
+        open={creating}
+        title={t("parties.companies.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <NewCompany
+          onCreated={(id) => {
+            setCreating(false);
+            setSelected(id);
+            list.reload();
+          }}
+          onCancel={() => {
+            setCreating(false);
+          }}
+        />
+      </Dialog>
+    </div>
+  );
+}
+
+/** A badge for the state of a party. */
+export function StatusBadge(props: { readonly status: string; readonly erased: boolean }): ReactNode {
+  const t = useT();
+  return props.erased ? (
+    <Badge variant="destructive">{t("parties.status.erased")}</Badge>
+  ) : (
+    <Badge variant={props.status === "active" ? "default" : "secondary"}>
+      {t(`parties.status.${props.status}`)}
+    </Badge>
+  );
+}
+
+function NewCompany(props: {
+  readonly onCreated: (id: string) => void;
+  readonly onCancel: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const specs = useCompanySpecs();
+  const change = useChange();
+  const [values, setValues] = useState<Values>({ kind: "legalEntity" });
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change
+          .run(
+            (key) =>
+              client.post("/api/v1/companies", {
+                body: asCompanyBody(createBody(values, names)),
+                headers: { "Idempotency-Key": key },
+              }),
+            { create: true },
+          )
+          .then((company) => {
+            if (company !== undefined) {
+              props.onCreated(company.id);
+            }
+          });
+      }}
+    >
+      <Fields
+        prefix="new-company"
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending}
+        onChange={(name, value) => {
+          setValues((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={props.onCancel}>
+          {t("parties.cancel")}
+        </Button>
+        <Button type="submit" disabled={change.pending}>
+          {t("parties.create")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function CompanyDetail(props: {
+  readonly id: string;
+  readonly culture: string;
+  readonly onChanged: () => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const [tab, setTab] = useState("details");
+  const { result, reload } = useResource(
+    (signal) => client.get("/api/v1/companies/{companyId}", { path: { companyId: props.id }, signal }),
+    [client, props.id],
+  );
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  const company = result.value;
+  const done = (): void => {
+    reload();
+    props.onChanged();
+  };
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>
+          {company.name} <StatusBadge status={company.status} erased={company.isErased} />
+        </CardTitle>
+        <Button variant="outline" size="sm" onClick={props.onClose}>
+          {t("parties.close")}
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <Tabs
+          label={t("parties.company.sections")}
+          value={tab}
+          onValueChange={setTab}
+          tabs={[
+            { id: "details", label: t("parties.tab.details") },
+            { id: "addresses", label: t("parties.tab.addresses") },
+            { id: "actions", label: t("parties.tab.actions") },
+          ]}
+        >
+          {tab === "details" ? <CompanyForm company={company} onSaved={done} onReload={reload} /> : null}
+          {tab === "addresses" ? <Addresses company={company} onChanged={done} /> : null}
+          {tab === "actions" ? <CompanyActions company={company} onChanged={done} /> : null}
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CompanyForm(props: {
+  readonly company: CompanyResponse;
+  readonly onSaved: () => void;
+  readonly onReload: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const specs = useCompanySpecs();
+  const change = useChange();
+  const original = valuesOf(props.company, names);
+  const [values, setValues] = useState<Values>(original);
+  const body = patchBody(values, original, names);
+  const unchanged = Object.keys(body).length === 0;
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change
+          .run(() =>
+            client.patch("/api/v1/companies/{companyId}", {
+              path: { companyId: props.company.id },
+              body,
+              headers: { "If-Match": ifMatch(props.company) },
+            }),
+          )
+          .then((saved) => {
+            if (saved !== undefined) {
+              props.onSaved();
+            }
+          });
+      }}
+    >
+      <Fields
+        prefix="company"
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending || props.company.isErased}
+        onChange={(name, value) => {
+          setValues((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
+      <Stale stale={change.stale} onReload={props.onReload} />
+      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+      <Allowed permission="Parties.Companies.Update">
+        <div className="flex justify-end">
+          <Button type="submit" disabled={change.pending || unchanged || props.company.isErased}>
+            {t("parties.save")}
+          </Button>
+        </div>
+      </Allowed>
+    </form>
+  );
+}
+
+/** What the user sees when a change was refused because the record changed meanwhile: reload keeps nothing of the old version but the page keeps what they typed until they decide. */
+export function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
+  const t = useT();
+  return props.stale ? (
+    <Alert variant="destructive">
+      <AlertTitle>{t("parties.stale.title")}</AlertTitle>
+      <AlertDescription>
+        {t("parties.stale.detail")}
+        <Button variant="outline" size="sm" className="ml-3" onClick={props.onReload}>
+          {t("parties.stale.reload")}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  ) : null;
+}
+
+function Addresses(props: { readonly company: CompanyResponse; readonly onChanged: () => void }): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const specs = useAddressSpecs();
+  const change = useChange();
+  const [values, setValues] = useState<Values>({ type: "postal" });
+  const { company } = props;
+  const run = (call: () => Promise<unknown>): void => {
+    void change.run(call).then((result) => {
+      if (result !== undefined) {
+        props.onChanged();
+      }
+    });
+  };
+  return (
+    <div className="flex flex-col gap-6">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("parties.field.addressType")}</TableHead>
+            <TableHead>{t("parties.field.address")}</TableHead>
+            <TableHead>{t("parties.field.primary")}</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {company.addresses.map((address) => (
+            <TableRow key={address.id}>
+              <TableCell>{t(`parties.addressType.${address.type}`)}</TableCell>
+              <TableCell>
+                {[address.line1, address.line2, address.postalCode, address.city, address.country]
+                  .filter((part) => part !== null && part !== "")
+                  .join(", ")}
+              </TableCell>
+              <TableCell>{address.isPrimary ? <Badge>{t("parties.field.primary")}</Badge> : null}</TableCell>
+              <TableCell className="flex gap-2">
+                <Allowed permission="Parties.Companies.Update">
+                  {address.isPrimary ? null : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={change.pending || company.isErased}
+                      onClick={() => {
+                        run(() =>
+                          client.patch("/api/v1/companies/{companyId}/addresses/{addressId}", {
+                            path: { companyId: company.id, addressId: address.id },
+                            body: { isPrimary: true },
+                            headers: { "If-Match": ifMatch(company) },
+                          }),
+                        );
+                      }}
+                    >
+                      {t("parties.address.makePrimary")}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={change.pending || company.isErased}
+                    onClick={() => {
+                      run(() =>
+                        client.delete("/api/v1/companies/{companyId}/addresses/{addressId}", {
+                          path: { companyId: company.id, addressId: address.id },
+                          headers: { "If-Match": ifMatch(company) },
+                        }),
+                      );
+                    }}
+                  >
+                    {t("parties.address.remove")}
+                  </Button>
+                </Allowed>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Allowed permission="Parties.Companies.Update">
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change
+              .run(
+                (key) =>
+                  client.post("/api/v1/companies/{companyId}/addresses", {
+                    path: { companyId: company.id },
+                    body: {
+                      ...asAddressBody(createBody(values, addressNames)),
+                      isPrimary: company.addresses.length === 0,
+                    },
+                    headers: { "If-Match": ifMatch(company), "Idempotency-Key": key },
+                  }),
+                { create: true },
+              )
+              .then((saved) => {
+                if (saved !== undefined) {
+                  setValues({ type: "postal" });
+                  props.onChanged();
+                }
+              });
+          }}
+        >
+          <h3 className="text-sm font-medium">{t("parties.address.add")}</h3>
+          <Fields
+            prefix="address"
+            specs={specs}
+            values={values}
+            errors={change.fields}
+            disabled={change.pending || company.isErased}
+            onChange={(name, value) => {
+              setValues((previous) => ({ ...previous, [name]: value }));
+            }}
+          />
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={change.pending || company.isErased}>
+              {t("parties.address.add")}
+            </Button>
+          </div>
+        </form>
+      </Allowed>
+    </div>
+  );
+}
+
+function CompanyActions(props: {
+  readonly company: CompanyResponse;
+  readonly onChanged: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const change = useChange();
+  const [erasing, setErasing] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const { company } = props;
+  const finish = (result: unknown): void => {
+    if (result !== undefined) {
+      setErasing(false);
+      props.onChanged();
+    }
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <div className="flex flex-wrap gap-3">
+        <Allowed permission="Parties.Companies.Deactivate">
+          {company.status === "active" ? (
+            <Button
+              variant="outline"
+              disabled={change.pending || company.isErased}
+              onClick={() => {
+                void change
+                  .run(() =>
+                    client.post("/api/v1/companies/{companyId}/deactivate", {
+                      path: { companyId: company.id },
+                      headers: { "If-Match": ifMatch(company) },
+                    }),
+                  )
+                  .then(finish);
+              }}
+            >
+              {t("parties.action.deactivate")}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              disabled={change.pending || company.isErased}
+              onClick={() => {
+                void change
+                  .run(() =>
+                    client.post("/api/v1/companies/{companyId}/reactivate", {
+                      path: { companyId: company.id },
+                      headers: { "If-Match": ifMatch(company) },
+                    }),
+                  )
+                  .then(finish);
+              }}
+            >
+              {t("parties.action.reactivate")}
+            </Button>
+          )}
+        </Allowed>
+        <Allowed permission="Parties.Erase">
+          <Button
+            variant="destructive"
+            disabled={change.pending || company.isErased}
+            onClick={() => {
+              setConfirm("");
+              setErasing(true);
+            }}
+          >
+            {t("parties.action.erase")}
+          </Button>
+        </Allowed>
+      </div>
+      <Dialog
+        open={erasing}
+        title={t("parties.erase.title", { name: company.name })}
+        onClose={() => {
+          setErasing(false);
+        }}
+      >
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change
+              .run(
+                (key) =>
+                  client.post("/api/v1/companies/{companyId}/erase", {
+                    path: { companyId: company.id },
+                    headers: { "If-Match": ifMatch(company), "Idempotency-Key": key },
+                  }),
+                { create: true },
+              )
+              .then(finish);
+          }}
+        >
+          <p className="text-sm">{t("parties.erase.warning", { name: company.name })}</p>
+          <Input
+            aria-label={t("parties.erase.confirmLabel")}
+            value={confirm}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+            }}
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setErasing(false);
+              }}
+            >
+              {t("parties.cancel")}
+            </Button>
+            <Button type="submit" variant="destructive" disabled={change.pending || confirm !== company.name}>
+              {t("parties.action.erase")}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}

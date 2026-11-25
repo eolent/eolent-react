@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { ApiError } from "@eolent/api-client";
+import type { ErpClient } from "@eolent/api-client/erp";
+import { createAccess, createModuleRegistry } from "@eolent/core";
+import { AccessProvider } from "@eolent/core/react";
+import { I18nProvider, createTranslator, shellMessages } from "@eolent/shell";
+import type { ReactNode } from "react";
+import { CompaniesPage, PartiesClientProvider, PeoplePage, partiesMessages, partiesModule } from "./index.ts";
+
+afterEach(cleanup);
+
+beforeAll(() => {
+  // jsdom has no showModal and close: the stubs set the `open` attribute like a browser and fire the close event.
+  const proto = HTMLDialogElement.prototype as unknown as { showModal: () => void; close: () => void };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
+interface Call {
+  readonly method: string;
+  readonly path: string;
+  readonly options: Record<string, unknown> | undefined;
+}
+
+const problem = (status: number, code: string, errors?: readonly Record<string, string>[]): ApiError =>
+  new ApiError({
+    type: `urn:eolent:error:${code}`,
+    title: "Refused",
+    status,
+    code,
+    traceId: "trace-1",
+    ...(errors === undefined ? {} : { errors: errors as unknown as Record<string, never>[] }),
+  });
+
+const acme = {
+  id: "c1",
+  name: "Acme",
+  kind: "legalEntity",
+  registrationNumber: "12345678",
+  taxNumber: null,
+  country: "CZ",
+  email: null,
+  phone: null,
+  language: null,
+  note: null,
+  status: "active",
+  isErased: false,
+  addresses: [],
+  version: "v1",
+  createdAt: "2026-11-25T10:00:00Z",
+  updatedAt: "2026-11-25T10:00:00Z",
+};
+
+/** A client that answers from a table of `METHOD path` to a function, and records every call. */
+function fakeClient(answers: Record<string, (options: Record<string, unknown> | undefined) => unknown>): {
+  client: ErpClient;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  const on =
+    (method: string) =>
+    (path: string, options?: Record<string, unknown>): Promise<unknown> => {
+      calls.push({ method, path, options });
+      const answer = answers[`${method} ${path}`];
+      if (answer === undefined) {
+        return Promise.reject(new Error(`unexpected ${method} ${path}`));
+      }
+      try {
+        return Promise.resolve(answer(options));
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error("failed"));
+      }
+    };
+  return {
+    client: {
+      get: on("GET"),
+      post: on("POST"),
+      put: on("PUT"),
+      patch: on("PATCH"),
+      delete: on("DELETE"),
+    } as unknown as ErpClient,
+    calls,
+  };
+}
+
+function Wrapper(props: {
+  readonly client: ErpClient;
+  readonly permissions: readonly string[];
+  readonly children: ReactNode;
+}): ReactNode {
+  const translator = createTranslator({
+    culture: "en",
+    messages: partiesMessages.en ?? {},
+    fallback: shellMessages,
+  });
+  return (
+    <I18nProvider translator={translator}>
+      <AccessProvider access={createAccess({ tenantId: "t", permissions: props.permissions, features: {} })}>
+        <PartiesClientProvider client={props.client}>{props.children}</PartiesClientProvider>
+      </AccessProvider>
+    </I18nProvider>
+  );
+}
+
+const all = [
+  "Parties.Companies.Read",
+  "Parties.Companies.Create",
+  "Parties.Companies.Update",
+  "Parties.Companies.Deactivate",
+  "Parties.Erase",
+  "Parties.People.Read",
+  "Parties.People.Create",
+  "Parties.People.Update",
+  "Parties.People.ConfirmDistinct",
+];
+
+describe("the module", () => {
+  it("registers in a registry with the permissions of the backend manifest, and every menu entry has a route", () => {
+    const registry = createModuleRegistry();
+    registry.register(partiesModule());
+    const access = createAccess({ tenantId: "t", permissions: ["Parties.Companies.Read"], features: {} });
+    expect(registry.routes(access).map((route) => route.path)).toEqual(["/companies"]);
+    expect(registry.menu(access).map((item) => item.label)).toEqual(["parties.menu.companies"]);
+    expect(registry.routes().length).toBe(4);
+  });
+});
+
+describe("the companies screen", () => {
+  it("lists the companies, searches with q and the state filter, and offers a new company only to who may create one", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+    });
+    const view = render(
+      <Wrapper client={client} permissions={["Parties.Companies.Read"]}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New company" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search by name, number or e-mail"), { target: { value: "acm" } });
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({
+        query: { limit: 25, q: "acm" },
+        filter: { status: "active" },
+      });
+    });
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "active,deactivated" } });
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ filter: { status: "active,deactivated" } });
+    });
+    view.unmount();
+    render(
+      <Wrapper client={client} permissions={all}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "New company" })).toBeTruthy();
+  });
+
+  it("saves only the changed fields, with the version of the loaded company, and shows a refused change as stale with the typed input kept", async () => {
+    let refuse = false;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => acme,
+      "PATCH /api/v1/companies/{companyId}": () => {
+        if (refuse) {
+          throw problem(412, "Eolent.PreconditionFailed");
+        }
+        return { ...acme, name: "Acme Ltd", version: "v2" };
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    const name = await screen.findByLabelText("Name");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "Acme Ltd" } });
+    fireEvent.change(screen.getByLabelText("Registration number"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+    });
+    const patch = calls.find((call) => call.method === "PATCH");
+    expect(patch?.options).toMatchObject({
+      path: { companyId: "c1" },
+      body: { name: "Acme Ltd", registrationNumber: null },
+      headers: { "If-Match": '"v1"' },
+    });
+    expect(Object.keys((patch?.options as { body: object }).body)).toEqual(["name", "registrationNumber"]);
+
+    refuse = true;
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Acme Group" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Someone changed this record")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Acme Group");
+  });
+
+  it("creates a company with an idempotency key, nulls for empty fields and the error of a field under it", async () => {
+    let attempt = 0;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => acme,
+      "POST /api/v1/companies": () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw problem(400, "Eolent.Validation", [
+            { code: "Eolent.Validation.Required", pointer: "/name", detail: "A name is required." },
+          ]);
+        }
+        return acme;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New company" }));
+    const dialog = await screen.findByRole("dialog", { name: "New company", hidden: true });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("A name is required.")).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Acme" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "POST").length).toBe(2);
+    });
+    const [first, second] = calls.filter((call) => call.method === "POST");
+    expect(first?.options).toMatchObject({
+      body: { name: null, kind: "legalEntity", registrationNumber: null },
+    });
+    expect(second?.options).toMatchObject({ body: { name: "Acme" } });
+    // A retry after a refusal reuses the key, so it cannot create twice.
+    expect((first?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toBe(
+      (second?.options as { headers: Record<string, string> }).headers["Idempotency-Key"],
+    );
+  });
+
+  it("asks for the name before it erases, and sends the erase with the version and a key", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => acme,
+      "POST /api/v1/companies/{companyId}/erase": () => ({ ...acme, isErased: true }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
+    const dialog = await screen.findByRole("dialog", { name: "Erase Acme", hidden: true });
+    const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Erase" });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Name to confirm"), { target: { value: "Acme" } });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => {
+      expect(calls.some((call) => call.path.endsWith("/erase"))).toBe(true);
+    });
+    expect(calls.find((call) => call.path.endsWith("/erase"))?.options).toMatchObject({
+      path: { companyId: "c1" },
+      headers: { "If-Match": '"v1"' },
+    });
+  });
+});
+
+describe("the people screen", () => {
+  const jan = {
+    id: "p1",
+    firstName: "Jan",
+    lastName: "Nowak",
+    title: null,
+    email: null,
+    phone: null,
+    language: null,
+    note: null,
+    status: "active",
+    isErased: false,
+    linkedCompanyId: null,
+    companyIds: [],
+    version: "v1",
+    createdAt: "x",
+    updatedAt: "x",
+  };
+
+  it("offers the confirmation of a namesake only after the backend says the name exists, and only to who may confirm", async () => {
+    let first = true;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/people": () => ({ items: [jan], nextCursor: null }),
+      "GET /api/v1/people/{personId}": () => jan,
+      "POST /api/v1/people": () => {
+        if (first) {
+          first = false;
+          throw problem(400, "Eolent.Validation", [
+            {
+              code: "Parties.Person.NameExists",
+              pointer: "/lastName",
+              detail: "A person with this name exists.",
+            },
+          ]);
+        }
+        return jan;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <PeoplePage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New person" }));
+    const dialog = await screen.findByRole("dialog", { name: "New person", hidden: true });
+    expect(within(dialog).queryByLabelText("This is a different person with the same name")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("First name"), { target: { value: "Jan" } });
+    fireEvent.change(within(dialog).getByLabelText("Last name"), { target: { value: "Nowak" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    fireEvent.click(await within(dialog).findByLabelText("This is a different person with the same name"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "POST").length).toBe(2);
+    });
+    expect(calls.filter((call) => call.method === "POST")[1]?.options).toMatchObject({
+      body: { firstName: "Jan", lastName: "Nowak", confirmDistinct: true },
+    });
+  });
+});

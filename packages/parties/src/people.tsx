@@ -1,0 +1,493 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { ifMatch } from "@eolent/api-client";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, useT } from "@eolent/shell";
+import { useChange, useList, useResource } from "@eolent/shell/data";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  Input,
+  Label,
+  LoadMore,
+  Select,
+  Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eolent/ui";
+import { useClient } from "./client.tsx";
+import { Fields, createBody, patchBody, valuesOf } from "./fields.tsx";
+import type { FieldSpec, Values } from "./fields.tsx";
+import { Stale, StatusBadge } from "./companies.tsx";
+import { asPersonBody } from "./types.ts";
+import type { PersonResponse } from "./types.ts";
+
+const names = ["firstName", "lastName", "title", "email", "phone", "language", "note"] as const;
+
+function usePersonSpecs(): readonly FieldSpec[] {
+  const t = useT();
+  return [
+    { name: "firstName", label: t("parties.field.firstName"), required: true },
+    { name: "lastName", label: t("parties.field.lastName"), required: true },
+    { name: "title", label: t("parties.field.title") },
+    { name: "email", label: t("parties.field.email"), type: "email" },
+    { name: "phone", label: t("parties.field.phone") },
+    { name: "language", label: t("parties.field.language"), help: t("parties.help.language") },
+    { name: "note", label: t("parties.field.note"), type: "textarea" },
+  ];
+}
+
+/** The people of the tenant: a searchable list, the form of a new person (a namesake needs a confirmation by someone who may give it), and the detail of the selected one. */
+export function PeoplePage(): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("active");
+  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const list = useList(
+    (cursor, signal) =>
+      client.get("/api/v1/people", {
+        query: {
+          limit: 25,
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(q.trim() === "" ? {} : { q: q.trim() }),
+        },
+        filter: { status },
+        signal,
+      }),
+    [client, q, status],
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between">
+          <CardTitle>{t("parties.people.title")}</CardTitle>
+          <Allowed permission="Parties.People.Create">
+            <Button
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              {t("parties.people.new")}
+            </Button>
+          </Allowed>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <Input
+              aria-label={t("parties.search")}
+              placeholder={t("parties.search")}
+              className="max-w-xs"
+              value={q}
+              onChange={(event) => {
+                setQ(event.target.value);
+              }}
+            />
+            <Select
+              aria-label={t("parties.filter.status")}
+              className="max-w-48"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+              }}
+            >
+              <option value="active">{t("parties.status.active")}</option>
+              <option value="deactivated">{t("parties.status.deactivated")}</option>
+              <option value="active,deactivated">{t("parties.status.all")}</option>
+            </Select>
+          </div>
+          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("parties.field.name")}</TableHead>
+                <TableHead>{t("parties.field.email")}</TableHead>
+                <TableHead>{t("parties.field.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.items.map((person) => (
+                <TableRow key={person.id}>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelected(person.id);
+                      }}
+                    >
+                      {person.lastName} {person.firstName}
+                    </Button>
+                  </TableCell>
+                  <TableCell>{person.email ?? ""}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={person.status} erased={person.isErased} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+            <p className="text-sm text-muted-foreground">{t("parties.empty")}</p>
+          ) : null}
+          <LoadMore
+            hasMore={list.hasMore}
+            loading={list.loading}
+            onMore={list.more}
+            label={t("parties.more")}
+            loadingLabel={t("shell.loading")}
+          />
+        </CardContent>
+      </Card>
+      {selected === undefined ? null : (
+        <PersonDetail
+          key={selected}
+          id={selected}
+          onChanged={list.reload}
+          onClose={() => {
+            setSelected(undefined);
+          }}
+        />
+      )}
+      <Dialog
+        open={creating}
+        title={t("parties.people.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <NewPerson
+          onCreated={(id) => {
+            setCreating(false);
+            setSelected(id);
+            list.reload();
+          }}
+          onCancel={() => {
+            setCreating(false);
+          }}
+        />
+      </Dialog>
+    </div>
+  );
+}
+
+/** The namesake rule (P3): the backend refuses a second person with the same name unless someone who may confirm says it is a different human. */
+function Namesake(props: {
+  readonly shown: boolean;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}): ReactNode {
+  const t = useT();
+  return props.shown ? (
+    <Allowed permission="Parties.People.ConfirmDistinct">
+      <div className="flex items-center gap-2">
+        <input
+          id="confirm-distinct"
+          type="checkbox"
+          checked={props.checked}
+          onChange={(event) => {
+            props.onChange(event.target.checked);
+          }}
+        />
+        <Label htmlFor="confirm-distinct">{t("parties.person.confirmDistinct")}</Label>
+      </div>
+    </Allowed>
+  ) : null;
+}
+
+function NewPerson(props: {
+  readonly onCreated: (id: string) => void;
+  readonly onCancel: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const specs = usePersonSpecs();
+  const change = useChange();
+  const [values, setValues] = useState<Values>({});
+  const [distinct, setDistinct] = useState(false);
+  const namesake =
+    change.problem?.errors?.some(
+      (item) => (item as { code?: string }).code === "Parties.Person.NameExists",
+    ) === true;
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change
+          .run(
+            (key) =>
+              client.post("/api/v1/people", {
+                body: { ...asPersonBody(createBody(values, names)), confirmDistinct: distinct },
+                headers: { "Idempotency-Key": key },
+              }),
+            { create: true },
+          )
+          .then((person) => {
+            if (person !== undefined) {
+              props.onCreated(person.id);
+            }
+          });
+      }}
+    >
+      <Fields
+        prefix="new-person"
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending}
+        onChange={(name, value) => {
+          setValues((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
+      <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={props.onCancel}>
+          {t("parties.cancel")}
+        </Button>
+        <Button type="submit" disabled={change.pending}>
+          {t("parties.create")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PersonDetail(props: {
+  readonly id: string;
+  readonly onChanged: () => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const { result, reload } = useResource(
+    (signal) => client.get("/api/v1/people/{personId}", { path: { personId: props.id }, signal }),
+    [client, props.id],
+  );
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  const done = (): void => {
+    reload();
+    props.onChanged();
+  };
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>
+          {result.value.firstName} {result.value.lastName}{" "}
+          <StatusBadge status={result.value.status} erased={result.value.isErased} />
+        </CardTitle>
+        <Button variant="outline" size="sm" onClick={props.onClose}>
+          {t("parties.close")}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        <PersonForm person={result.value} onSaved={done} onReload={reload} />
+        <PersonActions person={result.value} onChanged={done} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonForm(props: {
+  readonly person: PersonResponse;
+  readonly onSaved: () => void;
+  readonly onReload: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const specs = usePersonSpecs();
+  const change = useChange();
+  const original = valuesOf(props.person, names);
+  const [values, setValues] = useState<Values>(original);
+  const [distinct, setDistinct] = useState(false);
+  const body = patchBody(values, original, names);
+  const namesake =
+    change.problem?.errors?.some(
+      (item) => (item as { code?: string }).code === "Parties.Person.NameExists",
+    ) === true;
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change
+          .run(() =>
+            client.patch("/api/v1/people/{personId}", {
+              path: { personId: props.person.id },
+              body: { ...body, ...(distinct ? { confirmDistinct: true } : {}) },
+              headers: { "If-Match": ifMatch(props.person) },
+            }),
+          )
+          .then((saved) => {
+            if (saved !== undefined) {
+              props.onSaved();
+            }
+          });
+      }}
+    >
+      <Fields
+        prefix="person"
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending || props.person.isErased}
+        onChange={(name, value) => {
+          setValues((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
+      <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
+      <Stale stale={change.stale} onReload={props.onReload} />
+      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+      <Allowed permission="Parties.People.Update">
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            disabled={change.pending || Object.keys(body).length === 0 || props.person.isErased}
+          >
+            {t("parties.save")}
+          </Button>
+        </div>
+      </Allowed>
+    </form>
+  );
+}
+
+function PersonActions(props: {
+  readonly person: PersonResponse;
+  readonly onChanged: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const change = useChange();
+  const [erasing, setErasing] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const { person } = props;
+  const label = `${person.firstName} ${person.lastName}`;
+  const finish = (result: unknown): void => {
+    if (result !== undefined) {
+      setErasing(false);
+      props.onChanged();
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <div className="flex flex-wrap gap-3">
+        <Allowed permission="Parties.People.Deactivate">
+          {person.status === "active" ? (
+            <Button
+              variant="outline"
+              disabled={change.pending || person.isErased}
+              onClick={() => {
+                void change
+                  .run(() =>
+                    client.post("/api/v1/people/{personId}/deactivate", {
+                      path: { personId: person.id },
+                      headers: { "If-Match": ifMatch(person) },
+                    }),
+                  )
+                  .then(finish);
+              }}
+            >
+              {t("parties.action.deactivate")}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              disabled={change.pending || person.isErased}
+              onClick={() => {
+                void change
+                  .run(() =>
+                    client.post("/api/v1/people/{personId}/reactivate", {
+                      path: { personId: person.id },
+                      headers: { "If-Match": ifMatch(person) },
+                    }),
+                  )
+                  .then(finish);
+              }}
+            >
+              {t("parties.action.reactivate")}
+            </Button>
+          )}
+        </Allowed>
+        <Allowed permission="Parties.Erase">
+          <Button
+            variant="destructive"
+            disabled={change.pending || person.isErased}
+            onClick={() => {
+              setConfirm("");
+              setErasing(true);
+            }}
+          >
+            {t("parties.action.erase")}
+          </Button>
+        </Allowed>
+      </div>
+      <Dialog
+        open={erasing}
+        title={t("parties.erase.title", { name: label })}
+        onClose={() => {
+          setErasing(false);
+        }}
+      >
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change
+              .run(
+                (key) =>
+                  client.post("/api/v1/people/{personId}/erase", {
+                    path: { personId: person.id },
+                    headers: { "If-Match": ifMatch(person), "Idempotency-Key": key },
+                  }),
+                { create: true },
+              )
+              .then(finish);
+          }}
+        >
+          <p className="text-sm">{t("parties.erase.warning", { name: label })}</p>
+          <Input
+            aria-label={t("parties.erase.confirmLabel")}
+            value={confirm}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+            }}
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setErasing(false);
+              }}
+            >
+              {t("parties.cancel")}
+            </Button>
+            <Button type="submit" variant="destructive" disabled={change.pending || confirm !== label}>
+              {t("parties.action.erase")}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}

@@ -55,6 +55,10 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 - Components take the standard props of their element and a `className` that overrides the defaults (`cn()` = clsx + tailwind-merge). Variants use class-variance-authority. Text a component shows (a spinner's label) is passed in by the caller, already localized: the kit has no strings of its own.
 - Runtime dependencies are class-variance-authority, clsx and tailwind-merge only. Adding Radix UI or another component library for a dialog, a select or a menu needs its ADR 0005 row first.
 
+## The Parties screens (S3)
+
+`@eolent/parties` is a frontend module for the shell: `partiesModule()` returns the registration (four routes `/companies`, `/people`, `/memberships`, `/relationship-names` with the permissions of the backend manifest and their menu entries), `PartiesClientProvider` gives the pages the `ErpClient`, and `partiesMessages` (English and Czech, every key `parties.*`) is registered in the host's `createMessageCatalog()`. The pages are also exported (`CompaniesPage`, `PeoplePage`, `MembershipsPage`, `RelationshipNamesPage`) for an application with its own routes. Rules the pages follow, which the next module's screens follow too: every change sends `If-Match` from the loaded resource and a refusal with `412` shows "load the current version" while the typed input stays; every create sends one `Idempotency-Key` per form (kept for a retry, renewed after a success) and the submit button is disabled while the request runs; forms do not validate in the browser (`noValidate`), the backend's validation errors are shown under their fields (`fieldErrors`); a control needs its permission (`Allowed`). The body types of the generated client list every property of a create as required, so the pages build the body from the fields with `createBody` and the `as...Body` helpers of `types.ts`.
+
 ## The shell (R5)
 
 `@eolent/shell` is the admin shell. It depends on `@eolent/core` (registry, access, auth user), `@eolent/ui` (components) and `@eolent/api-client` (`ApiError`), and has one third-party runtime dependency, intl-messageformat (ADR 0005).
