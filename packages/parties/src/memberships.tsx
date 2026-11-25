@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   Dialog,
+  EmptyState,
   FormField,
   Input,
   LoadMore,
@@ -182,7 +183,7 @@ export function MembershipsPage(): ReactNode {
           </Table>
           {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("parties.empty")}</p>
+            <EmptyState>{t("parties.empty")}</EmptyState>
           ) : null}
           <LoadMore
             hasMore={list.hasMore}

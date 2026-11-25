@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, useDate, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -122,15 +122,22 @@ function Loaded(props: {
 
 function ReadOnlyHeader(props: { readonly invoice: InvoiceResponse }): ReactNode {
   const t = useT();
+  const date = useDate();
   const { invoice } = props;
-  const rows: readonly (readonly [string, string])[] = [
-    ["invoicing.field.issueDate", invoice.issueDate],
-    ["invoicing.field.taxPointDate", invoice.taxPointDate],
-    ["invoicing.field.dueDate", invoice.dueDate],
-    ["invoicing.field.currency", invoice.currency],
-    ["invoicing.field.printLanguage", invoice.printLanguage ?? ""],
-    ["invoicing.field.note", invoice.note ?? ""],
-  ];
+  // An optional field that has no value is left out rather than shown as a label over nothing.
+  const rows = (
+    [
+      ["invoicing.field.issueDate", date(invoice.issueDate)],
+      ["invoicing.field.taxPointDate", date(invoice.taxPointDate)],
+      ["invoicing.field.dueDate", date(invoice.dueDate)],
+      ["invoicing.field.currency", invoice.currency],
+      ["invoicing.field.printLanguage", invoice.printLanguage ?? ""],
+      ["invoicing.field.note", invoice.note ?? ""],
+    ] as const
+  ).filter(
+    ([label, value]) =>
+      value !== "" || !["invoicing.field.printLanguage", "invoicing.field.note"].includes(label),
+  );
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-3">
       {rows.map(([label, value]) => (

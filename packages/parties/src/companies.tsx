@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   Dialog,
+  EmptyState,
   Input,
   LoadMore,
   Select,
@@ -188,7 +189,23 @@ export function CompaniesPage(): ReactNode {
           </Table>
           {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("parties.empty")}</p>
+            <EmptyState
+              action={
+                q.trim() !== "" || status !== "active" ? undefined : (
+                  <Allowed permission="Parties.Companies.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("parties.companies.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(q.trim() !== "" || status !== "active" ? "parties.empty" : "parties.companies.none")}
+            </EmptyState>
           ) : null}
           <LoadMore
             hasMore={list.hasMore}

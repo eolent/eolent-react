@@ -23,3 +23,25 @@ export function useT(): Translator["t"] {
 export function useCulture(): string {
   return useContext(I18nContext).culture;
 }
+
+/**
+ * A date written for the reader's culture (`2026-11-25` as `Nov 25, 2026` or `25. 11. 2026`). The backend's dates are calendar dates without a zone, so the formatting is done in UTC to keep the day;
+ * a value that is not a date is returned as it is.
+ */
+export function useDate(): (date: string | null | undefined) => string {
+  const culture = useCulture();
+  return (date) => {
+    if (date === null || date === undefined || date === "") {
+      return "";
+    }
+    const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) {
+      return date;
+    }
+    try {
+      return new Intl.DateTimeFormat(culture, { dateStyle: "medium", timeZone: "UTC" }).format(parsed);
+    } catch {
+      return date;
+    }
+  };
+}

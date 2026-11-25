@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   Dialog,
+  EmptyState,
   LoadMore,
   Spinner,
   Table,
@@ -170,7 +171,21 @@ export function CatalogScreen<T extends CatalogItem>(props: {
           </Table>
           {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("invoicing.empty")}</p>
+            <EmptyState
+              action={
+                <Allowed permission={config.managePermission}>
+                  <Button
+                    onClick={() => {
+                      setEditing("new");
+                    }}
+                  >
+                    {t(config.newLabel)}
+                  </Button>
+                </Allowed>
+              }
+            >
+              {t("invoicing.none")}
+            </EmptyState>
           ) : null}
           <LoadMore
             hasMore={list.hasMore}

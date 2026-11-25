@@ -10,6 +10,7 @@ import {
   CardContent,
   CardTitle,
   Dialog,
+  EmptyState,
   FormField,
   Input,
   Label,
@@ -270,5 +271,13 @@ describe("dialog", () => {
     view.rerender(<Dialog open={false} onClose={() => closed.push("closed")} title="Erase company" />);
     expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(false);
     expect(closed).toEqual(["closed"]);
+  });
+});
+
+describe("EmptyState", () => {
+  it("shows its sentence and its action", () => {
+    render(<EmptyState action={<button type="button">Add</button>}>Nothing yet.</EmptyState>);
+    expect(screen.getByText("Nothing yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
   });
 });

@@ -149,6 +149,29 @@ export function Table({ className, ...props }: ComponentProps<"table">): ReactNo
   );
 }
 
+/** What a list shows when it has nothing: a sentence and, when the user may add the first record, the button for it. */
+export function EmptyState({
+  className,
+  action,
+  children,
+}: {
+  readonly className?: string | undefined;
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center gap-3 rounded-md border border-dashed border-border p-8 text-center",
+        className,
+      )}
+    >
+      <p className="text-sm text-muted-foreground">{children}</p>
+      {action}
+    </div>
+  );
+}
+
 export function TableHeader({ className, ...props }: ComponentProps<"thead">): ReactNode {
   return <thead className={cn("[&_tr]:border-b", className)} {...props} />;
 }
