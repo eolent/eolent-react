@@ -56,15 +56,19 @@ export function Hierarchy(props: { readonly companyId: string }): ReactNode {
   const client = useClient();
   const [mode, setMode] = useState<"today" | "day" | "all">("today");
   const [day, setDay] = useState("");
-  const asOf = mode === "all" ? "all" : mode === "day" && day !== "" ? day : undefined;
+  const asOf = mode === "all" ? "all" : mode === "day" ? day : undefined;
+  // "On a day" with no day typed yet asks nothing (a request without the day would answer with today's tree under that label).
+  const waiting = mode === "day" && day === "";
   const { result, reload } = useResource(
-    (signal) =>
-      client.get("/api/v1/companies/{companyId}/hierarchy", {
-        path: { companyId: props.companyId },
-        query: asOf === undefined ? {} : { asOf },
-        signal,
-      }),
-    [client, props.companyId, asOf],
+    async (signal) =>
+      waiting
+        ? { items: [] }
+        : client.get("/api/v1/companies/{companyId}/hierarchy", {
+            path: { companyId: props.companyId },
+            query: asOf === undefined ? {} : { asOf },
+            signal,
+          }),
+    [client, props.companyId, asOf, waiting],
   );
   const relationships = useResource(
     (signal) => client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal }),
@@ -114,10 +118,11 @@ export function Hierarchy(props: { readonly companyId: string }): ReactNode {
       </div>
       {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
       {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
-      {result.state === "done" && items.length === 0 ? (
+      {waiting ? <p className="text-sm text-muted-foreground">{t("parties.hierarchy.chooseDay")}</p> : null}
+      {result.state === "done" && !waiting && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("parties.hierarchy.empty")}</p>
       ) : null}
-      {result.state === "done" && items.length > 0 ? (
+      {result.state === "done" && !waiting && items.length > 0 ? (
         <ul className="flex flex-col gap-1" aria-label={t("parties.tab.hierarchy")}>
           {treeOf(items).map(({ membership, depth }) => (
             <li

@@ -364,7 +364,12 @@ describe("the hierarchy tab of a company", () => {
         query: { asOf: "all" },
       });
     });
+    const before = calls.filter((call) => call.path.endsWith("/hierarchy")).length;
     fireEvent.change(screen.getByLabelText("Show"), { target: { value: "day" } });
+    // No day yet: nothing is asked, and the list says so instead of showing today's tree.
+    expect(await screen.findByText("Choose a day to see who reported to whom on it.")).toBeTruthy();
+    expect(calls.filter((call) => call.path.endsWith("/hierarchy")).length).toBe(before);
+    expect(screen.queryByRole("list", { name: "Reporting" })).toBeNull();
     fireEvent.change(await screen.findByLabelText("Day"), { target: { value: "2026-03-01" } });
     await waitFor(() => {
       expect(calls.filter((call) => call.path.endsWith("/hierarchy")).at(-1)?.options).toMatchObject({
