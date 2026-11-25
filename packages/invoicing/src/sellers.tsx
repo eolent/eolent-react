@@ -24,6 +24,7 @@ import {
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { integerOrNull } from "./numbers.ts";
 import { CompanyPicker, useCompanyNames } from "./picker.tsx";
 import { asBankAccountBody, asSellerBody, asSellerPatch, asSeriesBody } from "./types.ts";
 import type { SellerResponse } from "./types.ts";
@@ -35,15 +36,6 @@ const names = [
   "defaultPaymentTermDays",
   "defaultPrintLanguage",
 ] as const;
-
-/** A whole number typed in a form as the JSON number the API wants; text that is not a number stays text so that the backend refuses it with its own message. */
-function integerOrNull(text: string | undefined): number | string | null {
-  const value = (text ?? "").trim();
-  if (value === "") {
-    return null;
-  }
-  return /^-?\d+$/.test(value) ? Number(value) : value;
-}
 
 /**
  * An example of a document number, to show what a format makes: `{yyyy}` is the year of the example date and `{counter:0000}` is the counter written with at least that many digits. It is only an

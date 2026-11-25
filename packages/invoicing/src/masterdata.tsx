@@ -23,6 +23,7 @@ import {
 import { CatalogScreen } from "./catalog.tsx";
 import type { CatalogConfig } from "./catalog.tsx";
 import { useClient } from "./client.tsx";
+import { numberOrNull } from "./numbers.ts";
 import {
   asGroupBody,
   asPriceBody,
@@ -45,16 +46,6 @@ const manage = "Invoicing.Catalog.Manage";
 // The lists answer the deactivated records too when asked (`includeDeactivated=true`), which a screen needs to reactivate them; the description does not declare that parameter yet (open question 29), so it is added to the typed options.
 const withDeactivated = (signal: AbortSignal): never =>
   ({ query: { includeDeactivated: true }, signal }) as never;
-
-/** A number typed in a form as the JSON number the API wants; an empty field is null (the backend says whether it is required), text that is not a number stays text so that the backend refuses it with its own message. */
-function numberOrNull(text: string | undefined): number | string | null {
-  const value = (text ?? "").trim().replace(",", ".");
-  if (value === "") {
-    return null;
-  }
-  const parsed = Number(value);
-  return Number.isNaN(parsed) ? value : parsed;
-}
 
 /** The units of measure (piece, hour, ...). */
 export function UnitsPage(): ReactNode {

@@ -78,3 +78,24 @@ export function asSellerPatch(
     ErpPaths["/api/v1/sellers/{sellerId}"]["patch"]["requestBody"]
   >["content"]["application/merge-patch+json"];
 }
+
+/** An invoice as the API shows it (`GET /api/v1/invoices/{invoiceId}`): a draft or a confirmed invoice with its lines, VAT rows and totals. */
+export type InvoiceResponse = JsonBody<ErpPaths["/api/v1/invoices/{invoiceId}"]["get"]>;
+/** The totals of an invoice as its lines are now, computed by the backend and saved nowhere. */
+export type InvoicePreviewResponse = JsonBody<ErpPaths["/api/v1/invoices/{invoiceId}/preview"]["get"]>;
+
+/** The create body of an invoice draft from the fields of a form. */
+export function asInvoiceBody(
+  fields: Record<string, unknown>,
+): JsonRequest<ErpPaths["/api/v1/invoices"]["post"]> {
+  const body: unknown = fields;
+  return body as JsonRequest<ErpPaths["/api/v1/invoices"]["post"]>;
+}
+
+/** The create body of an invoice line from the fields of a form. */
+export function asLineBody(
+  fields: Record<string, unknown>,
+): JsonRequest<ErpPaths["/api/v1/invoices/{invoiceId}/lines"]["post"]> {
+  const body: unknown = fields;
+  return body as JsonRequest<ErpPaths["/api/v1/invoices/{invoiceId}/lines"]["post"]>;
+}

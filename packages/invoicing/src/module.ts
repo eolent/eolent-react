@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { ModuleRegistration } from "@eolent/core";
 import { CustomerSettingsPage } from "./settings.tsx";
 import { CustomerGroupsPage, PriceListsPage, ProductsPage, TaxRatesPage, UnitsPage } from "./masterdata.tsx";
+import { InvoicesPage } from "./invoices.tsx";
 import { SellersPage } from "./sellers.tsx";
 
 /**
@@ -13,6 +14,12 @@ export function invoicingModule(): ModuleRegistration<ComponentType> {
   return {
     name: "Invoicing",
     routes: [
+      {
+        id: "invoicing.invoices",
+        path: "/invoices",
+        component: InvoicesPage,
+        permission: "Invoicing.Invoices.Read",
+      },
       { id: "invoicing.sellers", path: "/sellers", component: SellersPage, permission: read },
       { id: "invoicing.rates", path: "/tax-rates", component: TaxRatesPage, permission: read },
       { id: "invoicing.units", path: "/units", component: UnitsPage, permission: read },
