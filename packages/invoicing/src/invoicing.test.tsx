@@ -766,7 +766,9 @@ describe("the invoices screen", () => {
   });
 
   it("opens a tab in the click, points it at the print link when it arrives, closes it when the request is refused, and shows the link when the browser gave no tab", async () => {
-    const tab = { opener: "set" as unknown, location: { href: "" }, close: vi.fn() };
+    // A tab is a window whose document the test can read: a real document of jsdom stands in for the empty page of the tab.
+    const page = document.implementation.createHTMLDocument("");
+    const tab = { opener: "set" as unknown, location: { href: "" }, close: vi.fn(), document: page };
     const open = vi.spyOn(window, "open").mockImplementation(() => tab as unknown as Window);
     try {
       let refuse = true;
@@ -800,8 +802,14 @@ describe("the invoices screen", () => {
       expect(tab.location.href).toBe("");
       fireEvent.click(screen.getByRole("button", { name: "Print" }));
       await waitFor(() => {
-        expect(tab.location.href).toBe("https://api.example/api/v1/print/abc");
+        expect(page.querySelector('meta[http-equiv="refresh"]')).not.toBeNull();
       });
+      // The tab states no-referrer and then redirects, so the request for the page carries no Referer; the address is not put in the location of the tab.
+      expect(page.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe("no-referrer");
+      expect(page.querySelector('meta[http-equiv="refresh"]')?.getAttribute("content")).toBe(
+        "0;url=https://api.example/api/v1/print/abc",
+      );
+      expect(tab.location.href).toBe("");
       expect(await screen.findByText("The printable page was opened in a new tab")).toBeTruthy();
 
       // A browser that gives no tab (a blocker): the link is shown to be opened by the user.

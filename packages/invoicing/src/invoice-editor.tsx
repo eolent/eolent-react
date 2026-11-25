@@ -528,6 +528,26 @@ function Totals(props: {
   );
 }
 
+/**
+ * Points a tab that was opened empty at a URL so that the request carries no Referer: the empty page of the tab states `no-referrer` and then redirects, so the address of this application is not
+ * sent to the API (a `noreferrer` window cannot be navigated afterwards, and a redirect from this page would send the referrer). If the tab cannot be written to, it is navigated directly.
+ */
+function openWithoutReferrer(tab: Window, url: string): void {
+  try {
+    const { document } = tab;
+    const policy = document.createElement("meta");
+    policy.name = "referrer";
+    policy.content = "no-referrer";
+    document.head.append(policy);
+    const refresh = document.createElement("meta");
+    refresh.httpEquiv = "refresh";
+    refresh.content = `0;url=${url}`;
+    document.head.append(refresh);
+  } catch {
+    tab.location.href = url;
+  }
+}
+
 function Actions(props: {
   readonly invoice: InvoiceResponse;
   readonly onChanged: () => void;
@@ -633,7 +653,7 @@ function Actions(props: {
                       // The browser did not give a tab: the link is shown so that the user can open it.
                       setBlocked(link.url);
                     } else {
-                      tab.location.href = link.url;
+                      openWithoutReferrer(tab, link.url);
                     }
                   });
               }}
