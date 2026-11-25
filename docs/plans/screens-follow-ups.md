@@ -1,6 +1,6 @@
 # Plan: follow-ups of the Parties and Invoicing screens
 
-Status: proposed 2026-11-25. These are the open questions 29 to 33 of the autopilot run (the file `autopilot-open-questions.md` in the private `eolent/strategy` repository, rows 29 to 33) that need no decision from the owner. C2 (`eolent entity add`), C4 (the MCP server) and the bulk migration runner are larger and get plans of their own.
+Status: proposed 2026-11-25. These are the open questions 29 to 33 of the autopilot run (the file `autopilot-open-questions.md` in the private `eolent/strategy` repository, rows 29 to 33) that can be done without a new decision of the owner (question 30 is looked at and left open, with the reason below). C2 (`eolent entity add`), C4 (the MCP server) and the bulk migration runner are larger and get plans of their own.
 
 ## What
 
@@ -18,7 +18,7 @@ The hierarchy tab reads `GET /companies/{id}/hierarchy`, which needs `Parties.Me
 
 ## Pull requests, in order
 
-1. **eolent-dotnet, platform:** `QueryParameter` metadata on an operation (name, type, description) that the OpenAPI writer emits, ; golden descriptions regenerated (`samples/minimal`, `samples/erp`); tests in `Eolent.Kernel.AspNetCore.Tests`. The Parties and Invoicing endpoints declare their `includeDeactivated`.
+1. **eolent-dotnet, platform:** `QueryParameter` metadata on an operation (name, type, description) that the OpenAPI writer emits,, golden descriptions regenerated (`samples/minimal`, `samples/erp`); tests in `Eolent.Kernel.AspNetCore.Tests`. The Parties and Invoicing endpoints declare their `includeDeactivated`.
 2. **eolent-react, client and screens (after the golden file is refreshed):** the `as never` casts for `includeDeactivated` are removed; typecheck proves the calls.
 3. **eolent-react, shell and Parties:** `EntityPicker` in `@eolent/shell/forms`, the memberships screen uses it; tests for search, the chosen record kept in the list, and names of rows beyond the first page.
 4. **eolent-react, Invoicing:** the line editor.
