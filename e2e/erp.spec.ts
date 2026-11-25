@@ -31,6 +31,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
     await dialog.getByLabel("Name").fill(name);
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(page.getByRole("heading", { name })).toBeVisible();
+    // The open company is in the address.
+    await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
   }
   // The reporting tab of the company just made (no memberships yet): the backend answers an empty tree.
   await page.getByRole("tab", { name: "Reporting" }).click();
@@ -93,6 +95,11 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expect(page.getByLabel("Description")).toHaveCount(0);
+
+  // The confirmed invoice is in the address, so a reload opens it again (the session is kept too).
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
 
   // Print: the print link opens the printable page in a new tab, once.
   const popupPromise = context.waitForEvent("page");

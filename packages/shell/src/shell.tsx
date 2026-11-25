@@ -4,6 +4,7 @@ import type { Access, AuthUser, ModuleRegistry } from "@eolent/core";
 import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
+import { RouteProvider } from "./router.tsx";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -24,6 +25,20 @@ export interface ShellProps {
   readonly onError?: ((error: unknown) => void) | undefined;
 }
 
+const componentKeys = new WeakMap<object, number>();
+let componentCount = 0;
+
+/** A key that is the same for the same component and differs between components. */
+function componentKey(component: ComponentType): number {
+  let key = componentKeys.get(component);
+  if (key === undefined) {
+    componentCount += 1;
+    key = componentCount;
+    componentKeys.set(component, key);
+  }
+  return key;
+}
+
 function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
@@ -34,9 +49,15 @@ export function Shell(props: ShellProps): ReactNode {
   const { registry, access, path } = props;
   const menu = access === null ? [] : registry.menu(access);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
-  const route = registry.routeAt(path);
+  const matched = registry.matchRoute(path);
+  const route = matched?.route;
   // The document title is the label of the menu entry of the route (the entry may be one the caller cannot see, so the whole menu is read); a path without an entry keeps the product name alone.
-  const entry = route === undefined ? undefined : registry.menu().find((item) => item.route === route.id);
+  const entry =
+    route === undefined
+      ? undefined
+      : (registry.menu().find((item) => item.route === route.id) ??
+        // A record route (`/invoices/:id`) is served by the component of its list page, whose entry names it.
+        registry.menu().find((item) => routes.get(item.route)?.component === route.component));
   const pageTitle = entry === undefined ? undefined : t(entry.label);
   const documentTitle = pageTitle === undefined ? props.title : `${pageTitle} · ${props.title}`;
   useEffect(() => {
@@ -112,8 +133,11 @@ export function Shell(props: ShellProps): ReactNode {
   } else {
     const Page = route.component;
     page = (
-      <ErrorBoundary key={path} onError={props.onError}>
-        <Page />
+      // The boundary starts afresh for another page, but not for another record of the same page (`/invoices` and `/invoices/:id` share their component), whose state, such as a list's filters, stays.
+      <ErrorBoundary key={componentKey(Page)} onError={props.onError}>
+        <RouteProvider path={path} params={matched?.params ?? {}} navigate={props.onNavigate}>
+          <Page />
+        </RouteProvider>
       </ErrorBoundary>
     );
   }
@@ -197,7 +221,8 @@ export function Shell(props: ShellProps): ReactNode {
               if (target === undefined) {
                 return null;
               }
-              const current = target.path === path;
+              // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
+              const current = target.path === path || path.startsWith(`${target.path}/`);
               return (
                 <li key={item.id}>
                   <a

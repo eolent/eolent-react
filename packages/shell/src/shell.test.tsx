@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
+import { useState } from "react";
 import { createAccess, createModuleRegistry } from "@eolent/core";
 import type { Access } from "@eolent/core";
 import type { ComponentType } from "react";
@@ -14,7 +15,10 @@ import {
   loadTranslator,
   parseResources,
   ResourcesFormatError,
+  RecordLink,
   shellMessages,
+  useRouteParams,
+  useSelectedRecord,
 } from "./index.ts";
 
 afterEach(cleanup);
@@ -157,6 +161,101 @@ describe("shell on a narrow screen", () => {
     expect(document.title).toBe("Widgets · Eolent");
     view.unmount();
     expect(document.title).toBe("Sign in");
+  });
+});
+
+function Records(): React.ReactNode {
+  const [id, select] = useSelectedRecord("/records");
+  const [typed, setTyped] = useState("");
+  return (
+    <div>
+      <input
+        aria-label="filter"
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+        }}
+      />
+      <RecordLink
+        base="/records"
+        id="a b"
+        onSelect={() => {
+          select("a b");
+        }}
+      >
+        open a b
+      </RecordLink>
+      <button
+        type="button"
+        onClick={() => {
+          select(undefined);
+        }}
+      >
+        close
+      </button>
+      <p>open: {id ?? "none"}</p>
+      <p>param: {useRouteParams().id ?? "-"}</p>
+    </div>
+  );
+}
+
+function recordsShell(path: string, onNavigate: (path: string) => void) {
+  const r = createModuleRegistry<ComponentType>();
+  r.register({
+    name: "Records",
+    routes: [
+      { id: "records.list", path: "/records", component: Records },
+      { id: "records.one", path: "/records/:id", component: Records },
+    ],
+    menu: [{ id: "records.menu", label: "records.menu", route: "records.list" }],
+  });
+  const translator = createTranslator({
+    culture: "en",
+    messages: { "records.menu": "Records" },
+    fallback: shellMessages,
+  });
+  const element = (p: string) => (
+    <I18nProvider translator={translator}>
+      <Shell registry={r} access={reader} path={p} onNavigate={onNavigate} title="Eolent" />
+    </I18nProvider>
+  );
+  const view = render(element(path));
+  return {
+    ...view,
+    at: (p: string) => {
+      view.rerender(element(p));
+    },
+  };
+}
+
+describe("records in the address", () => {
+  it("gives the page the parameter of its route and names the document after the list's entry", () => {
+    recordsShell("/records/a%20b", () => undefined);
+    expect(screen.getByText("open: a b")).toBeTruthy();
+    expect(screen.getByText("param: a b")).toBeTruthy();
+    expect(document.title).toBe("Records · Eolent");
+    expect(screen.getByRole("link", { name: "Records" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("navigates to the address of a record and back to the list, and keeps what the user typed on the page", () => {
+    const navigated: string[] = [];
+    const view = recordsShell("/records", (path) => navigated.push(path));
+    fireEvent.change(screen.getByLabelText("filter"), { target: { value: "acme" } });
+    fireEvent.click(screen.getByRole("link", { name: "open a b" }));
+    expect(navigated).toEqual(["/records/a%20b"]);
+    view.at("/records/a%20b");
+    expect(screen.getByLabelText<HTMLInputElement>("filter").value).toBe("acme");
+    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    expect(navigated).toEqual(["/records/a%20b", "/records"]);
+  });
+
+  it("leaves a click with a modifier to the browser (open in a new tab)", () => {
+    const navigated: string[] = [];
+    recordsShell("/records", (path) => navigated.push(path));
+    const link = screen.getByRole("link", { name: "open a b" });
+    expect(link.getAttribute("href")).toBe("/records/a%20b");
+    fireEvent.click(link, { ctrlKey: true });
+    expect(navigated).toEqual([]);
   });
 });
 

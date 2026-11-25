@@ -108,7 +108,8 @@ describe("module registry", () => {
       { name: "Other", routes: [{ id: "widgets.list", path: "/other", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/widgets", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/Bad", component: "x" }] },
-      { name: "Other", routes: [{ id: "other.a", path: "/other/:id", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/other/:Id", component: "x" }] },
+      { name: "Other", routes: [{ id: "other.a", path: "/other/:", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/other", component: "x", permission: "Other" }] },
       {
         name: "Other",
@@ -150,5 +151,50 @@ describe("tenant context", () => {
     tenant.set(undefined);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(tenant.get()).toBeUndefined();
+  });
+});
+
+describe("route parameters", () => {
+  const registry = () => {
+    const r = createModuleRegistry<string>();
+    r.register({
+      name: "Invoices",
+      routes: [
+        { id: "invoices.list", path: "/invoices", component: "List" },
+        { id: "invoices.one", path: "/invoices/:id", component: "One" },
+        { id: "invoices.new", path: "/invoices/new", component: "New" },
+        { id: "invoices.line", path: "/invoices/:id/lines/:line", component: "Line" },
+      ],
+    });
+    return r;
+  };
+
+  it("takes the value of a parameter, decoded, and keeps the exact path for the list", () => {
+    const r = registry();
+    expect(r.matchRoute("/invoices")?.route.id).toBe("invoices.list");
+    expect(r.matchRoute("/invoices")?.params).toEqual({});
+    expect(r.matchRoute("/invoices/42")?.params).toEqual({ id: "42" });
+    expect(r.matchRoute("/invoices/a%20b")?.params).toEqual({ id: "a b" });
+    expect(r.matchRoute("/invoices/42/lines/7")?.params).toEqual({ id: "42", line: "7" });
+    expect(r.routeAt("/invoices/42")?.component).toBe("One");
+  });
+
+  it("prefers a static segment to a parameter", () => {
+    expect(registry().routeAt("/invoices/new")?.component).toBe("New");
+  });
+
+  it("does not match a path of another length, an empty value or a broken escape", () => {
+    const r = registry();
+    expect(r.matchRoute("/invoices/42/lines")).toBeUndefined();
+    expect(r.matchRoute("/invoices/")).toBeUndefined();
+    expect(r.matchRoute("/invoices/%E0%A4%A")).toBeUndefined();
+    expect(r.matchRoute("/other/1")).toBeUndefined();
+  });
+
+  it("refuses two patterns that serve the same requests", () => {
+    const r = registry();
+    expect(() => {
+      r.register({ name: "Other", routes: [{ id: "other.a", path: "/invoices/:number", component: "x" }] });
+    }).toThrow(RegistryError);
   });
 });

@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useCulture, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
   Button,
+  buttonVariants,
   Card,
   CardContent,
   CardHeader,
@@ -96,7 +97,8 @@ export function CompaniesPage(): ReactNode {
   const client = useClient();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("active");
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  // The open company is in the address (`/companies/<id>`): it can be linked, reloaded and left with Back.
+  const [selected, setSelected] = useSelectedRecord("/companies");
   const [creating, setCreating] = useState(false);
   const list = useList(
     (cursor, signal) =>
@@ -164,15 +166,16 @@ export function CompaniesPage(): ReactNode {
               {list.items.map((company) => (
                 <TableRow key={company.id} aria-selected={company.id === selected}>
                   <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
+                    <RecordLink
+                      base="/companies"
+                      id={company.id}
+                      className={buttonVariants({ variant: "ghost", size: "sm" })}
+                      onSelect={() => {
                         setSelected(company.id);
                       }}
                     >
                       {company.name}
-                    </Button>
+                    </RecordLink>
                   </TableCell>
                   <TableCell>{company.registrationNumber ?? ""}</TableCell>
                   <TableCell>{company.country ?? ""}</TableCell>

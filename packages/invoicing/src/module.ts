@@ -20,6 +20,12 @@ export function invoicingModule(): ModuleRegistration<ComponentType> {
         component: InvoicesPage,
         permission: "Invoicing.Invoices.Read",
       },
+      {
+        id: "invoicing.invoice",
+        path: "/invoices/:id",
+        component: InvoicesPage,
+        permission: "Invoicing.Invoices.Read",
+      },
       { id: "invoicing.sellers", path: "/sellers", component: SellersPage, permission: read },
       { id: "invoicing.rates", path: "/tax-rates", component: TaxRatesPage, permission: read },
       { id: "invoicing.units", path: "/units", component: UnitsPage, permission: read },

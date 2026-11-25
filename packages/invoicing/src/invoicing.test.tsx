@@ -151,7 +151,8 @@ describe("the module", () => {
       permissions: ["Invoicing.Catalog.Read", "Invoicing.Invoices.Read"],
       features: {},
     });
-    expect(registry.routes(bookkeeper).length).toBe(8);
+    // The eight screens and the invoice page at `/invoices/:id`.
+    expect(registry.routes(bookkeeper).length).toBe(9);
     expect(registry.menu(bookkeeper).map((item) => item.label)).toEqual([
       "invoicing.menu.invoices",
       "invoicing.menu.sellers",
@@ -643,7 +644,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    expect(await screen.findByRole("button", { name: "20261001" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "20261001" })).toBeTruthy();
     expect(screen.getByText(/242/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("State"), { target: { value: "confirmed" } });
     fireEvent.change(screen.getByLabelText("Issued from"), { target: { value: "2026-11-01" } });
@@ -673,7 +674,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     const totalsBox = await screen.findByTestId("totals");
     await waitFor(() => {
       expect(within(totalsBox).getAllByText(/242/).length).toBeGreaterThan(0);
@@ -705,7 +706,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
     expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
@@ -743,7 +744,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
     fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "Rework" } });
@@ -777,7 +778,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
@@ -795,7 +796,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     await screen.findByText("Work");
     expect(screen.queryByRole("button", { name: "Edit line" })).toBeNull();
   });
@@ -816,7 +817,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     // The options of the select come from a request of their own: choose only when they are there.
     await screen.findByRole("option", { name: "Work hour" });
     fireEvent.change(await screen.findByLabelText("Product"), { target: { value: "p1" } });
@@ -863,7 +864,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm and take the number" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/confirm"))).toBe(true);
@@ -883,7 +884,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     const confirm = await screen.findByRole<HTMLButtonElement>("button", {
       name: "Confirm and take the number",
     });
@@ -916,7 +917,7 @@ describe("the invoices screen", () => {
           <InvoicesPage />
         </Wrapper>,
       );
-      fireEvent.click(await screen.findByRole("button", { name: "20261001" }));
+      fireEvent.click(await screen.findByRole("link", { name: "20261001" }));
       fireEvent.click(await screen.findByRole("button", { name: "Print" }));
       expect(open).toHaveBeenCalledWith("", "_blank");
       expect(tab.opener).toBeNull();
@@ -963,7 +964,7 @@ describe("the invoices screen", () => {
         <InvoicesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     await screen.findByRole("option", { name: "B" });
     const product = await screen.findByLabelText("Product");
     fireEvent.change(product, { target: { value: "pa" } });

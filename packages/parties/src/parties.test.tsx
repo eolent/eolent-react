@@ -134,9 +134,9 @@ describe("the module", () => {
     const registry = createModuleRegistry();
     registry.register(partiesModule());
     const access = createAccess({ tenantId: "t", permissions: ["Parties.Companies.Read"], features: {} });
-    expect(registry.routes(access).map((route) => route.path)).toEqual(["/companies"]);
+    expect(registry.routes(access).map((route) => route.path)).toEqual(["/companies", "/companies/:id"]);
     expect(registry.menu(access).map((item) => item.label)).toEqual(["parties.menu.companies"]);
-    expect(registry.routes().length).toBe(4);
+    expect(registry.routes().length).toBe(5);
   });
 });
 
@@ -190,7 +190,7 @@ describe("the companies screen", () => {
         <CompaniesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     const name = await screen.findByLabelText("Name");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
     fireEvent.change(name, { target: { value: "Acme Ltd" } });
@@ -282,7 +282,7 @@ describe("the companies screen", () => {
         <CompaniesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
     const dialog = await screen.findByRole("dialog", { name: "Erase Acme", hidden: true });
@@ -340,7 +340,7 @@ describe("the hierarchy tab of a company", () => {
         <CompaniesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Reporting" }));
     const list = await screen.findByRole("list", { name: "Reporting" });
     await waitFor(() => {
@@ -385,7 +385,7 @@ describe("the hierarchy tab of a company", () => {
         <CompaniesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     await screen.findByRole("tab", { name: "Details" });
     expect(screen.queryByRole("tab", { name: "Reporting" })).toBeNull();
   });
@@ -590,7 +590,7 @@ describe("a change that was refused because the record changed", () => {
         <CompaniesPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     const name = await screen.findByLabelText<HTMLInputElement>("Name");
     expect(name.disabled).toBe(true);
     const form = name.closest("form");
