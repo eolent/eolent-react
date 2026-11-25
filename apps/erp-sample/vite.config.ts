@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { mayReadTokens, parseTokens } from "../sample/dev-tokens.ts";
+import { mayReadTokens, parseTokens } from "./dev-tokens.ts";
 import type { Plugin } from "vite";
 
 // The erp sample backend of eolent-dotnet (samples/erp: Parties and Invoicing) listens here by default.

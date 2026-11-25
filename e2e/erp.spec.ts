@@ -55,7 +55,10 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.getByLabel("First counter").fill("1001");
   await expect(page.getByTestId("series-example")).toContainText(`${year}1001`);
   await page.getByRole("button", { name: "Add a number series" }).last().click();
-  await expect(page.getByRole("cell", { name: `${year}1001` }).first()).toBeVisible();
+  // The panel of the seller that was just made: only its own series are in it.
+  await expect(
+    page.getByRole("tabpanel").getByRole("cell", { name: `${year}1001`, exact: true }),
+  ).toHaveCount(1);
 
   // A draft invoice with a line: the totals are the backend's.
   await open(page, "Invoices");
@@ -95,6 +98,15 @@ test("a user who may only read sees no new buttons and no create dialog", async 
   await open(page, "Companies");
   await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New company" })).toHaveCount(0);
+  for (const [menu, button] of [
+    ["Sellers", "New seller"],
+    ["Tax rates", "New tax rate"],
+    ["Products", "New product"],
+  ] as const) {
+    await open(page, menu);
+    await expect(page.getByRole("heading", { name: menu })).toBeVisible();
+    await expect(page.getByRole("button", { name: button })).toHaveCount(0);
+  }
 });
 
 test("the screens switch to Czech", async ({ page }) => {
