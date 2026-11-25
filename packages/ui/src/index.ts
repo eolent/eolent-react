@@ -11,6 +11,7 @@ export {
   CardContent,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   FormField,

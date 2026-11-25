@@ -395,6 +395,48 @@ export function Dialog({
   );
 }
 
+/**
+ * A question before something that cannot be taken back: what will happen, a button to do it and one to leave it. While `pending` neither button works and Escape is ignored. The texts are passed in already
+ * localized; the caller sets `open` to false in `onCancel` (and after the action is done).
+ */
+export function ConfirmDialog({
+  open,
+  title,
+  confirmLabel,
+  cancelLabel,
+  destructive = false,
+  pending = false,
+  onConfirm,
+  onCancel,
+  children,
+}: {
+  readonly open: boolean;
+  readonly title: string;
+  readonly confirmLabel: string;
+  readonly cancelLabel: string;
+  readonly destructive?: boolean;
+  readonly pending?: boolean;
+  readonly onConfirm: () => void;
+  readonly onCancel: () => void;
+  readonly children?: ReactNode;
+}): ReactNode {
+  return (
+    <Dialog open={open} title={title} dismissible={!pending} onClose={onCancel}>
+      <div className="flex flex-col gap-4">
+        <div className="text-sm text-muted-foreground">{children}</div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" disabled={pending} onClick={onCancel}>
+            {cancelLabel}
+          </Button>
+          <Button variant={destructive ? "destructive" : "default"} disabled={pending} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 /** The "more" of a keyset-paged list: shown while the backend has another page, busy while one is loading. The label is passed in already localized. */
 export function LoadMore({
   hasMore,

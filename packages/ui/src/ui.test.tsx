@@ -10,6 +10,7 @@ import {
   CardContent,
   CardTitle,
   Dialog,
+  ConfirmDialog,
   EmptyState,
   FormField,
   Input,
@@ -279,5 +280,46 @@ describe("EmptyState", () => {
     render(<EmptyState action={<button type="button">Add</button>}>Nothing yet.</EmptyState>);
     expect(screen.getByText("Nothing yet.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+  });
+});
+
+describe("ConfirmDialog", () => {
+  it("says what will happen and leaves the choice to the user", () => {
+    const chosen: string[] = [];
+    render(
+      <ConfirmDialog
+        open
+        title="Delete?"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={() => chosen.push("confirm")}
+        onCancel={() => chosen.push("cancel")}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    expect(screen.getByText("This cannot be undone.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(chosen).toEqual(["cancel", "confirm"]);
+  });
+
+  it("works neither button while a request runs", () => {
+    render(
+      <ConfirmDialog
+        open
+        pending
+        title="t"
+        confirmLabel="Go"
+        cancelLabel="Stop"
+        onConfirm={() => undefined}
+        onCancel={() => undefined}
+      >
+        x
+      </ConfirmDialog>,
+    );
+    expect(screen.getByRole("button", { name: "Go" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Stop" }).hasAttribute("disabled")).toBe(true);
   });
 });

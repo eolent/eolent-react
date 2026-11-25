@@ -92,6 +92,11 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 
   // Confirm: the invoice takes its number and is read only.
   await page.getByRole("button", { name: "Confirm and take the number" }).click();
+  // It asks first: confirming takes the number for good.
+  await page
+    .getByRole("dialog", { name: "Confirm this invoice?" })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expect(page.getByLabel("Description")).toHaveCount(0);
