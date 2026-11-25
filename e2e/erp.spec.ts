@@ -39,6 +39,18 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.getByRole("tab", { name: "Reporting" }).click();
   await expect(page.getByText("No memberships here for this view.")).toBeVisible();
 
+  // A person: the open person is in the address too, and a reload shows it again.
+  await open(page, "People");
+  await page.getByRole("button", { name: "New person" }).first().click();
+  const person = page.getByRole("dialog", { name: "New person" });
+  await person.getByLabel("First name").fill("Eva");
+  await person.getByLabel("Last name").fill(`Tester ${stamp}`);
+  await person.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`Eva Tester ${stamp}`) })).toBeVisible();
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]+$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: new RegExp(`Eva Tester ${stamp}`) })).toBeVisible();
+
   // A tax rate.
   await open(page, "Tax rates");
   // An empty list has a second button of the same name in its empty state: the one in the header is the first.
@@ -66,6 +78,11 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(
     page.getByRole("tabpanel").getByRole("cell", { name: `${year}1001`, exact: true }),
   ).toHaveCount(1);
+
+  // The open seller is in the address, and a reload shows it again.
+  await expect(page).toHaveURL(/\/sellers\/[0-9a-f-]+$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `E2E Seller ${stamp}` })).toBeVisible();
 
   // A draft invoice with a line: the totals are the backend's.
   await open(page, "Invoices");
