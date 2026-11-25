@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle, Button, FormField, Input, Select, Textarea } from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { ProblemAlert } from "./problem.tsx";
@@ -25,6 +25,18 @@ export function Fields(props: {
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled?: boolean;
 }): ReactNode {
+  // When a refusal names fields that were not named before, focus goes to the first of them (in the order of the form), which scrolls it into view: the error of a field below the fold, in a long dialog, is not missed. Typing in a field that is still refused does not move focus again.
+  const invalid = props.specs
+    .filter((spec) => props.errors[spec.name] !== undefined)
+    .map((spec) => spec.name);
+  const invalidKey = invalid.join("|");
+  const { prefix } = props;
+  useEffect(() => {
+    const first = invalidKey === "" ? undefined : invalidKey.split("|")[0];
+    if (first !== undefined) {
+      document.getElementById(`${prefix}-${first}`)?.focus();
+    }
+  }, [invalidKey, prefix]);
   return (
     <>
       {props.specs.map((spec) => {
@@ -35,11 +47,19 @@ export function Fields(props: {
           id,
           value,
           disabled: props.disabled === true,
+          required: spec.required === true,
           "aria-invalid": error === undefined ? undefined : true,
           "aria-describedby": error === undefined ? undefined : `${id}-error`,
         } as const;
         return (
-          <FormField key={spec.name} htmlFor={id} label={spec.label} help={spec.help} error={error}>
+          <FormField
+            key={spec.name}
+            htmlFor={id}
+            label={spec.label}
+            help={spec.help}
+            error={error}
+            required={spec.required}
+          >
             {spec.type === "textarea" ? (
               <Textarea
                 {...common}
@@ -64,7 +84,6 @@ export function Fields(props: {
               <Input
                 {...common}
                 type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
-                required={spec.required === true}
                 onChange={(event) => {
                   props.onChange(spec.name, event.target.value);
                 }}

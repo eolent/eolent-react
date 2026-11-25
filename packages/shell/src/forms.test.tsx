@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EntityPicker } from "./forms.tsx";
+import { EntityPicker, Fields } from "./forms.tsx";
+import { ProblemAlert } from "./problem.tsx";
 import { useNamesById } from "./data.tsx";
 
 afterEach(cleanup);
@@ -92,5 +93,78 @@ describe("useNamesById across a growing list", () => {
       expect(result.current("c")).toBe("N-c");
     });
     expect(read).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Fields", () => {
+  const specs = [
+    { name: "name", label: "Name", required: true },
+    { name: "email", label: "E-mail" },
+    { name: "country", label: "Country" },
+    {
+      name: "kind",
+      label: "Kind",
+      type: "select" as const,
+      required: true,
+      options: [{ value: "", label: "" }],
+    },
+    { name: "note", label: "Note", type: "textarea" as const, required: true },
+  ];
+  const values = { name: "", email: "", country: "", kind: "", note: "" };
+  const show = (errors: Record<string, string>) => (
+    <Fields prefix="f" specs={specs} values={values} onChange={() => undefined} errors={errors} />
+  );
+
+  it("marks a required field with an asterisk and the control as required", () => {
+    render(show({}));
+    expect(screen.getByLabelText("Name").hasAttribute("required")).toBe(true);
+    expect(screen.getByLabelText("Kind").hasAttribute("required")).toBe(true);
+    expect(screen.getByLabelText("Note").hasAttribute("required")).toBe(true);
+    expect(screen.getByText("Name").className).toContain("after:content-['*']");
+    expect(screen.getByText("E-mail").className).not.toContain("after:content");
+  });
+
+  it("focuses the first refused field when a refusal arrives, and not again while the user types in it", () => {
+    const { rerender } = render(show({}));
+    rerender(show({ country: "Not valid.", email: "Not valid." }));
+    expect(document.activeElement).toBe(screen.getByLabelText("E-mail"));
+    screen.getByLabelText("Country").focus();
+    rerender(show({ country: "Still not valid.", email: "Still not valid." }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Country"));
+  });
+});
+
+describe("ProblemAlert reference", () => {
+  const problem = {
+    type: "t",
+    title: "Request is not valid",
+    status: 400,
+    code: "Eolent.Validation",
+    traceId: "abc123",
+  };
+
+  it("copies the trace id", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<ProblemAlert problem={problem} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+    });
+    expect(writeText).toHaveBeenCalledWith("abc123");
+  });
+
+  it("starts a new problem with an uncopied reference", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.resolve() },
+      configurable: true,
+    });
+    const { rerender } = render(<ProblemAlert problem={problem} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+    });
+    rerender(<ProblemAlert problem={{ ...problem, traceId: "def456" }} />);
+    expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
 });
