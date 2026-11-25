@@ -4,6 +4,7 @@ import type { Access, AuthUser, MenuItemDefinition, ModuleRegistry } from "@eole
 import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
+import { CommandPalette } from "./palette.tsx";
 import { RouteProvider } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
 
@@ -132,6 +133,34 @@ export function Shell(props: ShellProps): ReactNode {
     };
   }, [menuOpen, closeMenu]);
 
+  // "Go to": Ctrl or Cmd + K opens the palette of the pages the caller may open.
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  const paletteEntries = menu.flatMap((item) => {
+    const target = routes.get(item.route);
+    return target === undefined
+      ? []
+      : [
+          {
+            id: item.id,
+            label: t(item.label),
+            group: item.group === undefined ? undefined : t(`shell.group.${item.group}`),
+            path: target.path,
+          },
+        ];
+  });
+
   let page: ReactNode;
   if (access === null) {
     page = <Spinner label={t("shell.loading")} />;
@@ -196,6 +225,21 @@ export function Shell(props: ShellProps): ReactNode {
             <strong className="truncate">{props.title}</strong>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
+            {menu.length === 0 ? null : (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-keyshortcuts="Control+K Meta+K"
+                onClick={() => {
+                  setPaletteOpen(true);
+                }}
+              >
+                {t("shell.palette.open")}
+                <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
+                  {t("shell.palette.shortcut")}
+                </kbd>
+              </Button>
+            )}
             {props.actions}
             {props.user === undefined ? null : (
               <span
@@ -299,6 +343,14 @@ export function Shell(props: ShellProps): ReactNode {
             {page}
           </main>
         </div>
+        <CommandPalette
+          open={paletteOpen}
+          entries={paletteEntries}
+          onClose={() => {
+            setPaletteOpen(false);
+          }}
+          onChoose={props.onNavigate}
+        />
       </div>
     </ToastProvider>
   );
