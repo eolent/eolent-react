@@ -337,7 +337,16 @@ function MembershipActions(props: {
   const change = useChange();
   const [ending, setEnding] = useState(false);
   const [day, setDay] = useState("");
-  const { membership } = props;
+  // After a refusal because the membership changed, only this membership is read again (the list is not, so the dialog and what was typed stay); its version is then the one sent.
+  const [fresh, setFresh] = useState<MembershipResponse | undefined>(undefined);
+  const membership = fresh?.id === props.membership.id ? fresh : props.membership;
+  const reloadOne = (): void => {
+    void client
+      .get("/api/v1/memberships/{membershipId}", { path: { membershipId: props.membership.id } })
+      .then(setFresh, () => {
+        props.onChanged();
+      });
+  };
   const finish = (result: unknown): void => {
     if (result !== undefined) {
       setEnding(false);
@@ -414,7 +423,7 @@ function MembershipActions(props: {
               }}
             />
           </FormField>
-          <Stale stale={change.stale} onReload={props.onChanged} />
+          <Stale stale={change.stale} onReload={reloadOne} />
           {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
           <div className="flex justify-end gap-2">
             <Button

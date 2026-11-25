@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
@@ -37,6 +37,7 @@ export function RelationshipNamesPage(): ReactNode {
   const client = useClient();
   const change = useChange();
   const [editing, setEditing] = useState<RelationshipNameResponse | "new" | undefined>(undefined);
+  const latest = useRef<readonly RelationshipNameResponse[]>([]);
   const { result, reload } = useResource(
     // The list takes `includeDeactivated=true` to show the deactivated names too; the description does not declare that parameter yet, so it is added to the typed options.
     (signal) =>
@@ -44,6 +45,14 @@ export function RelationshipNamesPage(): ReactNode {
     [client],
   );
   const language = culture.split("-")[0] ?? "en";
+  if (result.state === "done") {
+    latest.current = result.value.items;
+  }
+  // The record to rename is the newest one of that id: after a refused change and a reload the form sends the new version, while the typed values stay (the form is keyed by the id, not the version).
+  const renaming =
+    editing === undefined || editing === "new"
+      ? undefined
+      : (latest.current.find((item) => item.id === editing.id) ?? editing);
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
@@ -149,7 +158,8 @@ export function RelationshipNamesPage(): ReactNode {
       >
         {editing === undefined ? null : (
           <NameForm
-            name={editing === "new" ? undefined : editing}
+            key={editing === "new" ? "new" : editing.id}
+            name={renaming}
             onSaved={() => {
               setEditing(undefined);
               reload();
@@ -201,12 +211,6 @@ function NameForm(props: {
         ]),
       ),
     );
-  Object.fromEntries(
-    languages.map((language) => [
-      language,
-      (values[language] ?? "").trim() === "" ? null : (values[language] ?? "").trim(),
-    ]),
-  ) as Record<string, string>;
   return (
     <form
       noValidate

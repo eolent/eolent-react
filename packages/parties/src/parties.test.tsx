@@ -12,6 +12,7 @@ import {
   MembershipsPage,
   PartiesClientProvider,
   PeoplePage,
+  RelationshipNamesPage,
   partiesMessages,
   partiesModule,
 } from "./index.ts";
@@ -410,5 +411,111 @@ describe("the memberships screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("a change that was refused because the record changed", () => {
+  it("renaming a relationship name sends the new version after the reload and keeps what was typed", async () => {
+    let version = "v1";
+    let refuse = true;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/relationship-names": () => ({
+        items: [{ id: "n1", code: "owner", isActive: true, texts: { en: "Owner" }, version }],
+        nextCursor: null,
+      }),
+      "PATCH /api/v1/relationship-names/{relationshipNameId}": () => {
+        if (refuse) {
+          refuse = false;
+          version = "v2";
+          throw problem(412, "Eolent.PreconditionFailed");
+        }
+        return { id: "n1", code: "owner", isActive: true, texts: { en: "Boss" }, version: "v3" };
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={["Parties.RelationshipNames.Manage"]}>
+        <RelationshipNamesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    const dialog = await screen.findByRole("dialog", { name: "Rename", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Name in en"), { target: { value: "Boss" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "GET").length).toBe(2);
+    });
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText<HTMLInputElement>("Name in en").value).toBe("Boss");
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH").length).toBe(2);
+    });
+    const [first, second] = calls.filter((call) => call.method === "PATCH");
+    expect(first?.options).toMatchObject({ headers: { "If-Match": '"v1"' } });
+    expect(second?.options).toMatchObject({
+      headers: { "If-Match": '"v2"' },
+      body: { texts: { en: "Boss", cs: null } },
+    });
+  });
+
+  it("ending a membership reads only that membership again, keeps the typed day and sends the new version", async () => {
+    const membership = {
+      id: "m1",
+      companyId: "c1",
+      personId: "p1",
+      relationshipNameId: "n1",
+      position: null,
+      validFrom: "2026-01-01",
+      validTo: null,
+      reportsToMembershipId: null,
+      isCurrent: true,
+      version: "v1",
+      createdAt: "x",
+      updatedAt: "x",
+    };
+    let refuse = true;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/memberships": () => ({ items: [membership], nextCursor: null }),
+      "GET /api/v1/memberships/{membershipId}": () => ({ ...membership, version: "v2" }),
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+      "GET /api/v1/people": () => ({
+        items: [{ id: "p1", firstName: "Jan", lastName: "Nowak" }],
+        nextCursor: null,
+      }),
+      "GET /api/v1/relationship-names": () => ({
+        items: [{ id: "n1", code: "owner", isActive: true, texts: { en: "Owner" }, version: "v1" }],
+      }),
+      "POST /api/v1/memberships/{membershipId}/end": () => {
+        if (refuse) {
+          refuse = false;
+          throw problem(412, "Eolent.PreconditionFailed");
+        }
+        return { ...membership, validTo: "2026-06-30", version: "v3" };
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={["Parties.Memberships.Read", "Parties.Memberships.End"]}>
+        <MembershipsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    const dialog = await screen.findByRole("dialog", { name: "End", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("To"), { target: { value: "2026-06-30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "End" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path === "/api/v1/memberships/{membershipId}")).toBe(true);
+    });
+    expect(within(dialog).getByLabelText<HTMLInputElement>("To").value).toBe("2026-06-30");
+    fireEvent.click(within(dialog).getByRole("button", { name: "End" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/end")).length).toBe(2);
+    });
+    expect(calls.filter((call) => call.path.endsWith("/end"))[1]?.options).toMatchObject({
+      headers: { "If-Match": '"v2"' },
+      body: { validTo: "2026-06-30" },
+    });
   });
 });
