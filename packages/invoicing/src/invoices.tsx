@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useDate, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Fields } from "@eolent/shell/forms";
+import { Fields, FormActions } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
@@ -359,14 +359,14 @@ function NewInvoice(props: {
         </p>
       )}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("invoicing.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("invoicing.create")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

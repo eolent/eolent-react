@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useList } from "@eolent/shell/data";
-import { Fields, StaleNotice, patchBody } from "@eolent/shell/forms";
+import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
@@ -283,7 +283,7 @@ function CatalogForm<T extends CatalogItem>(props: {
         reloadLabel={t("invoicing.stale.reload")}
       />
       {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("invoicing.cancel")}
         </Button>
@@ -293,7 +293,7 @@ function CatalogForm<T extends CatalogItem>(props: {
         >
           {t(item === undefined ? "invoicing.create" : "invoicing.save")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

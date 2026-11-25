@@ -26,7 +26,7 @@ import {
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { CompanyPicker, PersonPicker, useRecordNames } from "./pickers.tsx";
-import { Fields, createBody } from "@eolent/shell/forms";
+import { Fields, FormActions, createBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asMembershipBody } from "./types.ts";
 import type { MembershipResponse } from "./types.ts";
@@ -293,14 +293,14 @@ function NewMembership(props: {
         }}
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("parties.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("parties.create")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -402,7 +402,7 @@ function MembershipActions(props: {
           </FormField>
           <Stale stale={change.stale} onReload={reloadOne} />
           {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button
               variant="outline"
               onClick={() => {
@@ -414,7 +414,7 @@ function MembershipActions(props: {
             <Button type="submit" disabled={change.pending || day === ""}>
               {t("parties.membership.end")}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </div>

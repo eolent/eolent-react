@@ -21,7 +21,7 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { Fields } from "@eolent/shell/forms";
+import { Fields, FormActions } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asTextsBody } from "./types.ts";
 import type { RelationshipNameResponse } from "./types.ts";
@@ -250,14 +250,14 @@ function NameForm(props: {
       />
       <Stale stale={change.stale} onReload={props.onReload} />
       {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("parties.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("parties.save")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

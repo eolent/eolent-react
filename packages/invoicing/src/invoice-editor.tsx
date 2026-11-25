@@ -4,7 +4,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useDate, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, StaleNotice, patchBody } from "@eolent/shell/forms";
+import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Alert,
@@ -637,14 +637,14 @@ function EditLine(props: {
         reloadLabel={t("invoicing.stale.reload")}
       />
       {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
           {t("invoicing.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending || !allowed || Object.keys(changed).length === 0}>
           {t("invoicing.save")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

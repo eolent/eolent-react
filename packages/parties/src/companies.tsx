@@ -29,7 +29,7 @@ import {
 import { ActionRow } from "./action-row.tsx";
 import { useClient } from "./client.tsx";
 import { Hierarchy } from "./hierarchy.tsx";
-import { Fields, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asAddressBody, asCompanyBody } from "./types.ts";
 import type { CompanyResponse } from "./types.ts";
@@ -304,14 +304,14 @@ function NewCompany(props: {
         }}
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("parties.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("parties.create")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -695,7 +695,7 @@ function CompanyActions(props: {
               setConfirm(event.target.value);
             }}
           />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button
               variant="outline"
               onClick={() => {
@@ -707,7 +707,7 @@ function CompanyActions(props: {
             <Button type="submit" variant="destructive" disabled={change.pending || confirm !== company.name}>
               {t("parties.action.erase")}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </div>
