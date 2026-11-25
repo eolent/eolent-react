@@ -13,13 +13,14 @@ async function open(page: Page, menu: string): Promise<void> {
     .click();
 }
 
-const stamp = String(Date.now());
 const year = String(new Date().getFullYear());
 
 test("the whole sales flow: companies, a seller with a series, a tax rate, an invoice that is confirmed and printed once", async ({
   page,
   context,
 }) => {
+  // The names are made in the test, so a retry of a failed attempt starts with names of its own.
+  const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
   await signInAs(page, "tenant a");
 
   // Two companies: the customer and the seller's own company.
