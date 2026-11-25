@@ -43,23 +43,36 @@ export function fieldErrors(problem: Problem | undefined): Readonly<Record<strin
   return result;
 }
 
+/** Whether a problem has a violation with this code (for example `Parties.Person.NameExists`): for a form that asks the user for something only when the backend asked for it. */
+export function hasErrorCode(problem: Problem | undefined, code: string): boolean {
+  return (problem?.errors ?? []).some((item) => (item as { code?: string }).code === code);
+}
+
 /** What a load is in: loading, the value, or the problem. */
 export type Loaded<T> =
   | { readonly state: "loading" }
   | { readonly state: "done"; readonly value: T }
   | { readonly state: "failed"; readonly problem: Problem };
 
-/** Loads a resource when `deps` change and again on `reload()`; a late answer of an old load is ignored. */
+/**
+ * Loads a resource when `deps` change and again on `reload()`. A change of `deps` (another record) starts again from loading, so a screen never shows the old record under the new key; `reload()` keeps the
+ * value on screen until the new one arrives, so a form that is open stays mounted and what was typed in it stays. A late answer of an old load is ignored.
+ */
 export function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
   deps: readonly unknown[],
 ): { readonly result: Loaded<T>; readonly reload: () => void } {
   const [result, setResult] = useState<Loaded<T>>({ state: "loading" });
   const [version, setVersion] = useState(0);
+  const loaded = useRef<unknown>(undefined);
   const stable = useCallback(load, deps);
   useEffect(() => {
     const controller = new AbortController();
-    setResult({ state: "loading" });
+    if (loaded.current !== stable) {
+      // Another key: nothing of the previous one stays on screen.
+      loaded.current = stable;
+      setResult({ state: "loading" });
+    }
     stable(controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) {

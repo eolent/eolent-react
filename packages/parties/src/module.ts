@@ -1,0 +1,67 @@
+import type { ComponentType } from "react";
+import type { ModuleRegistration } from "@eolent/core";
+import { CompaniesPage } from "./companies.tsx";
+import { MembershipsPage } from "./memberships.tsx";
+import { RelationshipNamesPage } from "./names.tsx";
+import { PeoplePage } from "./people.tsx";
+
+/**
+ * The frontend module of Parties: four routes and four menu entries, with the permissions of the backend manifest (`Parties.*`). Register it with `registry.register(partiesModule())`, give the shell a
+ * `PartiesClientProvider`, and register `partiesMessages` in the message catalog.
+ */
+export function partiesModule(): ModuleRegistration<ComponentType> {
+  return {
+    name: "Parties",
+    routes: [
+      {
+        id: "parties.companies",
+        path: "/companies",
+        component: CompaniesPage,
+        permission: "Parties.Companies.Read",
+      },
+      { id: "parties.people", path: "/people", component: PeoplePage, permission: "Parties.People.Read" },
+      {
+        id: "parties.memberships",
+        path: "/memberships",
+        component: MembershipsPage,
+        permission: "Parties.Memberships.Read",
+      },
+      {
+        id: "parties.names",
+        path: "/relationship-names",
+        component: RelationshipNamesPage,
+        permission: "Parties.Memberships.Read",
+      },
+    ],
+    menu: [
+      {
+        id: "parties.menu.companies",
+        label: "parties.menu.companies",
+        route: "parties.companies",
+        order: 30,
+        permission: "Parties.Companies.Read",
+      },
+      {
+        id: "parties.menu.people",
+        label: "parties.menu.people",
+        route: "parties.people",
+        order: 31,
+        permission: "Parties.People.Read",
+      },
+      {
+        id: "parties.menu.memberships",
+        label: "parties.menu.memberships",
+        route: "parties.memberships",
+        order: 32,
+        permission: "Parties.Memberships.Read",
+      },
+      {
+        id: "parties.menu.names",
+        label: "parties.menu.names",
+        route: "parties.names",
+        order: 33,
+        permission: "Parties.Memberships.Read",
+      },
+    ],
+  };
+}

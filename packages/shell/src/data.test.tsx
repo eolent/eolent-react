@@ -3,7 +3,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-libr
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
-import { createMessageCatalog, fieldErrors, useChange, useList, useResource } from "./data.tsx";
+import { createMessageCatalog, fieldErrors, hasErrorCode, useChange, useList, useResource } from "./data.tsx";
 
 afterEach(cleanup);
 
@@ -193,6 +193,15 @@ describe("useChange", () => {
 });
 
 describe("more of the helpers", () => {
+  it("finds a violation by its code", () => {
+    const p = problem(400, "Eolent.Validation", [
+      { code: "Parties.Person.NameExists", pointer: "/lastName" },
+    ]);
+    expect(hasErrorCode(p, "Parties.Person.NameExists")).toBe(true);
+    expect(hasErrorCode(p, "Other")).toBe(false);
+    expect(hasErrorCode(undefined, "Other")).toBe(false);
+  });
+
   it("decodes the escapes of a JSON pointer in a field name", () => {
     const p = problem(400, "Eolent.Validation", [{ code: "c", pointer: "/a~1b/c~0d", detail: "x" }]);
     expect(fieldErrors(p)).toEqual({ "a/b/c~d": "x" });
@@ -205,6 +214,21 @@ describe("more of the helpers", () => {
       await view.result.current.run(() => Promise.resolve(1));
     });
     expect(view.result.current.idempotencyKey).toBe(key);
+  });
+
+  it("a reload keeps the value on screen until the new one arrives, so a form that shows it stays mounted", async () => {
+    let n = 0;
+    const view = renderHook(() => useResource(() => Promise.resolve(`v${String(++n)}`), []));
+    await waitFor(() => {
+      expect(view.result.current.result).toEqual({ state: "done", value: "v1" });
+    });
+    act(() => {
+      view.result.current.reload();
+    });
+    expect(view.result.current.result).toEqual({ state: "done", value: "v1" });
+    await waitFor(() => {
+      expect(view.result.current.result).toEqual({ state: "done", value: "v2" });
+    });
   });
 
   it("a resource never shows the value of the previous key while the next one loads", async () => {
