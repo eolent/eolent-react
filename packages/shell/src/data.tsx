@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "@eolent/api-client";
+import type { Problem } from "@eolent/api-client";
+
+/**
+ * The data helpers of the screens (`@eolent/shell/data`): loading a resource, a keyset-paged list, a change with its precondition and idempotency key, and the field errors of a problem. They know
+ * no client and no path: a screen passes the function that calls the API (`() => client.get(...)`), so they work with any typed client.
+ */
+
+/** A problem for a failure that is not an `ApiError` (a network error): shown as "something went wrong", with no internals. */
+export function problemOf(error: unknown): Problem {
+  if (error instanceof ApiError) {
+    return error.problem;
+  }
+  return {
+    type: "urn:eolent:error:Eolent.Unexpected",
+    title: "",
+    status: 0,
+    code: "Eolent.Unexpected",
+    traceId: "",
+  };
+}
+
+/** The per-field messages of a validation problem: the pointer of each item (`/lastName` becomes `lastName`, `/addresses/0/city` stays a path) to its detail, or its code when it has none. */
+export function fieldErrors(problem: Problem | undefined): Readonly<Record<string, string>> {
+  const result: Record<string, string> = {};
+  for (const item of problem?.errors ?? []) {
+    const { pointer, parameter, code, detail } = item as {
+      pointer?: string;
+      parameter?: string;
+      code?: string;
+      detail?: string;
+    };
+    const field = pointer === undefined ? parameter : pointer.replace(/^\//, "");
+    if (field !== undefined && field !== "" && !Object.hasOwn(result, field)) {
+      result[field] = detail ?? code ?? "";
+    }
+  }
+  return result;
+}
+
+/** What a load is in: loading, the value, or the problem. */
+export type Loaded<T> =
+  | { readonly state: "loading" }
+  | { readonly state: "done"; readonly value: T }
+  | { readonly state: "failed"; readonly problem: Problem };
+
+/** Loads a resource when `deps` change and again on `reload()`; a late answer of an old load is ignored. */
+export function useResource<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  deps: readonly unknown[],
+): { readonly result: Loaded<T>; readonly reload: () => void } {
+  const [result, setResult] = useState<Loaded<T>>({ state: "loading" });
+  const [version, setVersion] = useState(0);
+  const stable = useCallback(load, deps);
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult((previous) => (previous.state === "done" ? previous : { state: "loading" }));
+    stable(controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) {
+          setResult({ state: "done", value });
+        }
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          setResult({ state: "failed", problem: problemOf(error) });
+        }
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [stable, version]);
+  const reload = useCallback(() => {
+    setVersion((v) => v + 1);
+  }, []);
+  return { result, reload };
+}
+
+/** One page of a list as the API answers it (spec/api-conventions.md section 5). */
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly nextCursor?: string | null | undefined;
+}
+
+/** The state of a keyset-paged list. */
+export interface ListState<T> {
+  readonly items: readonly T[];
+  readonly hasMore: boolean;
+  readonly loading: boolean;
+  readonly problem: Problem | undefined;
+  /** Loads the next page and appends it. */
+  readonly more: () => void;
+  /** Starts again from the first page. */
+  readonly reload: () => void;
+}
+
+/**
+ * A keyset-paged list: the first page loads when `deps` change (a new filter, a new search), `more()` appends the next one with the cursor the backend gave. A late answer for an old filter is ignored,
+ * and a failed page keeps what was loaded and shows the problem.
+ */
+export function useList<T>(
+  load: (cursor: string | undefined, signal: AbortSignal) => Promise<Page<T>>,
+  deps: readonly unknown[],
+): ListState<T> {
+  const [items, setItems] = useState<readonly T[]>([]);
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState<Problem | undefined>(undefined);
+  const [version, setVersion] = useState(0);
+  const generation = useRef(0);
+  const stable = useCallback(load, deps);
+
+  const fetchPage = useCallback(
+    (from: string | undefined, append: boolean, signal: AbortSignal, mine: number) => {
+      setLoading(true);
+      setProblem(undefined);
+      stable(from, signal).then(
+        (page) => {
+          if (signal.aborted || mine !== generation.current) {
+            return;
+          }
+          setItems((previous) => (append ? [...previous, ...page.items] : page.items));
+          setCursor(page.nextCursor ?? undefined);
+          setHasMore(page.nextCursor !== null && page.nextCursor !== undefined);
+          setLoading(false);
+        },
+        (error: unknown) => {
+          if (signal.aborted || mine !== generation.current) {
+            return;
+          }
+          setProblem(problemOf(error));
+          setLoading(false);
+        },
+      );
+    },
+    [stable],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    generation.current += 1;
+    setItems([]);
+    setCursor(undefined);
+    setHasMore(false);
+    fetchPage(undefined, false, controller.signal, generation.current);
+    return () => {
+      controller.abort();
+    };
+  }, [fetchPage, version]);
+
+  const moreController = useRef<AbortController | undefined>(undefined);
+  useEffect(
+    () => () => {
+      moreController.current?.abort();
+    },
+    [],
+  );
+  const more = useCallback(() => {
+    if (cursor === undefined || loading) {
+      return;
+    }
+    moreController.current?.abort();
+    moreController.current = new AbortController();
+    fetchPage(cursor, true, moreController.current.signal, generation.current);
+  }, [cursor, fetchPage, loading]);
+  const reload = useCallback(() => {
+    setVersion((v) => v + 1);
+  }, []);
+  return { items, hasMore, loading, problem, more, reload };
+}
+
+/** A new idempotency key (spec/api-conventions.md section 7): a UUID, made once for an intended create and reused for every retry of it. */
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+/** The state of a change in flight. */
+export interface ChangeState {
+  /** True from the moment the request starts until it settles: the submit control of the form is disabled meanwhile, so a second click cannot send a second request. */
+  readonly pending: boolean;
+  /** The problem of the last attempt, or undefined. */
+  readonly problem: Problem | undefined;
+  /** The per-field messages of that problem. */
+  readonly fields: Readonly<Record<string, string>>;
+  /** True when the last attempt was refused with `412`: the resource changed under the user, who should reload and keep the input. */
+  readonly stale: boolean;
+  /** The idempotency key of this form's create: the same until a create succeeds. */
+  readonly idempotencyKey: string;
+  /** Runs the call; resolves with its result, or undefined when it failed (the problem is in the state). A second call while one is pending does nothing. */
+  readonly run: <T>(call: (idempotencyKey: string) => Promise<T>) => Promise<T | undefined>;
+  /** Forgets the problem. */
+  readonly clear: () => void;
+}
+
+/** A change (a create, a patch, an action) with the rules of the concurrency and idempotency conventions built in. */
+export function useChange(): ChangeState {
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<Problem | undefined>(undefined);
+  const [key, setKey] = useState(newIdempotencyKey);
+  const busy = useRef(false);
+  const run = useCallback(
+    async <T,>(call: (idempotencyKey: string) => Promise<T>): Promise<T | undefined> => {
+      if (busy.current) {
+        return undefined;
+      }
+      busy.current = true;
+      setPending(true);
+      setProblem(undefined);
+      try {
+        const value = await call(key);
+        // The create is done: the next one is a new intention and gets a new key.
+        setKey(newIdempotencyKey());
+        return value;
+      } catch (error) {
+        setProblem(problemOf(error));
+        return undefined;
+      } finally {
+        busy.current = false;
+        setPending(false);
+      }
+    },
+    [key],
+  );
+  const clear = useCallback(() => {
+    setProblem(undefined);
+  }, []);
+  return {
+    pending,
+    problem,
+    fields: fieldErrors(problem),
+    stale: problem?.status === 412,
+    idempotencyKey: key,
+    run,
+    clear,
+  };
+}
+
+/** The messages of the modules, by culture: a module registers its catalog under its own prefix and the host builds the translator's fallback from them. */
+export interface MessageCatalog {
+  /** Registers a module's messages (`parties.company.title` belongs to module `parties`); a key outside the prefix or one that another module already has throws. */
+  readonly register: (
+    module: string,
+    byCulture: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  ) => void;
+  /** The messages of a culture of every module, falling back from `cs-CZ` to `cs` and then to `en`. */
+  readonly forCulture: (culture: string) => Readonly<Record<string, string>>;
+}
+
+/** Creates a catalog of module messages. */
+export function createMessageCatalog(): MessageCatalog {
+  const modules = new Map<string, Readonly<Record<string, Readonly<Record<string, string>>>>>();
+  const owners = new Map<string, string>();
+  return {
+    register: (module, byCulture) => {
+      if (modules.has(module)) {
+        throw new Error(`The messages of module "${module}" are registered already.`);
+      }
+      for (const messages of Object.values(byCulture)) {
+        for (const key of Object.keys(messages)) {
+          if (!key.startsWith(`${module}.`)) {
+            throw new Error(`The message key "${key}" does not start with "${module}.".`);
+          }
+          const owner = owners.get(key);
+          if (owner !== undefined && owner !== module) {
+            throw new Error(`The message key "${key}" belongs to module "${owner}".`);
+          }
+          owners.set(key, module);
+        }
+      }
+      modules.set(module, byCulture);
+    },
+    forCulture: (culture) => {
+      const language = culture.split("-")[0] ?? culture;
+      const merged: Record<string, string> = {};
+      for (const byCulture of modules.values()) {
+        Object.assign(merged, byCulture.en, byCulture[language], byCulture[culture]);
+      }
+      return merged;
+    },
+  };
+}
