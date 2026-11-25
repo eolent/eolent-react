@@ -2,6 +2,8 @@ export { I18nProvider, useCulture, useDate, useT } from "./i18n.tsx";
 export { ErrorBoundary, ProblemAlert } from "./problem.tsx";
 export { RecordLink, RouteProvider, recordPath, useRouteParams, useSelectedRecord } from "./router.tsx";
 export { Shell } from "./shell.tsx";
+export { ToastProvider, toastDuration, useToast } from "./toast.tsx";
+export type { ToastTone, Toasts } from "./toast.tsx";
 export type { ShellProps } from "./shell.tsx";
 export {
   ResourcesFormatError,

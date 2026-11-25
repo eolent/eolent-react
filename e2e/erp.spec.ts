@@ -26,7 +26,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   // Two companies: the customer and the seller's own company.
   for (const name of [`E2E Customer ${stamp}`, `E2E Seller ${stamp}`]) {
     await open(page, "Companies");
-    await page.getByRole("button", { name: "New company" }).click();
+    // An empty list has a second button of the same name in its empty state: the one in the header is the first.
+    await page.getByRole("button", { name: "New company" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New company" });
     await dialog.getByLabel("Name").fill(name);
     await dialog.getByRole("button", { name: "Create" }).click();
@@ -40,7 +41,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 
   // A tax rate.
   await open(page, "Tax rates");
-  await page.getByRole("button", { name: "New tax rate" }).click();
+  // An empty list has a second button of the same name in its empty state: the one in the header is the first.
+  await page.getByRole("button", { name: "New tax rate" }).first().click();
   const rate = page.getByRole("dialog", { name: "New tax rate" });
   await rate.getByLabel("Name").fill(`E2E 21 ${stamp}`);
   await rate.getByLabel("Rate").fill("21");
@@ -67,7 +69,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 
   // A draft invoice with a line: the totals are the backend's.
   await open(page, "Invoices");
-  await page.getByRole("button", { name: "New invoice" }).click();
+  // An empty list has a second button of the same name in its empty state: the one in the header is the first.
+  await page.getByRole("button", { name: "New invoice" }).first().click();
   const draft = page.getByRole("dialog", { name: "New invoice" });
   await draft.getByLabel("Seller").selectOption({ label: `E2E Seller ${stamp}` });
   await draft.getByLabel("Find a company").fill(`E2E Customer ${stamp}`);

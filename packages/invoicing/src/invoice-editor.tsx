@@ -723,7 +723,7 @@ function Actions(props: {
             path: { invoiceId: invoice.id },
             headers: { "If-Match": ifMatch(invoice), "Idempotency-Key": key },
           }),
-        { create: true },
+        { create: true, success: t("invoicing.toast.confirmed") },
       )
       .then((done) => {
         setAsking(undefined);
@@ -734,13 +734,16 @@ function Actions(props: {
   };
   const deleteDraft = (): void => {
     void change
-      .run(async () => {
-        await client.delete("/api/v1/invoices/{invoiceId}", {
-          path: { invoiceId: invoice.id },
-          headers: { "If-Match": ifMatch(invoice) },
-        });
-        return true;
-      })
+      .run(
+        async () => {
+          await client.delete("/api/v1/invoices/{invoiceId}", {
+            path: { invoiceId: invoice.id },
+            headers: { "If-Match": ifMatch(invoice) },
+          });
+          return true;
+        },
+        { success: t("invoicing.toast.deleted") },
+      )
       .then((done) => {
         setAsking(undefined);
         if (done !== undefined) {
@@ -806,10 +809,13 @@ function Actions(props: {
                   tab.opener = null;
                 }
                 void change
-                  .run(() =>
-                    client.post("/api/v1/invoices/{invoiceId}/print-link", {
-                      path: { invoiceId: invoice.id },
-                    }),
+                  .run(
+                    () =>
+                      client.post("/api/v1/invoices/{invoiceId}/print-link", {
+                        path: { invoiceId: invoice.id },
+                      }),
+                    // Asking for a print link is not a change to announce.
+                    { success: null },
                   )
                   .then((link) => {
                     if (link === undefined) {

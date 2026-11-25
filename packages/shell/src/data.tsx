@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
+import { useT } from "./i18n.tsx";
+import { useToast } from "./toast.tsx";
 
 /**
  * The data helpers of the screens (`@eolent/shell/data`): loading a resource, a keyset-paged list, a change with its precondition and idempotency key, and the field errors of a problem. They know
@@ -194,6 +196,14 @@ export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
 
+/** What a `run` may say about itself. */
+export interface ChangeOptions {
+  /** True for a create: the idempotency key is renewed after a success, and the toast says "Created" instead of "Saved". */
+  readonly create?: boolean;
+  /** The toast shown after a success (already localized); `null` shows none (for what is not a change the user would expect to be told about, such as asking for a print link). */
+  readonly success?: string | null;
+}
+
 /** The state of a change in flight. */
 export interface ChangeState {
   /** True from the moment the request starts until it settles: the submit control of the form is disabled meanwhile, so a second click cannot send a second request. */
@@ -212,7 +222,7 @@ export interface ChangeState {
    */
   readonly run: <T>(
     call: (idempotencyKey: string) => Promise<T>,
-    options?: { readonly create?: boolean },
+    options?: ChangeOptions,
   ) => Promise<T | undefined>;
   /** Forgets the problem. */
   readonly clear: () => void;
@@ -220,6 +230,8 @@ export interface ChangeState {
 
 /** A change (a create, a patch, an action) with the rules of the concurrency and idempotency conventions built in. */
 export function useChange(): ChangeState {
+  const toasts = useToast();
+  const t = useT();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | undefined>(undefined);
   const [key, setKey] = useState(newIdempotencyKey);
@@ -227,7 +239,7 @@ export function useChange(): ChangeState {
   const run = useCallback(
     async <T,>(
       call: (idempotencyKey: string) => Promise<T>,
-      options?: { readonly create?: boolean },
+      options?: ChangeOptions,
     ): Promise<T | undefined> => {
       if (busy.current) {
         return undefined;
@@ -241,6 +253,12 @@ export function useChange(): ChangeState {
           // The create is done: the next one is a new intention and gets a new key.
           setKey(newIdempotencyKey());
         }
+        // What the user did is confirmed where they look, whatever the page does with the result.
+        if (options?.success !== null) {
+          toasts.notify(
+            options?.success ?? t(options?.create === true ? "shell.toast.created" : "shell.toast.saved"),
+          );
+        }
 
         return value;
       } catch (error) {
@@ -251,7 +269,7 @@ export function useChange(): ChangeState {
         setPending(false);
       }
     },
-    [key],
+    [key, toasts, t],
   );
   const clear = useCallback(() => {
     setProblem(undefined);

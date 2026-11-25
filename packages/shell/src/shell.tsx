@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolen
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
 import { RouteProvider } from "./router.tsx";
+import { ToastProvider } from "./toast.tsx";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -161,139 +162,144 @@ export function Shell(props: ShellProps): ReactNode {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <a
-        href="#main"
-        inert={menuOpen}
-        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:ring-2 focus:ring-ring"
-      >
-        {t("shell.skipToContent")}
-      </a>
-      <header
-        inert={menuOpen}
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Button
-            ref={toggleRef}
-            variant="outline"
-            size="sm"
-            className="md:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="shell-menu"
-            onClick={() => {
-              if (menuOpen) {
-                closeMenu("toggle");
-              } else {
-                setMenuOpen(true);
-              }
-            }}
-          >
-            {t("shell.menu.toggle")}
-          </Button>
-          <strong className="truncate">{props.title}</strong>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
-          {props.actions}
-          {props.user === undefined ? null : (
-            <span className="hidden min-w-0 truncate sm:inline" title={props.user.name ?? props.user.subject}>
-              {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
-            </span>
-          )}
-          {props.onSignOut === undefined ? null : (
-            <Button variant="outline" size="sm" onClick={props.onSignOut}>
-              {t("shell.signOut")}
-            </Button>
-          )}
-        </div>
-      </header>
-      <div className="relative flex flex-1">
-        {menuOpen ? (
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
-            onClick={() => {
-              closeMenu("toggle");
-            }}
-          />
-        ) : null}
-        <nav
-          ref={navRef}
-          id="shell-menu"
-          aria-label={t("shell.menu")}
-          className={cn(
-            "w-56 shrink-0 border-r border-border bg-background p-3",
-            menuOpen
-              ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
-              : "hidden md:block",
-          )}
-        >
-          {props.user === undefined ? null : (
-            <p className="mb-2 truncate px-3 text-xs text-muted-foreground md:hidden">
-              {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
-            </p>
-          )}
-          {sections.map((section) => {
-            const headingId = section.group === undefined ? undefined : `shell-menu-${section.group}`;
-            return (
-              <div
-                key={section.group ?? ""}
-                role={section.group === undefined ? undefined : "group"}
-                aria-labelledby={headingId}
-                className={section.group === undefined ? undefined : "mt-4"}
-              >
-                {section.group === undefined ? null : (
-                  <p
-                    id={headingId}
-                    className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-                  >
-                    {t(`shell.group.${section.group}`)}
-                  </p>
-                )}
-                <ul className="flex flex-col gap-1">
-                  {section.items.map((item) => {
-                    const target = routes.get(item.route);
-                    if (target === undefined) {
-                      return null;
-                    }
-                    // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
-                    const current = target.path === path || path.startsWith(`${target.path}/`);
-                    return (
-                      <li key={item.id}>
-                        <a
-                          href={target.path}
-                          aria-current={current ? "page" : undefined}
-                          className={cn(
-                            "block rounded-md px-3 py-2 text-sm hover:bg-muted",
-                            current && "bg-muted font-medium",
-                          )}
-                          onClick={(event) => {
-                            closeMenu("page");
-                            if (isPlainClick(event)) {
-                              event.preventDefault();
-                              props.onNavigate(target.path);
-                            }
-                          }}
-                        >
-                          {t(item.label)}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </nav>
-        <main
-          id="main"
-          tabIndex={-1}
+    <ToastProvider>
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <a
+          href="#main"
           inert={menuOpen}
-          className="min-w-0 flex-1 p-3 focus:outline-none md:p-6"
+          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:ring-2 focus:ring-ring"
         >
-          {page}
-        </main>
+          {t("shell.skipToContent")}
+        </a>
+        <header
+          inert={menuOpen}
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              ref={toggleRef}
+              variant="outline"
+              size="sm"
+              className="md:hidden"
+              aria-expanded={menuOpen}
+              aria-controls="shell-menu"
+              onClick={() => {
+                if (menuOpen) {
+                  closeMenu("toggle");
+                } else {
+                  setMenuOpen(true);
+                }
+              }}
+            >
+              {t("shell.menu.toggle")}
+            </Button>
+            <strong className="truncate">{props.title}</strong>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
+            {props.actions}
+            {props.user === undefined ? null : (
+              <span
+                className="hidden min-w-0 truncate sm:inline"
+                title={props.user.name ?? props.user.subject}
+              >
+                {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
+              </span>
+            )}
+            {props.onSignOut === undefined ? null : (
+              <Button variant="outline" size="sm" onClick={props.onSignOut}>
+                {t("shell.signOut")}
+              </Button>
+            )}
+          </div>
+        </header>
+        <div className="relative flex flex-1">
+          {menuOpen ? (
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
+              onClick={() => {
+                closeMenu("toggle");
+              }}
+            />
+          ) : null}
+          <nav
+            ref={navRef}
+            id="shell-menu"
+            aria-label={t("shell.menu")}
+            className={cn(
+              "w-56 shrink-0 border-r border-border bg-background p-3",
+              menuOpen
+                ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
+                : "hidden md:block",
+            )}
+          >
+            {props.user === undefined ? null : (
+              <p className="mb-2 truncate px-3 text-xs text-muted-foreground md:hidden">
+                {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
+              </p>
+            )}
+            {sections.map((section) => {
+              const headingId = section.group === undefined ? undefined : `shell-menu-${section.group}`;
+              return (
+                <div
+                  key={section.group ?? ""}
+                  role={section.group === undefined ? undefined : "group"}
+                  aria-labelledby={headingId}
+                  className={section.group === undefined ? undefined : "mt-4"}
+                >
+                  {section.group === undefined ? null : (
+                    <p
+                      id={headingId}
+                      className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                    >
+                      {t(`shell.group.${section.group}`)}
+                    </p>
+                  )}
+                  <ul className="flex flex-col gap-1">
+                    {section.items.map((item) => {
+                      const target = routes.get(item.route);
+                      if (target === undefined) {
+                        return null;
+                      }
+                      // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
+                      const current = target.path === path || path.startsWith(`${target.path}/`);
+                      return (
+                        <li key={item.id}>
+                          <a
+                            href={target.path}
+                            aria-current={current ? "page" : undefined}
+                            className={cn(
+                              "block rounded-md px-3 py-2 text-sm hover:bg-muted",
+                              current && "bg-muted font-medium",
+                            )}
+                            onClick={(event) => {
+                              closeMenu("page");
+                              if (isPlainClick(event)) {
+                                event.preventDefault();
+                                props.onNavigate(target.path);
+                              }
+                            }}
+                          >
+                            {t(item.label)}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </nav>
+          <main
+            id="main"
+            tabIndex={-1}
+            inert={menuOpen}
+            className="min-w-0 flex-1 p-3 focus:outline-none md:p-6"
+          >
+            {page}
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }
