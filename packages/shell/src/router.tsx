@@ -1,13 +1,20 @@
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
+
+/** How a move is made: `replace` changes the current entry of the history (filters being typed) instead of adding one. */
+export interface NavigateOptions {
+  readonly replace?: boolean | undefined;
+}
 
 interface RouteState {
   /** The path of the page being shown. */
   readonly path: string;
+  /** The query string of the address (`?q=acme`, or empty), or `undefined` when the host does not give it: a page then keeps its filters as plain state. */
+  readonly search?: string | undefined;
   /** The values of the parameters of the route that serves it. */
   readonly params: Readonly<Record<string, string>>;
-  /** Moves to another path of the application. */
-  readonly navigate: (path: string) => void;
+  /** Moves to another path of the application; the path may have a query string. */
+  readonly navigate: (path: string, options?: NavigateOptions) => void;
 }
 
 const RouteContext = createContext<RouteState | undefined>(undefined);
@@ -15,8 +22,9 @@ const RouteContext = createContext<RouteState | undefined>(undefined);
 /** Gives the pages the path, the parameters of their route and `navigate`. The shell renders it around the page; a test of a page may render it too. */
 export function RouteProvider(props: {
   readonly path: string;
+  readonly search?: string | undefined;
   readonly params: Readonly<Record<string, string>>;
-  readonly navigate: (path: string) => void;
+  readonly navigate: (path: string, options?: NavigateOptions) => void;
   readonly children?: ReactNode;
 }): ReactNode {
   return <RouteContext.Provider value={props}>{props.children}</RouteContext.Provider>;
@@ -42,15 +50,17 @@ export function useSelectedRecord(
   const route = useContext(RouteContext);
   const [local, setLocal] = useState<string | undefined>(undefined);
   const navigate = route?.navigate;
+  const search = route?.search ?? "";
+  // The filters of the list stay in the address while a record opens and closes.
   const select = useCallback(
     (id: string | undefined) => {
       if (navigate === undefined) {
         setLocal(id);
       } else {
-        navigate(id === undefined ? base : recordPath(base, id));
+        navigate(`${id === undefined ? base : recordPath(base, id)}${search}`);
       }
     },
-    [navigate, base],
+    [navigate, base, search],
   );
   return [route === undefined ? local : route.params.id, select];
 }
@@ -63,9 +73,10 @@ export function RecordLink(props: {
   readonly className?: string | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
+  const search = useContext(RouteContext)?.search ?? "";
   return (
     <a
-      href={recordPath(props.base, props.id)}
+      href={`${recordPath(props.base, props.id)}${search}`}
       className={props.className}
       onClick={(event) => {
         if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
@@ -77,4 +88,50 @@ export function RecordLink(props: {
       {props.children}
     </a>
   );
+}
+
+/**
+ * The filters of a list page, kept in the query string of the address so that a filtered list can be linked, reloaded and left with Back, and the page's other state is not touched. `defaults` names the filters and their values when nothing is chosen
+ * (a filter at its default value is left out of the address). The result is the current values and `update`, which changes some of them in one move (typing replaces the history entry, so Back leaves the page, not every letter). When the host does
+ * not give the shell the query string, as in the test of a page, the filters are plain state.
+ */
+export function useSearchState<T extends Readonly<Record<string, string>>>(
+  defaults: T,
+): readonly [T, (patch: Partial<T>) => void] {
+  const route = useContext(RouteContext);
+  const [local, setLocal] = useState<Partial<T>>({});
+  const latest = useRef(route?.search);
+  latest.current = route?.search;
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+  const path = route?.path;
+  const navigate = route?.navigate;
+  const hosted = route?.search !== undefined;
+  const update = useCallback(
+    (patch: Partial<T>) => {
+      if (!hosted || navigate === undefined || path === undefined) {
+        setLocal((current) => ({ ...current, ...patch }));
+        return;
+      }
+      const params = new URLSearchParams(latest.current ?? "");
+      for (const [key, value] of Object.entries<string | undefined>(patch)) {
+        if (value === undefined || value === defaultsRef.current[key]) {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
+      }
+      const text = params.toString();
+      const search = text === "" ? "" : `?${text}`;
+      latest.current = search;
+      navigate(`${path}${search}`, { replace: true });
+    },
+    [hosted, navigate, path],
+  );
+  const params = new URLSearchParams(route?.search ?? "");
+  const values: Record<string, string> = {};
+  for (const key of Object.keys(defaults)) {
+    values[key] = hosted ? (params.get(key) ?? defaults[key] ?? "") : (local[key] ?? defaults[key] ?? "");
+  }
+  return [values as T, update];
 }

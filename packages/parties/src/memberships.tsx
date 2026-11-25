@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { ProblemAlert, useCulture, useSearchState, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
@@ -83,9 +83,23 @@ export function MembershipsPage(): ReactNode {
   const t = useT();
   const client = useClient();
   const options = useOptions();
-  const [company, setCompany] = useState("");
-  const [person, setPerson] = useState("");
-  const [history, setHistory] = useState(false);
+  // The filters are in the address (`?company=<id>&history=1`).
+  const [{ company, person, history: historyText }, setFilters] = useSearchState({
+    company: "",
+    person: "",
+    history: "",
+  });
+  const history = historyText === "1";
+  const setCompany = (value: string): void => {
+    setFilters({ company: value });
+  };
+  const setPerson = (value: string): void => {
+    setFilters({ person: value });
+  };
+  const setHistory = (value: boolean): void => {
+    setFilters({ history: value ? "1" : "" });
+  };
+  const filtered = company !== "" || person !== "" || history;
   const [creating, setCreating] = useState(false);
   const list = useList(
     (cursor, signal) =>
@@ -147,6 +161,16 @@ export function MembershipsPage(): ReactNode {
               />
               {t("parties.filter.history")}
             </label>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({ company: "", person: "", history: "" });
+                }}
+              >
+                {t("parties.filter.clear")}
+              </Button>
+            ) : null}
           </div>
           {options.problem === undefined ? null : (
             <ProblemAlert problem={options.problem} onRetry={options.reload} />
