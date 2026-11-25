@@ -135,6 +135,22 @@ describe("shell on a narrow screen", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("moves focus into the open drawer, makes the page inert, and gives focus back on closing", () => {
+    shell("/widgets");
+    const toggle = screen.getByRole("button", { name: "Menu" });
+    const main = document.getElementById("main");
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Widgets" }));
+    expect(main?.hasAttribute("inert")).toBe(true);
+    expect(screen.getByRole("banner").hasAttribute("inert")).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(main?.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("link", { name: "Widgets" }));
+    expect(document.activeElement).toBe(main);
+  });
+
   it("restores the document title when the shell goes away", () => {
     document.title = "Sign in";
     const view = shell("/widgets");
@@ -228,7 +244,8 @@ describe("shell", () => {
     expect(screen.getByText("widgets page")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Widgets" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
-    expect(screen.getByText("Signed in as Una")).toBeTruthy();
+    // Once in the header and once at the top of the drawer, which shows on phones only.
+    expect(screen.getAllByText("Signed in as Una")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
