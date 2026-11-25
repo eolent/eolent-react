@@ -48,6 +48,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./data": {
+        "types": "./dist/data.d.ts",
+        "default": "./dist/data.js"
       }
     }
   },
@@ -56,5 +60,9 @@
     "react",
     "multi-tenant"
   ],
-  "homepage": "https://github.com/eolent/eolent"
+  "homepage": "https://github.com/eolent/eolent",
+  "exports": {
+    ".": "./src/index.ts",
+    "./data": "./src/data.tsx"
+  }
 }

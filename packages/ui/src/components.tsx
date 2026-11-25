@@ -1,5 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
+import { useEffect, useId, useRef } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 
@@ -173,4 +174,210 @@ export function TableHead({ className, ...props }: ComponentProps<"th">): ReactN
 
 export function TableCell({ className, ...props }: ComponentProps<"td">): ReactNode {
   return <td className={cn("p-3 align-middle", className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: ComponentProps<"textarea">): ReactNode {
+  return (
+    <textarea
+      className={cn(
+        `flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A native `<select>` in the style of the kit: the options are its children (`<option>`), so the browser's own keyboard and screen reader support stay. */
+export function Select({ className, ...props }: ComponentProps<"select">): ReactNode {
+  return (
+    <select
+      className={cn(
+        `flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * A labelled form field: the label, the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. The error is announced (`role="alert"`) and
+ * linked to the control through `aria-describedby` by the caller (`${htmlFor}-error`, `${htmlFor}-help`). Texts are passed in already localized.
+ */
+export function FormField({
+  htmlFor,
+  label,
+  help,
+  error,
+  className,
+  children,
+}: {
+  readonly htmlFor: string;
+  readonly label: string;
+  readonly help?: string | undefined;
+  readonly error?: string | undefined;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {help === undefined ? null : (
+        <p id={`${htmlFor}-help`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      )}
+      {error === undefined ? null : (
+        <p id={`${htmlFor}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tabs: a controlled tab list with the roles and the keyboard behaviour of the ARIA pattern: the arrow keys, Home and End move the focus to the next tab and select it. Only the selected tab names its panel
+ * (`aria-controls`), because only that panel is rendered; the ids carry a prefix of their own so two tab lists on a page do not clash. The panel is the child.
+ */
+export function Tabs({
+  tabs,
+  value,
+  onValueChange,
+  label,
+  children,
+}: {
+  readonly tabs: readonly { readonly id: string; readonly label: string }[];
+  readonly value: string;
+  readonly onValueChange: (id: string) => void;
+  readonly label: string;
+  readonly children?: ReactNode;
+}): ReactNode {
+  const prefix = useId();
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const select = (index: number): void => {
+    const next = tabs[(index + tabs.length) % tabs.length];
+    if (next !== undefined) {
+      onValueChange(next.id);
+      refs.current.get(next.id)?.focus();
+    }
+  };
+  return (
+    <div>
+      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border">
+        {tabs.map((tab, index) => {
+          const selected = tab.id === value;
+          return (
+            <button
+              key={tab.id}
+              ref={(element) => {
+                if (element === null) {
+                  refs.current.delete(tab.id);
+                } else {
+                  refs.current.set(tab.id, element);
+                }
+              }}
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls={selected ? `${prefix}-panel` : undefined}
+              tabIndex={selected ? 0 : -1}
+              className={cn(
+                `-mb-px border-b-2 px-3 py-2 text-sm font-medium ${focusRing}`,
+                selected
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() => {
+                onValueChange(tab.id);
+              }}
+              onKeyDown={(event) => {
+                const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[
+                  event.key
+                ];
+                if (target !== undefined) {
+                  event.preventDefault();
+                  select(target);
+                }
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" id={`${prefix}-panel`} aria-labelledby={`${prefix}-tab-${value}`} className="pt-4">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A modal dialog on the native `<dialog>` element: focus handling, Escape and the backdrop are the browser's. `onClose` is called when it closes by any means (the buttons, Escape, the backdrop), and the caller
+ * **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog.
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly title: string;
+  readonly children?: ReactNode;
+}): ReactNode {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog === null) {
+      return;
+    }
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onClose={onClose}
+      className="m-auto w-full max-w-lg rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/40"
+    >
+      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+      {open ? children : null}
+    </dialog>
+  );
+}
+
+/** The "more" of a keyset-paged list: shown while the backend has another page, busy while one is loading. The label is passed in already localized. */
+export function LoadMore({
+  hasMore,
+  loading,
+  onMore,
+  label,
+  loadingLabel,
+}: {
+  readonly hasMore: boolean;
+  readonly loading: boolean;
+  readonly onMore: () => void;
+  readonly label: string;
+  readonly loadingLabel: string;
+}): ReactNode {
+  if (!hasMore) {
+    return null;
+  }
+  return loading ? (
+    <Spinner label={loadingLabel} />
+  ) : (
+    <Button variant="outline" onClick={onMore}>
+      {label}
+    </Button>
+  );
 }

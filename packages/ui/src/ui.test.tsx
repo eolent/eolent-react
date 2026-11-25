@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   Alert,
@@ -8,13 +9,19 @@ import {
   Card,
   CardContent,
   CardTitle,
+  Dialog,
+  FormField,
   Input,
   Label,
+  LoadMore,
+  Select,
   Spinner,
   Table,
   TableBody,
   TableCell,
   TableRow,
+  Tabs,
+  Textarea,
   applyTheme,
   cn,
   resolveTheme,
@@ -114,5 +121,154 @@ describe("components", () => {
     expect(screen.getByText("Widgets")).toBeTruthy();
     expect(screen.getByText("ok").className).toContain("bg-success");
     expect(screen.getByRole("cell").textContent).toBe("w1");
+  });
+});
+
+function tab(name: string): HTMLElement {
+  const found = screen.getAllByRole("tab", { name })[0];
+  if (found === undefined) {
+    throw new Error(`no tab ${name}`);
+  }
+  return found;
+}
+
+function active(): HTMLElement {
+  if (!(document.activeElement instanceof HTMLElement)) {
+    throw new Error("nothing has the focus");
+  }
+  return document.activeElement;
+}
+
+describe("form and navigation components", () => {
+  it("a form field labels its control and announces its error", () => {
+    render(
+      <FormField htmlFor="name" label="Name" help="As on the invoice" error="A name is required">
+        <Input id="name" aria-invalid="true" />
+      </FormField>,
+    );
+    expect(screen.getByLabelText("Name")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("A name is required");
+    expect(screen.getByText("As on the invoice").id).toBe("name-help");
+  });
+
+  it("a select and a textarea take the props of their element", () => {
+    render(
+      <>
+        <Select aria-label="Kind" defaultValue="b">
+          <option value="a">A</option>
+          <option value="b">B</option>
+        </Select>
+        <Textarea aria-label="Note" defaultValue="x" />
+      </>,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>("Kind").value).toBe("b");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Note").value).toBe("x");
+  });
+
+  it("tabs select by click and move the focus with the arrow keys, Home and End; only the selected tab names its panel", () => {
+    const seen: string[] = [];
+    function Host(): React.ReactNode {
+      const [value, setValue] = useState("a");
+      return (
+        <Tabs
+          label="Sections"
+          value={value}
+          tabs={[
+            { id: "a", label: "First" },
+            { id: "b", label: "Second" },
+            { id: "c", label: "Third" },
+          ]}
+          onValueChange={(id) => {
+            seen.push(id);
+            setValue(id);
+          }}
+        >
+          panel
+        </Tabs>
+      );
+    }
+    render(
+      <>
+        <Host />
+        <Host />
+      </>,
+    );
+    const first = tab("First");
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    expect(first.getAttribute("aria-controls")).not.toBeNull();
+    expect(tab("Second").getAttribute("aria-controls")).toBeNull();
+    expect(tab("Second").getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("Second"));
+    fireEvent.keyDown(active(), { key: "End" });
+    expect(document.activeElement).toBe(tab("Third"));
+    fireEvent.keyDown(active(), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("First"));
+    fireEvent.click(tab("Second"));
+    expect(seen).toEqual(["b", "c", "a", "b"]);
+    // Two lists on a page have ids of their own.
+    const ids = screen.getAllByRole("tab").map((tab) => tab.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("the load-more control shows only while there is another page and shows the busy state", () => {
+    const calls: string[] = [];
+    const view = render(
+      <LoadMore
+        hasMore={false}
+        loading={false}
+        onMore={() => calls.push("more")}
+        label="More"
+        loadingLabel="Loading"
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    view.rerender(
+      <LoadMore
+        hasMore
+        loading={false}
+        onMore={() => calls.push("more")}
+        label="More"
+        loadingLabel="Loading"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    view.rerender(
+      <LoadMore hasMore loading onMore={() => calls.push("more")} label="More" loadingLabel="Loading" />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Loading");
+    expect(calls).toEqual(["more"]);
+  });
+});
+
+describe("dialog", () => {
+  it("opens the native dialog modally when open, closes it when not, and reports a close", () => {
+    // jsdom has no showModal and close: the stubs set the `open` attribute like a browser and fire the close event.
+    const proto = HTMLDialogElement.prototype as unknown as { showModal: () => void; close: () => void };
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+    const closed: string[] = [];
+    const view = render(
+      <Dialog open={false} onClose={() => closed.push("closed")} title="Erase company">
+        <p>Type the name to confirm</p>
+      </Dialog>,
+    );
+    expect(screen.queryByText("Type the name to confirm")).toBeNull();
+    view.rerender(
+      <Dialog open onClose={() => closed.push("closed")} title="Erase company">
+        <p>Type the name to confirm</p>
+      </Dialog>,
+    );
+    expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(screen.getByText("Type the name to confirm")).toBeTruthy();
+    view.rerender(<Dialog open={false} onClose={() => closed.push("closed")} title="Erase company" />);
+    expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+    expect(closed).toEqual(["closed"]);
   });
 });
