@@ -6,47 +6,28 @@ import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, StaleNotice } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
-import { Button, Card, CardContent, CardHeader, CardTitle, FormField, Select, Spinner } from "@eolent/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { CompanyPicker } from "./picker.tsx";
 
 const manage = "Invoicing.Catalog.Manage";
 
 /** The invoicing settings of a customer: the customer group that picks its price list, and the e-mail the invoices go to. A customer is a Parties company chosen from the list. */
 export function CustomerSettingsPage(): ReactNode {
   const t = useT();
-  const client = useClient();
   const [company, setCompany] = useState("");
-  const companies = useResource(
-    (signal) => client.get("/api/v1/companies", { query: { limit: 200 }, signal }),
-    [client],
-  );
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("invoicing.settings.title")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {companies.result.state === "failed" ? (
-          <ProblemAlert problem={companies.result.problem} onRetry={companies.reload} />
-        ) : null}
-        <FormField htmlFor="settings-company" label={t("invoicing.field.customer")}>
-          <Select
-            id="settings-company"
-            value={company}
-            onChange={(event) => {
-              setCompany(event.target.value);
-            }}
-          >
-            <option value="" />
-            {companies.result.state === "done"
-              ? companies.result.value.items.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))
-              : null}
-          </Select>
-        </FormField>
+        <CompanyPicker
+          id="settings-company"
+          label={t("invoicing.field.customer")}
+          value={company}
+          onChange={setCompany}
+        />
         {company === "" ? null : <Settings key={company} companyId={company} />}
       </CardContent>
     </Card>

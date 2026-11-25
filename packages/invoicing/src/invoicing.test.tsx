@@ -250,6 +250,7 @@ describe("the sellers screen", () => {
       "GET /api/v1/sellers": () => ({ items: [seller] }),
       "GET /api/v1/sellers/{sellerId}": () => seller,
       "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
       "POST /api/v1/sellers/{sellerId}/series": () => seller,
     });
     render(
@@ -283,6 +284,7 @@ describe("the sellers screen", () => {
       "GET /api/v1/sellers": () => ({ items: [seller] }),
       "GET /api/v1/sellers/{sellerId}": () => seller,
       "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
       "POST /api/v1/sellers/{sellerId}/bank-accounts": () => seller,
     });
     render(
@@ -354,6 +356,7 @@ describe("the customer settings screen", () => {
   it("loads the settings of the chosen customer and saves the group and the e-mail", async () => {
     const { client, calls } = fakeClient({
       "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
       "GET /api/v1/customer-groups": () => ({
         items: [{ id: "g1", name: "Retail", status: "active", ...stamp }],
       }),
@@ -390,6 +393,7 @@ describe("the customer settings screen", () => {
     let exists = false;
     const { client, calls } = fakeClient({
       "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
       "GET /api/v1/customer-groups": () => ({ items: [] }),
       "GET /api/v1/customers/{customerCompanyId}/invoicing-settings": () => {
         if (!exists) {
@@ -439,6 +443,35 @@ describe("the customer settings screen", () => {
     expect(calls.filter((call) => call.method === "PUT")[1]?.options).toMatchObject({
       headers: { "If-Match": '"v7"' },
     });
+  });
+
+  it("finds a customer by searching the backend and says when more companies match, instead of listing only the first ones", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": (options) =>
+        (options as { query: { q?: string } }).query.q === undefined
+          ? { items: [{ id: "c1", name: "Acme" }], nextCursor: "next" }
+          : { items: [{ id: "c9", name: "Zebra Ltd" }], nextCursor: null },
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c9", name: "Zebra Ltd" }),
+      "GET /api/v1/customer-groups": () => ({ items: [] }),
+      "GET /api/v1/customers/{customerCompanyId}/invoicing-settings": () => {
+        throw problem(404, "Eolent.NotFound");
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={admin}>
+        <CustomerSettingsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("More companies match: type more of the name")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Find a company"), { target: { value: "zeb" } });
+    await waitFor(() => {
+      expect(
+        calls.some((call) => (call.options as { query?: { q?: string } } | undefined)?.query?.q === "zeb"),
+      ).toBe(true);
+    });
+    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c9" } });
+    expect(await screen.findByLabelText("E-mail for invoices")).toBeTruthy();
+    expect(screen.getByRole<HTMLOptionElement>("option", { name: "Zebra Ltd" }).selected).toBe(true);
   });
 
   it("shows the refusal of the backend with a retry", async () => {

@@ -24,6 +24,7 @@ import {
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { CompanyPicker, useCompanyNames } from "./picker.tsx";
 import { asBankAccountBody, asSellerBody, asSellerPatch, asSeriesBody } from "./types.ts";
 import type { SellerResponse } from "./types.ts";
 
@@ -85,14 +86,9 @@ export function SellersPage(): ReactNode {
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/sellers", { signal }), [client]);
-  const companies = useResource(
-    (signal) => client.get("/api/v1/companies", { query: { limit: 200 }, signal }),
-    [client],
+  const companyName = useCompanyNames(
+    result.state === "done" ? result.value.items.map((seller) => seller.companyId) : [],
   );
-  const companyName = (id: string): string =>
-    (companies.result.state === "done"
-      ? companies.result.value.items.find((company) => company.id === id)?.name
-      : undefined) ?? id;
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -166,11 +162,6 @@ export function SellersPage(): ReactNode {
         }}
       >
         <NewSeller
-          companies={
-            companies.result.state === "done"
-              ? companies.result.value.items.map((company) => ({ value: company.id, label: company.name }))
-              : []
-          }
           onCreated={(id) => {
             setCreating(false);
             setSelected(id);
@@ -186,7 +177,6 @@ export function SellersPage(): ReactNode {
 }
 
 function NewSeller(props: {
-  readonly companies: readonly { readonly value: string; readonly label: string }[];
   readonly onCreated: (id: string) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -198,15 +188,7 @@ function NewSeller(props: {
     accountingCurrency: "CZK",
     defaultPaymentTermDays: "14",
   });
-  const specs: readonly FieldSpec[] = [
-    {
-      name: "companyId",
-      label: t("invoicing.field.company"),
-      type: "select",
-      options: [{ value: "", label: "" }, ...props.companies],
-    },
-    ...useSellerSpecs(),
-  ];
+  const specs = useSellerSpecs();
   return (
     <form
       noValidate
@@ -237,6 +219,20 @@ function NewSeller(props: {
           });
       }}
     >
+      <CompanyPicker
+        id="new-seller-companyId"
+        label={t("invoicing.field.company")}
+        value={values.companyId ?? ""}
+        disabled={change.pending}
+        onChange={(id) => {
+          setValues((previous) => ({ ...previous, companyId: id }));
+        }}
+      />
+      {change.fields.companyId === undefined ? null : (
+        <p role="alert" className="text-xs text-destructive">
+          {change.fields.companyId}
+        </p>
+      )}
       <Fields
         prefix="new-seller"
         specs={specs}

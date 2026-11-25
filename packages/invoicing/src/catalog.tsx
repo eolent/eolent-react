@@ -89,7 +89,17 @@ export function CatalogScreen<T extends CatalogItem>(props: {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          <StaleNotice
+            stale={change.stale}
+            onReload={() => {
+              change.clear();
+              list.reload();
+            }}
+            title={t("invoicing.stale.title")}
+            detail={t("invoicing.stale.detail")}
+            reloadLabel={t("invoicing.stale.reload")}
+          />
+          {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
           <Table>
             <TableHeader>
               <TableRow>
