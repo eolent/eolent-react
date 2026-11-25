@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Fields } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -25,27 +25,12 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { useMoney } from "./money.ts";
 import { InvoiceEditor } from "./invoice-editor.tsx";
 import { CompanyPicker, useCompanyNames } from "./picker.tsx";
 import { asInvoiceBody } from "./types.ts";
 
 const today = (): string => new Date().toISOString().slice(0, 10);
-
-/** An amount in the currency of the invoice, written for the reader's culture; the amount itself comes from the backend and is never computed here. */
-export function useMoney(): (amount: number | null | undefined, currency: string) => string {
-  const culture = useCulture();
-  return (amount, currency) => {
-    if (amount === null || amount === undefined) {
-      return "";
-    }
-    try {
-      return new Intl.NumberFormat(culture, { style: "currency", currency }).format(amount);
-    } catch {
-      // A code that is not a currency (the backend has refused it, or an old record): the number with two decimals and the code.
-      return `${new Intl.NumberFormat(culture, { minimumFractionDigits: 2 }).format(amount)} ${currency}`;
-    }
-  };
-}
 
 /** The sales invoices: a filtered list, a new draft, and the editor of the selected invoice (a draft with lines and totals from the backend, confirm, duplicate, print link). */
 export function InvoicesPage(): ReactNode {

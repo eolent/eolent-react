@@ -34,6 +34,7 @@ beforeAll(() => {
 });
 
 /** The first of several matches (a heading and its submit button share a name). */
+/** The last of several matches (the submit button of a form comes after its heading). */
 function last(elements: readonly HTMLElement[]): HTMLElement {
   const found = elements.at(-1);
   if (found === undefined) {
@@ -760,8 +761,9 @@ describe("the invoices screen", () => {
     expect(confirm.disabled).toBe(true);
   });
 
-  it("asks for a print link and opens it in a new tab without a reference to the page; a refusal shows as a problem", async () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+  it("opens a tab in the click, points it at the print link when it arrives, closes it when the request is refused, and shows the link when the browser gave no tab", async () => {
+    const tab = { opener: "set" as unknown, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockImplementation(() => tab as unknown as Window);
     try {
       let refuse = true;
       const { client } = fakeClient({
@@ -787,21 +789,65 @@ describe("the invoices screen", () => {
       );
       fireEvent.click(await screen.findByRole("button", { name: "20261001" }));
       fireEvent.click(await screen.findByRole("button", { name: "Print" }));
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      expect(tab.opener).toBeNull();
       expect(await screen.findByText("Refused")).toBeTruthy();
-      expect(open).not.toHaveBeenCalled();
+      expect(tab.close).toHaveBeenCalledTimes(1);
+      expect(tab.location.href).toBe("");
       fireEvent.click(screen.getByRole("button", { name: "Print" }));
       await waitFor(() => {
-        expect(open).toHaveBeenCalledTimes(1);
+        expect(tab.location.href).toBe("https://api.example/api/v1/print/abc");
       });
-      expect(open).toHaveBeenCalledWith(
-        "https://api.example/api/v1/print/abc",
-        "_blank",
-        "noopener,noreferrer",
-      );
       expect(await screen.findByText("The printable page was opened in a new tab")).toBeTruthy();
+
+      // A browser that gives no tab (a blocker): the link is shown to be opened by the user.
+      open.mockImplementation(() => null);
+      fireEvent.click(screen.getByRole("button", { name: "Print" }));
+      expect(
+        (await screen.findByRole("link", { name: "Open the printable page" })).getAttribute("href"),
+      ).toBe("https://api.example/api/v1/print/abc");
     } finally {
       open.mockRestore();
     }
+  });
+
+  it("applies the price of a product only if it is still the chosen one and the user has not typed a price meanwhile", async () => {
+    const answers: Record<
+      string,
+      (value: { found: boolean; unitPrice: number; priceListId: string; priceId: string }) => void
+    > = {};
+    const { client } = fakeClient({
+      ...base(() => draft),
+      "GET /api/v1/products": () => ({
+        items: [
+          { id: "pa", name: "A", sku: null, unitId: "u1", status: "active", ...stamp },
+          { id: "pb", name: "B", sku: null, unitId: "u1", status: "active", ...stamp },
+        ],
+      }),
+      "GET /api/v1/invoices/{invoiceId}/price": (options) =>
+        new Promise((resolve) => {
+          answers[(options as { query: { productId: string } }).query.productId] = resolve;
+        }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    const product = await screen.findByLabelText("Product");
+    fireEvent.change(product, { target: { value: "pa" } });
+    fireEvent.change(product, { target: { value: "pb" } });
+    await waitFor(() => {
+      expect(Object.keys(answers)).toEqual(["pa", "pb"]);
+    });
+    answers.pa?.({ found: true, unitPrice: 111, priceListId: "l", priceId: "x" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("");
+    fireEvent.change(screen.getByLabelText("Unit price"), { target: { value: "5" } });
+    answers.pb?.({ found: true, unitPrice: 222, priceListId: "l", priceId: "y" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("5");
   });
 
   it("creates a draft from a seller, a customer and a date, leaving the other fields to the seller's defaults, and opens it", async () => {

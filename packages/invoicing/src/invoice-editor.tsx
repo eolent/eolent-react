@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
@@ -25,7 +25,7 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { useMoney } from "./invoices.tsx";
+import { useMoney } from "./money.ts";
 import { integerOrNull, numberOrNull } from "./numbers.ts";
 import { useCompanyNames } from "./picker.tsx";
 import { asLineBody } from "./types.ts";
@@ -297,6 +297,9 @@ function Lines(props: {
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const [values, setValues] = useState<Values>({ quantity: "1" });
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
+  // The product whose price was asked last, and whether the user has typed a price since: a late answer for another product, or over a typed price, is not applied.
+  const asked = useRef<string>("");
+  const typedPrice = useRef(false);
   const rateOptions = [
     { value: "", label: "" },
     ...(rates.result.state === "done"
@@ -314,6 +317,14 @@ function Lines(props: {
   ];
   const choose = (name: string, value: string): void => {
     setValues((previous) => ({ ...previous, [name]: value }));
+    if (name === "unitPrice") {
+      typedPrice.current = true;
+    }
+    if (name === "productId") {
+      asked.current = value;
+      typedPrice.current = false;
+      setPriceNote(undefined);
+    }
     if (name === "productId" && value !== "") {
       // The backend says which price applies to the product on this invoice (the list of the customer's group, or none): it is offered, the user can type another.
       void client
@@ -322,8 +333,14 @@ function Lines(props: {
           query: { productId: value },
         } as never)
         .then((answer) => {
+          if (asked.current !== value) {
+            return;
+          }
           const price = answer as { found: boolean; unitPrice: number | null };
           if (price.found && price.unitPrice !== null) {
+            if (typedPrice.current) {
+              return;
+            }
             setValues((previous) => ({ ...previous, unitPrice: String(price.unitPrice) }));
             setPriceNote(t("invoicing.lines.priceFromList"));
           } else {
@@ -523,6 +540,7 @@ function Actions(props: {
   const { invoice } = props;
   const draft = invoice.status === "draft";
   const [printed, setPrinted] = useState<string | undefined>(undefined);
+  const [blocked, setBlocked] = useState<string | undefined>(undefined);
   return (
     <div className="flex flex-col gap-3">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
@@ -530,6 +548,13 @@ function Actions(props: {
         <Alert>
           <AlertTitle>{t("invoicing.print.ready")}</AlertTitle>
           <AlertDescription>{t("invoicing.print.detail")}</AlertDescription>
+          {blocked === undefined ? null : (
+            <AlertDescription>
+              <a className="underline" href={blocked} target="_blank" rel="noopener noreferrer">
+                {t("invoicing.print.open")}
+              </a>
+            </AlertDescription>
+          )}
         </Alert>
       )}
       <div className="flex flex-wrap gap-3">
@@ -587,6 +612,11 @@ function Actions(props: {
             <Button
               disabled={change.pending}
               onClick={() => {
+                // The tab is opened here, in the click (a browser may refuse a window that is opened after a request), and pointed at the link when it arrives; it gets no reference to this page.
+                const tab = window.open("", "_blank");
+                if (tab !== null) {
+                  tab.opener = null;
+                }
                 void change
                   .run(() =>
                     client.post("/api/v1/invoices/{invoiceId}/print-link", {
@@ -594,10 +624,16 @@ function Actions(props: {
                     }),
                   )
                   .then((link) => {
-                    if (link !== undefined) {
-                      setPrinted(link.url);
-                      // A link that opens the printable page once, in a document of its own (the server sends a policy that allows no script); opened without a reference to this page.
-                      window.open(link.url, "_blank", "noopener,noreferrer");
+                    if (link === undefined) {
+                      tab?.close();
+                      return;
+                    }
+                    setPrinted(link.url);
+                    if (tab === null) {
+                      // The browser did not give a tab: the link is shown so that the user can open it.
+                      setBlocked(link.url);
+                    } else {
+                      tab.location.href = link.url;
                     }
                   });
               }}
