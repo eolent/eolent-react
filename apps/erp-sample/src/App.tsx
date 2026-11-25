@@ -16,7 +16,7 @@ import {
   loadTranslator,
   shellMessages,
 } from "@eolent/shell";
-import type { Translator } from "@eolent/shell";
+import type { NavigateOptions, Translator } from "@eolent/shell";
 import { createMessageCatalog } from "@eolent/shell/data";
 import {
   Alert,
@@ -50,7 +50,7 @@ catalog.register("parties", partiesMessages);
 catalog.register("invoicing", invoicingMessages);
 
 /** The path and the query string of the address, and a move that may replace the history entry (the filters of a list are typed into it). */
-function usePath(): [string, string, (path: string, options?: { readonly replace?: boolean }) => void] {
+function usePath(): [string, string, (path: string, options?: NavigateOptions) => void] {
   const [path, setPath] = useState(window.location.pathname);
   const [search, setSearch] = useState(window.location.search);
   useEffect(() => {
@@ -63,7 +63,7 @@ function usePath(): [string, string, (path: string, options?: { readonly replace
       window.removeEventListener("popstate", onPop);
     };
   }, []);
-  const navigate = useCallback((next: string, options?: { readonly replace?: boolean }) => {
+  const navigate = useCallback((next: string, options?: NavigateOptions) => {
     if (options?.replace === true) {
       window.history.replaceState(null, "", next);
     } else {
