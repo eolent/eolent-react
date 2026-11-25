@@ -5,5 +5,12 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "vite.config.ts", "dev-tokens.ts", "dev-tokens.test.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "dev-tokens.ts",
+    "dev-tokens.test.ts",
+    "preferences.ts",
+    "preferences.test.ts"
+  ]
 }
