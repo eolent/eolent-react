@@ -110,14 +110,14 @@ function Loaded(props: {
         )}
         <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} onReload={props.onReload} />
         <Totals invoice={invoice} draft={draft} money={money} />
-        <Actions
-          invoice={invoice}
-          customer={customer}
-          onChanged={props.onChanged}
-          onOpen={props.onOpen}
-          onClose={props.onClose}
-        />
       </CardContent>
+      <Actions
+        invoice={invoice}
+        customer={customer}
+        onChanged={props.onChanged}
+        onOpen={props.onOpen}
+        onClose={props.onClose}
+      />
     </Card>
   );
 }
@@ -738,7 +738,8 @@ function Actions(props: {
       });
   };
   return (
-    <div className="sticky bottom-0 flex flex-col gap-3 border-t border-border bg-card pt-3">
+    // A direct child of the card (not of its padded content), so it can stay at the bottom of the window while the lines above it scroll.
+    <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-lg border-t border-border bg-card px-6 pb-4 pt-3">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {printed === undefined ? null : (
         <Alert>
