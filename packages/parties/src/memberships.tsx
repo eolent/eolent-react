@@ -15,7 +15,6 @@ import {
   FormField,
   Input,
   LoadMore,
-  Select,
   Spinner,
   Table,
   TableBody,
@@ -25,6 +24,7 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { CompanyPicker, PersonPicker, useRecordNames } from "./pickers.tsx";
 import { Fields, createBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asMembershipBody } from "./types.ts";
@@ -40,9 +40,6 @@ interface Option {
 }
 
 interface Options {
-  /** Every company, deactivated ones too: the names of the rows of the list. */
-  readonly companies: readonly Option[];
-  readonly people: readonly Option[];
   /** Every relationship name, deactivated ones too: an old membership keeps the name it was made with. */
   readonly relationshipNames: readonly Option[];
   /** The relationship names that a new membership may use. */
@@ -51,44 +48,28 @@ interface Options {
   readonly reload: () => void;
 }
 
-/** The lookups of the page: the companies and people of the tenant (the first 200 of each), and the relationship names. A failed load is reported to the page, not hidden behind empty selects. */
+/** The relationship names of the tenant (a short list). A failed load is reported to the page, not hidden behind an empty select. Companies and people are chosen with pickers that search the backend. */
 function useOptions(): Options {
   const client = useClient();
   const language = useCulture().split("-")[0] ?? "en";
   const { result, reload } = useResource(
     async (signal) => {
-      const [companies, people, relationshipNames] = await Promise.all([
-        client.get("/api/v1/companies", {
-          query: { limit: 200 },
-          filter: { status: "active,deactivated" },
-          signal,
-        }),
-        client.get("/api/v1/people", {
-          query: { limit: 200 },
-          filter: { status: "active,deactivated" },
-          signal,
-        }),
-        client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal }),
-      ]);
+      const relationshipNames = await client.get("/api/v1/relationship-names", {
+        query: { includeDeactivated: true },
+        signal,
+      });
       const names = relationshipNames.items.map((item) => ({
         id: item.id,
         name: item.texts[language] ?? item.texts.en ?? item.code,
         active: item.isActive,
       }));
-      return {
-        companies: companies.items.map((item) => ({ id: item.id, name: item.name })),
-        people: people.items.map((item) => ({ id: item.id, name: `${item.lastName} ${item.firstName}` })),
-        relationshipNames: names,
-        activeNames: names.filter((item) => item.active),
-      };
+      return { relationshipNames: names, activeNames: names.filter((item) => item.active) };
     },
     [client, language],
   );
   return result.state === "done"
     ? { ...result.value, problem: undefined, reload }
     : {
-        companies: [],
-        people: [],
         relationshipNames: [],
         activeNames: [],
         problem: result.state === "failed" ? result.problem : undefined,
@@ -118,6 +99,10 @@ export function MembershipsPage(): ReactNode {
       }),
     [client, company, person, history],
   );
+  const rows = useRecordNames(
+    list.items.map((membership) => membership.companyId),
+    list.items.map((membership) => membership.personId),
+  );
   const nameOf = (list: readonly Option[], id: string): string =>
     list.find((item) => item.id === id)?.name ?? id;
   return (
@@ -137,36 +122,20 @@ export function MembershipsPage(): ReactNode {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-3">
-            <Select
-              aria-label={t("parties.field.company")}
-              className="max-w-56"
+            <CompanyPicker
+              id="filter-company"
+              label={t("parties.field.company")}
+              emptyLabel={t("parties.filter.anyCompany")}
               value={company}
-              onChange={(event) => {
-                setCompany(event.target.value);
-              }}
-            >
-              <option value="">{t("parties.filter.anyCompany")}</option>
-              {options.companies.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t("parties.field.person")}
-              className="max-w-56"
+              onChange={setCompany}
+            />
+            <PersonPicker
+              id="filter-person"
+              label={t("parties.field.person")}
+              emptyLabel={t("parties.filter.anyPerson")}
               value={person}
-              onChange={(event) => {
-                setPerson(event.target.value);
-              }}
-            >
-              <option value="">{t("parties.filter.anyPerson")}</option>
-              {options.people.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
+              onChange={setPerson}
+            />
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -196,8 +165,8 @@ export function MembershipsPage(): ReactNode {
             <TableBody>
               {list.items.map((membership) => (
                 <TableRow key={membership.id}>
-                  <TableCell>{nameOf(options.companies, membership.companyId)}</TableCell>
-                  <TableCell>{nameOf(options.people, membership.personId)}</TableCell>
+                  <TableCell>{rows.company(membership.companyId)}</TableCell>
+                  <TableCell>{rows.person(membership.personId)}</TableCell>
                   <TableCell>
                     {nameOf(options.relationshipNames, membership.relationshipNameId)}
                     {membership.position === null ? "" : `, ${membership.position}`}
@@ -261,18 +230,6 @@ function NewMembership(props: {
   ];
   const specs: readonly FieldSpec[] = [
     {
-      name: "companyId",
-      label: t("parties.field.company"),
-      type: "select",
-      options: choose(props.options.companies),
-    },
-    {
-      name: "personId",
-      label: t("parties.field.person"),
-      type: "select",
-      options: choose(props.options.people),
-    },
-    {
       name: "relationshipNameId",
       label: t("parties.field.relationship"),
       type: "select",
@@ -304,6 +261,26 @@ function NewMembership(props: {
           });
       }}
     >
+      <CompanyPicker
+        id="membership-companyId"
+        label={t("parties.field.company")}
+        value={values.companyId ?? ""}
+        error={change.fields.companyId}
+        disabled={change.pending}
+        onChange={(id) => {
+          setValues((previous) => ({ ...previous, companyId: id }));
+        }}
+      />
+      <PersonPicker
+        id="membership-personId"
+        label={t("parties.field.person")}
+        value={values.personId ?? ""}
+        error={change.fields.personId}
+        disabled={change.pending}
+        onChange={(id) => {
+          setValues((previous) => ({ ...previous, personId: id }));
+        }}
+      />
       <Fields
         prefix="membership"
         specs={specs}

@@ -381,10 +381,12 @@ describe("the memberships screen", () => {
   ): Record<string, (options: Record<string, unknown> | undefined) => unknown> => ({
     "GET /api/v1/memberships": () => ({ items: [membership], nextCursor: null }),
     "GET /api/v1/companies": () => ({ items: [{ ...acme, status: "deactivated" }], nextCursor: null }),
+    "GET /api/v1/companies/{companyId}": () => ({ ...acme, status: "deactivated" }),
     "GET /api/v1/people": () => ({
       items: [{ id: "p1", firstName: "Jan", lastName: "Nowak" }],
       nextCursor: null,
     }),
+    "GET /api/v1/people/{personId}": () => ({ id: "p1", firstName: "Jan", lastName: "Nowak" }),
     "GET /api/v1/relationship-names": () => names,
   });
 
@@ -405,9 +407,7 @@ describe("the memberships screen", () => {
     );
     expect(await screen.findByText("Director, Director")).toBeTruthy();
     expect(screen.getAllByText("Acme").some((element) => element.tagName === "TD")).toBe(true);
-    expect(calls.find((call) => call.path === "/api/v1/companies")?.options).toMatchObject({
-      filter: { status: "active,deactivated" },
-    });
+    expect(calls.some((call) => call.path === "/api/v1/companies/{companyId}")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "New membership" }));
     const dialog = await screen.findByRole("dialog", { name: "New membership", hidden: true });
     const options = within(within(dialog).getByLabelText("Relationship"))

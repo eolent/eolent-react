@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import { useDeferredValue, useState } from "react";
 import { Alert, AlertDescription, AlertTitle, Button, FormField, Input, Select, Textarea } from "@eolent/ui";
+import { useResource } from "./data.tsx";
+import { ProblemAlert } from "./problem.tsx";
 
 /** One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. */
 export interface FieldSpec {
@@ -133,4 +136,91 @@ export function StaleNotice(props: {
       </AlertDescription>
     </Alert>
   ) : null;
+}
+
+/** What a picker shows of a record: its identifier and the name that names it. */
+export interface PickerOption {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * A picker of a record of which there can be any number (a company, a person): the user types part of a name, `search` asks the backend for the first matches, and the chosen record stays in the list under its
+ * name even when the search no longer finds it (`read` gets it by id). It replaces a select of "the first 200", which would hide the rest. The functions must be stable (made from a client); the texts come in
+ * already localized.
+ */
+export function EntityPicker(props: {
+  readonly id: string;
+  readonly label: string;
+  readonly searchLabel: string;
+  readonly moreLabel: string;
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+  readonly search: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<{ readonly options: readonly PickerOption[]; readonly more: boolean }>;
+  readonly read: (id: string, signal: AbortSignal) => Promise<PickerOption>;
+  readonly disabled?: boolean;
+  /** The text of the option that means "none" (an empty value), or undefined when a choice is required. */
+  readonly emptyLabel?: string | undefined;
+  /** The message of a refused value, linked to the select by `aria-invalid` and `aria-describedby`. */
+  readonly error?: string | undefined;
+}): ReactNode {
+  const [text, setText] = useState("");
+  const query = useDeferredValue(text.trim());
+  const found = useResource((signal) => props.search(query, signal), [props.search, query]);
+  const chosen = useResource(
+    async (signal) => (props.value === "" ? undefined : props.read(props.value, signal)),
+    [props.read, props.value],
+  );
+  const options = new Map<string, string>();
+  if (chosen.result.state === "done" && chosen.result.value !== undefined) {
+    options.set(chosen.result.value.id, chosen.result.value.name);
+  }
+  if (found.result.state === "done") {
+    for (const option of found.result.value.options) {
+      options.set(option.id, option.name);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <FormField
+        htmlFor={`${props.id}-search`}
+        label={props.searchLabel}
+        help={found.result.state === "done" && found.result.value.more ? props.moreLabel : undefined}
+      >
+        <Input
+          id={`${props.id}-search`}
+          value={text}
+          disabled={props.disabled === true}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+      </FormField>
+      {found.result.state === "failed" ? (
+        <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
+      ) : null}
+      <FormField htmlFor={props.id} label={props.label} error={props.error}>
+        <Select
+          id={props.id}
+          aria-invalid={props.error === undefined ? undefined : true}
+          aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
+          value={props.value}
+          disabled={props.disabled === true}
+          onChange={(event) => {
+            props.onChange(event.target.value);
+          }}
+        >
+          <option value="">{props.emptyLabel ?? ""}</option>
+          {[...options].map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+    </div>
+  );
 }
