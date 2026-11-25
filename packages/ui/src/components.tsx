@@ -316,7 +316,10 @@ export function Tabs({
   );
 }
 
-/** A modal dialog on the native `<dialog>` element: focus handling, Escape and the backdrop are the browser's. `onClose` is called when it closes by any means. */
+/**
+ * A modal dialog on the native `<dialog>` element: focus handling, Escape and the backdrop are the browser's. `onClose` is called when it closes by any means (the buttons, Escape, the backdrop), and the caller
+ * **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog.
+ */
 export function Dialog({
   open,
   onClose,
