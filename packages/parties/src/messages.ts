@@ -100,6 +100,8 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.close": "Close",
     "parties.more": "Show more",
     "parties.empty": "Nothing to show.",
+    "parties.companies.none": "No companies yet. Add the first one.",
+    "parties.people.none": "No people yet. Add the first one.",
   },
   cs: {
     "parties.picker.company": "Najít firmu",
@@ -201,5 +203,7 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.close": "Zavřít",
     "parties.more": "Zobrazit další",
     "parties.empty": "Není co zobrazit.",
+    "parties.companies.none": "Zatím žádné firmy. Přidejte první.",
+    "parties.people.none": "Zatím žádné osoby. Přidejte první.",
   },
 };

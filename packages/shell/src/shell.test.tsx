@@ -16,6 +16,7 @@ import {
   parseResources,
   ResourcesFormatError,
   RecordLink,
+  useDate,
   shellMessages,
   useRouteParams,
   useSelectedRecord,
@@ -286,6 +287,37 @@ describe("records in the address", () => {
     expect(link.getAttribute("href")).toBe("/records/a%20b");
     fireEvent.click(link, { ctrlKey: true });
     expect(navigated).toEqual([]);
+  });
+});
+
+function DateText(props: { readonly value: string | null }): React.ReactNode {
+  return <p>{useDate()(props.value)}</p>;
+}
+
+describe("useDate", () => {
+  const show = (culture: string, value: string | null) => {
+    const translator = createTranslator({ culture, messages: {}, fallback: shellMessages });
+    return render(
+      <I18nProvider translator={translator}>
+        <DateText value={value} />
+      </I18nProvider>,
+    );
+  };
+
+  it("writes a calendar date for the culture and keeps the day whatever the time zone", () => {
+    show("en", "2026-11-25");
+    expect(screen.getByText("Nov 25, 2026")).toBeTruthy();
+    cleanup();
+    show("cs", "2026-11-05");
+    expect(screen.getByText("5. 11. 2026")).toBeTruthy();
+  });
+
+  it("answers nothing for no date and the text itself for what is not a date", () => {
+    const { container } = show("en", null);
+    expect(container.textContent).toBe("");
+    cleanup();
+    show("en", "tomorrow");
+    expect(screen.getByText("tomorrow")).toBeTruthy();
   });
 });
 

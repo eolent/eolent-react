@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useDate, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Fields } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -14,7 +14,9 @@ import {
   CardHeader,
   CardTitle,
   Dialog,
+  EmptyState,
   Input,
+  Label,
   LoadMore,
   Select,
   Spinner,
@@ -38,6 +40,7 @@ export function InvoicesPage(): ReactNode {
   const t = useT();
   const client = useClient();
   const money = useMoney();
+  const date = useDate();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [seller, setSeller] = useState("");
@@ -74,6 +77,9 @@ export function InvoicesPage(): ReactNode {
       sellers.result.state === "done" ? sellers.result.value.items.find((item) => item.id === id) : undefined;
     return found === undefined ? id : sellerName(found.companyId);
   };
+  // The seller of an invoice is shown only when the tenant has more than one; with one it says nothing.
+  const manySellers = sellers.result.state === "done" && sellers.result.value.items.length > 1;
+  const filtered = q.trim() !== "" || status !== "" || seller !== "" || from !== "" || to !== "";
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -129,24 +135,30 @@ export function InvoicesPage(): ReactNode {
                   ))
                 : null}
             </Select>
-            <Input
-              aria-label={t("invoicing.invoices.issuedFrom")}
-              type="date"
-              className="max-w-40"
-              value={from}
-              onChange={(event) => {
-                setFrom(event.target.value);
-              }}
-            />
-            <Input
-              aria-label={t("invoicing.invoices.issuedTo")}
-              type="date"
-              className="max-w-40"
-              value={to}
-              onChange={(event) => {
-                setTo(event.target.value);
-              }}
-            />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="invoices-from">{t("invoicing.invoices.issuedFrom")}</Label>
+              <Input
+                id="invoices-from"
+                type="date"
+                className="max-w-40"
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                }}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="invoices-to">{t("invoicing.invoices.issuedTo")}</Label>
+              <Input
+                id="invoices-to"
+                type="date"
+                className="max-w-40"
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                }}
+              />
+            </div>
           </div>
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
           <Table>
@@ -154,7 +166,9 @@ export function InvoicesPage(): ReactNode {
               <TableRow>
                 <TableHead>{t("invoicing.field.number")}</TableHead>
                 <TableHead>{t("invoicing.field.customer")}</TableHead>
+                {manySellers ? <TableHead>{t("invoicing.invoices.seller")}</TableHead> : null}
                 <TableHead>{t("invoicing.field.issueDate")}</TableHead>
+                <TableHead>{t("invoicing.field.dueDate")}</TableHead>
                 <TableHead>{t("invoicing.field.status")}</TableHead>
                 <TableHead>{t("invoicing.field.grandTotal")}</TableHead>
               </TableRow>
@@ -171,11 +185,17 @@ export function InvoicesPage(): ReactNode {
                         setSelected(invoice.id);
                       }}
                     >
-                      {invoice.documentNumber ?? t("invoicing.invoices.draftNumber")}
+                      {invoice.documentNumber ?? (
+                        <span className="italic text-muted-foreground">
+                          {t("invoicing.invoices.draftNumber")}
+                        </span>
+                      )}
                     </RecordLink>
                   </TableCell>
                   <TableCell>{customerName(invoice.customerCompanyId)}</TableCell>
-                  <TableCell>{invoice.issueDate}</TableCell>
+                  {manySellers ? <TableCell>{sellerLabel(invoice.sellerId)}</TableCell> : null}
+                  <TableCell>{date(invoice.issueDate)}</TableCell>
+                  <TableCell>{date(invoice.dueDate)}</TableCell>
                   <TableCell>
                     <Badge variant={invoice.status === "confirmed" ? "default" : "secondary"}>
                       {t(`invoicing.status.${invoice.status}`)}
@@ -188,7 +208,23 @@ export function InvoicesPage(): ReactNode {
           </Table>
           {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <p className="text-sm text-muted-foreground">{t("invoicing.empty")}</p>
+            <EmptyState
+              action={
+                filtered ? undefined : (
+                  <Allowed permission="Invoicing.Invoices.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("invoicing.invoices.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(filtered ? "invoicing.empty" : "invoicing.invoices.none")}
+            </EmptyState>
           ) : null}
           <LoadMore
             hasMore={list.hasMore}

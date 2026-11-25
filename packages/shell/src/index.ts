@@ -1,4 +1,4 @@
-export { I18nProvider, useCulture, useT } from "./i18n.tsx";
+export { I18nProvider, useCulture, useDate, useT } from "./i18n.tsx";
 export { ErrorBoundary, ProblemAlert } from "./problem.tsx";
 export { RecordLink, RouteProvider, recordPath, useRouteParams, useSelectedRecord } from "./router.tsx";
 export { Shell } from "./shell.tsx";

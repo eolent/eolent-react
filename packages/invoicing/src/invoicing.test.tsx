@@ -657,6 +657,43 @@ describe("the invoices screen", () => {
     });
   });
 
+  it("labels the date filters in the page, writes the dates for the culture and shows the due date and a muted draft number", async () => {
+    const { client } = fakeClient(base(() => draft));
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("link", { name: "Draft" })).toBeTruthy();
+    expect(screen.getByText("Issued from").tagName).toBe("LABEL");
+    expect(screen.getByText("Issued to").tagName).toBe("LABEL");
+    expect(screen.getByRole("columnheader", { name: "Due date" })).toBeTruthy();
+    expect(screen.getByText("Nov 25, 2026")).toBeTruthy();
+    expect(screen.getByText("Dec 9, 2026")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Draft" }).querySelector("span")?.className).toContain(
+      "text-muted-foreground",
+    );
+  });
+
+  it("says what to do when there are no invoices, and only reports no result when filters are set", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/invoices": () => ({ items: [], nextCursor: null }),
+      "GET /api/v1/sellers": () => sellers,
+      "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("No invoices yet. Start with a draft.")).toBeTruthy();
+    // The empty state has its own button for the first draft, besides the one in the header.
+    expect(screen.getAllByRole("button", { name: "New invoice" })).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Number"), { target: { value: "2026" } });
+    expect(await screen.findByText("Nothing to show.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "New invoice" })).toHaveLength(1);
+  });
+
   it("shows the totals that the backend computes for a draft and reads them again after a line is removed, adding nothing itself", async () => {
     let current: Record<string, unknown> = draft;
     let totals: Record<string, unknown> = preview;
