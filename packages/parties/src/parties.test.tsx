@@ -406,7 +406,9 @@ describe("the memberships screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByText("Director, Director")).toBeTruthy();
-    expect(screen.getAllByText("Acme").some((element) => element.tagName === "TD")).toBe(true);
+    await waitFor(() => {
+      expect(screen.getAllByText("Acme").some((element) => element.tagName === "TD")).toBe(true);
+    });
     expect(calls.some((call) => call.path === "/api/v1/companies/{companyId}")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "New membership" }));
     const dialog = await screen.findByRole("dialog", { name: "New membership", hidden: true });

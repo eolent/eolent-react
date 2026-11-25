@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
@@ -299,6 +299,7 @@ function Lines(props: {
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const [values, setValues] = useState<Values>({ quantity: "1" });
   const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
   // The product whose price was asked last, and whether the user has typed a price since: a late answer for another product, or over a typed price, is not applied.
   const asked = useRef<string>("");
@@ -431,6 +432,7 @@ function Lines(props: {
       <Dialog
         open={editing !== undefined && invoice.lines.some((line) => line.id === editing)}
         title={t("invoicing.lines.edit")}
+        dismissible={!saving}
         onClose={() => {
           setEditing(undefined);
         }}
@@ -441,6 +443,7 @@ function Lines(props: {
             invoice={invoice}
             lineId={editing}
             rateOptions={rateOptions}
+            onPending={setSaving}
             onSaved={() => {
               setEditing(undefined);
               props.onChanged();
@@ -518,6 +521,7 @@ function EditLine(props: {
   readonly invoice: InvoiceResponse;
   readonly lineId: string;
   readonly rateOptions: readonly { readonly value: string; readonly label: string }[];
+  readonly onPending: (pending: boolean) => void;
   readonly onSaved: () => void;
   readonly onCancel: () => void;
   readonly onReload: () => void;
@@ -526,6 +530,14 @@ function EditLine(props: {
   const client = useClient();
   const change = useChange();
   const allowed = usePermission("Invoicing.Invoices.Update");
+  const { onPending } = props;
+  // The dialog cannot be closed while the request runs, so its outcome (a stale notice, a refusal) is not lost.
+  useEffect(() => {
+    onPending(change.pending);
+    return () => {
+      onPending(false);
+    };
+  }, [change.pending, onPending]);
   const { invoice } = props;
   const line = invoice.lines.find((item) => item.id === props.lineId);
   const original: Values = {
@@ -596,7 +608,7 @@ function EditLine(props: {
       />
       {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={props.onCancel}>
+        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
           {t("invoicing.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending || !allowed || Object.keys(changed).length === 0}>

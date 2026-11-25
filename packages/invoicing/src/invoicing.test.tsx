@@ -719,9 +719,9 @@ describe("the invoices screen", () => {
       body: { quantity: 3 },
       headers: { "If-Match": '"v1"' },
     });
-    expect(
-      Object.keys((calls.find((call) => call.method === "PATCH")?.options?.body ?? {})),
-    ).toEqual(["quantity"]);
+    expect(Object.keys(calls.find((call) => call.method === "PATCH")?.options?.body ?? {})).toEqual([
+      "quantity",
+    ]);
   });
 
   it("keeps what was typed when the invoice changed meanwhile and sends the new version after loading it", async () => {
@@ -761,6 +761,31 @@ describe("the invoices screen", () => {
       body: { narration: "Rework" },
       headers: { "If-Match": '"v2"' },
     });
+  });
+
+  it("cannot be cancelled while the change of a line is being saved", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const { client } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true);
+    });
+    finish(draft);
   });
 
   it("offers no edit on a line to who may not update, and none on a confirmed invoice", async () => {
