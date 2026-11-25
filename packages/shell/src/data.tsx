@@ -43,6 +43,11 @@ export function fieldErrors(problem: Problem | undefined): Readonly<Record<strin
   return result;
 }
 
+/** Whether a problem has a violation with this code (for example `Parties.Person.NameExists`): for a form that asks the user for something only when the backend asked for it. */
+export function hasErrorCode(problem: Problem | undefined, code: string): boolean {
+  return (problem?.errors ?? []).some((item) => (item as { code?: string }).code === code);
+}
+
 /** What a load is in: loading, the value, or the problem. */
 export type Loaded<T> =
   | { readonly state: "loading" }

@@ -7,7 +7,14 @@ import { createAccess, createModuleRegistry } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
 import { I18nProvider, createTranslator, shellMessages } from "@eolent/shell";
 import type { ReactNode } from "react";
-import { CompaniesPage, PartiesClientProvider, PeoplePage, partiesMessages, partiesModule } from "./index.ts";
+import {
+  CompaniesPage,
+  MembershipsPage,
+  PartiesClientProvider,
+  PeoplePage,
+  partiesMessages,
+  partiesModule,
+} from "./index.ts";
 
 afterEach(cleanup);
 
@@ -332,5 +339,76 @@ describe("the people screen", () => {
     expect(calls.filter((call) => call.method === "POST")[1]?.options).toMatchObject({
       body: { firstName: "Jan", lastName: "Nowak", confirmDistinct: true },
     });
+  });
+});
+
+describe("the memberships screen", () => {
+  const membership = {
+    id: "m1",
+    companyId: "c1",
+    personId: "p1",
+    relationshipNameId: "n1",
+    position: "Director",
+    validFrom: "2026-01-01",
+    validTo: null,
+    reportsToMembershipId: null,
+    isCurrent: true,
+    version: "v1",
+    createdAt: "x",
+    updatedAt: "x",
+  };
+  const answers = (
+    names: unknown,
+  ): Record<string, (options: Record<string, unknown> | undefined) => unknown> => ({
+    "GET /api/v1/memberships": () => ({ items: [membership], nextCursor: null }),
+    "GET /api/v1/companies": () => ({ items: [{ ...acme, status: "deactivated" }], nextCursor: null }),
+    "GET /api/v1/people": () => ({
+      items: [{ id: "p1", firstName: "Jan", lastName: "Nowak" }],
+      nextCursor: null,
+    }),
+    "GET /api/v1/relationship-names": () => names,
+  });
+
+  it("names a membership of a deactivated company and a deactivated relationship name, and offers only the active names for a new one", async () => {
+    const { client, calls } = fakeClient(
+      answers({
+        items: [
+          { id: "n1", code: "director", isActive: false, texts: { en: "Director" }, version: "v1" },
+          { id: "n2", code: "owner", isActive: true, texts: { en: "Owner" }, version: "v1" },
+        ],
+        nextCursor: null,
+      }),
+    );
+    render(
+      <Wrapper client={client} permissions={["Parties.Memberships.Read", "Parties.Memberships.Create"]}>
+        <MembershipsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("Director, Director")).toBeTruthy();
+    expect(screen.getAllByText("Acme").some((element) => element.tagName === "TD")).toBe(true);
+    expect(calls.find((call) => call.path === "/api/v1/companies")?.options).toMatchObject({
+      filter: { status: "active,deactivated" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "New membership" }));
+    const dialog = await screen.findByRole("dialog", { name: "New membership", hidden: true });
+    const options = within(within(dialog).getByLabelText("Relationship"))
+      .getAllByRole("option", { hidden: true })
+      .map((option) => option.textContent);
+    expect(options).toEqual(["", "Owner"]);
+  });
+
+  it("shows the failure of the lookups with a retry instead of empty selects", async () => {
+    const { client } = fakeClient({
+      ...answers({ items: [] }),
+      "GET /api/v1/people": () => {
+        throw problem(503, "Eolent.Unavailable");
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={["Parties.Memberships.Read"]}>
+        <MembershipsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

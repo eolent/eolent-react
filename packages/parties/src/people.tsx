@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
+import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
   Card,
@@ -215,10 +215,7 @@ function NewPerson(props: {
   const change = useChange();
   const [values, setValues] = useState<Values>({});
   const [distinct, setDistinct] = useState(false);
-  const namesake =
-    change.problem?.errors?.some(
-      (item) => (item as { code?: string }).code === "Parties.Person.NameExists",
-    ) === true;
+  const namesake = hasErrorCode(change.problem, "Parties.Person.NameExists");
   return (
     <form
       noValidate
@@ -318,10 +315,7 @@ function PersonForm(props: {
   const [values, setValues] = useState<Values>(original);
   const [distinct, setDistinct] = useState(false);
   const body = patchBody(values, original, names);
-  const namesake =
-    change.problem?.errors?.some(
-      (item) => (item as { code?: string }).code === "Parties.Person.NameExists",
-    ) === true;
+  const namesake = hasErrorCode(change.problem, "Parties.Person.NameExists");
   return (
     <form
       noValidate

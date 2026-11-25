@@ -38,3 +38,7 @@ export const asPersonBody = (fields: Fields): CreatePersonBody => fields as unkn
 /** The create body of a membership from the fields of a form. */
 export const asMembershipBody = (fields: Fields): CreateMembershipBody =>
   fields as unknown as CreateMembershipBody;
+
+/** The texts of a relationship name: a language to its text, or to null to remove the language (a merge patch). The description types the values as text only. */
+export const asTextsBody = (texts: Record<string, string | null>): Record<string, string> =>
+  texts as unknown as Record<string, string>;

@@ -29,39 +29,72 @@ import { Fields, createBody } from "./fields.tsx";
 import type { FieldSpec, Values } from "./fields.tsx";
 import { asMembershipBody } from "./types.ts";
 import type { MembershipResponse } from "./types.ts";
+import type { Problem } from "@eolent/api-client";
 import { Stale } from "./companies.tsx";
 
 const names = ["companyId", "personId", "relationshipNameId", "validFrom", "validTo", "position"] as const;
 
-/** The options of the three selects of a membership: the companies and people of the tenant (the first 200) and the active relationship names. */
-function useOptions(): {
-  readonly companies: readonly { id: string; name: string }[];
-  readonly people: readonly { id: string; name: string }[];
-  readonly relationshipNames: readonly { id: string; name: string }[];
-  readonly ready: boolean;
-} {
+interface Option {
+  readonly id: string;
+  readonly name: string;
+}
+
+interface Options {
+  /** Every company, deactivated ones too: the names of the rows of the list. */
+  readonly companies: readonly Option[];
+  readonly people: readonly Option[];
+  /** Every relationship name, deactivated ones too: an old membership keeps the name it was made with. */
+  readonly relationshipNames: readonly Option[];
+  /** The relationship names that a new membership may use. */
+  readonly activeNames: readonly Option[];
+  readonly problem: Problem | undefined;
+  readonly reload: () => void;
+}
+
+/** The lookups of the page: the companies and people of the tenant (the first 200 of each), and the relationship names. A failed load is reported to the page, not hidden behind empty selects. */
+function useOptions(): Options {
   const client = useClient();
   const language = useCulture().split("-")[0] ?? "en";
-  const { result } = useResource(
+  const { result, reload } = useResource(
     async (signal) => {
       const [companies, people, relationshipNames] = await Promise.all([
-        client.get("/api/v1/companies", { query: { limit: 200 }, signal }),
-        client.get("/api/v1/people", { query: { limit: 200 }, signal }),
-        client.get("/api/v1/relationship-names", { signal }),
+        client.get("/api/v1/companies", {
+          query: { limit: 200 },
+          filter: { status: "active,deactivated" },
+          signal,
+        }),
+        client.get("/api/v1/people", {
+          query: { limit: 200 },
+          filter: { status: "active,deactivated" },
+          signal,
+        }),
+        // `includeDeactivated` is not declared in the description yet (open question 29), so it is added to the typed options.
+        client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal } as never),
       ]);
+      const names = relationshipNames.items.map((item) => ({
+        id: item.id,
+        name: item.texts[language] ?? item.texts.en ?? item.code,
+        active: item.isActive,
+      }));
       return {
         companies: companies.items.map((item) => ({ id: item.id, name: item.name })),
         people: people.items.map((item) => ({ id: item.id, name: `${item.lastName} ${item.firstName}` })),
-        relationshipNames: relationshipNames.items
-          .filter((item) => item.isActive)
-          .map((item) => ({ id: item.id, name: item.texts[language] ?? item.texts.en ?? item.code })),
+        relationshipNames: names,
+        activeNames: names.filter((item) => item.active),
       };
     },
     [client, language],
   );
   return result.state === "done"
-    ? { ...result.value, ready: true }
-    : { companies: [], people: [], relationshipNames: [], ready: false };
+    ? { ...result.value, problem: undefined, reload }
+    : {
+        companies: [],
+        people: [],
+        relationshipNames: [],
+        activeNames: [],
+        problem: result.state === "failed" ? result.problem : undefined,
+        reload,
+      };
 }
 
 /** The memberships: who works where, in force today or in the whole history, with the form of a new one and the end and reopen of an existing one. */
@@ -86,7 +119,7 @@ export function MembershipsPage(): ReactNode {
       }),
     [client, company, person, history],
   );
-  const nameOf = (list: readonly { id: string; name: string }[], id: string): string =>
+  const nameOf = (list: readonly Option[], id: string): string =>
     list.find((item) => item.id === id)?.name ?? id;
   return (
     <div className="flex flex-col gap-6">
@@ -146,6 +179,9 @@ export function MembershipsPage(): ReactNode {
               {t("parties.filter.history")}
             </label>
           </div>
+          {options.problem === undefined ? null : (
+            <ProblemAlert problem={options.problem} onRetry={options.reload} />
+          )}
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
           <Table>
             <TableHeader>
@@ -212,7 +248,7 @@ export function MembershipsPage(): ReactNode {
 }
 
 function NewMembership(props: {
-  readonly options: ReturnType<typeof useOptions>;
+  readonly options: Options;
   readonly onCreated: () => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -220,7 +256,7 @@ function NewMembership(props: {
   const client = useClient();
   const change = useChange();
   const [values, setValues] = useState<Values>({});
-  const choose = (list: readonly { id: string; name: string }[]): NonNullable<FieldSpec["options"]> => [
+  const choose = (list: readonly Option[]): NonNullable<FieldSpec["options"]> => [
     { value: "", label: "" },
     ...list.map((item) => ({ value: item.id, label: item.name })),
   ];
@@ -241,7 +277,7 @@ function NewMembership(props: {
       name: "relationshipNameId",
       label: t("parties.field.relationship"),
       type: "select",
-      options: choose(props.options.relationshipNames),
+      options: choose(props.options.activeNames),
     },
     { name: "validFrom", label: t("parties.field.validFrom"), type: "date" },
     { name: "validTo", label: t("parties.field.validTo"), type: "date" },

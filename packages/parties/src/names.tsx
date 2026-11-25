@@ -23,6 +23,7 @@ import {
 import { useClient } from "./client.tsx";
 import { Fields } from "./fields.tsx";
 import type { FieldSpec, Values } from "./fields.tsx";
+import { asTextsBody } from "./types.ts";
 import type { RelationshipNameResponse } from "./types.ts";
 import { Stale } from "./companies.tsx";
 
@@ -190,14 +191,22 @@ function NameForm(props: {
       : []),
     ...languages.map((language) => ({ name: language, label: t("parties.field.textIn", { language }) })),
   ];
-  // A text left empty is sent as null, which removes the language (a merge patch); the description types the values as text only.
+  // A text left empty is sent as null, which removes the language (a merge patch).
   const texts = (): Record<string, string> =>
-    Object.fromEntries(
-      languages.map((language) => [
-        language,
-        (values[language] ?? "").trim() === "" ? null : (values[language] ?? "").trim(),
-      ]),
-    ) as Record<string, string>;
+    asTextsBody(
+      Object.fromEntries(
+        languages.map((language) => [
+          language,
+          (values[language] ?? "").trim() === "" ? null : (values[language] ?? "").trim(),
+        ]),
+      ),
+    );
+  Object.fromEntries(
+    languages.map((language) => [
+      language,
+      (values[language] ?? "").trim() === "" ? null : (values[language] ?? "").trim(),
+    ]),
+  ) as Record<string, string>;
   return (
     <form
       noValidate
