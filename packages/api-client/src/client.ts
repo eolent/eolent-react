@@ -24,12 +24,15 @@ export class ApiError extends Error {
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
-/** The paths of the description that have an operation for the method. */
-export type PathsFor<M extends Method> = {
-  [P in keyof paths]: paths[P][M] extends undefined ? never : P;
-}[keyof paths];
+/** The paths of a description (the `paths` interface that openapi-typescript generates) that have an operation for the method. */
+export type PathsOf<Ps, M extends Method> = {
+  [P in keyof Ps]: M extends keyof Ps[P] ? (Ps[P][M] extends undefined ? never : P) : never;
+}[keyof Ps];
 
-type OperationOf<P extends keyof paths, M extends Method> = paths[P][M];
+/** The paths of the default description (the sample's) that have an operation for the method. */
+export type PathsFor<M extends Method> = PathsOf<paths, M>;
+
+type OperationOf<Ps, P extends keyof Ps, M extends Method> = M extends keyof Ps[P] ? Ps[P][M] : never;
 
 type PathParameters<O> = O extends { parameters: { path: infer T } } ? T : never;
 type QueryParameters<O> = O extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never;
@@ -60,10 +63,13 @@ type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Re
  * The options of a call, as far as the operation needs them: `path` when it has path parameters, `body` when it takes one, `query` for its query parameters, and `filter` for the
  * `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound).
  */
-export type RequestOptions<O, P extends string = string> = Required_<"path", PathParameters<O>> &
+export type RequestOptions<O, P extends string = string, F = FilterableProperties> = Required_<
+  "path",
+  PathParameters<O>
+> &
   Optional_<"query", QueryParameters<O>> &
   Required_<"body", BodyContent<O>> &
-  FilterOption<P> &
+  FilterOption<P, F> &
   HeaderOption<O> & {
     signal?: AbortSignal;
   };
@@ -78,8 +84,10 @@ type HeaderOption<O> = [HeaderParameters<O>] extends [never]
   : { headers: HeaderParameters<O> & Record<string, string> };
 
 // The filter option exists for the lists that declare filterable properties (x-eolent-filterable), and its keys are those properties, each also with a range operator (spec/api-conventions.md section 5 defines gte, gt, lte and lt for filters in general and the description does not say which properties are ordered, so the type offers them on every filterable property and the backend answers a bound that does not apply with a validation error).
-type FilterOption<P extends string> = P extends keyof FilterableProperties
-  ? { filter?: Partial<Record<FilterKey<FilterableProperties[P]>, FilterValue>> }
+type FilterOption<P extends string, F> = P extends keyof F
+  ? F[P] extends string
+    ? { filter?: Partial<Record<FilterKey<F[P]>, FilterValue>> }
+    : unknown
   : unknown;
 
 export interface ClientOptions {
@@ -95,33 +103,40 @@ export interface ClientOptions {
   fetch?: typeof fetch;
 }
 
-type Args<M extends Method, P extends PathsFor<M>> =
-  object extends RequestOptions<OperationOf<P, M>, P>
-    ? [options?: RequestOptions<OperationOf<P, M>, P>]
-    : [options: RequestOptions<OperationOf<P, M>, P>];
+type Args<Ps, F, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
+  object extends RequestOptions<OperationOf<Ps, P, M>, P, F>
+    ? [options?: RequestOptions<OperationOf<Ps, P, M>, P, F>]
+    : [options: RequestOptions<OperationOf<Ps, P, M>, P, F>];
 
-export interface Client {
-  get: <P extends PathsFor<"get">>(
+/**
+ * The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`). {@link Client} is the one of the default
+ * description; a backend with other modules has its own (`ErpClient` in `@eolent/api-client/erp`).
+ */
+export interface ClientOf<Ps, F> {
+  get: <P extends PathsOf<Ps, "get"> & keyof Ps & string>(
     path: P,
-    ...args: Args<"get", P>
-  ) => Promise<ResponseBody<OperationOf<P, "get">>>;
-  post: <P extends PathsFor<"post">>(
+    ...args: Args<Ps, F, "get", P>
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "get">>>;
+  post: <P extends PathsOf<Ps, "post"> & keyof Ps & string>(
     path: P,
-    ...args: Args<"post", P>
-  ) => Promise<ResponseBody<OperationOf<P, "post">>>;
-  put: <P extends PathsFor<"put">>(
+    ...args: Args<Ps, F, "post", P>
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "post">>>;
+  put: <P extends PathsOf<Ps, "put"> & keyof Ps & string>(
     path: P,
-    ...args: Args<"put", P>
-  ) => Promise<ResponseBody<OperationOf<P, "put">>>;
-  patch: <P extends PathsFor<"patch">>(
+    ...args: Args<Ps, F, "put", P>
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "put">>>;
+  patch: <P extends PathsOf<Ps, "patch"> & keyof Ps & string>(
     path: P,
-    ...args: Args<"patch", P>
-  ) => Promise<ResponseBody<OperationOf<P, "patch">>>;
-  delete: <P extends PathsFor<"delete">>(
+    ...args: Args<Ps, F, "patch", P>
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "patch">>>;
+  delete: <P extends PathsOf<Ps, "delete"> & keyof Ps & string>(
     path: P,
-    ...args: Args<"delete", P>
-  ) => Promise<ResponseBody<OperationOf<P, "delete">>>;
+    ...args: Args<Ps, F, "delete", P>
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "delete">>>;
 }
+
+/** The client of the default description (the sample's golden file, `openapi/v1.json`). */
+export type Client = ClientOf<paths, FilterableProperties>;
 
 type Scalar = string | number | boolean;
 
@@ -199,10 +214,10 @@ export function ifMatch(resource: { readonly version: string }): string {
 }
 
 /**
- * Creates the client: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that
+ * Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that
  * does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an {@link ApiError}; a `204` returns `undefined`.
  */
-export function createClient(options: ClientOptions): Client {
+export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> {
   const base = options.baseUrl.replace(/\/+$/, "");
 
   const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
@@ -261,5 +276,10 @@ export function createClient(options: ClientOptions): Client {
     put: on("put"),
     patch: on("patch"),
     delete: on("delete"),
-  } as unknown as Client;
+  } as unknown as ClientOf<Ps, F>;
+}
+
+/** Creates the client of the default description (the sample's golden file); a backend with other modules has its own, for example `createErpClient` of `@eolent/api-client/erp`. */
+export function createClient(options: ClientOptions): Client {
+  return createClientFor<paths, FilterableProperties>(options);
 }
