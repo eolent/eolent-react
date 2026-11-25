@@ -160,7 +160,7 @@ type Phase =
   | { kind: "ready"; access: Access; session: AuthSession; client: ReturnType<typeof createErpClient> };
 
 export function App(): ReactNode {
-  // The token lives in sessionStorage (it ends with the tab, like the test token it is); the language and the theme in localStorage.
+  // The token lives in sessionStorage (it ends with the tab, like the test token it is); the language and the theme in localStorage. sessionStorage is not a secure credential store: any script in the page can read it. That is acceptable for the test tokens of this sample only; a real application signs in with `@eolent/core/oidc` and a Content-Security-Policy, and does not copy this.
   const [savedToken] = useState(() => readPreference(browserStore("session"), preferenceKeys.token));
   const [phase, setPhase] = useState<Phase>(
     savedToken === undefined ? { kind: "signedOut" } : { kind: "loading" },
@@ -224,9 +224,12 @@ export function App(): ReactNode {
       writePreference(browserStore("session"), preferenceKeys.token, token);
       setPhase({ kind: "ready", access, session, client });
     } catch (error) {
-      // A token kept from an earlier visit is expired or from another backend run (the sample issues new ones at every start): the page asks again, quietly.
-      writePreference(browserStore("session"), preferenceKeys.token, undefined);
-      setPhase({ kind: "signedOut", problem: restoring ? undefined : problemOf(error) });
+      // Only a refusal of the token drops it: one kept from an earlier visit is expired or from another backend run (the sample issues new ones at every start), so the page asks again, quietly. A network failure or a 5xx keeps it, and the page shows the problem.
+      const refused = error instanceof ApiError && (error.status === 401 || error.status === 403);
+      if (refused) {
+        writePreference(browserStore("session"), preferenceKeys.token, undefined);
+      }
+      setPhase({ kind: "signedOut", problem: restoring && refused ? undefined : problemOf(error) });
     }
   }
 
@@ -240,11 +243,15 @@ export function App(): ReactNode {
   }, []);
 
   async function signOut(): Promise<void> {
-    if (phase.kind === "ready") {
-      await phase.session.signOut();
-    }
+    // The saved token goes first, so a sign-out that fails still never signs the user back in at the next reload.
     writePreference(browserStore("session"), preferenceKeys.token, undefined);
-    setPhase({ kind: "signedOut" });
+    try {
+      if (phase.kind === "ready") {
+        await phase.session.signOut();
+      }
+    } finally {
+      setPhase({ kind: "signedOut" });
+    }
   }
 
   useEffect(() => {
