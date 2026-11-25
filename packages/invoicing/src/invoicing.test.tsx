@@ -921,6 +921,17 @@ describe("the invoices screen", () => {
     expect(screen.queryByLabelText("Currency")).toBeNull();
   });
 
+  it("says where products are made when the catalogue has none", async () => {
+    const { client } = fakeClient({ ...base(() => draft), "GET /api/v1/products": () => ({ items: [] }) });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    expect(await screen.findByText(/No products yet\./)).toBeTruthy();
+  });
+
   it("selects the only seller of a new invoice and the only tax rate of a new line", async () => {
     const { client } = fakeClient(base(() => draft));
     render(

@@ -135,7 +135,12 @@ export function TaxRatesPage(): ReactNode {
     ],
     specs: (t) => [
       { name: "name", label: t("invoicing.field.name"), required: true },
-      { name: "ratePercent", label: t("invoicing.field.ratePercent"), help: t("invoicing.help.ratePercent") },
+      {
+        name: "ratePercent",
+        label: t("invoicing.field.ratePercent"),
+        help: t("invoicing.help.ratePercent"),
+        type: "decimal",
+      },
       { name: "validFrom", label: t("invoicing.field.validFrom"), type: "date" },
       { name: "validTo", label: t("invoicing.field.validTo"), type: "date" },
     ],
@@ -414,7 +419,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
                   label: t("invoicing.field.currency"),
                   help: t("invoicing.help.currency"),
                 },
-                { name: "unitPrice", label: t("invoicing.field.unitPrice") },
+                { name: "unitPrice", label: t("invoicing.field.unitPrice"), type: "decimal" },
               ]}
               values={values}
               errors={change.fields}
