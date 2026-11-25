@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { BoundFunctions, queries } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { ErpClient } from "@eolent/api-client/erp";
@@ -124,6 +125,13 @@ const standard = {
   status: "active",
   ...stamp,
 };
+
+/** Chooses a company in a picker (a combobox): types its name into the box labelled `label` and clicks the match in the list. */
+async function pickCompany(root: BoundFunctions<typeof queries>, label: string, name: string): Promise<void> {
+  const box = await root.findByLabelText(label);
+  fireEvent.change(box, { target: { value: name } });
+  fireEvent.click(within(await root.findByRole("listbox")).getByRole("option", { name }));
+}
 
 describe("numberExample", () => {
   it.each([
@@ -439,7 +447,7 @@ describe("the customer settings screen", () => {
         <CustomerSettingsPage />
       </Wrapper>,
     );
-    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    await pickCompany(screen, "Customer", "Acme");
     await screen.findByRole("option", { name: "Retail" });
     fireEvent.change(await screen.findByLabelText("Customer group"), { target: { value: "g1" } });
     fireEvent.change(screen.getByLabelText("E-mail for invoices"), {
@@ -480,7 +488,7 @@ describe("the customer settings screen", () => {
         <CustomerSettingsPage />
       </Wrapper>,
     );
-    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    await pickCompany(screen, "Customer", "Acme");
     fireEvent.change(await screen.findByLabelText("E-mail for invoices"), {
       target: { value: "new@acme.example" },
     });
@@ -496,7 +504,7 @@ describe("the customer settings screen", () => {
         <CustomerSettingsPage />
       </Wrapper>,
     );
-    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    await pickCompany(screen, "Customer", "Acme");
     const email = await screen.findByLabelText<HTMLInputElement>("E-mail for invoices");
     await waitFor(() => {
       expect(email.value).toBe("old@acme.example");
@@ -528,16 +536,18 @@ describe("the customer settings screen", () => {
         <CustomerSettingsPage />
       </Wrapper>,
     );
+    // The list opens with the arrow key and says that these are only the first matches.
+    fireEvent.keyDown(await screen.findByLabelText("Customer"), { key: "ArrowDown" });
     expect(await screen.findByText("More companies match: type more of the name")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Find a company"), { target: { value: "zeb" } });
+    fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "zeb" } });
     await waitFor(() => {
       expect(
         calls.some((call) => (call.options as { query?: { q?: string } } | undefined)?.query?.q === "zeb"),
       ).toBe(true);
     });
-    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c9" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Zebra Ltd" }));
     expect(await screen.findByLabelText("E-mail for invoices")).toBeTruthy();
-    expect(screen.getByRole<HTMLOptionElement>("option", { name: "Zebra Ltd" }).selected).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Customer").value).toBe("Zebra Ltd");
   });
 
   it("shows the refusal of the backend with a retry", async () => {
@@ -1103,11 +1113,9 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "New invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "New invoice", hidden: true });
-    await waitFor(() => {
-      expect(within(dialog).getAllByRole("option", { name: "Acme" }).length).toBe(2);
-    });
+    await within(dialog).findByRole("option", { name: "Acme" });
     fireEvent.change(await within(dialog).findByLabelText("Seller"), { target: { value: "s1" } });
-    fireEvent.change(await within(dialog).findByLabelText("Customer"), { target: { value: "c1" } });
+    await pickCompany(within(dialog), "Customer", "Acme");
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === "POST" && call.path === "/api/v1/invoices")).toBe(true);

@@ -41,14 +41,20 @@ describe("EntityPicker", () => {
     return { search, read, onChange };
   };
 
-  it("searches by what is typed and keeps the chosen record even when the search no longer finds it", async () => {
+  it("shows the chosen name in the box, searches by what is typed and keeps the chosen record even when the search no longer finds it", async () => {
     const { search, onChange } = setup("z");
+    const box = screen.getByLabelText<HTMLInputElement>("Company");
     await waitFor(() => {
-      expect(within(screen.getByLabelText("Company")).getAllByRole("option").length).toBe(4);
+      expect(box.value).toBe("Zeta");
+    });
+    expect(box.getAttribute("role")).toBe("combobox");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    const list = await screen.findByRole("listbox");
+    await waitFor(() => {
+      expect(within(list).getAllByRole("option").length).toBe(4);
     });
     expect(screen.getByText("More companies exist")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Zeta" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Find a company"), { target: { value: "bet" } });
+    fireEvent.change(box, { target: { value: "bet" } });
     await waitFor(() => {
       expect(search).toHaveBeenCalledWith("bet", expect.anything());
     });
@@ -56,14 +62,63 @@ describe("EntityPicker", () => {
       expect(screen.queryByRole("option", { name: "Acme" })).toBeNull();
     });
     expect(screen.getByRole("option", { name: "Zeta" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Beta" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Company"), { target: { value: "b" } });
+    fireEvent.click(screen.getByRole("option", { name: "Beta" }));
     expect(onChange).toHaveBeenCalledWith("b");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("chooses with the arrow keys and Enter, which does not submit the form, and leaves with Escape", async () => {
+    const onSubmit = vi.fn((event: React.SyntheticEvent) => {
+      event.preventDefault();
+    });
+    const search = vi.fn(() => Promise.resolve({ options: all, more: false }));
+    const onChange = vi.fn();
+    render(
+      <form onSubmit={onSubmit}>
+        <EntityPicker
+          id="company"
+          label="Company"
+          searchLabel="Find a company"
+          moreLabel="More"
+          value=""
+          onChange={onChange}
+          search={search}
+          read={(id) => Promise.resolve({ id, name: id })}
+        />
+      </form>,
+    );
+    const box = screen.getByLabelText("Company");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    await screen.findByRole("option", { name: "Beta" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("b");
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    // With the list closed Enter still does not submit the form.
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
   });
 
   it("offers the empty choice with its own text", async () => {
-    setup("");
-    expect(await screen.findByRole("option", { name: "Any" })).toBeTruthy();
+    const { onChange } = setup("");
+    fireEvent.keyDown(screen.getByLabelText("Company"), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Any" }));
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("drops what was typed and not chosen when the box loses focus", async () => {
+    setup("z");
+    const box = screen.getByLabelText<HTMLInputElement>("Company");
+    await waitFor(() => {
+      expect(box.value).toBe("Zeta");
+    });
+    fireEvent.change(box, { target: { value: "xx" } });
+    expect(box.value).toBe("xx");
+    fireEvent.blur(box);
+    expect(box.value).toBe("Zeta");
   });
 });
 
