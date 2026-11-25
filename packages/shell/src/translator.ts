@@ -144,6 +144,7 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.unsaved.stay": "Stay",
   "shell.palette.open": "Go to…",
   "shell.palette.shortcut": "Ctrl K",
+  "shell.palette.shortcutMac": "⌘ K",
   "shell.palette.title": "Go to",
   "shell.palette.placeholder": "Type the name of a page",
   "shell.palette.empty": "No page matches.",

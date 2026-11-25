@@ -62,7 +62,7 @@ function componentKey(component: ComponentType): number {
   return key;
 }
 
-/** Whether the shortcut is Cmd + K (Apple devices) rather than Ctrl + K; both open the palette, this only chooses the hint. */
+/** Whether the shortcut hint is Cmd + K (Apple devices) rather than Ctrl + K; both open the palette. A best-effort guess from `navigator.platform` (deprecated, but the one source every browser has). */
 function onMac(): boolean {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 }
@@ -265,7 +265,7 @@ export function Shell(props: ShellProps): ReactNode {
                 >
                   {t("shell.palette.open")}
                   <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
-                    {onMac() ? "⌘ K" : t("shell.palette.shortcut")}
+                    {t(onMac() ? "shell.palette.shortcutMac" : "shell.palette.shortcut")}
                   </kbd>
                 </Button>
               )}
