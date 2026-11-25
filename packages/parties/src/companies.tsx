@@ -455,6 +455,7 @@ function CompanyForm(props: {
     >
       <Fields
         prefix="company"
+        columns={2}
         specs={specs}
         values={values}
         errors={change.fields}

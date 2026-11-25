@@ -107,6 +107,7 @@ function Settings(props: { readonly companyId: string }): ReactNode {
     >
       <Fields
         prefix="settings"
+        columns={2}
         specs={[
           { name: "customerGroupId", label: t("invoicing.field.group"), type: "select", options },
           { name: "invoicingEmail", label: t("invoicing.field.invoicingEmail"), type: "email" },

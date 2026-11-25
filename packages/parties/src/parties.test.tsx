@@ -295,6 +295,9 @@ describe("the companies screen", () => {
     // Each action says what it does, so that Deactivate and Erase are not mistaken for each other.
     expect(await screen.findByText(/Nothing is deleted, and it can be reactivated/)).toBeTruthy();
     expect(screen.getByText(/Removes the personal data for good/)).toBeTruthy();
+    // The sentence also describes its button for assistive technology.
+    const describedBy = screen.getByRole("button", { name: "Erase" }).getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(describedBy)?.textContent).toContain("Removes the personal data for good");
     fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
     const dialog = await screen.findByRole("dialog", { name: "Erase Acme", hidden: true });
     const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Erase" });

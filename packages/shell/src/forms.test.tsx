@@ -295,3 +295,31 @@ describe("useIsoSuggestions", () => {
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "cs")));
   });
 });
+
+describe("Fields in two columns", () => {
+  const specs = [
+    { name: "name", label: "Name" },
+    { name: "city", label: "City" },
+    { name: "note", label: "Note", type: "textarea" as const },
+    { name: "web", label: "Web", wide: true },
+  ];
+  const values = { name: "", city: "", note: "", web: "" };
+
+  it("lays the fields in a grid of two, a textarea and a wide field taking the row", () => {
+    render(
+      <Fields prefix="f" specs={specs} values={values} onChange={() => undefined} errors={{}} columns={2} />,
+    );
+    const cell = (label: string) => screen.getByLabelText(label).parentElement;
+    expect(cell("Name")?.parentElement?.className).toContain("sm:grid-cols-2");
+    expect(cell("Name")?.className).not.toContain("col-span-2");
+    expect(cell("Note")?.className).toContain("sm:col-span-2");
+    expect(cell("Web")?.className).toContain("sm:col-span-2");
+  });
+
+  it("keeps one column unless asked", () => {
+    render(<Fields prefix="f" specs={specs} values={values} onChange={() => undefined} errors={{}} />);
+    expect(screen.getByLabelText("Name").parentElement?.parentElement?.className ?? "").not.toContain(
+      "grid-cols-2",
+    );
+  });
+});

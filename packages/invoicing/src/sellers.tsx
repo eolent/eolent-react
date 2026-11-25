@@ -366,6 +366,7 @@ function Defaults(props: {
     >
       <Fields
         prefix="seller"
+        columns={2}
         specs={specs}
         values={values}
         errors={change.fields}
