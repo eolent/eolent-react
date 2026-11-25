@@ -68,8 +68,7 @@ function useOptions(): Options {
           filter: { status: "active,deactivated" },
           signal,
         }),
-        // `includeDeactivated` is not declared in the description yet (open question 29), so it is added to the typed options.
-        client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal } as never),
+        client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal }),
       ]);
       const names = relationshipNames.items.map((item) => ({
         id: item.id,

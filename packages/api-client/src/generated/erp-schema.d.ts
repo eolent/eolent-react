@@ -2656,7 +2656,10 @@ export interface operations {
     };
     invoicingCustomerGroupsList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4796,7 +4799,10 @@ export interface operations {
     };
     invoicingInvoicePrice: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The product (its id) whose price is asked. */
+                productId: string;
+            };
             header?: never;
             path: {
                 invoiceId: string;
@@ -6558,7 +6564,10 @@ export interface operations {
     };
     invoicingPriceListsList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7585,7 +7594,10 @@ export interface operations {
     };
     invoicingProductsList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8109,7 +8121,10 @@ export interface operations {
     };
     partiesRelationshipNamesList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8693,7 +8708,10 @@ export interface operations {
     };
     invoicingSellersList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9734,7 +9752,10 @@ export interface operations {
     };
     invoicingTaxRatesList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10292,7 +10313,10 @@ export interface operations {
     };
     invoicingUnitsList: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true adds the deactivated records to the answer. */
+                includeDeactivated?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

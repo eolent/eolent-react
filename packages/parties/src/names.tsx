@@ -39,9 +39,7 @@ export function RelationshipNamesPage(): ReactNode {
   const [editing, setEditing] = useState<RelationshipNameResponse | "new" | undefined>(undefined);
   const latest = useRef<readonly RelationshipNameResponse[]>([]);
   const { result, reload } = useResource(
-    // The list takes `includeDeactivated=true` to show the deactivated names too; the description does not declare that parameter yet, so it is added to the typed options.
-    (signal) =>
-      client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal } as never),
+    (signal) => client.get("/api/v1/relationship-names", { query: { includeDeactivated: true }, signal }),
     [client],
   );
   const language = culture.split("-")[0] ?? "en";
