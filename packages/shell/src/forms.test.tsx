@@ -101,8 +101,16 @@ describe("Fields", () => {
     { name: "name", label: "Name", required: true },
     { name: "email", label: "E-mail" },
     { name: "country", label: "Country" },
+    {
+      name: "kind",
+      label: "Kind",
+      type: "select" as const,
+      required: true,
+      options: [{ value: "", label: "" }],
+    },
+    { name: "note", label: "Note", type: "textarea" as const, required: true },
   ];
-  const values = { name: "", email: "", country: "" };
+  const values = { name: "", email: "", country: "", kind: "", note: "" };
   const show = (errors: Record<string, string>) => (
     <Fields prefix="f" specs={specs} values={values} onChange={() => undefined} errors={errors} />
   );
@@ -110,6 +118,8 @@ describe("Fields", () => {
   it("marks a required field with an asterisk and the control as required", () => {
     render(show({}));
     expect(screen.getByLabelText("Name").hasAttribute("required")).toBe(true);
+    expect(screen.getByLabelText("Kind").hasAttribute("required")).toBe(true);
+    expect(screen.getByLabelText("Note").hasAttribute("required")).toBe(true);
     expect(screen.getByText("Name").className).toContain("after:content-['*']");
     expect(screen.getByText("E-mail").className).not.toContain("after:content");
   });
@@ -142,5 +152,19 @@ describe("ProblemAlert reference", () => {
       expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
     });
     expect(writeText).toHaveBeenCalledWith("abc123");
+  });
+
+  it("starts a new problem with an uncopied reference", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.resolve() },
+      configurable: true,
+    });
+    const { rerender } = render(<ProblemAlert problem={problem} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+    });
+    rerender(<ProblemAlert problem={{ ...problem, traceId: "def456" }} />);
+    expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
 });

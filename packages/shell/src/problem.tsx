@@ -13,8 +13,12 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
   const synthetic = problem.code === "Eolent.Unexpected";
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
-  // A failure shows where the user is looking: an alert at the bottom of a long dialog scrolls into view when it appears.
+  // A failure shows where the user is looking: an alert at the bottom of a long dialog scrolls into view when it appears, unless a refused field has just been given focus (which scrolled to it, the better place). A new problem starts with its own, uncopied reference.
   useEffect(() => {
+    setCopied(false);
+    if (document.activeElement?.getAttribute("aria-invalid") === "true") {
+      return;
+    }
     // Typed as optional because a test DOM (jsdom) has no scrollIntoView.
     (ref.current as { scrollIntoView?: (options: ScrollIntoViewOptions) => void } | null)?.scrollIntoView?.({
       block: "nearest",

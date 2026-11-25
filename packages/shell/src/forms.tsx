@@ -47,6 +47,7 @@ export function Fields(props: {
           id,
           value,
           disabled: props.disabled === true,
+          required: spec.required === true,
           "aria-invalid": error === undefined ? undefined : true,
           "aria-describedby": error === undefined ? undefined : `${id}-error`,
         } as const;
@@ -83,7 +84,6 @@ export function Fields(props: {
               <Input
                 {...common}
                 type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
-                required={spec.required === true}
                 onChange={(event) => {
                   props.onChange(spec.name, event.target.value);
                 }}
