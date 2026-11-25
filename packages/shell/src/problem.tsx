@@ -1,4 +1,4 @@
-import { Component } from "react";
+import { Component, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
@@ -11,8 +11,25 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
   const { problem } = props;
   // The client makes up this problem when a response was not an Eolent error (a proxy's page, a gateway message): its title and detail are not the backend's words and its detail can hold internals, so the page shows only that something went wrong.
   const synthetic = problem.code === "Eolent.Unexpected";
+  const ref = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState(false);
+  // A failure shows where the user is looking: an alert at the bottom of a long dialog scrolls into view when it appears.
+  useEffect(() => {
+    // Typed as optional because a test DOM (jsdom) has no scrollIntoView.
+    (ref.current as { scrollIntoView?: (options: ScrollIntoViewOptions) => void } | null)?.scrollIntoView?.({
+      block: "nearest",
+    });
+  }, [problem]);
+  function copy(): void {
+    navigator.clipboard.writeText(problem.traceId).then(
+      () => {
+        setCopied(true);
+      },
+      () => undefined,
+    );
+  }
   return (
-    <Alert variant="destructive">
+    <Alert variant="destructive" ref={ref}>
       <AlertTitle>{synthetic ? t("shell.error.title") : problem.title}</AlertTitle>
       {synthetic || problem.detail === undefined ? null : (
         <AlertDescription>{problem.detail}</AlertDescription>
@@ -20,6 +37,11 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
       {problem.traceId === "" ? null : (
         <AlertDescription>
           <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>
+          {typeof navigator !== "undefined" && "clipboard" in navigator ? (
+            <Button variant="ghost" size="sm" className="ml-2 h-6 px-2 text-xs" onClick={copy}>
+              {copied ? t("shell.error.copied") : t("shell.error.copy")}
+            </Button>
+          ) : null}
         </AlertDescription>
       )}
       {props.onRetry === undefined ? null : (

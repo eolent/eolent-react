@@ -143,4 +143,6 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.error.title": "Something went wrong",
   "shell.error.reference": "Reference: {traceId}",
   "shell.error.retry": "Try again",
+  "shell.error.copy": "Copy reference",
+  "shell.error.copied": "Copied",
 };

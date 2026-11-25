@@ -210,6 +210,7 @@ export function FormField({
   label,
   help,
   error,
+  required,
   className,
   children,
 }: {
@@ -217,12 +218,19 @@ export function FormField({
   readonly label: string;
   readonly help?: string | undefined;
   readonly error?: string | undefined;
+  /** Marks the label with an asterisk drawn by CSS, so the label's text stays the name alone; the control itself carries `required` for assistive technology. */
+  readonly required?: boolean | undefined;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label
+        htmlFor={htmlFor}
+        className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+      >
+        {label}
+      </Label>
       {children}
       {help === undefined ? null : (
         <p id={`${htmlFor}-help`} className="text-xs text-muted-foreground">
