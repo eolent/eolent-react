@@ -164,6 +164,8 @@ export function EntityPicker(props: {
   readonly disabled?: boolean;
   /** The text of the option that means "none" (an empty value), or undefined when a choice is required. */
   readonly emptyLabel?: string | undefined;
+  /** The message of a refused value, linked to the select by `aria-invalid` and `aria-describedby`. */
+  readonly error?: string | undefined;
 }): ReactNode {
   const [text, setText] = useState("");
   const query = useDeferredValue(text.trim());
@@ -200,9 +202,11 @@ export function EntityPicker(props: {
       {found.result.state === "failed" ? (
         <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
       ) : null}
-      <FormField htmlFor={props.id} label={props.label}>
+      <FormField htmlFor={props.id} label={props.label} error={props.error}>
         <Select
           id={props.id}
+          aria-invalid={props.error === undefined ? undefined : true}
+          aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
           value={props.value}
           disabled={props.disabled === true}
           onChange={(event) => {

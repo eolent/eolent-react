@@ -265,30 +265,22 @@ function NewMembership(props: {
         id="membership-companyId"
         label={t("parties.field.company")}
         value={values.companyId ?? ""}
+        error={change.fields.companyId}
         disabled={change.pending}
         onChange={(id) => {
           setValues((previous) => ({ ...previous, companyId: id }));
         }}
       />
-      {change.fields.companyId === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {change.fields.companyId}
-        </p>
-      )}
       <PersonPicker
         id="membership-personId"
         label={t("parties.field.person")}
         value={values.personId ?? ""}
+        error={change.fields.personId}
         disabled={change.pending}
         onChange={(id) => {
           setValues((previous) => ({ ...previous, personId: id }));
         }}
       />
-      {change.fields.personId === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {change.fields.personId}
-        </p>
-      )}
       <Fields
         prefix="membership"
         specs={specs}

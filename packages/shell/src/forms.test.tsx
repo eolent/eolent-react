@@ -77,3 +77,20 @@ describe("useNamesById", () => {
     expect(read).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("useNamesById across a growing list", () => {
+  it("reads only the ids it has not read yet", async () => {
+    const read = vi.fn((id: string) => Promise.resolve(`N-${id}`));
+    const { result, rerender } = renderHook(({ ids }) => useNamesById(ids, read), {
+      initialProps: { ids: ["a", "b"] },
+    });
+    await waitFor(() => {
+      expect(result.current("b")).toBe("N-b");
+    });
+    rerender({ ids: ["a", "b", "c"] });
+    await waitFor(() => {
+      expect(result.current("c")).toBe("N-c");
+    });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+});

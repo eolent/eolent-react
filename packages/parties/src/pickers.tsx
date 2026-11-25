@@ -13,6 +13,7 @@ interface PickerProps {
   readonly disabled?: boolean;
   /** The text of the "none" option, for a filter; a form that needs a choice leaves it out. */
   readonly emptyLabel?: string;
+  readonly error?: string | undefined;
 }
 
 /** A picker of a company for any number of companies (the backend searches by name, number and e-mail, and says when more match). */
@@ -52,6 +53,7 @@ export function CompanyPicker(props: PickerProps): ReactNode {
       read={read}
       disabled={props.disabled === true}
       emptyLabel={props.emptyLabel}
+      error={props.error}
     />
   );
 }
@@ -96,6 +98,7 @@ export function PersonPicker(props: PickerProps): ReactNode {
       read={read}
       disabled={props.disabled === true}
       emptyLabel={props.emptyLabel}
+      error={props.error}
     />
   );
 }

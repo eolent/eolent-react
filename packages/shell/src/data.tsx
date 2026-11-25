@@ -318,30 +318,49 @@ export function createMessageCatalog(): MessageCatalog {
 }
 
 /**
- * The names of records read by id, for the rows of a list that shows who or what they point at (a company, a person): one read per distinct id, a record that cannot be read shows as its id. The
- * `read` function gets the id and the signal and answers the name; it must be stable (made from a client) because the reads start again when it changes.
+ * The names of records read by id, for the rows of a list that shows who or what they point at (a company, a person): one read per distinct id, kept across renders, so a list that grows by a page
+ * reads only the new ids. A record that cannot be read shows as its id. The `read` function gets the id and the signal and answers the name; it must be stable (made from a client): when it changes
+ * the kept names are dropped and read again.
  */
 export function useNamesById(
   ids: readonly string[],
   read: (id: string, signal: AbortSignal) => Promise<string>,
 ): (id: string) => string {
   const key = [...new Set(ids)].sort().join(",");
-  const { result } = useResource(
-    async (signal) => {
-      const entries = await Promise.all(
-        key === ""
-          ? []
-          : key.split(",").map(async (id) => {
-              try {
-                return [id, await read(id, signal)] as const;
-              } catch {
-                return [id, id] as const;
-              }
-            }),
+  const kept = useRef<{ readonly read: typeof read; readonly names: Map<string, string> }>({
+    read,
+    names: new Map(),
+  });
+  const [, setVersion] = useState(0);
+  if (kept.current.read !== read) {
+    kept.current = { read, names: new Map() };
+  }
+  const names = kept.current.names;
+  useEffect(() => {
+    const missing = key === "" ? [] : key.split(",").filter((id) => !names.has(id));
+    if (missing.length === 0) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    for (const id of missing) {
+      read(id, controller.signal).then(
+        (name) => {
+          if (!controller.signal.aborted) {
+            names.set(id, name);
+            setVersion((version) => version + 1);
+          }
+        },
+        () => {
+          if (!controller.signal.aborted) {
+            names.set(id, id);
+            setVersion((version) => version + 1);
+          }
+        },
       );
-      return new Map(entries);
-    },
-    [read, key],
-  );
-  return (id) => (result.state === "done" ? (result.value.get(id) ?? id) : id);
+    }
+    return () => {
+      controller.abort();
+    };
+  }, [read, key, names]);
+  return (id) => names.get(id) ?? id;
 }
