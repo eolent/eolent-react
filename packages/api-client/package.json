@@ -35,6 +35,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./erp": {
+        "types": "./dist/erp.d.ts",
+        "default": "./dist/erp.js"
       }
     }
   },
@@ -43,5 +47,9 @@
     "react",
     "multi-tenant"
   ],
-  "homepage": "https://github.com/eolent/eolent"
+  "homepage": "https://github.com/eolent/eolent",
+  "exports": {
+    ".": "./src/index.ts",
+    "./erp": "./src/erp.ts"
+  }
 }
