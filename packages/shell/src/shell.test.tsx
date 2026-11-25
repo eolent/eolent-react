@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import { useState } from "react";
 import { createAccess, createModuleRegistry } from "@eolent/core";
@@ -26,6 +26,18 @@ import {
 } from "./index.ts";
 
 afterEach(cleanup);
+
+beforeAll(() => {
+  // jsdom has no showModal and close: the stubs set the `open` attribute like a browser and fire the close event.
+  const proto = HTMLDialogElement.prototype as unknown as { showModal: () => void; close: () => void };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 
 function Widgets(): React.ReactNode {
   return <p>widgets page</p>;
@@ -434,6 +446,45 @@ describe("toasts", () => {
       fireEvent.click(screen.getByRole("button", { name: "tell" }));
     }).not.toThrow();
     expect(screen.queryByText("x")).toBeNull();
+  });
+});
+
+describe("the go-to palette", () => {
+  const open = (navigated: string[] = []) => {
+    shell("/widgets", reader, (path) => navigated.push(path));
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    return screen.getByRole("combobox", { name: "Type the name of a page" });
+  };
+
+  it("opens with Ctrl K, lists the pages the caller may open, and narrows as the user types", () => {
+    const box = open();
+    // The admin page is not in the menu of a reader, so it is not in the palette either.
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Widgets"]);
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(screen.getByText("No page matches.")).toBeTruthy();
+  });
+
+  it("goes to the page of the entry with Enter, or with a click, and finds a name without its accents", () => {
+    const navigated: string[] = [];
+    const box = open(navigated);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(navigated).toEqual(["/widgets"]);
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    fireEvent.change(screen.getByRole("combobox", { name: "Type the name of a page" }), {
+      target: { value: "WIDGÉTS" },
+    });
+    fireEvent.click(screen.getByRole("option", { name: "Widgets" }));
+    expect(navigated).toEqual(["/widgets", "/widgets"]);
+  });
+
+  it("moves with the arrow keys and opens from the header button", () => {
+    shell("/widgets");
+    fireEvent.click(screen.getByRole("button", { name: /Go to/ }));
+    const box = screen.getByRole("combobox", { name: "Type the name of a page" });
+    expect(box.getAttribute("aria-activedescendant")).toContain("widgets.menu");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "Widgets" }).getAttribute("aria-selected")).toBe("true");
   });
 });
 
