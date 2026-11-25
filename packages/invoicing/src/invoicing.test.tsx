@@ -408,6 +408,7 @@ describe("the customer settings screen", () => {
       </Wrapper>,
     );
     fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    await screen.findByRole("option", { name: "Retail" });
     fireEvent.change(await screen.findByLabelText("Customer group"), { target: { value: "g1" } });
     fireEvent.change(screen.getByLabelText("E-mail for invoices"), {
       target: { value: "billing@acme.example" },
@@ -691,12 +692,15 @@ describe("the invoices screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    // The options of the select come from a request of their own: choose only when they are there.
+    await screen.findByRole("option", { name: "Work hour" });
     fireEvent.change(await screen.findByLabelText("Product"), { target: { value: "p1" } });
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("99.5");
     });
     expect(screen.getByText("The price of the customer's price list; you can type another")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Consulting" } });
+    await screen.findByRole("option", { name: "Standard (21 %)" });
     fireEvent.change(screen.getByLabelText("VAT rate"), { target: { value: "r1" } });
     fireEvent.click(last(screen.getAllByRole("button", { name: "Add a line" })));
     await waitFor(() => {
@@ -835,6 +839,7 @@ describe("the invoices screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    await screen.findByRole("option", { name: "B" });
     const product = await screen.findByLabelText("Product");
     fireEvent.change(product, { target: { value: "pa" } });
     fireEvent.change(product, { target: { value: "pb" } });
@@ -863,6 +868,7 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "New invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "New invoice", hidden: true });
+    await within(dialog).findByRole("option", { name: "Acme" });
     fireEvent.change(await within(dialog).findByLabelText("Seller"), { target: { value: "s1" } });
     fireEvent.change(await within(dialog).findByLabelText("Customer"), { target: { value: "c1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
