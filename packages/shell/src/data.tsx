@@ -31,7 +31,11 @@ export function fieldErrors(problem: Problem | undefined): Readonly<Record<strin
       code?: string;
       detail?: string;
     };
-    const field = pointer === undefined ? parameter : pointer.replace(/^\//, "");
+    // RFC 6901: `~1` is a slash and `~0` a tilde inside a name (decoded in this order).
+    const field =
+      pointer === undefined
+        ? parameter
+        : pointer.replace(/^\//, "").replaceAll("~1", "/").replaceAll("~0", "~");
     if (field !== undefined && field !== "" && !Object.hasOwn(result, field)) {
       result[field] = detail ?? code ?? "";
     }
@@ -55,7 +59,7 @@ export function useResource<T>(
   const stable = useCallback(load, deps);
   useEffect(() => {
     const controller = new AbortController();
-    setResult((previous) => (previous.state === "done" ? previous : { state: "loading" }));
+    setResult({ state: "loading" });
     stable(controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) {
@@ -189,8 +193,14 @@ export interface ChangeState {
   readonly stale: boolean;
   /** The idempotency key of this form's create: the same until a create succeeds. */
   readonly idempotencyKey: string;
-  /** Runs the call; resolves with its result, or undefined when it failed (the problem is in the state). A second call while one is pending does nothing. */
-  readonly run: <T>(call: (idempotencyKey: string) => Promise<T>) => Promise<T | undefined>;
+  /**
+   * Runs the call; resolves with its result, or undefined when it failed (the problem is in the state). A second call while one is pending does nothing. With `{ create: true }` the idempotency key is
+   * renewed after a success (the next create is a new intention); a change or an action does not touch it.
+   */
+  readonly run: <T>(
+    call: (idempotencyKey: string) => Promise<T>,
+    options?: { readonly create?: boolean },
+  ) => Promise<T | undefined>;
   /** Forgets the problem. */
   readonly clear: () => void;
 }
@@ -202,7 +212,10 @@ export function useChange(): ChangeState {
   const [key, setKey] = useState(newIdempotencyKey);
   const busy = useRef(false);
   const run = useCallback(
-    async <T,>(call: (idempotencyKey: string) => Promise<T>): Promise<T | undefined> => {
+    async <T,>(
+      call: (idempotencyKey: string) => Promise<T>,
+      options?: { readonly create?: boolean },
+    ): Promise<T | undefined> => {
       if (busy.current) {
         return undefined;
       }
@@ -211,8 +224,11 @@ export function useChange(): ChangeState {
       setProblem(undefined);
       try {
         const value = await call(key);
-        // The create is done: the next one is a new intention and gets a new key.
-        setKey(newIdempotencyKey());
+        if (options?.create === true) {
+          // The create is done: the next one is a new intention and gets a new key.
+          setKey(newIdempotencyKey());
+        }
+
         return value;
       } catch (error) {
         setProblem(problemOf(error));
@@ -258,6 +274,8 @@ export function createMessageCatalog(): MessageCatalog {
       if (modules.has(module)) {
         throw new Error(`The messages of module "${module}" are registered already.`);
       }
+      // Everything is checked before anything is stored: a registration that throws leaves the catalog as it was.
+      const keys = new Set<string>();
       for (const messages of Object.values(byCulture)) {
         for (const key of Object.keys(messages)) {
           if (!key.startsWith(`${module}.`)) {
@@ -267,8 +285,11 @@ export function createMessageCatalog(): MessageCatalog {
           if (owner !== undefined && owner !== module) {
             throw new Error(`The message key "${key}" belongs to module "${owner}".`);
           }
-          owners.set(key, module);
+          keys.add(key);
         }
+      }
+      for (const key of keys) {
+        owners.set(key, module);
       }
       modules.set(module, byCulture);
     },

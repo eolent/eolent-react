@@ -139,12 +139,15 @@ describe("useChange", () => {
     let release: (value: string) => void = () => undefined;
     let started: Promise<string | undefined> = Promise.resolve(undefined);
     act(() => {
-      started = view.result.current.run((key) => {
-        seen.push(key);
-        return new Promise<string>((resolve) => {
-          release = resolve;
-        });
-      });
+      started = view.result.current.run(
+        (key) => {
+          seen.push(key);
+          return new Promise<string>((resolve) => {
+            release = resolve;
+          });
+        },
+        { create: true },
+      );
     });
     expect(view.result.current.pending).toBe(true);
     await act(async () => {
@@ -189,7 +192,49 @@ describe("useChange", () => {
   });
 });
 
+describe("more of the helpers", () => {
+  it("decodes the escapes of a JSON pointer in a field name", () => {
+    const p = problem(400, "Eolent.Validation", [{ code: "c", pointer: "/a~1b/c~0d", detail: "x" }]);
+    expect(fieldErrors(p)).toEqual({ "a/b/c~d": "x" });
+  });
+
+  it("a change that is not a create keeps its idempotency key after a success", async () => {
+    const view = renderHook(() => useChange());
+    const key = view.result.current.idempotencyKey;
+    await act(async () => {
+      await view.result.current.run(() => Promise.resolve(1));
+    });
+    expect(view.result.current.idempotencyKey).toBe(key);
+  });
+
+  it("a resource never shows the value of the previous key while the next one loads", async () => {
+    const view = renderHook(({ id }) => useResource(() => Promise.resolve(id), [id]), {
+      initialProps: { id: "a" },
+    });
+    await waitFor(() => {
+      expect(view.result.current.result).toEqual({ state: "done", value: "a" });
+    });
+    view.rerender({ id: "b" });
+    expect(view.result.current.result.state === "done" && view.result.current.result.value === "a").toBe(
+      false,
+    );
+    await waitFor(() => {
+      expect(view.result.current.result).toEqual({ state: "done", value: "b" });
+    });
+  });
+});
+
 describe("the message catalog", () => {
+  it("a registration that throws leaves the catalog as it was", () => {
+    const catalog = createMessageCatalog();
+    expect(() => {
+      catalog.register("invoicing", { en: { "invoicing.ok": "ok", "parties.a": "not mine" } });
+    }).toThrow(/does not start with "invoicing\."/);
+    // Nothing of the failed registration was kept: the module can register again.
+    expect(catalog.forCulture("en")).toEqual({});
+    catalog.register("invoicing", { en: { "invoicing.ok": "ok" } });
+  });
+
   it("serves a culture with the fallback to its language and to English, and refuses a key outside the prefix or one of another module", () => {
     const catalog = createMessageCatalog();
     catalog.register("parties", {

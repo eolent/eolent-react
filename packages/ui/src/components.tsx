@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 
@@ -238,7 +238,10 @@ export function FormField({
   );
 }
 
-/** Tabs: a controlled tab list with the roles and the arrow-key behaviour of the ARIA pattern. The panel is the child; the caller renders what the selected tab shows. */
+/**
+ * Tabs: a controlled tab list with the roles and the keyboard behaviour of the ARIA pattern: the arrow keys, Home and End move the focus to the next tab and select it. Only the selected tab names its panel
+ * (`aria-controls`), because only that panel is rendered; the ids carry a prefix of their own so two tab lists on a page do not clash. The panel is the child.
+ */
 export function Tabs({
   tabs,
   value,
@@ -252,10 +255,13 @@ export function Tabs({
   readonly label: string;
   readonly children?: ReactNode;
 }): ReactNode {
-  const move = (from: number, step: number): void => {
-    const next = tabs[(from + step + tabs.length) % tabs.length];
+  const prefix = useId();
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const select = (index: number): void => {
+    const next = tabs[(index + tabs.length) % tabs.length];
     if (next !== undefined) {
       onValueChange(next.id);
+      refs.current.get(next.id)?.focus();
     }
   };
   return (
@@ -266,11 +272,18 @@ export function Tabs({
           return (
             <button
               key={tab.id}
+              ref={(element) => {
+                if (element === null) {
+                  refs.current.delete(tab.id);
+                } else {
+                  refs.current.set(tab.id, element);
+                }
+              }}
               type="button"
               role="tab"
-              id={`tab-${tab.id}`}
+              id={`${prefix}-tab-${tab.id}`}
               aria-selected={selected}
-              aria-controls={`panel-${tab.id}`}
+              aria-controls={selected ? `${prefix}-panel` : undefined}
               tabIndex={selected ? 0 : -1}
               className={cn(
                 `-mb-px border-b-2 px-3 py-2 text-sm font-medium ${focusRing}`,
@@ -282,12 +295,12 @@ export function Tabs({
                 onValueChange(tab.id);
               }}
               onKeyDown={(event) => {
-                if (event.key === "ArrowRight") {
+                const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[
+                  event.key
+                ];
+                if (target !== undefined) {
                   event.preventDefault();
-                  move(index, 1);
-                } else if (event.key === "ArrowLeft") {
-                  event.preventDefault();
-                  move(index, -1);
+                  select(target);
                 }
               }}
             >
@@ -296,7 +309,7 @@ export function Tabs({
           );
         })}
       </div>
-      <div role="tabpanel" id={`panel-${value}`} aria-labelledby={`tab-${value}`} className="pt-4">
+      <div role="tabpanel" id={`${prefix}-panel`} aria-labelledby={`${prefix}-tab-${value}`} className="pt-4">
         {children}
       </div>
     </div>

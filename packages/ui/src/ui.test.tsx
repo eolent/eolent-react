@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   Alert,
@@ -123,6 +124,21 @@ describe("components", () => {
   });
 });
 
+function tab(name: string): HTMLElement {
+  const found = screen.getAllByRole("tab", { name })[0];
+  if (found === undefined) {
+    throw new Error(`no tab ${name}`);
+  }
+  return found;
+}
+
+function active(): HTMLElement {
+  if (!(document.activeElement instanceof HTMLElement)) {
+    throw new Error("nothing has the focus");
+  }
+  return document.activeElement;
+}
+
 describe("form and navigation components", () => {
   it("a form field labels its control and announces its error", () => {
     render(
@@ -149,26 +165,50 @@ describe("form and navigation components", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Note").value).toBe("x");
   });
 
-  it("tabs select by click and by the arrow keys, and mark the selected tab", () => {
+  it("tabs select by click and move the focus with the arrow keys, Home and End; only the selected tab names its panel", () => {
     const seen: string[] = [];
+    function Host(): React.ReactNode {
+      const [value, setValue] = useState("a");
+      return (
+        <Tabs
+          label="Sections"
+          value={value}
+          tabs={[
+            { id: "a", label: "First" },
+            { id: "b", label: "Second" },
+            { id: "c", label: "Third" },
+          ]}
+          onValueChange={(id) => {
+            seen.push(id);
+            setValue(id);
+          }}
+        >
+          panel
+        </Tabs>
+      );
+    }
     render(
-      <Tabs
-        label="Sections"
-        value="a"
-        tabs={[
-          { id: "a", label: "First" },
-          { id: "b", label: "Second" },
-        ]}
-        onValueChange={(id) => seen.push(id)}
-      >
-        panel
-      </Tabs>,
+      <>
+        <Host />
+        <Host />
+      </>,
     );
-    expect(screen.getByRole("tab", { name: "First" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: "Second" }).getAttribute("tabindex")).toBe("-1");
-    fireEvent.click(screen.getByRole("tab", { name: "Second" }));
-    fireEvent.keyDown(screen.getByRole("tab", { name: "First" }), { key: "ArrowLeft" });
-    expect(seen).toEqual(["b", "b"]);
+    const first = tab("First");
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    expect(first.getAttribute("aria-controls")).not.toBeNull();
+    expect(tab("Second").getAttribute("aria-controls")).toBeNull();
+    expect(tab("Second").getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("Second"));
+    fireEvent.keyDown(active(), { key: "End" });
+    expect(document.activeElement).toBe(tab("Third"));
+    fireEvent.keyDown(active(), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tab("First"));
+    fireEvent.click(tab("Second"));
+    expect(seen).toEqual(["b", "c", "a", "b"]);
+    // Two lists on a page have ids of their own.
+    const ids = screen.getAllByRole("tab").map((tab) => tab.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("the load-more control shows only while there is another page and shows the busy state", () => {
