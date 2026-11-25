@@ -144,7 +144,7 @@ describe("the module", () => {
     const access = createAccess({ tenantId: "t", permissions: ["Parties.Companies.Read"], features: {} });
     expect(registry.routes(access).map((route) => route.path)).toEqual(["/companies", "/companies/:id"]);
     expect(registry.menu(access).map((item) => item.label)).toEqual(["parties.menu.companies"]);
-    expect(registry.routes().length).toBe(5);
+    expect(registry.routes().length).toBe(6);
   });
 });
 
@@ -572,7 +572,7 @@ describe("a change that was refused because the record changed", () => {
         <PeoplePage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Nowak Jan" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Nowak Jan" }));
     fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Dr." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     current = { ...jan, version: "v2", email: "jan@example.com" };

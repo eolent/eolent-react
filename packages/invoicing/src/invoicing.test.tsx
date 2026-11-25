@@ -166,8 +166,8 @@ describe("the module", () => {
       permissions: ["Invoicing.Catalog.Read", "Invoicing.Invoices.Read"],
       features: {},
     });
-    // The eight screens and the invoice page at `/invoices/:id`.
-    expect(registry.routes(bookkeeper).length).toBe(9);
+    // The eight screens, the invoice page at `/invoices/:id` and the seller page at `/sellers/:id`.
+    expect(registry.routes(bookkeeper).length).toBe(10);
     expect(registry.menu(bookkeeper).map((item) => item.label)).toEqual([
       "invoicing.menu.invoices",
       "invoicing.menu.products",
@@ -323,7 +323,7 @@ describe("the sellers screen", () => {
         <SellersPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Number series" }));
     expect(await screen.findByText(`${String(new Date().getFullYear())}1001`)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Number format"), {
@@ -357,7 +357,7 @@ describe("the sellers screen", () => {
         <SellersPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Bank accounts" }));
     fireEvent.change(await screen.findByLabelText("Bank"), { target: { value: "Fio" } });
     fireEvent.change(screen.getByLabelText("IBAN"), { target: { value: "CZ6508000000192000145399" } });
