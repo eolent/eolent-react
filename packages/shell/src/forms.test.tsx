@@ -98,6 +98,8 @@ describe("EntityPicker", () => {
     expect(screen.getByRole("listbox")).toBeTruthy();
     fireEvent.keyDown(box, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
+    // With the list closed Enter still does not submit the form.
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
   });
 
   it("offers the empty choice with its own text", async () => {

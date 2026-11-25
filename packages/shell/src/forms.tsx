@@ -307,10 +307,10 @@ export function EntityPicker(props: {
               }
               const step = event.key === "ArrowDown" ? 1 : -1;
               setActive((current) => Math.max(0, Math.min(choices.length - 1, current + step)));
-            } else if (event.key === "Enter" && open) {
-              // Enter chooses; it does not submit the form the box is in.
+            } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              // Enter never submits the form the box is in (the form is submitted with its button); with the list open it chooses.
               event.preventDefault();
-              const choice = choices[active];
+              const choice = open ? choices[active] : undefined;
               if (choice !== undefined) {
                 pick(choice.id);
               }
