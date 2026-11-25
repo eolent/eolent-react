@@ -137,6 +137,21 @@ describe("numberExample", () => {
   });
 });
 
+describe("the texts", () => {
+  it("has every English text in Czech too, and renders a Czech one", () => {
+    const en = Object.keys(invoicingMessages.en ?? {}).sort();
+    const cs = Object.keys(invoicingMessages.cs ?? {}).sort();
+    expect(cs).toEqual(en);
+    const { t } = createTranslator({
+      culture: "cs",
+      messages: invoicingMessages.cs ?? {},
+      fallback: shellMessages,
+    });
+    expect(t("invoicing.lines.noProducts")).toContain("Zatím žádné produkty");
+    expect(t("invoicing.confirm.detail", { customer: "Acme", lines: 3 })).toContain("Acme, 3 řádky.");
+  });
+});
+
 describe("the module", () => {
   it("registers with the permissions of the backend manifest and every menu entry has a route", () => {
     const registry = createModuleRegistry();
@@ -919,6 +934,17 @@ describe("the invoices screen", () => {
     expect(await screen.findByRole("button", { name: "Print" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm and take the number" })).toBeNull();
     expect(screen.queryByLabelText("Currency")).toBeNull();
+  });
+
+  it("says where products are made when the catalogue has none", async () => {
+    const { client } = fakeClient({ ...base(() => draft), "GET /api/v1/products": () => ({ items: [] }) });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    expect(await screen.findByText(/No products yet\./)).toBeTruthy();
   });
 
   it("selects the only seller of a new invoice and the only tax rate of a new line", async () => {

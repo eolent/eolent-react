@@ -62,7 +62,7 @@ function useSellerSpecs(): readonly FieldSpec[] {
       label: t("invoicing.field.accountingCurrency"),
       help: t("invoicing.help.currency"),
     },
-    { name: "defaultPaymentTermDays", label: t("invoicing.field.paymentTerm") },
+    { name: "defaultPaymentTermDays", label: t("invoicing.field.paymentTerm"), type: "integer" },
     {
       name: "defaultPrintLanguage",
       label: t("invoicing.field.printLanguage"),

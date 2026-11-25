@@ -193,7 +193,7 @@ function Header(props: {
     { name: "issueDate", label: t("invoicing.field.issueDate"), type: "date" },
     { name: "taxPointDate", label: t("invoicing.field.taxPointDate"), type: "date" },
     { name: "dueDate", label: t("invoicing.field.dueDate"), type: "date" },
-    { name: "paymentTermDays", label: t("invoicing.field.paymentTerm") },
+    { name: "paymentTermDays", label: t("invoicing.field.paymentTerm"), type: "integer" },
     { name: "printLanguage", label: t("invoicing.field.printLanguage"), help: t("invoicing.help.language") },
     {
       name: "bankAccountId",
@@ -204,7 +204,7 @@ function Header(props: {
         ...accounts.map((account) => ({ value: account.id, label: account.name })),
       ],
     },
-    { name: "conversionRate", label: t("invoicing.field.conversionRate") },
+    { name: "conversionRate", label: t("invoicing.field.conversionRate"), type: "decimal" },
     { name: "note", label: t("invoicing.field.note"), type: "textarea" },
   ];
   const hasChanges = Object.keys(changed).length > 0 || reverse !== undefined;
@@ -377,10 +377,20 @@ function Lines(props: {
     }
   };
   const specs: readonly FieldSpec[] = [
-    { name: "productId", label: t("invoicing.field.product"), type: "select", options: productOptions },
+    {
+      name: "productId",
+      label: t("invoicing.field.product"),
+      type: "select",
+      options: productOptions,
+      // With no product in the catalogue the empty list would look broken: it says where products are made, and that a line can be typed without one.
+      help:
+        products.result.state === "done" && products.result.value.items.length === 0
+          ? t("invoicing.lines.noProducts")
+          : undefined,
+    },
     { name: "narration", label: t("invoicing.field.narration") },
-    { name: "quantity", label: t("invoicing.field.quantity") },
-    { name: "unitPrice", label: t("invoicing.field.unitPrice"), help: priceNote },
+    { name: "quantity", label: t("invoicing.field.quantity"), type: "decimal" },
+    { name: "unitPrice", label: t("invoicing.field.unitPrice"), help: priceNote, type: "decimal" },
     { name: "taxRateId", label: t("invoicing.field.taxRate"), type: "select", options: rateOptions },
   ];
   return (
@@ -571,8 +581,8 @@ function EditLine(props: {
   const changed = patchBody(values, original, lineNames);
   const specs: readonly FieldSpec[] = [
     { name: "narration", label: t("invoicing.field.narration") },
-    { name: "quantity", label: t("invoicing.field.quantity") },
-    { name: "unitPrice", label: t("invoicing.field.unitPrice") },
+    { name: "quantity", label: t("invoicing.field.quantity"), type: "decimal" },
+    { name: "unitPrice", label: t("invoicing.field.unitPrice"), type: "decimal" },
     { name: "taxRateId", label: t("invoicing.field.taxRate"), type: "select", options: props.rateOptions },
   ];
   return (

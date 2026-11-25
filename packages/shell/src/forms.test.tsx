@@ -168,3 +168,25 @@ describe("ProblemAlert reference", () => {
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
 });
+
+describe("Fields for numbers", () => {
+  it("gives a decimal and an integer field a numeric keyboard and right-aligned digits", () => {
+    render(
+      <Fields
+        prefix="n"
+        specs={[
+          { name: "price", label: "Price", type: "decimal" },
+          { name: "days", label: "Days", type: "integer" },
+          { name: "name", label: "Name" },
+        ]}
+        values={{ price: "", days: "", name: "" }}
+        onChange={() => undefined}
+        errors={{}}
+      />,
+    );
+    expect(screen.getByLabelText("Price").getAttribute("inputmode")).toBe("decimal");
+    expect(screen.getByLabelText("Days").getAttribute("inputmode")).toBe("numeric");
+    expect(screen.getByLabelText("Price").className).toContain("text-right");
+    expect(screen.getByLabelText("Name").getAttribute("inputmode")).toBeNull();
+  });
+});

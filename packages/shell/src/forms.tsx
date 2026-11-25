@@ -8,7 +8,8 @@ import { ProblemAlert } from "./problem.tsx";
 export interface FieldSpec {
   readonly name: string;
   readonly label: string;
-  readonly type?: "text" | "email" | "textarea" | "select" | "date";
+  /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
+  readonly type?: "text" | "email" | "textarea" | "select" | "date" | "decimal" | "integer";
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   readonly help?: string | undefined;
   readonly required?: boolean;
@@ -84,6 +85,12 @@ export function Fields(props: {
               <Input
                 {...common}
                 type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
+                {...(spec.type === "decimal" || spec.type === "integer"
+                  ? {
+                      inputMode: spec.type === "decimal" ? ("decimal" as const) : ("numeric" as const),
+                      className: "text-right tabular-nums",
+                    }
+                  : {})}
                 onChange={(event) => {
                   props.onChange(spec.name, event.target.value);
                 }}
