@@ -42,6 +42,52 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.6)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
 
+  apps/erp-sample:
+    dependencies:
+      '@eolent/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@eolent/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@eolent/invoicing':
+        specifier: workspace:*
+        version: link:../../packages/invoicing
+      '@eolent/parties':
+        specifier: workspace:*
+        version: link:../../packages/parties
+      '@eolent/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+      '@eolent/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)
+
   apps/sample:
     dependencies:
       '@eolent/api-client':

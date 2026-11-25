@@ -63,6 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
+      ERP: eolent-dotnet/samples/erp/Eolent.Samples.Erp
     services:
       postgres:
         image: postgres:17-alpine
@@ -111,6 +112,7 @@ jobs:
         run: |
           dotnet restore --locked-mode
           dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
+          dotnet build --no-restore -c Release samples/erp/Eolent.Samples.Erp
       - name: Start the sample backend
         if: steps.token.outputs.available == 'true'
         run: |
@@ -137,20 +139,49 @@ jobs:
       - name: Install the browser
         if: steps.token.outputs.available == 'true'
         run: pnpm exec playwright install --with-deps chromium
-      - name: The OpenAPI copy of this repository is the backend's golden file
+      - name: The OpenAPI copies of this repository are the backend's golden files
         if: steps.token.outputs.available == 'true'
-        run: diff -u packages/api-client/openapi/v1.json eolent-dotnet/samples/minimal/openapi.v1.json
+        run: |
+          diff -u packages/api-client/openapi/v1.json eolent-dotnet/samples/minimal/openapi.v1.json
+          diff -u packages/api-client/openapi/erp.v1.json eolent-dotnet/samples/erp/openapi.v1.json
       - name: End-to-end tests
         if: steps.token.outputs.available == 'true'
         env:
           EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
         run: pnpm e2e
+      - name: Start the erp backend (Parties and Invoicing)
+        if: steps.token.outputs.available == 'true'
+        run: |
+          # Its own database on the same server: the tables are created at the start.
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE eolent_erp"
+          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
+          EOLENT_SAMPLE_CREATE_SCHEMA=1 \
+          Parties__TombstoneSecret="e2e-secret-of-this-run-only" \
+          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/erp-tokens.env" \
+          ASPNETCORE_URLS=http://localhost:18081 \
+          nohup dotnet run --no-build -c Release --project "$ERP" > "$RUNNER_TEMP/erp.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:18081/openapi/v1.json; then exit 0; fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo "The erp backend exited while starting"; cat "$RUNNER_TEMP/erp.log"; exit 1; fi
+            sleep 1
+          done
+          echo "The erp backend did not answer within 60 seconds"; cat "$RUNNER_TEMP/erp.log"; exit 1
+      - name: End-to-end tests of the sales invoicing application
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
+        run: pnpm e2e:erp
       - name: The backend's log
         if: failure() && steps.token.outputs.available == 'true'
-        run: cat "$RUNNER_TEMP/sample.log"
+        run: |
+          cat "$RUNNER_TEMP/sample.log"
+          cat "$RUNNER_TEMP/erp.log"
       - name: Playwright report
         if: failure() && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: e2e/playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/playwright-report-erp

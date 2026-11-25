@@ -7,3 +7,5 @@ playwright-report/
 test-results/
 packages/*/LICENSE
 artifacts/
+playwright-report-erp/
+test-results-erp/

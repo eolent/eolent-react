@@ -612,7 +612,7 @@ function Actions(props: {
             <Button
               disabled={change.pending}
               onClick={() => {
-                // The tab is opened here, in the click (a browser may refuse a window that is opened after a request), and pointed at the link when it arrives; it gets no reference to this page.
+                // The tab is opened here, in the click (a browser may refuse a window that is opened after a request), and pointed at the link when it arrives; it gets no reference to this page (`opener` is cleared). The request for the page carries the address of this application as its Referer (checked in a real browser: a tab that is opened empty and pointed at a URL does), which is told to the API that this application talks to anyway; what must not travel is the secret of the link, and the page it opens sends nothing on (no resources, `Referrer-Policy: no-referrer`).
                 const tab = window.open("", "_blank");
                 if (tab !== null) {
                   tab.opener = null;

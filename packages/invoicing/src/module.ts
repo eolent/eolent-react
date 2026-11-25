@@ -35,6 +35,13 @@ export function invoicingModule(): ModuleRegistration<ComponentType> {
     ],
     menu: [
       {
+        id: "invoicing.menu.invoices",
+        label: "invoicing.menu.invoices",
+        route: "invoicing.invoices",
+        order: 45,
+        permission: "Invoicing.Invoices.Read",
+      },
+      {
         id: "invoicing.menu.sellers",
         label: "invoicing.menu.sellers",
         route: "invoicing.sellers",

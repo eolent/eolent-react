@@ -1,0 +1,118 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+async function signInAs(page: Page, name: string): Promise<void> {
+  await page.goto("/");
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+async function open(page: Page, menu: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Main menu" })
+    .getByRole("link", { name: menu, exact: true })
+    .click();
+}
+
+const year = String(new Date().getFullYear());
+
+test("the whole sales flow: companies, a seller with a series, a tax rate, an invoice that is confirmed and printed once", async ({
+  page,
+  context,
+}) => {
+  // The names are made in the test, so a retry of a failed attempt starts with names of its own.
+  const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
+  await signInAs(page, "tenant a");
+
+  // Two companies: the customer and the seller's own company.
+  for (const name of [`E2E Customer ${stamp}`, `E2E Seller ${stamp}`]) {
+    await open(page, "Companies");
+    await page.getByRole("button", { name: "New company" }).click();
+    const dialog = page.getByRole("dialog", { name: "New company" });
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+
+  // A tax rate.
+  await open(page, "Tax rates");
+  await page.getByRole("button", { name: "New tax rate" }).click();
+  const rate = page.getByRole("dialog", { name: "New tax rate" });
+  await rate.getByLabel("Name").fill(`E2E 21 ${stamp}`);
+  await rate.getByLabel("Rate").fill("21");
+  await rate.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("cell", { name: `E2E 21 ${stamp}` })).toBeVisible();
+
+  // A seller with a number series of the format the owner asked for: the example shows the first number before it is saved.
+  await open(page, "Sellers");
+  await page.getByRole("button", { name: "New seller" }).click();
+  const seller = page.getByRole("dialog", { name: "New seller" });
+  await seller.getByLabel("Find a company").fill(`E2E Seller ${stamp}`);
+  await expect(seller.getByRole("option", { name: `E2E Seller ${stamp}` })).toBeAttached();
+  await seller.getByLabel("Company", { exact: true }).selectOption({ label: `E2E Seller ${stamp}` });
+  await seller.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("tab", { name: "Number series" }).click();
+  await page.getByLabel("Number format").fill("{yyyy}{counter:0000}");
+  await page.getByLabel("First counter").fill("1001");
+  await expect(page.getByTestId("series-example")).toContainText(`${year}1001`);
+  await page.getByRole("button", { name: "Add a number series" }).last().click();
+  // The panel of the seller that was just made: only its own series are in it.
+  await expect(
+    page.getByRole("tabpanel").getByRole("cell", { name: `${year}1001`, exact: true }),
+  ).toHaveCount(1);
+
+  // A draft invoice with a line: the totals are the backend's.
+  await open(page, "Invoices");
+  await page.getByRole("button", { name: "New invoice" }).click();
+  const draft = page.getByRole("dialog", { name: "New invoice" });
+  await draft.getByLabel("Seller").selectOption({ label: `E2E Seller ${stamp}` });
+  await draft.getByLabel("Find a company").fill(`E2E Customer ${stamp}`);
+  await expect(draft.getByRole("option", { name: `E2E Customer ${stamp}` })).toBeAttached();
+  await draft.getByLabel("Customer", { exact: true }).selectOption({ label: `E2E Customer ${stamp}` });
+  await draft.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("button", { name: "Confirm and take the number" })).toBeDisabled();
+  await page.getByLabel("Description").fill("Consulting");
+  await page.getByLabel("Quantity").fill("2");
+  await page.getByLabel("Unit price").fill("100");
+  await page.getByLabel("VAT rate").selectOption({ label: `E2E 21 ${stamp} (21 %)` });
+  await page.getByRole("button", { name: "Add a line" }).last().click();
+  await expect(page.getByTestId("totals")).toContainText("242");
+
+  // Confirm: the invoice takes its number and is read only.
+  await page.getByRole("button", { name: "Confirm and take the number" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+  await expect(page.getByLabel("Description")).toHaveCount(0);
+
+  // Print: the print link opens the printable page in a new tab, once.
+  const popupPromise = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Print" }).click();
+  const popup = await popupPromise;
+  await popup.waitForURL(/\/api\/v1\/print\//);
+  await expect(popup.locator("body")).toContainText(`${year}1001`);
+  const again = await page.request.get(popup.url());
+  expect(again.status()).toBe(410);
+});
+
+test("a user who may only read sees no new buttons and no create dialog", async ({ page }) => {
+  await signInAs(page, "tenant a limited");
+  await open(page, "Companies");
+  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New company" })).toHaveCount(0);
+  for (const [menu, button] of [
+    ["Sellers", "New seller"],
+    ["Tax rates", "New tax rate"],
+    ["Products", "New product"],
+  ] as const) {
+    await open(page, menu);
+    await expect(page.getByRole("heading", { name: menu })).toBeVisible();
+    await expect(page.getByRole("button", { name: button })).toHaveCount(0);
+  }
+});
+
+test("the screens switch to Czech", async ({ page }) => {
+  await signInAs(page, "tenant a");
+  await page.getByRole("button", { name: "Česky" }).click();
+  await expect(page.getByRole("link", { name: "Firmy", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Faktury", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Faktury" })).toBeVisible();
+});

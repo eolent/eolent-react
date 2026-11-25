@@ -144,8 +144,24 @@ describe("the module", () => {
     const none = createAccess({ tenantId: "t", permissions: [], features: {} });
     const reader = createAccess({ tenantId: "t", permissions: ["Invoicing.Catalog.Read"], features: {} });
     expect(registry.routes(none)).toEqual([]);
-    expect(registry.routes(reader).length).toBe(7);
-    expect(registry.menu(reader).length).toBe(7);
+    // The catalog is readable with the permission to read the catalog; the invoices need their own.
+    expect(registry.routes(reader).map((route) => route.path)).not.toContain("/invoices");
+    const bookkeeper = createAccess({
+      tenantId: "t",
+      permissions: ["Invoicing.Catalog.Read", "Invoicing.Invoices.Read"],
+      features: {},
+    });
+    expect(registry.routes(bookkeeper).length).toBe(8);
+    expect(registry.menu(bookkeeper).map((item) => item.label)).toEqual([
+      "invoicing.menu.invoices",
+      "invoicing.menu.sellers",
+      "invoicing.menu.rates",
+      "invoicing.menu.units",
+      "invoicing.menu.products",
+      "invoicing.menu.groups",
+      "invoicing.menu.lists",
+      "invoicing.menu.settings",
+    ]);
   });
 });
 

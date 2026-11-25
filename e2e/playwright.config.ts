@@ -11,7 +11,7 @@ const out = (name: string): string => join(import.meta.dirname, name);
 // The sample's dev server is started here unless one already runs on port 5173.
 export default defineConfig({
   testDir: ".",
-  testMatch: "*.spec.ts",
+  testMatch: "sample.spec.ts",
   fullyParallel: false,
   workers: 1,
   outputDir: out("test-results"),
