@@ -16,6 +16,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   Dialog,
   Spinner,
   Table,
@@ -111,6 +112,7 @@ function Loaded(props: {
         <Totals invoice={invoice} draft={draft} money={money} />
         <Actions
           invoice={invoice}
+          customer={customer}
           onChanged={props.onChanged}
           onOpen={props.onOpen}
           onClose={props.onClose}
@@ -688,6 +690,7 @@ function Totals(props: {
 
 function Actions(props: {
   readonly invoice: InvoiceResponse;
+  readonly customer: string;
   readonly onChanged: () => void;
   readonly onOpen: (id: string) => void;
   readonly onClose: () => void;
@@ -699,8 +702,43 @@ function Actions(props: {
   const draft = invoice.status === "draft";
   const [printed, setPrinted] = useState<string | undefined>(undefined);
   const [blocked, setBlocked] = useState<string | undefined>(undefined);
+  // Confirming takes a legal number and deleting removes the draft for good: both ask first, and the question says what will happen.
+  const [asking, setAsking] = useState<"confirm" | "delete" | undefined>(undefined);
+  const confirmInvoice = (): void => {
+    void change
+      .run(
+        (key) =>
+          client.post("/api/v1/invoices/{invoiceId}/confirm", {
+            path: { invoiceId: invoice.id },
+            headers: { "If-Match": ifMatch(invoice), "Idempotency-Key": key },
+          }),
+        { create: true },
+      )
+      .then((done) => {
+        setAsking(undefined);
+        if (done !== undefined) {
+          props.onChanged();
+        }
+      });
+  };
+  const deleteDraft = (): void => {
+    void change
+      .run(async () => {
+        await client.delete("/api/v1/invoices/{invoiceId}", {
+          path: { invoiceId: invoice.id },
+          headers: { "If-Match": ifMatch(invoice) },
+        });
+        return true;
+      })
+      .then((done) => {
+        setAsking(undefined);
+        if (done !== undefined) {
+          props.onClose();
+        }
+      });
+  };
   return (
-    <div className="flex flex-col gap-3">
+    <div className="sticky bottom-0 flex flex-col gap-3 border-t border-border bg-card pt-3">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {printed === undefined ? null : (
         <Alert>
@@ -722,20 +760,7 @@ function Actions(props: {
               <Button
                 disabled={change.pending || invoice.lines.length === 0}
                 onClick={() => {
-                  void change
-                    .run(
-                      (key) =>
-                        client.post("/api/v1/invoices/{invoiceId}/confirm", {
-                          path: { invoiceId: invoice.id },
-                          headers: { "If-Match": ifMatch(invoice), "Idempotency-Key": key },
-                        }),
-                      { create: true },
-                    )
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onChanged();
-                      }
-                    });
+                  setAsking("confirm");
                 }}
               >
                 {t("invoicing.actions.confirm")}
@@ -746,24 +771,17 @@ function Actions(props: {
                 variant="destructive"
                 disabled={change.pending}
                 onClick={() => {
-                  void change
-                    .run(async () => {
-                      await client.delete("/api/v1/invoices/{invoiceId}", {
-                        path: { invoiceId: invoice.id },
-                        headers: { "If-Match": ifMatch(invoice) },
-                      });
-                      return true;
-                    })
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onClose();
-                      }
-                    });
+                  setAsking("delete");
                 }}
               >
                 {t("invoicing.actions.delete")}
               </Button>
             </Allowed>
+            {invoice.lines.length === 0 ? (
+              <p className="self-center text-sm text-muted-foreground">
+                {t("invoicing.actions.confirmHint")}
+              </p>
+            ) : null}
           </>
         ) : (
           <Allowed permission="Invoicing.Invoices.Read">
@@ -826,6 +844,33 @@ function Actions(props: {
           </Button>
         </Allowed>
       </div>
+      <ConfirmDialog
+        open={asking === "confirm"}
+        title={t("invoicing.confirm.title")}
+        confirmLabel={t("invoicing.confirm.action")}
+        cancelLabel={t("invoicing.cancel")}
+        pending={change.pending}
+        onConfirm={confirmInvoice}
+        onCancel={() => {
+          setAsking(undefined);
+        }}
+      >
+        {t("invoicing.confirm.detail", { customer: props.customer, lines: invoice.lines.length })}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={asking === "delete"}
+        title={t("invoicing.delete.title")}
+        confirmLabel={t("invoicing.delete.action")}
+        cancelLabel={t("invoicing.cancel")}
+        destructive
+        pending={change.pending}
+        onConfirm={deleteDraft}
+        onCancel={() => {
+          setAsking(undefined);
+        }}
+      >
+        {t("invoicing.delete.detail", { customer: props.customer })}
+      </ConfirmDialog>
     </div>
   );
 }

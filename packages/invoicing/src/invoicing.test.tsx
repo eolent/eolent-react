@@ -903,6 +903,13 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm and take the number" }));
+    // It asks first, and says what happens; leaving the question sends nothing.
+    expect(await screen.findByText(/Confirming gives the invoice the next number/)).toBeTruthy();
+    expect(screen.getByText(/Acme, 1 line\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.path.endsWith("/confirm"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and take the number" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/confirm"))).toBe(true);
     });
@@ -912,6 +919,27 @@ describe("the invoices screen", () => {
     expect(await screen.findByRole("button", { name: "Print" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm and take the number" })).toBeNull();
     expect(screen.queryByLabelText("Currency")).toBeNull();
+  });
+
+  it("asks before it deletes a draft and says why it cannot be confirmed without lines", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => ({ ...draft, lines: [] })),
+      "DELETE /api/v1/invoices/{invoiceId}": () => undefined,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    expect(await screen.findByText("Add at least one line to confirm.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete the draft" }));
+    expect(await screen.findByText(/removed for good/)).toBeTruthy();
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
   });
 
   it("does not offer to confirm a draft without lines", async () => {
