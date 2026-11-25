@@ -1,0 +1,81 @@
+import type { ComponentType } from "react";
+import type { ModuleRegistration } from "@eolent/core";
+import { CustomerSettingsPage } from "./settings.tsx";
+import { CustomerGroupsPage, PriceListsPage, ProductsPage, TaxRatesPage, UnitsPage } from "./masterdata.tsx";
+import { SellersPage } from "./sellers.tsx";
+
+/**
+ * The frontend module of Invoicing: a route and a menu entry per screen, with the permissions of the backend manifest (`Invoicing.*`). Register it with `registry.register(invoicingModule())`, give the
+ * shell an `InvoicingClientProvider`, and register `invoicingMessages` in the message catalog.
+ */
+export function invoicingModule(): ModuleRegistration<ComponentType> {
+  const read = "Invoicing.Catalog.Read";
+  return {
+    name: "Invoicing",
+    routes: [
+      { id: "invoicing.sellers", path: "/sellers", component: SellersPage, permission: read },
+      { id: "invoicing.rates", path: "/tax-rates", component: TaxRatesPage, permission: read },
+      { id: "invoicing.units", path: "/units", component: UnitsPage, permission: read },
+      { id: "invoicing.products", path: "/products", component: ProductsPage, permission: read },
+      { id: "invoicing.groups", path: "/customer-groups", component: CustomerGroupsPage, permission: read },
+      { id: "invoicing.lists", path: "/price-lists", component: PriceListsPage, permission: read },
+      {
+        id: "invoicing.settings",
+        path: "/customer-settings",
+        component: CustomerSettingsPage,
+        permission: read,
+      },
+    ],
+    menu: [
+      {
+        id: "invoicing.menu.sellers",
+        label: "invoicing.menu.sellers",
+        route: "invoicing.sellers",
+        order: 50,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.rates",
+        label: "invoicing.menu.rates",
+        route: "invoicing.rates",
+        order: 51,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.units",
+        label: "invoicing.menu.units",
+        route: "invoicing.units",
+        order: 52,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.products",
+        label: "invoicing.menu.products",
+        route: "invoicing.products",
+        order: 53,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.groups",
+        label: "invoicing.menu.groups",
+        route: "invoicing.groups",
+        order: 54,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.lists",
+        label: "invoicing.menu.lists",
+        route: "invoicing.lists",
+        order: 55,
+        permission: read,
+      },
+      {
+        id: "invoicing.menu.settings",
+        label: "invoicing.menu.settings",
+        route: "invoicing.settings",
+        order: 56,
+        permission: read,
+      },
+    ],
+  };
+}

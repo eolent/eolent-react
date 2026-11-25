@@ -5,9 +5,6 @@ import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useCulture, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   Button,
   Card,
@@ -28,8 +25,8 @@ import {
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { Fields, createBody, patchBody, valuesOf } from "./fields.tsx";
-import type { FieldSpec, Values } from "./fields.tsx";
+import { Fields, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asAddressBody, asCompanyBody } from "./types.ts";
 import type { CompanyResponse } from "./types.ts";
 
@@ -421,20 +418,18 @@ function CompanyForm(props: {
   );
 }
 
-/** What the user sees when a change was refused because the record changed meanwhile: reload keeps nothing of the old version but the page keeps what they typed until they decide. */
+/** The notice of a refused change (`412`) with the texts of this module. */
 export function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
   const t = useT();
-  return props.stale ? (
-    <Alert variant="destructive">
-      <AlertTitle>{t("parties.stale.title")}</AlertTitle>
-      <AlertDescription>
-        {t("parties.stale.detail")}
-        <Button variant="outline" size="sm" className="ml-3" onClick={props.onReload}>
-          {t("parties.stale.reload")}
-        </Button>
-      </AlertDescription>
-    </Alert>
-  ) : null;
+  return (
+    <StaleNotice
+      stale={props.stale}
+      onReload={props.onReload}
+      title={t("parties.stale.title")}
+      detail={t("parties.stale.detail")}
+      reloadLabel={t("parties.stale.reload")}
+    />
+  );
 }
 
 function Addresses(props: { readonly company: CompanyResponse; readonly onChanged: () => void }): ReactNode {

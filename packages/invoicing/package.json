@@ -1,0 +1,63 @@
+{
+  "name": "@eolent/invoicing",
+  "version": "0.1.0-alpha.0",
+  "description": "The Invoicing screens of Eolent: sellers with series and bank accounts, tax rates, units, products, customer groups, price lists, customer settings and sales invoices, as a frontend module for the shell.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eolent/eolent-react.git",
+    "directory": "packages/invoicing"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node ../../scripts/build-package.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "dependencies": {
+    "@eolent/api-client": "workspace:*",
+    "@eolent/core": "workspace:*",
+    "@eolent/shell": "workspace:*",
+    "@eolent/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "29.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "keywords": [
+    "eolent",
+    "react",
+    "multi-tenant"
+  ],
+  "homepage": "https://github.com/eolent/eolent",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

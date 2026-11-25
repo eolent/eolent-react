@@ -21,8 +21,8 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { Fields } from "./fields.tsx";
-import type { FieldSpec, Values } from "./fields.tsx";
+import { Fields } from "@eolent/shell/forms";
+import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asTextsBody } from "./types.ts";
 import type { RelationshipNameResponse } from "./types.ts";
 import { Stale } from "./companies.tsx";
