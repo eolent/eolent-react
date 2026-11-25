@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { ErpClient } from "@eolent/api-client/erp";
 import { createAccess, createModuleRegistry } from "@eolent/core";
@@ -9,6 +9,7 @@ import { I18nProvider, createTranslator, shellMessages } from "@eolent/shell";
 import type { ReactNode } from "react";
 import {
   CustomerSettingsPage,
+  InvoicesPage,
   InvoicingClientProvider,
   PriceListsPage,
   SellersPage,
@@ -31,6 +32,16 @@ beforeAll(() => {
     this.dispatchEvent(new Event("close"));
   };
 });
+
+/** The first of several matches (a heading and its submit button share a name). */
+/** The last of several matches (the submit button of a form comes after its heading). */
+function last(elements: readonly HTMLElement[]): HTMLElement {
+  const found = elements.at(-1);
+  if (found === undefined) {
+    throw new Error("nothing found");
+  }
+  return found;
+}
 
 /** The first of several matches (a heading and its submit button share a name). */
 function first(elements: readonly HTMLElement[]): HTMLElement {
@@ -231,7 +242,11 @@ describe("the tax rates screen", () => {
       body: { ratePercent: 20 },
       headers: { "If-Match": '"v1"' },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+    // The list is read again after the save; the buttons of the new rows are the ones to click.
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "GET").length).toBe(2);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(true);
     });
@@ -393,6 +408,7 @@ describe("the customer settings screen", () => {
       </Wrapper>,
     );
     fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    await screen.findByRole("option", { name: "Retail" });
     fireEvent.change(await screen.findByLabelText("Customer group"), { target: { value: "g1" } });
     fireEvent.change(screen.getByLabelText("E-mail for invoices"), {
       target: { value: "billing@acme.example" },
@@ -504,5 +520,366 @@ describe("the customer settings screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("the invoices screen", () => {
+  const line = {
+    id: "l1",
+    position: 1,
+    productId: null,
+    narration: "Work",
+    quantity: 2,
+    unitPrice: 100,
+    taxRateId: "r1",
+    taxRatePercent: 21,
+    lineTotal: 200,
+  };
+  const draft = {
+    id: "i1",
+    status: "draft",
+    documentNumber: null,
+    sellerId: "s1",
+    customerCompanyId: "c1",
+    currency: "CZK",
+    issueDate: "2026-11-25",
+    taxPointDate: "2026-11-25",
+    dueDate: "2026-12-09",
+    paymentTermDays: 14,
+    printLanguage: "cs",
+    isReverseCharge: false,
+    bankAccountId: null,
+    note: null,
+    conversionRate: 1,
+    totalLines: null,
+    grandTotal: null,
+    totalLinesAccounting: null,
+    grandTotalAccounting: null,
+    lines: [line],
+    vatRows: [],
+    version: "v1",
+    createdAt: "x",
+    updatedAt: "x",
+    confirmedAt: null,
+  };
+  const preview = {
+    totalLines: 200,
+    grandTotal: 242,
+    totalLinesAccounting: 200,
+    grandTotalAccounting: 242,
+    vatRows: [
+      {
+        ratePercent: 21,
+        base: 200,
+        vat: 42,
+        total: 242,
+        baseAccounting: 200,
+        vatAccounting: 42,
+        totalAccounting: 242,
+      },
+    ],
+  };
+  const sellers = {
+    items: [
+      {
+        id: "s1",
+        companyId: "c1",
+        defaultCurrency: "CZK",
+        accountingCurrency: "CZK",
+        defaultPaymentTermDays: 14,
+        defaultPrintLanguage: "cs",
+        status: "active",
+        bankAccounts: [],
+        series: [],
+        ...stamp,
+      },
+    ],
+  };
+  const all = [
+    ...admin,
+    "Invoicing.Invoices.Read",
+    "Invoicing.Invoices.Create",
+    "Invoicing.Invoices.Update",
+    "Invoicing.Invoices.Confirm",
+    "Invoicing.Invoices.Delete",
+  ];
+  const base = (
+    current: () => unknown,
+  ): Record<string, (options: Record<string, unknown> | undefined) => unknown> => ({
+    "GET /api/v1/invoices": () => ({ items: [current()], nextCursor: null }),
+    "GET /api/v1/invoices/{invoiceId}": () => current(),
+    "GET /api/v1/invoices/{invoiceId}/preview": () => preview,
+    "GET /api/v1/sellers": () => sellers,
+    "GET /api/v1/sellers/{sellerId}": () => sellers.items[0],
+    "GET /api/v1/companies/{companyId}": () => ({ id: "c1", name: "Acme" }),
+    "GET /api/v1/tax-rates": () => ({ items: [standard] }),
+    "GET /api/v1/products": () => ({
+      items: [{ id: "p1", name: "Work hour", sku: null, unitId: "u1", status: "active", ...stamp }],
+    }),
+  });
+
+  it("lists invoices with the filters as the API names them, and shows the total of the backend in the currency of the invoice", async () => {
+    const { client, calls } = fakeClient(
+      base(() => ({ ...draft, status: "confirmed", documentNumber: "20261001", grandTotal: 242 })),
+    );
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "20261001" })).toBeTruthy();
+    expect(screen.getByText(/242/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "confirmed" } });
+    fireEvent.change(screen.getByLabelText("Issued from"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("Number"), { target: { value: "2026" } });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path === "/api/v1/invoices").at(-1)?.options).toMatchObject({
+        query: { q: "2026" },
+        filter: { status: "confirmed", issuedFrom: "2026-11-01" },
+      });
+    });
+  });
+
+  it("shows the totals that the backend computes for a draft and reads them again after a line is removed, adding nothing itself", async () => {
+    let current: Record<string, unknown> = draft;
+    let totals: Record<string, unknown> = preview;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "GET /api/v1/invoices/{invoiceId}/preview": () => totals,
+      "DELETE /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        current = { ...draft, lines: [], version: "v2" };
+        totals = { ...preview, totalLines: 0, grandTotal: 0, vatRows: [] };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    const totalsBox = await screen.findByTestId("totals");
+    await waitFor(() => {
+      expect(within(totalsBox).getAllByText(/242/).length).toBeGreaterThan(0);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/preview")).length).toBe(2);
+    });
+    expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
+      path: { invoiceId: "i1", lineId: "l1" },
+      headers: { "If-Match": '"v1"' },
+    });
+    await waitFor(() => {
+      expect(within(screen.getByTestId("totals")).queryByText(/242/)).toBeNull();
+    });
+  });
+
+  it("offers the price of the customer's list when a product is chosen and adds the line with numbers, the version and a key", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => draft),
+      "GET /api/v1/invoices/{invoiceId}/price": () => ({
+        found: true,
+        unitPrice: 99.5,
+        priceListId: "l1",
+        priceId: "x1",
+      }),
+      "POST /api/v1/invoices/{invoiceId}/lines": () => draft,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    // The options of the select come from a request of their own: choose only when they are there.
+    await screen.findByRole("option", { name: "Work hour" });
+    fireEvent.change(await screen.findByLabelText("Product"), { target: { value: "p1" } });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("99.5");
+    });
+    expect(screen.getByText("The price of the customer's price list; you can type another")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Consulting" } });
+    await screen.findByRole("option", { name: "Standard (21 %)" });
+    fireEvent.change(screen.getByLabelText("VAT rate"), { target: { value: "r1" } });
+    fireEvent.click(last(screen.getAllByRole("button", { name: "Add a line" })));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST" && call.path.endsWith("/lines"))).toBe(true);
+    });
+    const post = calls.find((call) => call.method === "POST" && call.path.endsWith("/lines"));
+    expect(post?.options).toMatchObject({
+      path: { invoiceId: "i1" },
+      body: { productId: "p1", narration: "Consulting", quantity: 1, unitPrice: 99.5, taxRateId: "r1" },
+      headers: { "If-Match": '"v1"' },
+    });
+    expect((post?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toMatch(
+      /[0-9a-f-]{36}/,
+    );
+  });
+
+  it("confirms a draft with its version, only when it has lines, and the confirmed invoice is read only with a print button", async () => {
+    let current: Record<string, unknown> = draft;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "POST /api/v1/invoices/{invoiceId}/confirm": () => {
+        current = {
+          ...draft,
+          status: "confirmed",
+          documentNumber: "20261001",
+          grandTotal: 242,
+          vatRows: preview.vatRows,
+          version: "v2",
+        };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm and take the number" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path.endsWith("/confirm"))).toBe(true);
+    });
+    expect(calls.find((call) => call.path.endsWith("/confirm"))?.options).toMatchObject({
+      headers: { "If-Match": '"v1"' },
+    });
+    expect(await screen.findByRole("button", { name: "Print" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm and take the number" })).toBeNull();
+    expect(screen.queryByLabelText("Currency")).toBeNull();
+  });
+
+  it("does not offer to confirm a draft without lines", async () => {
+    const { client } = fakeClient(base(() => ({ ...draft, lines: [] })));
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Confirm and take the number",
+    });
+    expect(confirm.disabled).toBe(true);
+  });
+
+  it("opens a tab in the click, points it at the print link when it arrives, closes it when the request is refused, and shows the link when the browser gave no tab", async () => {
+    const tab = { opener: "set" as unknown, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockImplementation(() => tab as unknown as Window);
+    try {
+      let refuse = true;
+      const { client } = fakeClient({
+        ...base(() => ({
+          ...draft,
+          status: "confirmed",
+          documentNumber: "20261001",
+          grandTotal: 242,
+          vatRows: preview.vatRows,
+        })),
+        "POST /api/v1/invoices/{invoiceId}/print-link": () => {
+          if (refuse) {
+            refuse = false;
+            throw problem(503, "Eolent.Unavailable");
+          }
+          return { url: "https://api.example/api/v1/print/abc", expiresAt: "2026-11-25T10:01:00Z" };
+        },
+      });
+      render(
+        <Wrapper client={client} permissions={all}>
+          <InvoicesPage />
+        </Wrapper>,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "20261001" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Print" }));
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      expect(tab.opener).toBeNull();
+      expect(await screen.findByText("Refused")).toBeTruthy();
+      expect(tab.close).toHaveBeenCalledTimes(1);
+      expect(tab.location.href).toBe("");
+      fireEvent.click(screen.getByRole("button", { name: "Print" }));
+      await waitFor(() => {
+        expect(tab.location.href).toBe("https://api.example/api/v1/print/abc");
+      });
+      expect(await screen.findByText("The printable page was opened in a new tab")).toBeTruthy();
+
+      // A browser that gives no tab (a blocker): the link is shown to be opened by the user.
+      open.mockImplementation(() => null);
+      fireEvent.click(screen.getByRole("button", { name: "Print" }));
+      expect(
+        (await screen.findByRole("link", { name: "Open the printable page" })).getAttribute("href"),
+      ).toBe("https://api.example/api/v1/print/abc");
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it("applies the price of a product only if it is still the chosen one and the user has not typed a price meanwhile", async () => {
+    const answers: Record<
+      string,
+      (value: { found: boolean; unitPrice: number; priceListId: string; priceId: string }) => void
+    > = {};
+    const { client } = fakeClient({
+      ...base(() => draft),
+      "GET /api/v1/products": () => ({
+        items: [
+          { id: "pa", name: "A", sku: null, unitId: "u1", status: "active", ...stamp },
+          { id: "pb", name: "B", sku: null, unitId: "u1", status: "active", ...stamp },
+        ],
+      }),
+      "GET /api/v1/invoices/{invoiceId}/price": (options) =>
+        new Promise((resolve) => {
+          answers[(options as { query: { productId: string } }).query.productId] = resolve;
+        }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    await screen.findByRole("option", { name: "B" });
+    const product = await screen.findByLabelText("Product");
+    fireEvent.change(product, { target: { value: "pa" } });
+    fireEvent.change(product, { target: { value: "pb" } });
+    await waitFor(() => {
+      expect(Object.keys(answers)).toEqual(["pa", "pb"]);
+    });
+    answers.pa?.({ found: true, unitPrice: 111, priceListId: "l", priceId: "x" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("");
+    fireEvent.change(screen.getByLabelText("Unit price"), { target: { value: "5" } });
+    answers.pb?.({ found: true, unitPrice: 222, priceListId: "l", priceId: "y" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText<HTMLInputElement>("Unit price").value).toBe("5");
+  });
+
+  it("creates a draft from a seller, a customer and a date, leaving the other fields to the seller's defaults, and opens it", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => draft),
+      "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "POST /api/v1/invoices": () => draft,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New invoice" }));
+    const dialog = await screen.findByRole("dialog", { name: "New invoice", hidden: true });
+    await waitFor(() => {
+      expect(within(dialog).getAllByRole("option", { name: "Acme" }).length).toBe(2);
+    });
+    fireEvent.change(await within(dialog).findByLabelText("Seller"), { target: { value: "s1" } });
+    fireEvent.change(await within(dialog).findByLabelText("Customer"), { target: { value: "c1" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST" && call.path === "/api/v1/invoices")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "POST")?.options).toMatchObject({
+      body: { sellerId: "s1", customerCompanyId: "c1", isReverseCharge: false },
+    });
+    expect(await screen.findByRole("button", { name: "Confirm and take the number" })).toBeTruthy();
   });
 });

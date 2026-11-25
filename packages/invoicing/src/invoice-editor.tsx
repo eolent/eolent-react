@@ -1,0 +1,673 @@
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { ifMatch } from "@eolent/api-client";
+import { Allowed, usePermission } from "@eolent/core/react";
+import { ProblemAlert, useT } from "@eolent/shell";
+import { useChange, useResource } from "@eolent/shell/data";
+import { Fields, StaleNotice, patchBody } from "@eolent/shell/forms";
+import type { FieldSpec, Values } from "@eolent/shell/forms";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eolent/ui";
+import { useClient } from "./client.tsx";
+import { useMoney } from "./money.ts";
+import { integerOrNull, numberOrNull } from "./numbers.ts";
+import { useCompanyNames } from "./picker.tsx";
+import { asLineBody } from "./types.ts";
+import type { InvoiceResponse } from "./types.ts";
+
+const headerNames = [
+  "currency",
+  "issueDate",
+  "taxPointDate",
+  "dueDate",
+  "paymentTermDays",
+  "printLanguage",
+  "bankAccountId",
+  "note",
+  "conversionRate",
+] as const;
+
+/** The editor of one invoice: a draft is changed (header and lines) with the totals the backend computes after every change, confirmed (it takes its number) and printed through a print link; a confirmed invoice is read only. */
+export function InvoiceEditor(props: {
+  readonly id: string;
+  readonly onChanged: () => void;
+  readonly onOpen: (id: string) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const { result, reload } = useResource(
+    (signal) => client.get("/api/v1/invoices/{invoiceId}", { path: { invoiceId: props.id }, signal }),
+    [client, props.id],
+  );
+  if (result.state === "loading") {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  if (result.state === "failed") {
+    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  }
+  return (
+    <Loaded
+      invoice={result.value}
+      onReload={reload}
+      onChanged={() => {
+        reload();
+        props.onChanged();
+      }}
+      onOpen={props.onOpen}
+      onClose={props.onClose}
+    />
+  );
+}
+
+function Loaded(props: {
+  readonly invoice: InvoiceResponse;
+  readonly onReload: () => void;
+  readonly onChanged: () => void;
+  readonly onOpen: (id: string) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const t = useT();
+  const money = useMoney();
+  const { invoice } = props;
+  const draft = invoice.status === "draft";
+  const customer = useCompanyNames([invoice.customerCompanyId])(invoice.customerCompanyId);
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>
+          {invoice.documentNumber ?? t("invoicing.invoices.draftNumber")}{" "}
+          <Badge variant={draft ? "secondary" : "default"}>{t(`invoicing.status.${invoice.status}`)}</Badge>
+        </CardTitle>
+        <Button variant="outline" size="sm" onClick={props.onClose}>
+          {t("invoicing.close")}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        <p className="text-sm text-muted-foreground">{customer}</p>
+        {draft ? (
+          <Header invoice={invoice} onSaved={props.onChanged} onReload={props.onReload} />
+        ) : (
+          <ReadOnlyHeader invoice={invoice} />
+        )}
+        <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} />
+        <Totals invoice={invoice} draft={draft} money={money} />
+        <Actions
+          invoice={invoice}
+          onChanged={props.onChanged}
+          onOpen={props.onOpen}
+          onClose={props.onClose}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReadOnlyHeader(props: { readonly invoice: InvoiceResponse }): ReactNode {
+  const t = useT();
+  const { invoice } = props;
+  const rows: readonly (readonly [string, string])[] = [
+    ["invoicing.field.issueDate", invoice.issueDate],
+    ["invoicing.field.taxPointDate", invoice.taxPointDate],
+    ["invoicing.field.dueDate", invoice.dueDate],
+    ["invoicing.field.currency", invoice.currency],
+    ["invoicing.field.printLanguage", invoice.printLanguage ?? ""],
+    ["invoicing.field.note", invoice.note ?? ""],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-3">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-muted-foreground">{t(label)}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+      {invoice.isReverseCharge ? (
+        <div className="col-span-full">
+          <Badge variant="secondary">{t("invoicing.field.reverseCharge")}</Badge>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+function Header(props: {
+  readonly invoice: InvoiceResponse;
+  readonly onSaved: () => void;
+  readonly onReload: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const change = useChange();
+  const allowed = usePermission("Invoicing.Invoices.Update");
+  const { invoice } = props;
+  const seller = useResource(
+    (signal) => client.get("/api/v1/sellers/{sellerId}", { path: { sellerId: invoice.sellerId }, signal }),
+    [client, invoice.sellerId],
+  );
+  const accounts = seller.result.state === "done" ? seller.result.value.bankAccounts : [];
+  const original: Values = {
+    currency: invoice.currency,
+    issueDate: invoice.issueDate,
+    taxPointDate: invoice.taxPointDate,
+    dueDate: invoice.dueDate,
+    paymentTermDays: String(invoice.paymentTermDays),
+    printLanguage: invoice.printLanguage ?? "",
+    bankAccountId: invoice.bankAccountId ?? "",
+    note: invoice.note ?? "",
+    conversionRate: String(invoice.conversionRate),
+  };
+  const [edits, setEdits] = useState<Values>({});
+  const [reverse, setReverse] = useState<boolean | undefined>(undefined);
+  const values: Values = { ...original, ...edits };
+  const changed = patchBody(values, original, headerNames);
+  const reverseCharge = reverse ?? invoice.isReverseCharge;
+  const specs: readonly FieldSpec[] = [
+    { name: "currency", label: t("invoicing.field.currency"), help: t("invoicing.help.currency") },
+    { name: "issueDate", label: t("invoicing.field.issueDate"), type: "date" },
+    { name: "taxPointDate", label: t("invoicing.field.taxPointDate"), type: "date" },
+    { name: "dueDate", label: t("invoicing.field.dueDate"), type: "date" },
+    { name: "paymentTermDays", label: t("invoicing.field.paymentTerm") },
+    { name: "printLanguage", label: t("invoicing.field.printLanguage"), help: t("invoicing.help.language") },
+    {
+      name: "bankAccountId",
+      label: t("invoicing.field.bankAccount"),
+      type: "select",
+      options: [
+        { value: "", label: "" },
+        ...accounts.map((account) => ({ value: account.id, label: account.name })),
+      ],
+    },
+    { name: "conversionRate", label: t("invoicing.field.conversionRate") },
+    { name: "note", label: t("invoicing.field.note"), type: "textarea" },
+  ];
+  const hasChanges = Object.keys(changed).length > 0 || reverse !== undefined;
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!allowed) {
+          return;
+        }
+        const body: Record<string, unknown> = { ...changed };
+        if (changed.paymentTermDays !== undefined) {
+          body.paymentTermDays = integerOrNull(changed.paymentTermDays ?? undefined);
+        }
+        if (changed.conversionRate !== undefined) {
+          body.conversionRate = numberOrNull(changed.conversionRate ?? undefined);
+        }
+        if (reverse !== undefined) {
+          body.isReverseCharge = reverse;
+        }
+        void change
+          .run(() =>
+            client.patch("/api/v1/invoices/{invoiceId}", {
+              path: { invoiceId: invoice.id },
+              body,
+              headers: { "If-Match": ifMatch(invoice) },
+            }),
+          )
+          .then((saved) => {
+            if (saved !== undefined) {
+              setEdits({});
+              setReverse(undefined);
+              props.onSaved();
+            }
+          });
+      }}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <Fields
+          prefix="invoice"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          id="invoice-reverse"
+          type="checkbox"
+          checked={reverseCharge}
+          disabled={change.pending || !allowed}
+          onChange={(event) => {
+            setReverse(event.target.checked);
+          }}
+        />
+        <label htmlFor="invoice-reverse" className="text-sm">
+          {t("invoicing.field.reverseCharge")}
+        </label>
+      </div>
+      <StaleNotice
+        stale={change.stale}
+        onReload={() => {
+          change.clear();
+          props.onReload();
+        }}
+        title={t("invoicing.stale.title")}
+        detail={t("invoicing.stale.detail")}
+        reloadLabel={t("invoicing.stale.reload")}
+      />
+      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+      <Allowed permission="Invoicing.Invoices.Update">
+        <div className="flex justify-end">
+          <Button type="submit" disabled={change.pending || !hasChanges}>
+            {t("invoicing.save")}
+          </Button>
+        </div>
+      </Allowed>
+    </form>
+  );
+}
+
+function Lines(props: {
+  readonly invoice: InvoiceResponse;
+  readonly draft: boolean;
+  readonly onChanged: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const money = useMoney();
+  const change = useChange();
+  const allowed = usePermission("Invoicing.Invoices.Update");
+  const { invoice } = props;
+  const rates = useResource((signal) => client.get("/api/v1/tax-rates", { signal }), [client]);
+  const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
+  const [values, setValues] = useState<Values>({ quantity: "1" });
+  const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
+  // The product whose price was asked last, and whether the user has typed a price since: a late answer for another product, or over a typed price, is not applied.
+  const asked = useRef<string>("");
+  const typedPrice = useRef(false);
+  const rateOptions = [
+    { value: "", label: "" },
+    ...(rates.result.state === "done"
+      ? rates.result.value.items.map((rate) => ({
+          value: rate.id,
+          label: `${rate.name} (${String(rate.ratePercent)} %)`,
+        }))
+      : []),
+  ];
+  const productOptions = [
+    { value: "", label: "" },
+    ...(products.result.state === "done"
+      ? products.result.value.items.map((product) => ({ value: product.id, label: product.name }))
+      : []),
+  ];
+  const choose = (name: string, value: string): void => {
+    setValues((previous) => ({ ...previous, [name]: value }));
+    if (name === "unitPrice") {
+      typedPrice.current = true;
+    }
+    if (name === "productId") {
+      asked.current = value;
+      typedPrice.current = false;
+      setPriceNote(undefined);
+    }
+    if (name === "productId" && value !== "") {
+      // The backend says which price applies to the product on this invoice (the list of the customer's group, or none): it is offered, the user can type another.
+      void client
+        .get("/api/v1/invoices/{invoiceId}/price", {
+          path: { invoiceId: invoice.id },
+          query: { productId: value },
+        } as never)
+        .then((answer) => {
+          if (asked.current !== value) {
+            return;
+          }
+          const price = answer as { found: boolean; unitPrice: number | null };
+          if (price.found && price.unitPrice !== null) {
+            if (typedPrice.current) {
+              return;
+            }
+            setValues((previous) => ({ ...previous, unitPrice: String(price.unitPrice) }));
+            setPriceNote(t("invoicing.lines.priceFromList"));
+          } else {
+            setPriceNote(t("invoicing.lines.noPrice"));
+          }
+        })
+        .catch(() => {
+          setPriceNote(undefined);
+        });
+    }
+  };
+  const specs: readonly FieldSpec[] = [
+    { name: "productId", label: t("invoicing.field.product"), type: "select", options: productOptions },
+    { name: "narration", label: t("invoicing.field.narration") },
+    { name: "quantity", label: t("invoicing.field.quantity") },
+    { name: "unitPrice", label: t("invoicing.field.unitPrice"), help: priceNote },
+    { name: "taxRateId", label: t("invoicing.field.taxRate"), type: "select", options: rateOptions },
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <h3 className="text-sm font-medium">{t("invoicing.lines.title")}</h3>
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("invoicing.field.narration")}</TableHead>
+            <TableHead>{t("invoicing.field.quantity")}</TableHead>
+            <TableHead>{t("invoicing.field.unitPrice")}</TableHead>
+            <TableHead>{t("invoicing.field.taxRate")}</TableHead>
+            <TableHead>{t("invoicing.field.lineTotal")}</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {invoice.lines.map((line) => (
+            <TableRow key={line.id}>
+              <TableCell>{line.narration}</TableCell>
+              <TableCell>{line.quantity}</TableCell>
+              <TableCell>{money(line.unitPrice, invoice.currency)}</TableCell>
+              <TableCell>{line.taxRatePercent} %</TableCell>
+              <TableCell>{money(line.lineTotal, invoice.currency)}</TableCell>
+              <TableCell>
+                {props.draft && allowed ? (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={change.pending}
+                    onClick={() => {
+                      void change
+                        .run(async () => {
+                          await client.delete("/api/v1/invoices/{invoiceId}/lines/{lineId}", {
+                            path: { invoiceId: invoice.id, lineId: line.id },
+                            headers: { "If-Match": ifMatch(invoice) },
+                          });
+                          return true;
+                        })
+                        .then((done) => {
+                          if (done !== undefined) {
+                            props.onChanged();
+                          }
+                        });
+                    }}
+                  >
+                    {t("invoicing.lines.remove")}
+                  </Button>
+                ) : null}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {props.draft ? (
+        <Allowed permission="Invoicing.Invoices.Update">
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void change
+                .run(
+                  (key) =>
+                    client.post("/api/v1/invoices/{invoiceId}/lines", {
+                      path: { invoiceId: invoice.id },
+                      body: asLineBody({
+                        productId: (values.productId ?? "") || null,
+                        narration: (values.narration ?? "").trim() || null,
+                        quantity: numberOrNull(values.quantity),
+                        unitPrice: numberOrNull(values.unitPrice),
+                        lineTotal: null,
+                        taxRateId: (values.taxRateId ?? "") || null,
+                      }),
+                      headers: { "If-Match": ifMatch(invoice), "Idempotency-Key": key },
+                    }),
+                  { create: true },
+                )
+                .then((saved) => {
+                  if (saved !== undefined) {
+                    setValues({ quantity: "1" });
+                    setPriceNote(undefined);
+                    props.onChanged();
+                  }
+                });
+            }}
+          >
+            <h4 className="text-sm font-medium">{t("invoicing.lines.add")}</h4>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Fields
+                prefix="line"
+                specs={specs}
+                values={values}
+                errors={change.fields}
+                disabled={change.pending || !allowed}
+                onChange={choose}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={change.pending}>
+                {t("invoicing.lines.add")}
+              </Button>
+            </div>
+          </form>
+        </Allowed>
+      ) : null}
+    </div>
+  );
+}
+
+/** The totals: for a draft those the backend computes now from the lines (the preview, read again after every change), for a confirmed invoice the stored ones. Nothing is added up here. */
+function Totals(props: {
+  readonly invoice: InvoiceResponse;
+  readonly draft: boolean;
+  readonly money: ReturnType<typeof useMoney>;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const { invoice, money } = props;
+  const preview = useResource(
+    async (signal) =>
+      props.draft
+        ? client.get("/api/v1/invoices/{invoiceId}/preview", { path: { invoiceId: invoice.id }, signal })
+        : undefined,
+    [client, invoice.id, invoice.version, props.draft],
+  );
+  const totals = props.draft
+    ? preview.result.state === "done"
+      ? preview.result.value
+      : undefined
+    : { totalLines: invoice.totalLines, grandTotal: invoice.grandTotal, vatRows: invoice.vatRows };
+  if (props.draft && preview.result.state === "failed") {
+    return <ProblemAlert problem={preview.result.problem} onRetry={preview.reload} />;
+  }
+  if (totals === undefined) {
+    return <Spinner label={t("shell.loading")} />;
+  }
+  return (
+    <div className="flex flex-col gap-2" data-testid="totals">
+      <h3 className="text-sm font-medium">{t("invoicing.totals.title")}</h3>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("invoicing.field.taxRate")}</TableHead>
+            <TableHead>{t("invoicing.totals.base")}</TableHead>
+            <TableHead>{t("invoicing.totals.vat")}</TableHead>
+            <TableHead>{t("invoicing.totals.total")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {totals.vatRows.map((row) => (
+            <TableRow key={row.ratePercent}>
+              <TableCell>{row.ratePercent} %</TableCell>
+              <TableCell>{money(row.base, invoice.currency)}</TableCell>
+              <TableCell>{money(row.vat, invoice.currency)}</TableCell>
+              <TableCell>{money(row.total, invoice.currency)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-sm">
+        {t("invoicing.field.totalLines")}: {money(totals.totalLines, invoice.currency)} ·{" "}
+        <strong>
+          {t("invoicing.field.grandTotal")}: {money(totals.grandTotal, invoice.currency)}
+        </strong>
+      </p>
+    </div>
+  );
+}
+
+function Actions(props: {
+  readonly invoice: InvoiceResponse;
+  readonly onChanged: () => void;
+  readonly onOpen: (id: string) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const change = useChange();
+  const { invoice } = props;
+  const draft = invoice.status === "draft";
+  const [printed, setPrinted] = useState<string | undefined>(undefined);
+  const [blocked, setBlocked] = useState<string | undefined>(undefined);
+  return (
+    <div className="flex flex-col gap-3">
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      {printed === undefined ? null : (
+        <Alert>
+          <AlertTitle>{t("invoicing.print.ready")}</AlertTitle>
+          <AlertDescription>{t("invoicing.print.detail")}</AlertDescription>
+          {blocked === undefined ? null : (
+            <AlertDescription>
+              <a className="underline" href={blocked} target="_blank" rel="noopener noreferrer">
+                {t("invoicing.print.open")}
+              </a>
+            </AlertDescription>
+          )}
+        </Alert>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {draft ? (
+          <>
+            <Allowed permission="Invoicing.Invoices.Confirm">
+              <Button
+                disabled={change.pending || invoice.lines.length === 0}
+                onClick={() => {
+                  void change
+                    .run(
+                      (key) =>
+                        client.post("/api/v1/invoices/{invoiceId}/confirm", {
+                          path: { invoiceId: invoice.id },
+                          headers: { "If-Match": ifMatch(invoice), "Idempotency-Key": key },
+                        }),
+                      { create: true },
+                    )
+                    .then((done) => {
+                      if (done !== undefined) {
+                        props.onChanged();
+                      }
+                    });
+                }}
+              >
+                {t("invoicing.actions.confirm")}
+              </Button>
+            </Allowed>
+            <Allowed permission="Invoicing.Invoices.Delete">
+              <Button
+                variant="destructive"
+                disabled={change.pending}
+                onClick={() => {
+                  void change
+                    .run(async () => {
+                      await client.delete("/api/v1/invoices/{invoiceId}", {
+                        path: { invoiceId: invoice.id },
+                        headers: { "If-Match": ifMatch(invoice) },
+                      });
+                      return true;
+                    })
+                    .then((done) => {
+                      if (done !== undefined) {
+                        props.onClose();
+                      }
+                    });
+                }}
+              >
+                {t("invoicing.actions.delete")}
+              </Button>
+            </Allowed>
+          </>
+        ) : (
+          <Allowed permission="Invoicing.Invoices.Read">
+            <Button
+              disabled={change.pending}
+              onClick={() => {
+                // The tab is opened here, in the click (a browser may refuse a window that is opened after a request), and pointed at the link when it arrives; it gets no reference to this page.
+                const tab = window.open("", "_blank");
+                if (tab !== null) {
+                  tab.opener = null;
+                }
+                void change
+                  .run(() =>
+                    client.post("/api/v1/invoices/{invoiceId}/print-link", {
+                      path: { invoiceId: invoice.id },
+                    }),
+                  )
+                  .then((link) => {
+                    if (link === undefined) {
+                      tab?.close();
+                      return;
+                    }
+                    setPrinted(link.url);
+                    if (tab === null) {
+                      // The browser did not give a tab: the link is shown so that the user can open it.
+                      setBlocked(link.url);
+                    } else {
+                      tab.location.href = link.url;
+                    }
+                  });
+              }}
+            >
+              {t("invoicing.actions.print")}
+            </Button>
+          </Allowed>
+        )}
+        <Allowed permission="Invoicing.Invoices.Create">
+          <Button
+            variant="outline"
+            disabled={change.pending}
+            onClick={() => {
+              void change
+                .run(
+                  (key) =>
+                    client.post("/api/v1/invoices/{invoiceId}/duplicate", {
+                      path: { invoiceId: invoice.id },
+                      headers: { "Idempotency-Key": key },
+                    }),
+                  { create: true },
+                )
+                .then((copy) => {
+                  if (copy !== undefined) {
+                    props.onChanged();
+                    props.onOpen(copy.id);
+                  }
+                });
+            }}
+          >
+            {t("invoicing.actions.duplicate")}
+          </Button>
+        </Allowed>
+      </div>
+    </div>
+  );
+}
