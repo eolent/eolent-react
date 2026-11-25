@@ -868,7 +868,9 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "New invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "New invoice", hidden: true });
-    await within(dialog).findByRole("option", { name: "Acme" });
+    await waitFor(() => {
+      expect(within(dialog).getAllByRole("option", { name: "Acme" }).length).toBe(2);
+    });
     fireEvent.change(await within(dialog).findByLabelText("Seller"), { target: { value: "s1" } });
     fireEvent.change(await within(dialog).findByLabelText("Customer"), { target: { value: "c1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
