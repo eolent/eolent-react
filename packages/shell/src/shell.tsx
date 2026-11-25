@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
-import type { Access, AuthUser, ModuleRegistry } from "@eolent/core";
+import type { Access, AuthUser, MenuItemDefinition, ModuleRegistry } from "@eolent/core";
 import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
@@ -23,6 +23,23 @@ export interface ShellProps {
   readonly title: string;
   /** Called with every error the page's error boundary catches. */
   readonly onError?: ((error: unknown) => void) | undefined;
+}
+
+interface MenuSection {
+  /** The id of the group, or `undefined` for the entries that have none. */
+  readonly group: string | undefined;
+  readonly items: readonly MenuItemDefinition[];
+}
+
+/** The menu in sections: the entries without a group first, then each group in the order of its first entry, the entries of a group together in the order they came. */
+function menuSections(menu: readonly MenuItemDefinition[]): readonly MenuSection[] {
+  const groups = new Map<string | undefined, MenuItemDefinition[]>([[undefined, []]]);
+  for (const item of menu) {
+    const items = groups.get(item.group) ?? [];
+    items.push(item);
+    groups.set(item.group, items);
+  }
+  return [...groups].filter(([, items]) => items.length > 0).map(([group, items]) => ({ group, items }));
 }
 
 const componentKeys = new WeakMap<object, number>();
@@ -48,6 +65,7 @@ export function Shell(props: ShellProps): ReactNode {
   const t = useT();
   const { registry, access, path } = props;
   const menu = access === null ? [] : registry.menu(access);
+  const sections = menuSections(menu);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
   const matched = registry.matchRoute(path);
   const route = matched?.route;
@@ -215,37 +233,57 @@ export function Shell(props: ShellProps): ReactNode {
               {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
             </p>
           )}
-          <ul className="flex flex-col gap-1">
-            {menu.map((item) => {
-              const target = routes.get(item.route);
-              if (target === undefined) {
-                return null;
-              }
-              // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
-              const current = target.path === path || path.startsWith(`${target.path}/`);
-              return (
-                <li key={item.id}>
-                  <a
-                    href={target.path}
-                    aria-current={current ? "page" : undefined}
-                    className={cn(
-                      "block rounded-md px-3 py-2 text-sm hover:bg-muted",
-                      current && "bg-muted font-medium",
-                    )}
-                    onClick={(event) => {
-                      closeMenu("page");
-                      if (isPlainClick(event)) {
-                        event.preventDefault();
-                        props.onNavigate(target.path);
-                      }
-                    }}
+          {sections.map((section) => {
+            const headingId = section.group === undefined ? undefined : `shell-menu-${section.group}`;
+            return (
+              <div
+                key={section.group ?? ""}
+                role={section.group === undefined ? undefined : "group"}
+                aria-labelledby={headingId}
+                className={section.group === undefined ? undefined : "mt-4"}
+              >
+                {section.group === undefined ? null : (
+                  <p
+                    id={headingId}
+                    className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
                   >
-                    {t(item.label)}
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+                    {t(`shell.group.${section.group}`)}
+                  </p>
+                )}
+                <ul className="flex flex-col gap-1">
+                  {section.items.map((item) => {
+                    const target = routes.get(item.route);
+                    if (target === undefined) {
+                      return null;
+                    }
+                    // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
+                    const current = target.path === path || path.startsWith(`${target.path}/`);
+                    return (
+                      <li key={item.id}>
+                        <a
+                          href={target.path}
+                          aria-current={current ? "page" : undefined}
+                          className={cn(
+                            "block rounded-md px-3 py-2 text-sm hover:bg-muted",
+                            current && "bg-muted font-medium",
+                          )}
+                          onClick={(event) => {
+                            closeMenu("page");
+                            if (isPlainClick(event)) {
+                              event.preventDefault();
+                              props.onNavigate(target.path);
+                            }
+                          }}
+                        >
+                          {t(item.label)}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
         <main
           id="main"

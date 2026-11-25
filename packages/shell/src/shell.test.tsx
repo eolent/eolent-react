@@ -321,6 +321,52 @@ describe("useDate", () => {
   });
 });
 
+describe("menu groups", () => {
+  const grouped = () => {
+    const r = createModuleRegistry<ComponentType>();
+    r.register({
+      name: "Shop",
+      routes: [
+        { id: "shop.a", path: "/a", component: Widgets },
+        { id: "shop.b", path: "/b", component: Widgets },
+        { id: "shop.c", path: "/c", component: Widgets },
+        { id: "shop.d", path: "/d", component: Widgets },
+      ],
+      menu: [
+        { id: "shop.menu.a", label: "shop.a", route: "shop.a", order: 1, group: "sales" },
+        { id: "shop.menu.b", label: "shop.b", route: "shop.b", order: 2, group: "settings" },
+        { id: "shop.menu.c", label: "shop.c", route: "shop.c", order: 3, group: "sales" },
+        { id: "shop.menu.d", label: "shop.d", route: "shop.d", order: 4 },
+      ],
+    });
+    const translator = createTranslator({
+      culture: "en",
+      messages: { "shop.a": "A", "shop.b": "B", "shop.c": "C", "shop.d": "D" },
+      fallback: shellMessages,
+    });
+    return render(
+      <I18nProvider translator={translator}>
+        <Shell registry={r} access={reader} path="/a" onNavigate={() => undefined} title="Eolent" />
+      </I18nProvider>,
+    );
+  };
+
+  it("lists the entries without a group first, then each group with its heading in the order of its first entry", () => {
+    grouped();
+    const nav = screen.getByRole("navigation", { name: "Main menu" });
+    expect(Array.from(nav.querySelectorAll("a, p")).map((node) => node.textContent)).toEqual([
+      "D",
+      "Sales",
+      "A",
+      "C",
+      "Settings",
+      "B",
+    ]);
+    expect(screen.getByRole("group", { name: "Sales" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Settings" })).toBeTruthy();
+  });
+});
+
 describe("translator", () => {
   it("formats ICU messages with plurals and arguments, falls back and shows a missing key", () => {
     const missing: string[] = [];

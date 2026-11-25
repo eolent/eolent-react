@@ -109,6 +109,11 @@ describe("module registry", () => {
       { name: "Other", routes: [{ id: "other.a", path: "/widgets", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/Bad", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/other/:Id", component: "x" }] },
+      {
+        name: "Other",
+        routes: [{ id: "other.a", path: "/other", component: "x" }],
+        menu: [{ id: "other.menu", label: "m", route: "other.a", group: "Not A Group" }],
+      },
       { name: "Other", routes: [{ id: "other.a", path: "/other/:", component: "x" }] },
       { name: "Other", routes: [{ id: "other.a", path: "/other", component: "x", permission: "Other" }] },
       {

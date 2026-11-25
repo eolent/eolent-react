@@ -22,6 +22,11 @@ export interface MenuItemDefinition extends Requirement {
   readonly route: string;
   /** Lower comes first; items with the same order are sorted by `label`. */
   readonly order?: number;
+  /**
+   * The section of the menu the item belongs to, a lowercase id such as `sales` or `settings` shared by all modules (the shell shows the heading `shell.group.<id>`). Items of one group are listed together,
+   * and the groups follow each other in the order of their first item; an item without a group is listed before the groups.
+   */
+  readonly group?: string;
 }
 
 /** What a frontend module registers: the counterpart of a backend module's manifest. */
@@ -205,6 +210,9 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
         }
         if (!routes.has(item.route) && !newRoutes.has(item.route)) {
           throw new RegistryError(`${what} points to route ${item.route}, which is not registered.`);
+        }
+        if (item.group !== undefined && !/^[a-z][a-z0-9-]*$/.test(item.group)) {
+          throw new RegistryError(`${what} has the group "${item.group}", which is not a lowercase id.`);
         }
         checkRequirement(module.name, what, item);
         newMenu.set(item.id, item);
