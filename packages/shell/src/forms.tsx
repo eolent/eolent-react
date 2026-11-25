@@ -1,6 +1,16 @@
 import type { ReactNode } from "react";
 import { useDeferredValue, useEffect, useState } from "react";
-import { Alert, AlertDescription, AlertTitle, Button, FormField, Input, Select, Textarea } from "@eolent/ui";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  FormField,
+  Input,
+  Select,
+  Textarea,
+  cn,
+} from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { ProblemAlert } from "./problem.tsx";
 
@@ -197,14 +207,16 @@ export interface PickerOption {
 }
 
 /**
- * A picker of a record of which there can be any number (a company, a person): the user types part of a name, `search` asks the backend for the first matches, and the chosen record stays in the list under its
- * name even when the search no longer finds it (`read` gets it by id). It replaces a select of "the first 200", which would hide the rest. The functions must be stable (made from a client); the texts come in
- * already localized.
+ * A picker of a record of which there can be any number (a company, a person), one combobox: the box shows the chosen record's name, typing in it asks the backend for the first matches (`search`), and the matches are a list
+ * to choose from with the mouse or the arrow keys, Enter and Escape. The chosen record stays under its name even when the search no longer finds it (`read` gets it by id). It replaces a select of "the first 200", which would hide
+ * the rest, and the two controls (a search box and a select) it used to be. The functions must be stable (made from a client); the texts come in already localized.
  */
 export function EntityPicker(props: {
   readonly id: string;
   readonly label: string;
+  /** The hint inside the empty box ("Find a company"). */
   readonly searchLabel: string;
+  /** Said under the box while the matches are only the first ones. */
   readonly moreLabel: string;
   readonly value: string;
   readonly onChange: (id: string) => void;
@@ -214,13 +226,16 @@ export function EntityPicker(props: {
   ) => Promise<{ readonly options: readonly PickerOption[]; readonly more: boolean }>;
   readonly read: (id: string, signal: AbortSignal) => Promise<PickerOption>;
   readonly disabled?: boolean;
-  /** The text of the option that means "none" (an empty value), or undefined when a choice is required. */
+  /** The text of the choice that means "none" (an empty value), or undefined when a choice is required. */
   readonly emptyLabel?: string | undefined;
-  /** The message of a refused value, linked to the select by `aria-invalid` and `aria-describedby`. */
+  /** The message of a refused value, linked to the box by `aria-invalid` and `aria-describedby`. */
   readonly error?: string | undefined;
 }): ReactNode {
-  const [text, setText] = useState("");
-  const query = useDeferredValue(text.trim());
+  // `text` is what the user is typing; `undefined` while they are not, when the box shows the chosen name.
+  const [text, setText] = useState<string | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const query = useDeferredValue((text ?? "").trim());
   const found = useResource((signal) => props.search(query, signal), [props.search, query]);
   const chosen = useResource(
     async (signal) => (props.value === "" ? undefined : props.read(props.value, signal)),
@@ -235,44 +250,116 @@ export function EntityPicker(props: {
       options.set(option.id, option.name);
     }
   }
+  const choices: readonly PickerOption[] = [
+    ...(props.emptyLabel === undefined ? [] : [{ id: "", name: props.emptyLabel }]),
+    ...[...options].map(([id, name]) => ({ id, name })),
+  ];
+  const chosenName = props.value === "" ? "" : (options.get(props.value) ?? "");
+  const listId = `${props.id}-list`;
+  const pick = (id: string): void => {
+    props.onChange(id);
+    setText(undefined);
+    setOpen(false);
+  };
+  const more = found.result.state === "done" && found.result.value.more;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="relative flex flex-col gap-2">
       <FormField
-        htmlFor={`${props.id}-search`}
-        label={props.searchLabel}
-        help={found.result.state === "done" && found.result.value.more ? props.moreLabel : undefined}
+        htmlFor={props.id}
+        label={props.label}
+        error={props.error}
+        help={more && open ? props.moreLabel : undefined}
       >
         <Input
-          id={`${props.id}-search`}
-          value={text}
+          id={props.id}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            open && choices[active] !== undefined ? `${props.id}-option-${String(active)}` : undefined
+          }
+          aria-invalid={props.error === undefined ? undefined : true}
+          aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
+          autoComplete="off"
+          placeholder={props.emptyLabel ?? props.searchLabel}
+          value={text ?? chosenName}
           disabled={props.disabled === true}
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
           onChange={(event) => {
             setText(event.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onBlur={() => {
+            // What was typed and not chosen is dropped: the box shows the chosen name again.
+            setText(undefined);
+            setOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              if (!open) {
+                setOpen(true);
+                return;
+              }
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setActive((current) => Math.max(0, Math.min(choices.length - 1, current + step)));
+            } else if (event.key === "Enter" && open) {
+              // Enter chooses; it does not submit the form the box is in.
+              event.preventDefault();
+              const choice = choices[active];
+              if (choice !== undefined) {
+                pick(choice.id);
+              }
+            } else if (event.key === "Escape" && open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setText(undefined);
+              setOpen(false);
+            }
           }}
         />
       </FormField>
       {found.result.state === "failed" ? (
         <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
       ) : null}
-      <FormField htmlFor={props.id} label={props.label} error={props.error}>
-        <Select
-          id={props.id}
-          aria-invalid={props.error === undefined ? undefined : true}
-          aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
-          value={props.value}
-          disabled={props.disabled === true}
-          onChange={(event) => {
-            props.onChange(event.target.value);
-          }}
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={props.searchLabel}
+          className="absolute left-0 top-full z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-card p-1 shadow-md"
         >
-          <option value="">{props.emptyLabel ?? ""}</option>
-          {[...options].map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
+          {choices.map((choice, index) => (
+            <li
+              key={choice.id === "" ? "(none)" : choice.id}
+              id={`${props.id}-option-${String(index)}`}
+              role="option"
+              aria-selected={choice.id === props.value}
+              className={cn(
+                "cursor-pointer rounded px-2 py-1.5 text-sm",
+                index === active && "bg-muted",
+                choice.id === props.value && "font-medium",
+              )}
+              // The mouse goes down before the box loses focus: keeping focus lets the click choose.
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onMouseEnter={() => {
+                setActive(index);
+              }}
+              onClick={() => {
+                pick(choice.id);
+              }}
+            >
+              {choice.name === "" ? "\u00a0" : choice.name}
+            </li>
           ))}
-        </Select>
-      </FormField>
+        </ul>
+      ) : null}
     </div>
   );
 }

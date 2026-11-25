@@ -85,9 +85,12 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await open(page, "Sellers");
   await page.getByRole("button", { name: "New seller" }).click();
   const seller = page.getByRole("dialog", { name: "New seller" });
-  await seller.getByLabel("Find a company").fill(`E2E Seller ${stamp}`);
-  await expect(seller.getByRole("option", { name: `E2E Seller ${stamp}` })).toBeAttached();
-  await seller.getByLabel("Company", { exact: true }).selectOption({ label: `E2E Seller ${stamp}` });
+  // The company is one combobox: type a part of the name, choose the match.
+  await seller.getByLabel("Company", { exact: true }).fill(`E2E Seller ${stamp}`);
+  await seller
+    .getByRole("listbox")
+    .getByRole("option", { name: `E2E Seller ${stamp}` })
+    .click();
   await seller.getByRole("button", { name: "Create" }).click();
   await page.getByRole("tab", { name: "Number series" }).click();
   await page.getByLabel("Number format").fill("{yyyy}{counter:0000}");
@@ -110,9 +113,11 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.getByRole("button", { name: "New invoice" }).first().click();
   const draft = page.getByRole("dialog", { name: "New invoice" });
   await draft.getByLabel("Seller").selectOption({ label: `E2E Seller ${stamp}` });
-  await draft.getByLabel("Find a company").fill(`E2E Customer ${stamp}`);
-  await expect(draft.getByRole("option", { name: `E2E Customer ${stamp}` })).toBeAttached();
-  await draft.getByLabel("Customer", { exact: true }).selectOption({ label: `E2E Customer ${stamp}` });
+  await draft.getByLabel("Customer", { exact: true }).fill(`E2E Customer ${stamp}`);
+  await draft
+    .getByRole("listbox")
+    .getByRole("option", { name: `E2E Customer ${stamp}` })
+    .click();
   await draft.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("button", { name: "Confirm and take the number" })).toBeDisabled();
   await page.getByLabel("Description").fill("Consulting");
