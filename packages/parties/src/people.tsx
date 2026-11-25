@@ -24,8 +24,8 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { Fields, createBody, patchBody, valuesOf } from "./fields.tsx";
-import type { FieldSpec, Values } from "./fields.tsx";
+import { Fields, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { Stale, StatusBadge } from "./companies.tsx";
 import { asPersonBody } from "./types.ts";
 import type { PersonResponse } from "./types.ts";

@@ -52,6 +52,10 @@
       "./data": {
         "types": "./dist/data.d.ts",
         "default": "./dist/data.js"
+      },
+      "./forms": {
+        "types": "./dist/forms.d.ts",
+        "default": "./dist/forms.js"
       }
     }
   },
@@ -63,6 +67,7 @@
   "homepage": "https://github.com/eolent/eolent",
   "exports": {
     ".": "./src/index.ts",
-    "./data": "./src/data.tsx"
+    "./data": "./src/data.tsx",
+    "./forms": "./src/forms.tsx"
   }
 }

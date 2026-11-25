@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FormField, Input, Select, Textarea } from "@eolent/ui";
+import { Alert, AlertDescription, AlertTitle, Button, FormField, Input, Select, Textarea } from "@eolent/ui";
 
 /** One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. */
 export interface FieldSpec {
@@ -109,4 +109,28 @@ export function patchBody(
     }
   }
   return body;
+}
+
+/**
+ * The notice of a change that was refused because the record changed meanwhile (`412`): what happened and a button that loads the current version. The texts are passed in already localized, because the
+ * module that shows it owns its messages; what the user typed stays in the form.
+ */
+export function StaleNotice(props: {
+  readonly stale: boolean;
+  readonly onReload: () => void;
+  readonly title: string;
+  readonly detail: string;
+  readonly reloadLabel: string;
+}): ReactNode {
+  return props.stale ? (
+    <Alert variant="destructive">
+      <AlertTitle>{props.title}</AlertTitle>
+      <AlertDescription>
+        {props.detail}
+        <Button variant="outline" size="sm" className="ml-3" onClick={props.onReload}>
+          {props.reloadLabel}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  ) : null;
 }

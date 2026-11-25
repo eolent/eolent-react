@@ -25,8 +25,8 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { Fields, createBody } from "./fields.tsx";
-import type { FieldSpec, Values } from "./fields.tsx";
+import { Fields, createBody } from "@eolent/shell/forms";
+import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asMembershipBody } from "./types.ts";
 import type { MembershipResponse } from "./types.ts";
 import type { Problem } from "@eolent/api-client";
