@@ -79,6 +79,21 @@ function decode(segment: string): string | undefined {
   }
 }
 
+/** Orders two patterns of the same length: a static segment beats a parameter at the first place they differ. */
+function moreSpecific(a: string, b: string): number {
+  const left = a.split("/");
+  const right = b.split("/");
+  for (const [index, segment] of left.entries()) {
+    const other = right[index] ?? "";
+    const leftParam = segment.startsWith(":");
+    const rightParam = other.startsWith(":");
+    if (leftParam !== rightParam) {
+      return leftParam ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
 /** The parameters of `path` if it fits the pattern, `undefined` if not. */
 function matchPattern(pattern: string, path: string): Record<string, string> | undefined {
   const wanted = pattern.split("/");
@@ -128,19 +143,13 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
   }
 
   function match(path: string): RouteMatch<TComponent> | undefined {
-    // An exact path first (no parameters), then the patterns; a pattern with more static segments is more specific, so it is tried first.
+    // A path without parameters first, then the patterns. Of two patterns that fit, the one with a static segment at the first place where they differ wins; patterns of another length cannot both fit.
     const exact = paths.get(path);
-    const exactRoute = exact === undefined ? undefined : routes.get(exact);
+    const exactRoute = exact === undefined || path.includes(":") ? undefined : routes.get(exact);
     if (exactRoute !== undefined) {
       return { route: exactRoute, params: {} };
     }
-    const patterns = [...paths.keys()]
-      .filter((pattern) => pattern.includes(":"))
-      .sort(
-        (a, b) =>
-          b.split("/").filter((x) => !x.startsWith(":")).length -
-          a.split("/").filter((x) => !x.startsWith(":")).length,
-      );
+    const patterns = [...paths.keys()].filter((pattern) => pattern.includes(":")).sort(moreSpecific);
     for (const pattern of patterns) {
       const params = matchPattern(pattern, path);
       const id = paths.get(pattern);

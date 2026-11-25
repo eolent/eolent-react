@@ -133,8 +133,8 @@ export function Shell(props: ShellProps): ReactNode {
   } else {
     const Page = route.component;
     page = (
-      // The boundary starts afresh for another page, but not for another record of the same page (`/invoices` and `/invoices/:id` share their component), whose state, such as a list's filters, stays.
-      <ErrorBoundary key={componentKey(Page)} onError={props.onError}>
+      // The boundary starts afresh for another page, and clears a shown error for another record of the same page (`/invoices` and `/invoices/:id` share their component, so the page's state, such as a list's filters, stays).
+      <ErrorBoundary key={componentKey(Page)} resetKey={path} onError={props.onError}>
         <RouteProvider path={path} params={matched?.params ?? {}} navigate={props.onNavigate}>
           <Page />
         </RouteProvider>

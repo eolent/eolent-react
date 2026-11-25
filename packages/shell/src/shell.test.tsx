@@ -249,6 +249,36 @@ describe("records in the address", () => {
     expect(navigated).toEqual(["/records/a%20b", "/records"]);
   });
 
+  it("clears a shown error when another record of the same page opens", () => {
+    let fail = true;
+    function Flaky(): React.ReactNode {
+      if (fail) {
+        throw new Error("boom");
+      }
+      return <p>fine</p>;
+    }
+    const r = createModuleRegistry<ComponentType>();
+    r.register({
+      name: "Flaky",
+      routes: [
+        { id: "flaky.list", path: "/flaky", component: Flaky },
+        { id: "flaky.one", path: "/flaky/:id", component: Flaky },
+      ],
+    });
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    const element = (path: string) => (
+      <I18nProvider translator={translator}>
+        <Shell registry={r} access={reader} path={path} onNavigate={() => undefined} title="Eolent" />
+      </I18nProvider>
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const view = render(element("/flaky/1"));
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    fail = false;
+    view.rerender(element("/flaky/2"));
+    expect(screen.getByText("fine")).toBeTruthy();
+  });
+
   it("leaves a click with a modifier to the browser (open in a new tab)", () => {
     const navigated: string[] = [];
     recordsShell("/records", (path) => navigated.push(path));

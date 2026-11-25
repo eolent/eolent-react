@@ -183,6 +183,24 @@ describe("route parameters", () => {
     expect(registry().routeAt("/invoices/new")?.component).toBe("New");
   });
 
+  it("prefers the static segment at the first place two patterns differ, whatever the order of registration", () => {
+    for (const order of [
+      ["/a/:x/c", "/a/b/:y"],
+      ["/a/b/:y", "/a/:x/c"],
+    ] as const) {
+      const r = createModuleRegistry<string>();
+      r.register({
+        name: "A",
+        routes: order.map((path, index) => ({ id: `a.${String(index)}`, path, component: path })),
+      });
+      expect(r.routeAt("/a/b/c")?.component).toBe("/a/b/:y");
+    }
+  });
+
+  it("takes a literal colon in the requested path as a value, not as a pattern", () => {
+    expect(registry().matchRoute("/invoices/:id")?.params).toEqual({ id: ":id" });
+  });
+
   it("does not match a path of another length, an empty value or a broken escape", () => {
     const r = registry();
     expect(r.matchRoute("/invoices/42/lines")).toBeUndefined();
