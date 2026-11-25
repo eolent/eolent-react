@@ -6,7 +6,7 @@ import { RelationshipNamesPage } from "./names.tsx";
 import { PeoplePage } from "./people.tsx";
 
 /**
- * The frontend module of Parties: seven routes (the companies and people pages also at `/companies/:id` and `/people/:id`, which open one record) and four menu entries, with the permissions of the backend manifest (`Parties.*`). Register it with `registry.register(partiesModule())`, give the shell a
+ * The frontend module of Parties: six routes (the companies and people pages also at `/companies/:id` and `/people/:id`, which open one record) and four menu entries, with the permissions of the backend manifest (`Parties.*`). Register it with `registry.register(partiesModule())`, give the shell a
  * `PartiesClientProvider`, and register `partiesMessages` in the message catalog.
  */
 export function partiesModule(): ModuleRegistration<ComponentType> {
