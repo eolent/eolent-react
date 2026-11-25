@@ -139,6 +139,24 @@ describe("the module", () => {
 });
 
 describe("the lists of master data", () => {
+  it("load once, however often the page that owns the list renders", async () => {
+    const { client, calls } = fakeClient({ "GET /api/v1/tax-rates": () => ({ items: [standard] }) });
+    const view = render(
+      <Wrapper client={client} permissions={admin}>
+        <TaxRatesPage />
+      </Wrapper>,
+    );
+    await screen.findByText("21 %");
+    view.rerender(
+      <Wrapper client={client} permissions={admin}>
+        <TaxRatesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByRole("dialog", { name: "Edit", hidden: true });
+    expect(calls.filter((call) => call.path === "/api/v1/tax-rates").length).toBe(1);
+  });
+
   it("ask for the deactivated records too, so that a deactivated unit can be reactivated", async () => {
     const { client, calls } = fakeClient({
       "GET /api/v1/tax-rates": () => ({ items: [{ ...standard, status: "deactivated" }] }),
