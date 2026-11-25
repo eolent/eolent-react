@@ -1,6 +1,9 @@
 /** The texts of the Parties screens, by culture; every key starts with `parties.` (register them with `createMessageCatalog().register("parties", partiesMessages)`). */
 export const partiesMessages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
+    "parties.picker.company": "Find a company",
+    "parties.picker.person": "Find a person",
+    "parties.picker.more": "More match: type more of the name",
     "parties.menu.companies": "Companies",
     "parties.menu.people": "People",
     "parties.menu.memberships": "Memberships",
@@ -92,6 +95,9 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.empty": "Nothing to show.",
   },
   cs: {
+    "parties.picker.company": "Najít firmu",
+    "parties.picker.person": "Najít osobu",
+    "parties.picker.more": "Vyhovuje víc záznamů: napište víc z názvu",
     "parties.menu.companies": "Firmy",
     "parties.menu.people": "Osoby",
     "parties.menu.memberships": "Vazby",

@@ -316,3 +316,32 @@ export function createMessageCatalog(): MessageCatalog {
     },
   };
 }
+
+/**
+ * The names of records read by id, for the rows of a list that shows who or what they point at (a company, a person): one read per distinct id, a record that cannot be read shows as its id. The
+ * `read` function gets the id and the signal and answers the name; it must be stable (made from a client) because the reads start again when it changes.
+ */
+export function useNamesById(
+  ids: readonly string[],
+  read: (id: string, signal: AbortSignal) => Promise<string>,
+): (id: string) => string {
+  const key = [...new Set(ids)].sort().join(",");
+  const { result } = useResource(
+    async (signal) => {
+      const entries = await Promise.all(
+        key === ""
+          ? []
+          : key.split(",").map(async (id) => {
+              try {
+                return [id, await read(id, signal)] as const;
+              } catch {
+                return [id, id] as const;
+              }
+            }),
+      );
+      return new Map(entries);
+    },
+    [read, key],
+  );
+  return (id) => (result.state === "done" ? (result.value.get(id) ?? id) : id);
+}
