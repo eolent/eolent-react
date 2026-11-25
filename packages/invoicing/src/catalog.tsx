@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useList } from "@eolent/shell/data";
@@ -269,9 +268,4 @@ function CatalogForm<T extends CatalogItem>(props: {
       </div>
     </form>
   );
-}
-
-/** The `If-Match` header of an item. */
-export function versionHeader(item: { readonly version: string }): { readonly "If-Match": string } {
-  return { "If-Match": ifMatch(item) };
 }

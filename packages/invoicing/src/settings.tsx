@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { ifMatch, ApiError } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields } from "@eolent/shell/forms";
+import { Fields, StaleNotice } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
 import { Button, Card, CardContent, CardHeader, CardTitle, FormField, Select, Spinner } from "@eolent/ui";
 import { useClient } from "./client.tsx";
@@ -58,12 +59,20 @@ function Settings(props: { readonly companyId: string }): ReactNode {
   const change = useChange();
   const allowed = usePermission(manage);
   const groups = useResource((signal) => client.get("/api/v1/customer-groups", { signal }), [client]);
+  // A customer that has no settings yet is a 404: the form is then empty and the save creates them (no version to send); a customer that has them is changed with the version that was loaded.
   const { result, reload } = useResource(
     (signal) =>
-      client.get("/api/v1/customers/{customerCompanyId}/invoicing-settings", {
-        path: { customerCompanyId: props.companyId },
-        signal,
-      }),
+      client
+        .get("/api/v1/customers/{customerCompanyId}/invoicing-settings", {
+          path: { customerCompanyId: props.companyId },
+          signal,
+        })
+        .catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 404) {
+            return undefined;
+          }
+          throw error;
+        }),
     [client, props.companyId],
   );
   const [edits, setEdits] = useState<Values>({});
@@ -73,9 +82,10 @@ function Settings(props: { readonly companyId: string }): ReactNode {
   if (result.state === "failed") {
     return <ProblemAlert problem={result.problem} onRetry={reload} />;
   }
+  const existing = result.value;
   const original: Values = {
-    customerGroupId: result.value.customerGroupId ?? "",
-    invoicingEmail: result.value.invoicingEmail ?? "",
+    customerGroupId: existing?.customerGroupId ?? "",
+    invoicingEmail: existing?.invoicingEmail ?? "",
   };
   const values: Values = { ...original, ...edits };
   const options = [
@@ -97,6 +107,7 @@ function Settings(props: { readonly companyId: string }): ReactNode {
           .run(() =>
             client.put("/api/v1/customers/{customerCompanyId}/invoicing-settings", {
               path: { customerCompanyId: props.companyId },
+              ...(existing === undefined ? {} : { headers: { "If-Match": ifMatch(existing) } }),
               body: {
                 customerGroupId:
                   (values.customerGroupId ?? "") === "" ? null : (values.customerGroupId ?? ""),
@@ -126,7 +137,17 @@ function Settings(props: { readonly companyId: string }): ReactNode {
           setEdits((previous) => ({ ...previous, [name]: value }));
         }}
       />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      <StaleNotice
+        stale={change.stale}
+        onReload={() => {
+          change.clear();
+          reload();
+        }}
+        title={t("invoicing.stale.title")}
+        detail={t("invoicing.stale.detail")}
+        reloadLabel={t("invoicing.stale.reload")}
+      />
+      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
       <Allowed permission={manage}>
         <div className="flex justify-end">
           <Button type="submit" disabled={change.pending || Object.keys(edits).length === 0}>

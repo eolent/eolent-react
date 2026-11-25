@@ -42,6 +42,10 @@ import type {
 
 const manage = "Invoicing.Catalog.Manage";
 
+// The lists answer the deactivated records too when asked (`includeDeactivated=true`), which a screen needs to reactivate them; the description does not declare that parameter yet (open question 29), so it is added to the typed options.
+const withDeactivated = (signal: AbortSignal): never =>
+  ({ query: { includeDeactivated: true }, signal }) as never;
+
 /** A number typed in a form as the JSON number the API wants; an empty field is null (the backend says whether it is required), text that is not a number stays text so that the backend refuses it with its own message. */
 function numberOrNull(text: string | undefined): number | string | null {
   const value = (text ?? "").trim().replace(",", ".");
@@ -64,7 +68,7 @@ export function UnitsPage(): ReactNode {
     blank: {},
     valuesOf: (unit) => ({ name: unit.name }),
     fieldNames: ["name"],
-    load: (_cursor, signal) => client.get("/api/v1/units", { signal }),
+    load: (_cursor, signal) => client.get("/api/v1/units", withDeactivated(signal)),
     create: (values, key) =>
       client.post("/api/v1/units", {
         body: asUnitBody(createBody(values, ["name"])),
@@ -97,7 +101,7 @@ export function CustomerGroupsPage(): ReactNode {
     blank: {},
     valuesOf: (group) => ({ name: group.name }),
     fieldNames: ["name"],
-    load: (_cursor, signal) => client.get("/api/v1/customer-groups", { signal }),
+    load: (_cursor, signal) => client.get("/api/v1/customer-groups", withDeactivated(signal)),
     create: (values, key) =>
       client.post("/api/v1/customer-groups", {
         body: asGroupBody(createBody(values, ["name"])),
@@ -148,7 +152,7 @@ export function TaxRatesPage(): ReactNode {
       validTo: rate.validTo ?? "",
     }),
     fieldNames: names,
-    load: (_cursor, signal) => client.get("/api/v1/tax-rates", { signal }),
+    load: (_cursor, signal) => client.get("/api/v1/tax-rates", withDeactivated(signal)),
     create: (values, key) =>
       client.post("/api/v1/tax-rates", {
         body: asTaxRateBody({ ...createBody(values, names), ratePercent: numberOrNull(values.ratePercent) }),
@@ -209,7 +213,7 @@ export function ProductsPage(): ReactNode {
     blank: {},
     valuesOf: (product) => ({ name: product.name, sku: product.sku ?? "", unitId: product.unitId }),
     fieldNames: names,
-    load: (_cursor, signal) => client.get("/api/v1/products", { signal }),
+    load: (_cursor, signal) => client.get("/api/v1/products", withDeactivated(signal)),
     create: (values, key) =>
       client.post("/api/v1/products", {
         body: asProductBody(createBody(values, names)),
@@ -268,7 +272,7 @@ export function PriceListsPage(): ReactNode {
       validTo: list.validTo ?? "",
     }),
     fieldNames: names,
-    load: (_cursor, signal) => client.get("/api/v1/price-lists", { signal }),
+    load: (_cursor, signal) => client.get("/api/v1/price-lists", withDeactivated(signal)),
     create: (values, key) =>
       client.post("/api/v1/price-lists", {
         body: asPriceListBody(createBody(values, names)),

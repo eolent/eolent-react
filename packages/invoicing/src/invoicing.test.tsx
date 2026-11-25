@@ -138,6 +138,21 @@ describe("the module", () => {
   });
 });
 
+describe("the lists of master data", () => {
+  it("ask for the deactivated records too, so that a deactivated unit can be reactivated", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/tax-rates": () => ({ items: [{ ...standard, status: "deactivated" }] }),
+    });
+    render(
+      <Wrapper client={client} permissions={admin}>
+        <TaxRatesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "Reactivate" })).toBeTruthy();
+    expect(calls[0]?.options).toMatchObject({ query: { includeDeactivated: true } });
+  });
+});
+
 describe("the tax rates screen", () => {
   it("lists the rates, offers a new one only to who manages the catalog, and creates with a number, a key and nulls for empty fields", async () => {
     const { client, calls } = fakeClient({
@@ -368,6 +383,61 @@ describe("the customer settings screen", () => {
     expect(calls.find((call) => call.method === "PUT")?.options).toMatchObject({
       path: { customerCompanyId: "c1" },
       body: { customerGroupId: "g1", invoicingEmail: "billing@acme.example" },
+    });
+  });
+
+  it("a customer without settings (a 404) gets an empty form that creates them without a version, and one that has them is saved with its version", async () => {
+    let exists = false;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme" }], nextCursor: null }),
+      "GET /api/v1/customer-groups": () => ({ items: [] }),
+      "GET /api/v1/customers/{customerCompanyId}/invoicing-settings": () => {
+        if (!exists) {
+          throw problem(404, "Eolent.NotFound");
+        }
+        return {
+          customerCompanyId: "c1",
+          customerGroupId: null,
+          invoicingEmail: "old@acme.example",
+          version: "v7",
+          updatedAt: "x",
+        };
+      },
+      "PUT /api/v1/customers/{customerCompanyId}/invoicing-settings": () => ({}),
+    });
+    const view = render(
+      <Wrapper client={client} permissions={admin}>
+        <CustomerSettingsPage />
+      </Wrapper>,
+    );
+    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    fireEvent.change(await screen.findByLabelText("E-mail for invoices"), {
+      target: { value: "new@acme.example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PUT").length).toBe(1);
+    });
+    expect(calls.find((call) => call.method === "PUT")?.options).not.toHaveProperty("headers");
+    view.unmount();
+    exists = true;
+    render(
+      <Wrapper client={client} permissions={admin}>
+        <CustomerSettingsPage />
+      </Wrapper>,
+    );
+    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    const email = await screen.findByLabelText<HTMLInputElement>("E-mail for invoices");
+    await waitFor(() => {
+      expect(email.value).toBe("old@acme.example");
+    });
+    fireEvent.change(email, { target: { value: "new@acme.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PUT").length).toBe(2);
+    });
+    expect(calls.filter((call) => call.method === "PUT")[1]?.options).toMatchObject({
+      headers: { "If-Match": '"v7"' },
     });
   });
 
