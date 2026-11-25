@@ -2,13 +2,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
+  buttonVariants,
   Card,
   CardContent,
   CardHeader,
@@ -75,7 +76,7 @@ function useSellerSpecs(): readonly FieldSpec[] {
 export function SellersPage(): ReactNode {
   const t = useT();
   const client = useClient();
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [selected, setSelected] = useSelectedRecord("/sellers");
   const [creating, setCreating] = useState(false);
   const { result, reload } = useResource((signal) => client.get("/api/v1/sellers", { signal }), [client]);
   const companyName = useCompanyNames(
@@ -110,17 +111,18 @@ export function SellersPage(): ReactNode {
               </TableHeader>
               <TableBody>
                 {result.value.items.map((seller) => (
-                  <TableRow key={seller.id}>
+                  <TableRow key={seller.id} aria-selected={seller.id === selected}>
                     <TableCell>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
+                      <RecordLink
+                        base="/sellers"
+                        id={seller.id}
+                        className={buttonVariants({ variant: "ghost", size: "sm" })}
+                        onSelect={() => {
                           setSelected(seller.id);
                         }}
                       >
                         {companyName(seller.companyId)}
-                      </Button>
+                      </RecordLink>
                     </TableCell>
                     <TableCell>{seller.defaultCurrency}</TableCell>
                     <TableCell>

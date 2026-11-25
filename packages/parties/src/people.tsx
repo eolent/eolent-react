@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  buttonVariants,
   Card,
   CardContent,
   CardHeader,
@@ -53,7 +54,7 @@ export function PeoplePage(): ReactNode {
   const client = useClient();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("active");
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [selected, setSelected] = useSelectedRecord("/people");
   const [creating, setCreating] = useState(false);
   const list = useList(
     (cursor, signal) =>
@@ -118,17 +119,18 @@ export function PeoplePage(): ReactNode {
             </TableHeader>
             <TableBody>
               {list.items.map((person) => (
-                <TableRow key={person.id}>
+                <TableRow key={person.id} aria-selected={person.id === selected}>
                   <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
+                    <RecordLink
+                      base="/people"
+                      id={person.id}
+                      className={buttonVariants({ variant: "ghost", size: "sm" })}
+                      onSelect={() => {
                         setSelected(person.id);
                       }}
                     >
                       {person.lastName} {person.firstName}
-                    </Button>
+                    </RecordLink>
                   </TableCell>
                   <TableCell>{person.email ?? ""}</TableCell>
                   <TableCell>
