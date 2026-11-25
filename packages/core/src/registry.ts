@@ -79,7 +79,7 @@ function decode(segment: string): string | undefined {
   }
 }
 
-/** Orders two patterns of the same length: a static segment beats a parameter at the first place they differ. */
+/** Orders two patterns of the same length (patterns are sorted by length first, so only ones that can fit one path are compared): a static segment beats a parameter at the first place they differ. */
 function moreSpecific(a: string, b: string): number {
   const left = a.split("/");
   const right = b.split("/");
@@ -149,7 +149,9 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
     if (exactRoute !== undefined) {
       return { route: exactRoute, params: {} };
     }
-    const patterns = [...paths.keys()].filter((pattern) => pattern.includes(":")).sort(moreSpecific);
+    const patterns = [...paths.keys()]
+      .filter((pattern) => pattern.includes(":"))
+      .sort((a, b) => a.split("/").length - b.split("/").length || moreSpecific(a, b));
     for (const pattern of patterns) {
       const params = matchPattern(pattern, path);
       const id = paths.get(pattern);

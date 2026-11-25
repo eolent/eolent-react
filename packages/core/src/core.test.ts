@@ -197,6 +197,22 @@ describe("route parameters", () => {
     }
   });
 
+  it("orders patterns of different lengths consistently", () => {
+    for (const order of [
+      ["/a/:x/c", "/a/:x", "/a/b/:y"],
+      ["/a/b/:y", "/a/:x", "/a/:x/c"],
+      ["/a/:x", "/a/:x/c", "/a/b/:y"],
+    ] as const) {
+      const r = createModuleRegistry<string>();
+      r.register({
+        name: "A",
+        routes: order.map((path, index) => ({ id: `a.${String(index)}`, path, component: path })),
+      });
+      expect(r.routeAt("/a/b/c")?.component).toBe("/a/b/:y");
+      expect(r.routeAt("/a/q")?.component).toBe("/a/:x");
+    }
+  });
+
   it("takes a literal colon in the requested path as a value, not as a pattern", () => {
     expect(registry().matchRoute("/invoices/:id")?.params).toEqual({ id: ":id" });
   });
