@@ -4,7 +4,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
@@ -236,14 +236,14 @@ function NewSeller(props: {
         }}
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("invoicing.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("invoicing.create")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -26,7 +26,7 @@ import {
 } from "@eolent/ui";
 import { ActionRow } from "./action-row.tsx";
 import { useClient } from "./client.tsx";
-import { Fields, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import { Fields, FormActions, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { Stale, StatusBadge } from "./companies.tsx";
 import { asPersonBody } from "./types.ts";
@@ -268,14 +268,14 @@ function NewPerson(props: {
       />
       <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={props.onCancel}>
           {t("parties.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
           {t("parties.create")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -508,7 +508,7 @@ function PersonActions(props: {
               setConfirm(event.target.value);
             }}
           />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button
               variant="outline"
               onClick={() => {
@@ -520,7 +520,7 @@ function PersonActions(props: {
             <Button type="submit" variant="destructive" disabled={change.pending || confirm !== label}>
               {t("parties.action.erase")}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </div>

@@ -103,6 +103,18 @@ export function Fields(props: {
   );
 }
 
+/**
+ * The buttons at the foot of a form in a dialog. They stay at the bottom of the dialog while a long form scrolls above them, so Create is never below the fold (the sticky bar cancels the padding of the
+ * dialog to reach its edges).
+ */
+export function FormActions(props: { readonly children?: ReactNode }): ReactNode {
+  return (
+    <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-card px-6 py-3">
+      {props.children}
+    </div>
+  );
+}
+
 /** The values of a form as the backend knows a resource: a missing or null property is an empty field. */
 export function valuesOf(resource: object, names: readonly string[]): Values {
   const source = resource as Readonly<Record<string, unknown>>;
