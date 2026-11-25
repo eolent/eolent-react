@@ -32,6 +32,14 @@ import {
   applyTheme,
 } from "@eolent/ui";
 import type { ThemeMode } from "@eolent/ui";
+import {
+  browserStore,
+  preferenceKeys,
+  readCulture,
+  readPreference,
+  readTheme,
+  writePreference,
+} from "../preferences.ts";
 
 // The modules are registered once, the way any application registers them: their routes and menu entries into the registry, their texts into the catalog.
 const registry = createModuleRegistry<ComponentType>();
@@ -89,6 +97,9 @@ function SignIn(props: {
   const [dev, setDev] = useState<Record<string, string>>({});
   const [pasted, setPasted] = useState("");
   useEffect(() => {
+    if (!import.meta.env.DEV) {
+      return;
+    }
     fetch("/dev/tokens")
       .then((response) => response.json() as Promise<Record<string, string>>)
       .then(setDev, () => undefined);
@@ -149,10 +160,16 @@ type Phase =
   | { kind: "ready"; access: Access; session: AuthSession; client: ReturnType<typeof createErpClient> };
 
 export function App(): ReactNode {
-  const [phase, setPhase] = useState<Phase>({ kind: "signedOut" });
-  const [culture, setCulture] = useState("en");
+  // The token lives in sessionStorage (it ends with the tab, like the test token it is); the language and the theme in localStorage.
+  const [savedToken] = useState(() => readPreference(browserStore("session"), preferenceKeys.token));
+  const [phase, setPhase] = useState<Phase>(
+    savedToken === undefined ? { kind: "signedOut" } : { kind: "loading" },
+  );
+  const [culture, setCulture] = useState<string>(() =>
+    readCulture(browserStore("local"), window.navigator.languages),
+  );
   const [translator, setTranslator] = useState<Translator | undefined>();
-  const [theme, setTheme] = useState<ThemeMode>("system");
+  const [theme, setTheme] = useState<ThemeMode>(() => readTheme(browserStore("local")));
   const [path, navigate] = usePath();
   const cultureRef = useRef(culture);
   useEffect(() => {
@@ -161,7 +178,13 @@ export function App(): ReactNode {
 
   useEffect(() => {
     applyTheme(document.documentElement, theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
+    writePreference(browserStore("local"), preferenceKeys.theme, theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = culture;
+    writePreference(browserStore("local"), preferenceKeys.culture, culture);
+  }, [culture]);
 
   const fallback = useMemo(() => ({ ...shellMessages, ...catalog.forCulture(culture) }), [culture]);
   useEffect(() => {
@@ -188,7 +211,7 @@ export function App(): ReactNode {
     };
   }, [culture, fallback]);
 
-  async function signIn(token: string): Promise<void> {
+  async function signIn(token: string, restoring = false): Promise<void> {
     setPhase({ kind: "loading" });
     const session = createStaticAuthSession(token, { subject: subjectOf(token) });
     const client = createErpClient({
@@ -198,16 +221,29 @@ export function App(): ReactNode {
     });
     try {
       const access = await loadAccess(() => client.get("/api/v1/me/access", {}));
+      writePreference(browserStore("session"), preferenceKeys.token, token);
       setPhase({ kind: "ready", access, session, client });
     } catch (error) {
-      setPhase({ kind: "signedOut", problem: problemOf(error) });
+      // A token kept from an earlier visit is expired or from another backend run (the sample issues new ones at every start): the page asks again, quietly.
+      writePreference(browserStore("session"), preferenceKeys.token, undefined);
+      setPhase({ kind: "signedOut", problem: restoring ? undefined : problemOf(error) });
     }
   }
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (savedToken !== undefined && !restored.current) {
+      restored.current = true;
+      void signIn(savedToken, true);
+    }
+    // Runs once, on the first render: the token is read at start-up and not again.
+  }, []);
 
   async function signOut(): Promise<void> {
     if (phase.kind === "ready") {
       await phase.session.signOut();
     }
+    writePreference(browserStore("session"), preferenceKeys.token, undefined);
     setPhase({ kind: "signedOut" });
   }
 
@@ -282,7 +318,7 @@ export function App(): ReactNode {
           {theme === "dark" ? "Light" : "Dark"}
         </Button>
       </div>
-      {phase.kind === "ready" ? null : (
+      {phase.kind === "ready" || !import.meta.env.DEV ? null : (
         <Alert className="mx-auto mt-4 max-w-xl">
           <AlertTitle>Development</AlertTitle>
           <AlertDescription>
