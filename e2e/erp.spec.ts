@@ -168,6 +168,8 @@ test("a user who may only read sees no new buttons and no create dialog", async 
   ] as const) {
     await open(page, menu);
     await expect(page.getByRole("heading", { name: menu })).toBeVisible();
+    // Every page has exactly one h1.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByRole("button", { name: button })).toHaveCount(0);
   }
 });
