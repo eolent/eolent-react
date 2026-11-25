@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useDeferredValue, useEffect, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useState } from "react";
 import {
   Alert,
   AlertDescription,
@@ -25,6 +25,8 @@ export interface FieldSpec {
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
   readonly help?: string | undefined;
   readonly required?: boolean;
+  /** In a form of two columns the field takes the whole row (a textarea always does). */
+  readonly wide?: boolean;
 }
 
 export type Values = Readonly<Record<string, string>>;
@@ -37,6 +39,8 @@ export function Fields(props: {
   readonly onChange: (name: string, value: string) => void;
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled?: boolean;
+  /** Two columns from the small breakpoint up, for a long form that has room (a record's own page, not a dialog). Default one. */
+  readonly columns?: 1 | 2;
 }): ReactNode {
   // When a refusal names fields that were not named before, focus goes to the first of them (in the order of the form), which scrolls it into view: the error of a field below the fold, in a long dialog, is not missed. Typing in a field that is still refused does not move focus again.
   const invalid = props.specs
@@ -50,8 +54,9 @@ export function Fields(props: {
       document.getElementById(`${prefix}-${first}`)?.focus();
     }
   }, [invalidKey, prefix]);
+  const Wrapper = props.columns === 2 ? TwoColumns : Fragment;
   return (
-    <>
+    <Wrapper>
       {props.specs.map((spec) => {
         const id = `${props.prefix}-${spec.name}`;
         const error = props.errors[spec.name];
@@ -72,6 +77,11 @@ export function Fields(props: {
             help={spec.help}
             error={error}
             required={spec.required}
+            className={
+              props.columns === 2 && (spec.wide === true || spec.type === "textarea")
+                ? "sm:col-span-2"
+                : undefined
+            }
           >
             {spec.type === "textarea" ? (
               <Textarea
@@ -123,8 +133,12 @@ export function Fields(props: {
           </FormField>
         );
       })}
-    </>
+    </Wrapper>
   );
+}
+
+function TwoColumns(props: { readonly children?: ReactNode }): ReactNode {
+  return <div className="grid gap-4 sm:grid-cols-2">{props.children}</div>;
 }
 
 /**

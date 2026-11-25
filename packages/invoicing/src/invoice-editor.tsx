@@ -259,6 +259,7 @@ function Header(props: {
       <div className="grid gap-4 md:grid-cols-2">
         <Fields
           prefix="invoice"
+          columns={2}
           specs={specs}
           values={values}
           errors={change.fields}

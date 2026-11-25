@@ -398,6 +398,7 @@ function PersonForm(props: {
     >
       <Fields
         prefix="person"
+        columns={2}
         specs={specs}
         values={values}
         errors={change.fields}
