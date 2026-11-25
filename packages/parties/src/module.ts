@@ -45,6 +45,7 @@ export function partiesModule(): ModuleRegistration<ComponentType> {
         label: "parties.menu.companies",
         route: "parties.companies",
         order: 30,
+        group: "directory",
         permission: "Parties.Companies.Read",
       },
       {
@@ -52,6 +53,7 @@ export function partiesModule(): ModuleRegistration<ComponentType> {
         label: "parties.menu.people",
         route: "parties.people",
         order: 31,
+        group: "directory",
         permission: "Parties.People.Read",
       },
       {
@@ -59,13 +61,15 @@ export function partiesModule(): ModuleRegistration<ComponentType> {
         label: "parties.menu.memberships",
         route: "parties.memberships",
         order: 32,
+        group: "directory",
         permission: "Parties.Memberships.Read",
       },
       {
         id: "parties.menu.names",
         label: "parties.menu.names",
         route: "parties.names",
-        order: 33,
+        order: 52,
+        group: "settings",
         permission: "Parties.Memberships.Read",
       },
     ],

@@ -155,12 +155,12 @@ describe("the module", () => {
     expect(registry.routes(bookkeeper).length).toBe(9);
     expect(registry.menu(bookkeeper).map((item) => item.label)).toEqual([
       "invoicing.menu.invoices",
-      "invoicing.menu.sellers",
-      "invoicing.menu.rates",
-      "invoicing.menu.units",
       "invoicing.menu.products",
-      "invoicing.menu.groups",
       "invoicing.menu.lists",
+      "invoicing.menu.groups",
+      "invoicing.menu.units",
+      "invoicing.menu.rates",
+      "invoicing.menu.sellers",
       "invoicing.menu.settings",
     ]);
   });
