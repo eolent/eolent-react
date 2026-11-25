@@ -331,7 +331,7 @@ function Lines(props: {
         .get("/api/v1/invoices/{invoiceId}/price", {
           path: { invoiceId: invoice.id },
           query: { productId: value },
-        } as never)
+        })
         .then((answer) => {
           if (asked.current !== value) {
             return;

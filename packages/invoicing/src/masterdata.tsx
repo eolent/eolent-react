@@ -43,9 +43,13 @@ import type {
 
 const manage = "Invoicing.Catalog.Manage";
 
-// The lists answer the deactivated records too when asked (`includeDeactivated=true`), which a screen needs to reactivate them; the description does not declare that parameter yet (open question 29), so it is added to the typed options.
-const withDeactivated = (signal: AbortSignal): never =>
-  ({ query: { includeDeactivated: true }, signal }) as never;
+// The lists answer the deactivated records too (`includeDeactivated=true`), which a screen needs to reactivate them.
+const withDeactivated = (
+  signal: AbortSignal,
+): { query: { includeDeactivated: true }; signal: AbortSignal } => ({
+  query: { includeDeactivated: true },
+  signal,
+});
 
 /** The units of measure (piece, hour, ...). */
 export function UnitsPage(): ReactNode {
