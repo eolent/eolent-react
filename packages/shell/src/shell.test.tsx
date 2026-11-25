@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import { useState } from "react";
@@ -16,8 +16,11 @@ import {
   parseResources,
   ResourcesFormatError,
   RecordLink,
+  ToastProvider,
+  useToast,
   useDate,
   shellMessages,
+  toastDuration,
   useRouteParams,
   useSelectedRecord,
 } from "./index.ts";
@@ -364,6 +367,73 @@ describe("menu groups", () => {
     ]);
     expect(screen.getByRole("group", { name: "Sales" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Settings" })).toBeTruthy();
+  });
+});
+
+function Notifier(props: { readonly message: string }): React.ReactNode {
+  const toasts = useToast();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        toasts.notify(props.message);
+      }}
+    >
+      tell
+    </button>
+  );
+}
+
+describe("toasts", () => {
+  const withProvider = (message: string) => {
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    return render(
+      <I18nProvider translator={translator}>
+        <ToastProvider>
+          <Notifier message={message} />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+  };
+
+  it("shows a message in a live region, closes it on request and by itself", () => {
+    vi.useFakeTimers();
+    try {
+      withProvider("Saved");
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+      expect(screen.getByText("Saved")).toBeTruthy();
+      expect(screen.getByText("Saved").closest("[aria-live]")?.getAttribute("aria-live")).toBe("polite");
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.queryByText("Saved")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+      act(() => {
+        vi.advanceTimersByTime(toastDuration);
+      });
+      expect(screen.queryByText("Saved")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the last three messages", () => {
+    withProvider("One");
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+    }
+    expect(screen.getAllByText("One")).toHaveLength(3);
+  });
+
+  it("does nothing outside a shell", () => {
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    render(
+      <I18nProvider translator={translator}>
+        <Notifier message="x" />
+      </I18nProvider>,
+    );
+    expect(() => {
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+    }).not.toThrow();
+    expect(screen.queryByText("x")).toBeNull();
   });
 });
 

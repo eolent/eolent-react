@@ -3,6 +3,9 @@ import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-libr
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
+import { I18nProvider } from "./i18n.tsx";
+import { ToastProvider } from "./toast.tsx";
+import { createTranslator, shellMessages } from "./translator.ts";
 import { createMessageCatalog, fieldErrors, hasErrorCode, useChange, useList, useResource } from "./data.tsx";
 
 afterEach(cleanup);
@@ -128,6 +131,37 @@ describe("useList", () => {
       expect(view.result.current.problem).toBeUndefined();
       expect(view.result.current.items).toEqual(["a", "b"]);
     });
+  });
+});
+
+describe("useChange tells the user what happened", () => {
+  const wrapper = ({ children }: { readonly children: React.ReactNode }) => (
+    <I18nProvider translator={createTranslator({ culture: "en", messages: {}, fallback: shellMessages })}>
+      <ToastProvider>{children}</ToastProvider>
+    </I18nProvider>
+  );
+
+  it("shows Saved after a change, Created after a create, its own text when given, and nothing for success null or a failure", async () => {
+    const view = renderHook(() => useChange(), { wrapper });
+    await act(async () => {
+      await view.result.current.run(() => Promise.resolve(1));
+    });
+    expect(screen.getByText("Saved")).toBeTruthy();
+    await act(async () => {
+      await view.result.current.run(() => Promise.resolve(1), { create: true });
+    });
+    expect(screen.getByText("Created")).toBeTruthy();
+    await act(async () => {
+      await view.result.current.run(() => Promise.resolve(1), { success: "Invoice confirmed" });
+    });
+    expect(screen.getByText("Invoice confirmed")).toBeTruthy();
+    cleanup();
+    const quiet = renderHook(() => useChange(), { wrapper });
+    await act(async () => {
+      await quiet.result.current.run(() => Promise.resolve(1), { success: null });
+      await quiet.result.current.run(() => Promise.reject(new Error("nope")));
+    });
+    expect(screen.queryByText("Saved")).toBeNull();
   });
 });
 
