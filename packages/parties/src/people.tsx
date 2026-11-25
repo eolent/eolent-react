@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { Allowed } from "@eolent/core/react";
+import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useT } from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
@@ -312,7 +312,10 @@ function PersonForm(props: {
   const specs = usePersonSpecs();
   const change = useChange();
   const original = valuesOf(props.person, names);
-  const [values, setValues] = useState<Values>(original);
+  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
+  const [edits, setEdits] = useState<Values>({});
+  const values: Values = { ...original, ...edits };
+  const allowed = usePermission("Parties.People.Update");
   const [distinct, setDistinct] = useState(false);
   const body = patchBody(values, original, names);
   const namesake = hasErrorCode(change.problem, "Parties.Person.NameExists");
@@ -322,6 +325,9 @@ function PersonForm(props: {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!allowed) {
+          return;
+        }
         void change
           .run(() =>
             client.patch("/api/v1/people/{personId}", {
@@ -332,6 +338,7 @@ function PersonForm(props: {
           )
           .then((saved) => {
             if (saved !== undefined) {
+              setEdits({});
               props.onSaved();
             }
           });
@@ -342,13 +349,19 @@ function PersonForm(props: {
         specs={specs}
         values={values}
         errors={change.fields}
-        disabled={change.pending || props.person.isErased}
+        disabled={change.pending || !allowed || props.person.isErased}
         onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
+          setEdits((previous) => ({ ...previous, [name]: value }));
         }}
       />
       <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
-      <Stale stale={change.stale} onReload={props.onReload} />
+      <Stale
+        stale={change.stale}
+        onReload={() => {
+          change.clear();
+          props.onReload();
+        }}
+      />
       {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
       <Allowed permission="Parties.People.Update">
         <div className="flex justify-end">

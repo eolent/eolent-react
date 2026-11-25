@@ -54,17 +54,25 @@ export type Loaded<T> =
   | { readonly state: "done"; readonly value: T }
   | { readonly state: "failed"; readonly problem: Problem };
 
-/** Loads a resource when `deps` change and again on `reload()`; a late answer of an old load is ignored. */
+/**
+ * Loads a resource when `deps` change and again on `reload()`. A change of `deps` (another record) starts again from loading, so a screen never shows the old record under the new key; `reload()` keeps the
+ * value on screen until the new one arrives, so a form that is open stays mounted and what was typed in it stays. A late answer of an old load is ignored.
+ */
 export function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
   deps: readonly unknown[],
 ): { readonly result: Loaded<T>; readonly reload: () => void } {
   const [result, setResult] = useState<Loaded<T>>({ state: "loading" });
   const [version, setVersion] = useState(0);
+  const loaded = useRef<unknown>(undefined);
   const stable = useCallback(load, deps);
   useEffect(() => {
     const controller = new AbortController();
-    setResult({ state: "loading" });
+    if (loaded.current !== stable) {
+      // Another key: nothing of the previous one stays on screen.
+      loaded.current = stable;
+      setResult({ state: "loading" });
+    }
     stable(controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) {

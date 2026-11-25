@@ -174,9 +174,10 @@ describe("the companies screen", () => {
 
   it("saves only the changed fields, with the version of the loaded company, and shows a refused change as stale with the typed input kept", async () => {
     let refuse = false;
+    let current: Record<string, unknown> = acme;
     const { client, calls } = fakeClient({
       "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
-      "GET /api/v1/companies/{companyId}": () => acme,
+      "GET /api/v1/companies/{companyId}": () => current,
       "PATCH /api/v1/companies/{companyId}": () => {
         if (refuse) {
           throw problem(412, "Eolent.PreconditionFailed");
@@ -211,6 +212,23 @@ describe("the companies screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Someone changed this record")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Acme Group");
+
+    // Load the current version: the form stays mounted with what was typed, a field that was left alone takes the value somebody else saved, and the next save sends the new version.
+    current = { ...acme, version: "v3", phone: "+420 111" };
+    refuse = false;
+    fireEvent.click(screen.getByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Phone").value).toBe("+420 111");
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Acme Group");
+    expect(screen.queryByText("Someone changed this record")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH").length).toBe(3);
+    });
+    const last = calls.filter((call) => call.method === "PATCH")[2];
+    expect(last?.options).toMatchObject({ headers: { "If-Match": '"v3"' }, body: { name: "Acme Group" } });
+    expect(Object.keys((last?.options as { body: object }).body)).toEqual(["name"]);
   });
 
   it("creates a company with an idempotency key, nulls for empty fields and the error of a field under it", async () => {
@@ -415,6 +433,82 @@ describe("the memberships screen", () => {
 });
 
 describe("a change that was refused because the record changed", () => {
+  it("editing a person keeps what was typed through a reload and sends the new version", async () => {
+    const jan = {
+      id: "p1",
+      firstName: "Jan",
+      lastName: "Nowak",
+      title: null,
+      email: null,
+      phone: null,
+      language: null,
+      note: null,
+      status: "active",
+      isErased: false,
+      linkedCompanyId: null,
+      companyIds: [],
+      version: "v1",
+      createdAt: "x",
+      updatedAt: "x",
+    };
+    let current: Record<string, unknown> = jan;
+    let refuse = true;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/people": () => ({ items: [jan], nextCursor: null }),
+      "GET /api/v1/people/{personId}": () => current,
+      "PATCH /api/v1/people/{personId}": () => {
+        if (refuse) {
+          refuse = false;
+          throw problem(412, "Eolent.PreconditionFailed");
+        }
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <PeoplePage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Nowak Jan" }));
+    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Dr." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    current = { ...jan, version: "v2", email: "jan@example.com" };
+    fireEvent.click(await screen.findByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("E-mail").value).toBe("jan@example.com");
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Dr.");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH").length).toBe(2);
+    });
+    expect(calls.filter((call) => call.method === "PATCH")[1]?.options).toMatchObject({
+      headers: { "If-Match": '"v2"' },
+      body: { title: "Dr." },
+    });
+  });
+
+  it("a form of a user without the permission to change does not submit", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => acme,
+    });
+    render(
+      <Wrapper client={client} permissions={["Parties.Companies.Read"]}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    const name = await screen.findByLabelText<HTMLInputElement>("Name");
+    expect(name.disabled).toBe(true);
+    const form = name.closest("form");
+    if (form === null) {
+      throw new Error("no form");
+    }
+    fireEvent.submit(form);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
   it("renaming a relationship name sends the new version after the reload and keeps what was typed", async () => {
     let version = "v1";
     let refuse = true;
