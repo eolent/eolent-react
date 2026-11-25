@@ -119,6 +119,31 @@ describe("shell page chrome", () => {
   });
 });
 
+describe("shell on a narrow screen", () => {
+  it("opens the menu with the header button and closes it after a choice or Escape", () => {
+    const navigated: string[] = [];
+    shell("/widgets", reader, (path) => navigated.push(path));
+    const toggle = screen.getByRole("button", { name: "Menu" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("link", { name: "Widgets" }));
+    expect(navigated).toEqual(["/widgets"]);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("restores the document title when the shell goes away", () => {
+    document.title = "Sign in";
+    const view = shell("/widgets");
+    expect(document.title).toBe("Widgets · Eolent");
+    view.unmount();
+    expect(document.title).toBe("Sign in");
+  });
+});
+
 describe("translator", () => {
   it("formats ICU messages with plurals and arguments, falls back and shows a missing key", () => {
     const missing: string[] = [];

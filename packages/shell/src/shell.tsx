@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import type { Access, AuthUser, ModuleRegistry } from "@eolent/core";
 import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
@@ -40,8 +40,29 @@ export function Shell(props: ShellProps): ReactNode {
   const pageTitle = entry === undefined ? undefined : t(entry.label);
   const documentTitle = pageTitle === undefined ? props.title : `${pageTitle} · ${props.title}`;
   useEffect(() => {
+    const before = document.title;
     document.title = documentTitle;
+    // When the shell goes away (the application shows its sign-in page) the title it set must not stay.
+    return () => {
+      document.title = before;
+    };
   }, [documentTitle]);
+  // On a narrow screen the menu is a drawer that a button in the header opens; it closes after a choice, on Escape and on a click outside.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   let page: ReactNode;
   if (access === null) {
@@ -77,12 +98,26 @@ export function Shell(props: ShellProps): ReactNode {
       >
         {t("shell.skipToContent")}
       </a>
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
-        <strong>{props.title}</strong>
-        <div className="flex min-w-0 items-center gap-3 text-sm">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="shell-menu"
+            onClick={() => {
+              setMenuOpen(!menuOpen);
+            }}
+          >
+            {t("shell.menu.toggle")}
+          </Button>
+          <strong className="truncate">{props.title}</strong>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
           {props.actions}
           {props.user === undefined ? null : (
-            <span className="min-w-0 truncate" title={props.user.name ?? props.user.subject}>
+            <span className="hidden min-w-0 truncate sm:inline" title={props.user.name ?? props.user.subject}>
               {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
             </span>
           )}
@@ -93,8 +128,26 @@ export function Shell(props: ShellProps): ReactNode {
           )}
         </div>
       </header>
-      <div className="flex flex-1">
-        <nav aria-label={t("shell.menu")} className="w-56 border-r border-border p-3">
+      <div className="relative flex flex-1">
+        {menuOpen ? (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
+            onClick={() => {
+              setMenuOpen(false);
+            }}
+          />
+        ) : null}
+        <nav
+          id="shell-menu"
+          aria-label={t("shell.menu")}
+          className={cn(
+            "w-56 shrink-0 border-r border-border bg-background p-3",
+            menuOpen
+              ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
+              : "hidden md:block",
+          )}
+        >
           <ul className="flex flex-col gap-1">
             {menu.map((item) => {
               const target = routes.get(item.route);
@@ -112,6 +165,7 @@ export function Shell(props: ShellProps): ReactNode {
                       current && "bg-muted font-medium",
                     )}
                     onClick={(event) => {
+                      setMenuOpen(false);
                       if (isPlainClick(event)) {
                         event.preventDefault();
                         props.onNavigate(target.path);
@@ -125,7 +179,7 @@ export function Shell(props: ShellProps): ReactNode {
             })}
           </ul>
         </nav>
-        <main id="main" tabIndex={-1} className="flex-1 p-6 focus:outline-none">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-3 focus:outline-none md:p-6">
           {page}
         </main>
       </div>

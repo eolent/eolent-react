@@ -134,6 +134,7 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.signOut": "Sign out",
   "shell.signedInAs": "Signed in as {name}",
   "shell.menu": "Main menu",
+  "shell.menu.toggle": "Menu",
   "shell.skipToContent": "Skip to content",
   "shell.notFound.title": "Page not found",
   "shell.notFound.detail": "There is nothing at {path}.",
