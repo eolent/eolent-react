@@ -921,6 +921,24 @@ describe("the invoices screen", () => {
     expect(screen.queryByLabelText("Currency")).toBeNull();
   });
 
+  it("selects the only seller of a new invoice and the only tax rate of a new line", async () => {
+    const { client } = fakeClient(base(() => draft));
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New invoice" }));
+    await waitFor(() => {
+      const dialog = document.querySelector("dialog");
+      expect(dialog?.querySelector<HTMLSelectElement>("select")?.value).toBe("s1");
+    });
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLSelectElement>("VAT rate").value).toBe("r1");
+    });
+  });
+
   it("asks before it deletes a draft and says why it cannot be confirmed without lines", async () => {
     const { client, calls } = fakeClient({
       ...base(() => ({ ...draft, lines: [] })),

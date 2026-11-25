@@ -322,6 +322,17 @@ function Lines(props: {
         }))
       : []),
   ];
+  // With exactly one tax rate there is nothing to choose: it is selected, and after a line is added the rate of that line stays for the next one.
+  const onlyRate = rateOptions.length === 2 ? rateOptions[1]?.value : undefined;
+  useEffect(() => {
+    if (onlyRate !== undefined) {
+      setValues((previous) =>
+        previous.taxRateId === undefined || previous.taxRateId === ""
+          ? { ...previous, taxRateId: onlyRate }
+          : previous,
+      );
+    }
+  }, [onlyRate]);
   const productOptions = [
     { value: "", label: "" },
     ...(products.result.state === "done"
@@ -490,7 +501,7 @@ function Lines(props: {
                 )
                 .then((saved) => {
                   if (saved !== undefined) {
-                    setValues({ quantity: "1" });
+                    setValues({ quantity: "1", taxRateId: values.taxRateId ?? "" });
                     setPriceNote(undefined);
                     props.onChanged();
                   }

@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@eolent/ui";
+import { ActionRow } from "./action-row.tsx";
 import { useClient } from "./client.tsx";
 import { Fields, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -414,55 +415,65 @@ function PersonActions(props: {
   return (
     <div className="flex flex-col gap-3">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-4">
         <Allowed permission="Parties.People.Deactivate">
-          {person.status === "active" ? (
-            <Button
-              variant="outline"
-              disabled={change.pending || person.isErased}
-              onClick={() => {
-                void change
-                  .run(() =>
-                    client.post("/api/v1/people/{personId}/deactivate", {
-                      path: { personId: person.id },
-                      headers: { "If-Match": ifMatch(person) },
-                    }),
-                  )
-                  .then(finish);
-              }}
-            >
-              {t("parties.action.deactivate")}
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              disabled={change.pending || person.isErased}
-              onClick={() => {
-                void change
-                  .run(() =>
-                    client.post("/api/v1/people/{personId}/reactivate", {
-                      path: { personId: person.id },
-                      headers: { "If-Match": ifMatch(person) },
-                    }),
-                  )
-                  .then(finish);
-              }}
-            >
-              {t("parties.action.reactivate")}
-            </Button>
-          )}
+          <ActionRow
+            help={t(
+              person.status === "active"
+                ? "parties.action.deactivate.help"
+                : "parties.action.reactivate.help",
+            )}
+          >
+            {person.status === "active" ? (
+              <Button
+                variant="outline"
+                disabled={change.pending || person.isErased}
+                onClick={() => {
+                  void change
+                    .run(() =>
+                      client.post("/api/v1/people/{personId}/deactivate", {
+                        path: { personId: person.id },
+                        headers: { "If-Match": ifMatch(person) },
+                      }),
+                    )
+                    .then(finish);
+                }}
+              >
+                {t("parties.action.deactivate")}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                disabled={change.pending || person.isErased}
+                onClick={() => {
+                  void change
+                    .run(() =>
+                      client.post("/api/v1/people/{personId}/reactivate", {
+                        path: { personId: person.id },
+                        headers: { "If-Match": ifMatch(person) },
+                      }),
+                    )
+                    .then(finish);
+                }}
+              >
+                {t("parties.action.reactivate")}
+              </Button>
+            )}
+          </ActionRow>
         </Allowed>
         <Allowed permission="Parties.Erase">
-          <Button
-            variant="destructive"
-            disabled={change.pending || person.isErased}
-            onClick={() => {
-              setConfirm("");
-              setErasing(true);
-            }}
-          >
-            {t("parties.action.erase")}
-          </Button>
+          <ActionRow help={t("parties.action.erase.help")}>
+            <Button
+              variant="destructive"
+              disabled={change.pending || person.isErased}
+              onClick={() => {
+                setConfirm("");
+                setErasing(true);
+              }}
+            >
+              {t("parties.action.erase")}
+            </Button>
+          </ActionRow>
         </Allowed>
       </div>
       <Dialog
