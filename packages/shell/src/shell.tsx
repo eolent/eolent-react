@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import type { Access, AuthUser, ModuleRegistry } from "@eolent/core";
 import { Alert, AlertDescription, AlertTitle, Button, Spinner, cn } from "@eolent/ui";
@@ -40,8 +40,57 @@ export function Shell(props: ShellProps): ReactNode {
   const pageTitle = entry === undefined ? undefined : t(entry.label);
   const documentTitle = pageTitle === undefined ? props.title : `${pageTitle} · ${props.title}`;
   useEffect(() => {
+    const before = document.title;
     document.title = documentTitle;
+    // When the shell goes away (the application shows its sign-in page) the title it set must not stay.
+    return () => {
+      document.title = before;
+    };
   }, [documentTitle]);
+  // On a narrow screen the menu is a drawer that a button in the header opens. It closes after a choice, on Escape, on a click outside and when the screen grows to desktop width. While it is open the rest of the page is inert, so Tab cannot reach what the overlay hides; focus moves into the drawer on opening and back to the toggle (or, after a choice, to the page) on closing.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const focusAfterClose = useRef<"toggle" | "page" | undefined>(undefined);
+  const closeMenu = useCallback((focus: "toggle" | "page" | undefined) => {
+    focusAfterClose.current = focus;
+    setMenuOpen(false);
+  }, []);
+  useEffect(() => {
+    if (menuOpen) {
+      navRef.current?.querySelector("a")?.focus();
+      return;
+    }
+    if (focusAfterClose.current === "toggle") {
+      toggleRef.current?.focus();
+    } else if (focusAfterClose.current === "page") {
+      document.getElementById("main")?.focus();
+    }
+    focusAfterClose.current = undefined;
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        closeMenu("toggle");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const wide =
+      typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 768px)") : undefined;
+    const onResize = (): void => {
+      if (wide?.matches === true) {
+        closeMenu(undefined);
+      }
+    };
+    wide?.addEventListener("change", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      wide?.removeEventListener("change", onResize);
+    };
+  }, [menuOpen, closeMenu]);
 
   let page: ReactNode;
   if (access === null) {
@@ -73,16 +122,39 @@ export function Shell(props: ShellProps): ReactNode {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <a
         href="#main"
+        inert={menuOpen}
         className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:ring-2 focus:ring-ring"
       >
         {t("shell.skipToContent")}
       </a>
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
-        <strong>{props.title}</strong>
-        <div className="flex min-w-0 items-center gap-3 text-sm">
+      <header
+        inert={menuOpen}
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-3 py-2 md:px-4"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            ref={toggleRef}
+            variant="outline"
+            size="sm"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="shell-menu"
+            onClick={() => {
+              if (menuOpen) {
+                closeMenu("toggle");
+              } else {
+                setMenuOpen(true);
+              }
+            }}
+          >
+            {t("shell.menu.toggle")}
+          </Button>
+          <strong className="truncate">{props.title}</strong>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
           {props.actions}
           {props.user === undefined ? null : (
-            <span className="min-w-0 truncate" title={props.user.name ?? props.user.subject}>
+            <span className="hidden min-w-0 truncate sm:inline" title={props.user.name ?? props.user.subject}>
               {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
             </span>
           )}
@@ -93,8 +165,32 @@ export function Shell(props: ShellProps): ReactNode {
           )}
         </div>
       </header>
-      <div className="flex flex-1">
-        <nav aria-label={t("shell.menu")} className="w-56 border-r border-border p-3">
+      <div className="relative flex flex-1">
+        {menuOpen ? (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
+            onClick={() => {
+              closeMenu("toggle");
+            }}
+          />
+        ) : null}
+        <nav
+          ref={navRef}
+          id="shell-menu"
+          aria-label={t("shell.menu")}
+          className={cn(
+            "w-56 shrink-0 border-r border-border bg-background p-3",
+            menuOpen
+              ? "fixed inset-y-0 left-0 z-40 block overflow-y-auto shadow-lg md:static md:shadow-none"
+              : "hidden md:block",
+          )}
+        >
+          {props.user === undefined ? null : (
+            <p className="mb-2 truncate px-3 text-xs text-muted-foreground md:hidden">
+              {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
+            </p>
+          )}
           <ul className="flex flex-col gap-1">
             {menu.map((item) => {
               const target = routes.get(item.route);
@@ -112,6 +208,7 @@ export function Shell(props: ShellProps): ReactNode {
                       current && "bg-muted font-medium",
                     )}
                     onClick={(event) => {
+                      closeMenu("page");
                       if (isPlainClick(event)) {
                         event.preventDefault();
                         props.onNavigate(target.path);
@@ -125,7 +222,12 @@ export function Shell(props: ShellProps): ReactNode {
             })}
           </ul>
         </nav>
-        <main id="main" tabIndex={-1} className="flex-1 p-6 focus:outline-none">
+        <main
+          id="main"
+          tabIndex={-1}
+          inert={menuOpen}
+          className="min-w-0 flex-1 p-3 focus:outline-none md:p-6"
+        >
           {page}
         </main>
       </div>
