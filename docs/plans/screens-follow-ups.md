@@ -18,7 +18,7 @@ The hierarchy tab reads `GET /companies/{id}/hierarchy`, which needs `Parties.Me
 
 ## Pull requests, in order
 
-1. **eolent-dotnet, platform:** `QueryParameter` metadata on an operation (name, type, description) that the OpenAPI writer emits,, golden descriptions regenerated (`samples/minimal`, `samples/erp`); tests in `Eolent.Kernel.AspNetCore.Tests`. The Parties and Invoicing endpoints declare their `includeDeactivated`.
+1. **eolent-dotnet, platform:** `QueryParameter` metadata on an operation (name, type, description) that the OpenAPI writer emits; golden descriptions regenerated (`samples/minimal`, `samples/erp`); tests in `Eolent.Kernel.AspNetCore.Tests`. The Parties and Invoicing endpoints declare their `includeDeactivated`.
 2. **eolent-react, client and screens (after the golden file is refreshed):** the `as never` casts for `includeDeactivated` are removed; typecheck proves the calls.
 3. **eolent-react, shell and Parties:** `EntityPicker` in `@eolent/shell/forms`, the memberships screen uses it; tests for search, the chosen record kept in the list, and names of rows beyond the first page.
 4. **eolent-react, Invoicing:** the line editor.
