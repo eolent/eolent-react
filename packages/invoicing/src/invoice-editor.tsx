@@ -16,6 +16,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Dialog,
   Spinner,
   Table,
   TableBody,
@@ -28,7 +29,7 @@ import { useClient } from "./client.tsx";
 import { useMoney } from "./money.ts";
 import { integerOrNull, numberOrNull } from "./numbers.ts";
 import { useCompanyNames } from "./picker.tsx";
-import { asLineBody } from "./types.ts";
+import { asLineBody, asLinePatch } from "./types.ts";
 import type { InvoiceResponse } from "./types.ts";
 
 const headerNames = [
@@ -106,7 +107,7 @@ function Loaded(props: {
         ) : (
           <ReadOnlyHeader invoice={invoice} />
         )}
-        <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} />
+        <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} onReload={props.onReload} />
         <Totals invoice={invoice} draft={draft} money={money} />
         <Actions
           invoice={invoice}
@@ -286,6 +287,7 @@ function Lines(props: {
   readonly invoice: InvoiceResponse;
   readonly draft: boolean;
   readonly onChanged: () => void;
+  readonly onReload: () => void;
 }): ReactNode {
   const t = useT();
   const client = useClient();
@@ -296,6 +298,7 @@ function Lines(props: {
   const rates = useResource((signal) => client.get("/api/v1/tax-rates", { signal }), [client]);
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const [values, setValues] = useState<Values>({ quantity: "1" });
+  const [editing, setEditing] = useState<string | undefined>(undefined);
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
   // The product whose price was asked last, and whether the user has typed a price since: a late answer for another product, or over a typed price, is not applied.
   const asked = useRef<string>("");
@@ -386,6 +389,19 @@ function Lines(props: {
                 {props.draft && allowed ? (
                   <Button
                     size="sm"
+                    variant="outline"
+                    className="mr-2"
+                    disabled={change.pending}
+                    onClick={() => {
+                      setEditing(line.id);
+                    }}
+                  >
+                    {t("invoicing.lines.edit")}
+                  </Button>
+                ) : null}
+                {props.draft && allowed ? (
+                  <Button
+                    size="sm"
                     variant="destructive"
                     disabled={change.pending}
                     onClick={() => {
@@ -412,6 +428,30 @@ function Lines(props: {
           ))}
         </TableBody>
       </Table>
+      <Dialog
+        open={editing !== undefined && invoice.lines.some((line) => line.id === editing)}
+        title={t("invoicing.lines.edit")}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      >
+        {editing === undefined ? null : (
+          <EditLine
+            key={editing}
+            invoice={invoice}
+            lineId={editing}
+            rateOptions={rateOptions}
+            onSaved={() => {
+              setEditing(undefined);
+              props.onChanged();
+            }}
+            onCancel={() => {
+              setEditing(undefined);
+            }}
+            onReload={props.onReload}
+          />
+        )}
+      </Dialog>
       {props.draft ? (
         <Allowed permission="Invoicing.Invoices.Update">
           <form
@@ -465,6 +505,105 @@ function Lines(props: {
         </Allowed>
       ) : null}
     </div>
+  );
+}
+
+const lineNames = ["narration", "quantity", "unitPrice", "taxRateId"] as const;
+
+/**
+ * The form that changes one line of a draft in place (a merge patch of only what changed, with the invoice's version in `If-Match`). A refused change because the invoice changed meanwhile keeps what was
+ * typed (the form is keyed by the line, not the version) and offers loading the current version; the totals are read again by the invoice after the save.
+ */
+function EditLine(props: {
+  readonly invoice: InvoiceResponse;
+  readonly lineId: string;
+  readonly rateOptions: readonly { readonly value: string; readonly label: string }[];
+  readonly onSaved: () => void;
+  readonly onCancel: () => void;
+  readonly onReload: () => void;
+}): ReactNode {
+  const t = useT();
+  const client = useClient();
+  const change = useChange();
+  const allowed = usePermission("Invoicing.Invoices.Update");
+  const { invoice } = props;
+  const line = invoice.lines.find((item) => item.id === props.lineId);
+  const original: Values = {
+    narration: line?.narration ?? "",
+    quantity: String(line?.quantity ?? ""),
+    unitPrice: String(line?.unitPrice ?? ""),
+    taxRateId: line?.taxRateId ?? "",
+  };
+  const [edits, setEdits] = useState<Values>({});
+  const values: Values = { ...original, ...edits };
+  const changed = patchBody(values, original, lineNames);
+  const specs: readonly FieldSpec[] = [
+    { name: "narration", label: t("invoicing.field.narration") },
+    { name: "quantity", label: t("invoicing.field.quantity") },
+    { name: "unitPrice", label: t("invoicing.field.unitPrice") },
+    { name: "taxRateId", label: t("invoicing.field.taxRate"), type: "select", options: props.rateOptions },
+  ];
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!allowed || line === undefined) {
+          return;
+        }
+        const body: Record<string, unknown> = { ...changed };
+        if (changed.quantity !== undefined) {
+          body.quantity = numberOrNull(changed.quantity ?? undefined);
+        }
+        if (changed.unitPrice !== undefined) {
+          body.unitPrice = numberOrNull(changed.unitPrice ?? undefined);
+        }
+        void change
+          .run(() =>
+            client.patch("/api/v1/invoices/{invoiceId}/lines/{lineId}", {
+              path: { invoiceId: invoice.id, lineId: line.id },
+              body: asLinePatch(body),
+              headers: { "If-Match": ifMatch(invoice) },
+            }),
+          )
+          .then((saved) => {
+            if (saved !== undefined) {
+              props.onSaved();
+            }
+          });
+      }}
+    >
+      <Fields
+        prefix="edit-line"
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending || !allowed}
+        onChange={(name, value) => {
+          setEdits((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
+      <StaleNotice
+        stale={change.stale}
+        onReload={() => {
+          change.clear();
+          props.onReload();
+        }}
+        title={t("invoicing.stale.title")}
+        detail={t("invoicing.stale.detail")}
+        reloadLabel={t("invoicing.stale.reload")}
+      />
+      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={props.onCancel}>
+          {t("invoicing.cancel")}
+        </Button>
+        <Button type="submit" disabled={change.pending || !allowed || Object.keys(changed).length === 0}>
+          {t("invoicing.save")}
+        </Button>
+      </div>
+    </form>
   );
 }
 

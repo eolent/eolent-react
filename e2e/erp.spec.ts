@@ -77,6 +77,14 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.getByRole("button", { name: "Add a line" }).last().click();
   await expect(page.getByTestId("totals")).toContainText("242");
 
+  // Change the line in place: the backend's totals follow.
+  await page.getByRole("button", { name: "Edit line" }).click();
+  const editLine = page.getByRole("dialog", { name: "Edit line" });
+  await editLine.getByLabel("Quantity").fill("3");
+  await editLine.getByRole("button", { name: "Save" }).click();
+  await expect(editLine).toHaveCount(0);
+  await expect(page.getByTestId("totals")).toContainText("363");
+
   // Confirm: the invoice takes its number and is read only.
   await page.getByRole("button", { name: "Confirm and take the number" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();

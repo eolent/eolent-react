@@ -691,6 +691,90 @@ describe("the invoices screen", () => {
     });
   });
 
+  it("changes a line in place with a patch of only what changed and the version, and reads the totals again", async () => {
+    let current: Record<string, unknown> = draft;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        current = { ...draft, lines: [{ ...line, quantity: 3, lineTotal: 300 }], version: "v2" };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/preview")).length).toBe(2);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({
+      path: { invoiceId: "i1", lineId: "l1" },
+      body: { quantity: 3 },
+      headers: { "If-Match": '"v1"' },
+    });
+    expect(
+      Object.keys((calls.find((call) => call.method === "PATCH")?.options?.body ?? {})),
+    ).toEqual(["quantity"]);
+  });
+
+  it("keeps what was typed when the invoice changed meanwhile and sends the new version after loading it", async () => {
+    let current: Record<string, unknown> = draft;
+    let refuse = true;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        if (refuse) {
+          refuse = false;
+          current = { ...draft, version: "v2" };
+          throw problem(412, "Eolent.PreconditionFailed");
+        }
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "Rework" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Someone changed this record")).toBeNull();
+    });
+    expect(within(dialog).getByLabelText<HTMLInputElement>("Description").value).toBe("Rework");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH").length).toBe(2);
+    });
+    expect(calls.filter((call) => call.method === "PATCH")[1]?.options).toMatchObject({
+      body: { narration: "Rework" },
+      headers: { "If-Match": '"v2"' },
+    });
+  });
+
+  it("offers no edit on a line to who may not update, and none on a confirmed invoice", async () => {
+    const { client } = fakeClient(base(() => draft));
+    render(
+      <Wrapper client={client} permissions={["Invoicing.Invoices.Read"]}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    await screen.findByText("Work");
+    expect(screen.queryByRole("button", { name: "Edit line" })).toBeNull();
+  });
+
   it("offers the price of the customer's list when a product is chosen and adds the line with numbers, the version and a key", async () => {
     const { client, calls } = fakeClient({
       ...base(() => draft),

@@ -99,3 +99,10 @@ export function asLineBody(
   const body: unknown = fields;
   return body as JsonRequest<ErpPaths["/api/v1/invoices/{invoiceId}/lines"]["post"]>;
 }
+
+export function asLinePatch(
+  fields: Record<string, unknown>,
+): JsonRequest<ErpPaths["/api/v1/invoices/{invoiceId}/lines/{lineId}"]["patch"]> {
+  const body: unknown = fields;
+  return body as JsonRequest<ErpPaths["/api/v1/invoices/{invoiceId}/lines/{lineId}"]["patch"]>;
+}
