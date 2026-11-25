@@ -256,19 +256,17 @@ function Header(props: {
           });
       }}
     >
-      <div className="grid gap-4 md:grid-cols-2">
-        <Fields
-          prefix="invoice"
-          columns={2}
-          specs={specs}
-          values={values}
-          errors={change.fields}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-          }}
-        />
-      </div>
+      <Fields
+        prefix="invoice"
+        columns={2}
+        specs={specs}
+        values={values}
+        errors={change.fields}
+        disabled={change.pending || !allowed}
+        onChange={(name, value) => {
+          setEdits((previous) => ({ ...previous, [name]: value }));
+        }}
+      />
       <div className="flex items-center gap-2">
         <input
           id="invoice-reverse"
