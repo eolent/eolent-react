@@ -2462,7 +2462,10 @@ export interface operations {
     };
     partiesCompaniesHierarchy: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A day (2026-01-31) for the tree in force on it, or all for the whole history; absent means today. */
+                asOf?: string;
+            };
             header?: never;
             path: {
                 companyId: string;

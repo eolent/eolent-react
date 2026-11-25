@@ -301,6 +301,96 @@ describe("the companies screen", () => {
   });
 });
 
+describe("the hierarchy tab of a company", () => {
+  const boss = {
+    id: "m1",
+    companyId: "c1",
+    personId: "p1",
+    relationshipNameId: "n1",
+    position: "Director",
+    validFrom: "2026-01-01",
+    validTo: null,
+    reportsToMembershipId: null,
+    isCurrent: true,
+    version: "v1",
+    createdAt: "x",
+    updatedAt: "x",
+  };
+  const report = { ...boss, id: "m2", personId: "p2", position: "Clerk", reportsToMembershipId: "m1" };
+  const answers = (): Record<string, (options: Record<string, unknown> | undefined) => unknown> => ({
+    "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+    "GET /api/v1/companies/{companyId}": () => acme,
+    // The report comes first in the answer: the tree still puts the manager above.
+    "GET /api/v1/companies/{companyId}/hierarchy": () => ({ items: [report, boss] }),
+    "GET /api/v1/relationship-names": () => ({
+      items: [{ id: "n1", code: "employee", isActive: true, texts: { en: "Employee" }, version: "v1" }],
+      nextCursor: null,
+    }),
+    "GET /api/v1/people/{personId}": (options) => ({
+      id: (options?.path as { personId: string }).personId,
+      firstName: "Jan",
+      lastName: (options?.path as { personId: string }).personId === "p1" ? "Nowak" : "Svoboda",
+    }),
+  });
+
+  it("indents each membership under the one it reports to, and asks for a day or the whole history", async () => {
+    const { client, calls } = fakeClient(answers());
+    render(
+      <Wrapper client={client} permissions={["Parties.Companies.Read", "Parties.Memberships.Read"]}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Reporting" }));
+    const list = await screen.findByRole("list", { name: "Reporting" });
+    await waitFor(() => {
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map((item) => item.getAttribute("data-depth")),
+      ).toEqual(["0", "1"]);
+    });
+    await waitFor(() => {
+      expect(within(list).getAllByRole("listitem")[0]?.textContent).toContain("Nowak Jan, Director");
+    });
+    expect(within(list).getAllByRole("listitem")[1]?.textContent).toContain("Svoboda Jan, Clerk");
+    expect(calls.find((call) => call.path.endsWith("/hierarchy"))?.options).toMatchObject({
+      path: { companyId: "c1" },
+      query: {},
+    });
+    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "all" } });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/hierarchy")).at(-1)?.options).toMatchObject({
+        query: { asOf: "all" },
+      });
+    });
+    const before = calls.filter((call) => call.path.endsWith("/hierarchy")).length;
+    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "day" } });
+    // No day yet: nothing is asked, and the list says so instead of showing today's tree.
+    expect(await screen.findByText("Choose a day to see who reported to whom on it.")).toBeTruthy();
+    expect(calls.filter((call) => call.path.endsWith("/hierarchy")).length).toBe(before);
+    expect(screen.queryByRole("list", { name: "Reporting" })).toBeNull();
+    fireEvent.change(await screen.findByLabelText("Day"), { target: { value: "2026-03-01" } });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/hierarchy")).at(-1)?.options).toMatchObject({
+        query: { asOf: "2026-03-01" },
+      });
+    });
+  });
+
+  it("has no Reporting tab for who may not read memberships", async () => {
+    const { client } = fakeClient(answers());
+    render(
+      <Wrapper client={client} permissions={["Parties.Companies.Read"]}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+    await screen.findByRole("tab", { name: "Details" });
+    expect(screen.queryByRole("tab", { name: "Reporting" })).toBeNull();
+  });
+});
+
 describe("the people screen", () => {
   const jan = {
     id: "p1",

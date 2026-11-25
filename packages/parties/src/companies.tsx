@@ -25,6 +25,7 @@ import {
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { Hierarchy } from "./hierarchy.tsx";
 import { Fields, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { asAddressBody, asCompanyBody } from "./types.ts";
@@ -303,6 +304,7 @@ function CompanyDetail(props: {
   const t = useT();
   const client = useClient();
   const [tab, setTab] = useState("details");
+  const mayReadMemberships = usePermission("Parties.Memberships.Read");
   const { result, reload } = useResource(
     (signal) => client.get("/api/v1/companies/{companyId}", { path: { companyId: props.id }, signal }),
     [client, props.id],
@@ -336,11 +338,13 @@ function CompanyDetail(props: {
           tabs={[
             { id: "details", label: t("parties.tab.details") },
             { id: "addresses", label: t("parties.tab.addresses") },
+            ...(mayReadMemberships ? [{ id: "hierarchy", label: t("parties.tab.hierarchy") }] : []),
             { id: "actions", label: t("parties.tab.actions") },
           ]}
         >
           {tab === "details" ? <CompanyForm company={company} onSaved={done} onReload={reload} /> : null}
           {tab === "addresses" ? <Addresses company={company} onChanged={done} /> : null}
+          {tab === "hierarchy" && mayReadMemberships ? <Hierarchy companyId={company.id} /> : null}
           {tab === "actions" ? <CompanyActions company={company} onChanged={done} /> : null}
         </Tabs>
       </CardContent>

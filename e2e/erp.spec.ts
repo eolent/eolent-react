@@ -32,6 +32,9 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
+  // The reporting tab of the company just made (no memberships yet): the backend answers an empty tree.
+  await page.getByRole("tab", { name: "Reporting" }).click();
+  await expect(page.getByText("No memberships here for this view.")).toBeVisible();
 
   // A tax rate.
   await open(page, "Tax rates");
