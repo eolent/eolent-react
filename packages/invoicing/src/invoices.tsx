@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, useDate, useSelectedRecord, useT } from "@eolent/shell";
@@ -285,10 +285,22 @@ function NewInvoice(props: {
   const client = useClient();
   const change = useChange();
   const [values, setValues] = useState<Values>({ issueDate: today() });
+  // With exactly one seller there is nothing to choose: it is selected.
+  const onlySeller = props.sellers.length === 1 ? props.sellers[0]?.value : undefined;
+  useEffect(() => {
+    if (onlySeller !== undefined) {
+      setValues((previous) =>
+        previous.sellerId === undefined || previous.sellerId === ""
+          ? { ...previous, sellerId: onlySeller }
+          : previous,
+      );
+    }
+  }, [onlySeller]);
   const specs: readonly FieldSpec[] = [
     {
       name: "sellerId",
       label: t("invoicing.invoices.seller"),
+      required: true,
       type: "select",
       options: [{ value: "", label: "" }, ...props.sellers],
     },
