@@ -22,6 +22,7 @@ import {
   shellMessages,
   toastDuration,
   useRouteParams,
+  useSearchState,
   useSelectedRecord,
 } from "./index.ts";
 
@@ -302,6 +303,106 @@ describe("records in the address", () => {
     expect(link.getAttribute("href")).toBe("/records/a%20b");
     fireEvent.click(link, { ctrlKey: true });
     expect(navigated).toEqual([]);
+  });
+});
+
+function Filtered(): React.ReactNode {
+  const [{ q, status }, update] = useSearchState({ q: "", status: "active" });
+  const [id, select] = useSelectedRecord("/filtered");
+  return (
+    <div>
+      <input
+        aria-label="q"
+        value={q}
+        onChange={(event) => {
+          update({ q: event.target.value });
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          update({ q: "acme", status: "deactivated" });
+        }}
+      >
+        both
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          update({ q: "", status: "active" });
+        }}
+      >
+        clear
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          select("7");
+        }}
+      >
+        open 7
+      </button>
+      <p>
+        q={q} status={status} open={id ?? "none"}
+      </p>
+    </div>
+  );
+}
+
+function filteredShell(path: string, search: string | undefined, onNavigate: (...args: unknown[]) => void) {
+  const r = createModuleRegistry<ComponentType>();
+  r.register({
+    name: "Filtered",
+    routes: [
+      { id: "filtered.list", path: "/filtered", component: Filtered },
+      { id: "filtered.one", path: "/filtered/:id", component: Filtered },
+    ],
+  });
+  const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+  const element = (p: string, q: string | undefined) => (
+    <I18nProvider translator={translator}>
+      <Shell registry={r} access={reader} path={p} search={q} onNavigate={onNavigate} title="Eolent" />
+    </I18nProvider>
+  );
+  const view = render(element(path, search));
+  return {
+    ...view,
+    at: (p: string, q: string | undefined) => {
+      view.rerender(element(p, q));
+    },
+  };
+}
+
+describe("filters in the address", () => {
+  it("reads the filters from the query string, with the default for what is missing", () => {
+    filteredShell("/filtered", "?q=acme", () => undefined);
+    expect(screen.getByText("q=acme status=active open=none")).toBeTruthy();
+  });
+
+  it("changes several filters in one move, replacing the history entry, and leaves a default value out of the address", () => {
+    const moves: unknown[][] = [];
+    const view = filteredShell("/filtered", "", (...args) => moves.push(args));
+    fireEvent.click(screen.getByRole("button", { name: "both" }));
+    expect(moves).toEqual([["/filtered?q=acme&status=deactivated", { replace: true }]]);
+    view.at("/filtered", "?q=acme&status=deactivated");
+    expect(screen.getByText("q=acme status=deactivated open=none")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "clear" }));
+    expect(moves[1]).toEqual(["/filtered", { replace: true }]);
+  });
+
+  it("keeps the filters while a record opens", () => {
+    const moves: unknown[][] = [];
+    filteredShell("/filtered", "?q=acme", (...args) => moves.push(args));
+    fireEvent.click(screen.getByRole("button", { name: "open 7" }));
+    expect(moves).toEqual([["/filtered/7?q=acme"]]);
+  });
+
+  it("keeps the filters as plain state when the host gives no query string", () => {
+    const moves: unknown[][] = [];
+    filteredShell("/filtered", undefined, (...args) => moves.push(args));
+    fireEvent.change(screen.getByLabelText("q"), { target: { value: "x" } });
+    expect(screen.getByText("q=x status=active open=none")).toBeTruthy();
+    expect(moves).toEqual([]);
   });
 });
 

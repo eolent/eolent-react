@@ -51,6 +51,17 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.reload();
   await expect(page.getByRole("heading", { name: new RegExp(`Eva Tester ${stamp}`) })).toBeVisible();
 
+  // The filters of a list are in the address too: they survive a reload and "Clear filters" removes them.
+  await open(page, "Companies");
+  const search = page.getByLabel("Search by name, number or e-mail");
+  await search.fill(`E2E Seller ${stamp}`);
+  await expect(page).toHaveURL(/[?&]q=E2E\+Seller/);
+  await page.reload();
+  await expect(search).toHaveValue(`E2E Seller ${stamp}`);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await expect(search).toHaveValue("");
+
   // A tax rate.
   await open(page, "Tax rates");
   // An empty list has a second button of the same name in its empty state: the one in the header is the first.

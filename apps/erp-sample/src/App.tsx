@@ -16,7 +16,7 @@ import {
   loadTranslator,
   shellMessages,
 } from "@eolent/shell";
-import type { Translator } from "@eolent/shell";
+import type { NavigateOptions, Translator } from "@eolent/shell";
 import { createMessageCatalog } from "@eolent/shell/data";
 import {
   Alert,
@@ -49,22 +49,31 @@ const catalog = createMessageCatalog();
 catalog.register("parties", partiesMessages);
 catalog.register("invoicing", invoicingMessages);
 
-function usePath(): [string, (path: string) => void] {
+/** The path and the query string of the address, and a move that may replace the history entry (the filters of a list are typed into it). */
+function usePath(): [string, string, (path: string, options?: NavigateOptions) => void] {
   const [path, setPath] = useState(window.location.pathname);
+  const [search, setSearch] = useState(window.location.search);
   useEffect(() => {
     const onPop = (): void => {
       setPath(window.location.pathname);
+      setSearch(window.location.search);
     };
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
     };
   }, []);
-  const navigate = useCallback((next: string) => {
-    window.history.pushState(null, "", next);
-    setPath(next);
+  const navigate = useCallback((next: string, options?: NavigateOptions) => {
+    if (options?.replace === true) {
+      window.history.replaceState(null, "", next);
+    } else {
+      window.history.pushState(null, "", next);
+    }
+    // The address as the browser has it now.
+    setPath(window.location.pathname);
+    setSearch(window.location.search);
   }, []);
-  return [path, navigate];
+  return [path, search, navigate];
 }
 
 /** What the token says about its subject, for the header; the backend, not this page, decides what the token may do. */
@@ -170,7 +179,7 @@ export function App(): ReactNode {
   );
   const [translator, setTranslator] = useState<Translator | undefined>();
   const [theme, setTheme] = useState<ThemeMode>(() => readTheme(browserStore("local")));
-  const [path, navigate] = usePath();
+  const [path, search, navigate] = usePath();
   const cultureRef = useRef(culture);
   useEffect(() => {
     cultureRef.current = culture;
@@ -320,6 +329,7 @@ export function App(): ReactNode {
                   registry={registry}
                   access={phase.access}
                   path={path}
+                  search={search}
                   onNavigate={navigate}
                   title="Eolent sales invoicing"
                   actions={preferences}

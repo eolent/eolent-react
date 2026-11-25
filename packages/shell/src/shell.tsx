@@ -6,6 +6,7 @@ import { useT } from "./i18n.tsx";
 import { ErrorBoundary } from "./problem.tsx";
 import { CommandPalette } from "./palette.tsx";
 import { RouteProvider } from "./router.tsx";
+import type { NavigateOptions } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
 
 export interface ShellProps {
@@ -15,8 +16,10 @@ export interface ShellProps {
   readonly access: Access | null;
   /** The current path, from the application's router. */
   readonly path: string;
-  /** Called when the user picks a menu entry; the application's router navigates. */
-  readonly onNavigate: (path: string) => void;
+  /** The query string of the current address (`?q=acme`, or empty). Give it so that the filters of a list page are kept in the address (`useSearchState`); without it they are plain state of the page. */
+  readonly search?: string | undefined;
+  /** Called when the user picks a menu entry, or a page moves (a record opens, a filter changes); the application's router navigates, and replaces the history entry when `options.replace` is set. The path may have a query string. */
+  readonly onNavigate: (path: string, options?: NavigateOptions) => void;
   readonly user?: AuthUser | undefined;
   readonly onSignOut?: (() => void) | undefined;
   /** Controls for the application's own preferences (language, theme), shown in the header before the user. */
@@ -183,7 +186,12 @@ export function Shell(props: ShellProps): ReactNode {
     page = (
       // The boundary starts afresh for another page, and clears a shown error for another record of the same page (`/invoices` and `/invoices/:id` share their component, so the page's state, such as a list's filters, stays).
       <ErrorBoundary key={componentKey(Page)} resetKey={path} onError={props.onError}>
-        <RouteProvider path={path} params={matched?.params ?? {}} navigate={props.onNavigate}>
+        <RouteProvider
+          path={path}
+          search={props.search}
+          params={matched?.params ?? {}}
+          navigate={props.onNavigate}
+        >
           <Page />
         </RouteProvider>
       </ErrorBoundary>

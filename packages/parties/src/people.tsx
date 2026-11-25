@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
@@ -52,8 +52,15 @@ function usePersonSpecs(): readonly FieldSpec[] {
 export function PeoplePage(): ReactNode {
   const t = useT();
   const client = useClient();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("active");
+  // The filters are in the address (`?q=nowak&status=deactivated`), so a filtered list can be linked and reloaded.
+  const [{ q, status }, setFilters] = useSearchState({ q: "", status: "active" });
+  const setQ = (value: string): void => {
+    setFilters({ q: value });
+  };
+  const setStatus = (value: string): void => {
+    setFilters({ status: value });
+  };
+  const filtered = q.trim() !== "" || status !== "active";
   const [selected, setSelected] = useSelectedRecord("/people");
   const [creating, setCreating] = useState(false);
   const list = useList(
@@ -107,6 +114,16 @@ export function PeoplePage(): ReactNode {
               <option value="deactivated">{t("parties.status.deactivated")}</option>
               <option value="active,deactivated">{t("parties.status.all")}</option>
             </Select>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({ q: "", status: "active" });
+                }}
+              >
+                {t("parties.filter.clear")}
+              </Button>
+            ) : null}
           </div>
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
           <Table>
@@ -144,7 +161,7 @@ export function PeoplePage(): ReactNode {
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
             <EmptyState
               action={
-                q.trim() !== "" || status !== "active" ? undefined : (
+                filtered ? undefined : (
                   <Allowed permission="Parties.People.Create">
                     <Button
                       onClick={() => {
@@ -157,7 +174,7 @@ export function PeoplePage(): ReactNode {
                 )
               }
             >
-              {t(q.trim() !== "" || status !== "active" ? "parties.empty" : "parties.people.none")}
+              {t(filtered ? "parties.empty" : "parties.people.none")}
             </EmptyState>
           ) : null}
           <LoadMore

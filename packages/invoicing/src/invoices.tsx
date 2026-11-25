@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useDate, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useDate, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Fields, FormActions } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -41,11 +41,29 @@ export function InvoicesPage(): ReactNode {
   const client = useClient();
   const money = useMoney();
   const date = useDate();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [seller, setSeller] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // The filters are in the address (`?status=draft&from=2026-01-01`), so a filtered list can be linked and reloaded.
+  const [{ q, status, seller, from, to }, setFilters] = useSearchState({
+    q: "",
+    status: "",
+    seller: "",
+    from: "",
+    to: "",
+  });
+  const setQ = (value: string): void => {
+    setFilters({ q: value });
+  };
+  const setStatus = (value: string): void => {
+    setFilters({ status: value });
+  };
+  const setSeller = (value: string): void => {
+    setFilters({ seller: value });
+  };
+  const setFrom = (value: string): void => {
+    setFilters({ from: value });
+  };
+  const setTo = (value: string): void => {
+    setFilters({ to: value });
+  };
   // The open invoice is in the address (`/invoices/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/invoices");
   const [creating, setCreating] = useState(false);
@@ -159,6 +177,16 @@ export function InvoicesPage(): ReactNode {
                 }}
               />
             </div>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({ q: "", status: "", seller: "", from: "", to: "" });
+                }}
+              >
+                {t("invoicing.filter.clear")}
+              </Button>
+            ) : null}
           </div>
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
           <Table>

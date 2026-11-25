@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useCulture, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, useCulture, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
@@ -97,8 +97,15 @@ export function CompaniesPage(): ReactNode {
   const t = useT();
   const culture = useCulture();
   const client = useClient();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("active");
+  // The filters are in the address (`?q=acme&status=deactivated`), so a filtered list can be linked and reloaded.
+  const [{ q, status }, setFilters] = useSearchState({ q: "", status: "active" });
+  const setQ = (value: string): void => {
+    setFilters({ q: value });
+  };
+  const setStatus = (value: string): void => {
+    setFilters({ status: value });
+  };
+  const filtered = q.trim() !== "" || status !== "active";
   // The open company is in the address (`/companies/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/companies");
   const [creating, setCreating] = useState(false);
@@ -153,6 +160,16 @@ export function CompaniesPage(): ReactNode {
               <option value="deactivated">{t("parties.status.deactivated")}</option>
               <option value="active,deactivated">{t("parties.status.all")}</option>
             </Select>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({ q: "", status: "active" });
+                }}
+              >
+                {t("parties.filter.clear")}
+              </Button>
+            ) : null}
           </div>
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
           <Table>
@@ -192,7 +209,7 @@ export function CompaniesPage(): ReactNode {
           {!list.loading && list.items.length === 0 && list.problem === undefined ? (
             <EmptyState
               action={
-                q.trim() !== "" || status !== "active" ? undefined : (
+                filtered ? undefined : (
                   <Allowed permission="Parties.Companies.Create">
                     <Button
                       onClick={() => {
@@ -205,7 +222,7 @@ export function CompaniesPage(): ReactNode {
                 )
               }
             >
-              {t(q.trim() !== "" || status !== "active" ? "parties.empty" : "parties.companies.none")}
+              {t(filtered ? "parties.empty" : "parties.companies.none")}
             </EmptyState>
           ) : null}
           <LoadMore
