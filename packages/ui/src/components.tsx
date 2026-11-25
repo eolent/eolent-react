@@ -324,11 +324,14 @@ export function Dialog({
   open,
   onClose,
   title,
+  dismissible = true,
   children,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
+  /** False while the dialog must not be closed (a request is running): the Escape key is ignored. */
+  readonly dismissible?: boolean;
   readonly children?: ReactNode;
 }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
@@ -347,6 +350,11 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
+      onCancel={(event) => {
+        if (!dismissible) {
+          event.preventDefault();
+        }
+      }}
       onClose={onClose}
       className="m-auto w-full max-w-lg rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/40"
     >
