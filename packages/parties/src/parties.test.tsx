@@ -284,6 +284,9 @@ describe("the companies screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    // Each action says what it does, so that Deactivate and Erase are not mistaken for each other.
+    expect(await screen.findByText(/Nothing is deleted, and it can be reactivated/)).toBeTruthy();
+    expect(screen.getByText(/Removes the personal data for good/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
     const dialog = await screen.findByRole("dialog", { name: "Erase Acme", hidden: true });
     const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Erase" });

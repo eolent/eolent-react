@@ -87,6 +87,11 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.action.deactivate": "Deactivate",
     "parties.action.reactivate": "Reactivate",
     "parties.action.erase": "Erase",
+    "parties.action.deactivate.help":
+      "Hides it from the lists and the pickers. Nothing is deleted, and it can be reactivated.",
+    "parties.action.reactivate.help": "Shows it in the lists and the pickers again.",
+    "parties.action.erase.help":
+      "Removes the personal data for good (GDPR). You are asked to type the name first.",
     "parties.erase.title": "Erase {name}",
     "parties.erase.warning":
       "Erasing removes the personal data of {name} for good; documents that were issued keep their own copy. Type the name to confirm.",
@@ -190,6 +195,11 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.action.deactivate": "Deaktivovat",
     "parties.action.reactivate": "Znovu aktivovat",
     "parties.action.erase": "Vymazat",
+    "parties.action.deactivate.help":
+      "Skryje záznam v seznamech a výběrech. Nic se nemaže a lze jej znovu aktivovat.",
+    "parties.action.reactivate.help": "Záznam se znovu ukáže v seznamech a výběrech.",
+    "parties.action.erase.help":
+      "Trvale odstraní osobní údaje (GDPR). Nejdřív budete požádáni o napsání názvu.",
     "parties.erase.title": "Vymazat {name}",
     "parties.erase.warning":
       "Vymazání trvale odstraní osobní údaje {name}; vystavené doklady si drží vlastní kopii. Pro potvrzení napište název.",
