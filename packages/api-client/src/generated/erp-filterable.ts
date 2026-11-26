@@ -7,4 +7,5 @@ export interface FilterableProperties {
   "/api/v1/memberships": "companyId" | "personId" | "relationshipNameId" | "asOf";
   "/api/v1/people": "status";
   "/api/v1/tenants": "status";
+  "/api/v1/users": "status";
 }
