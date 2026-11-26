@@ -177,6 +177,14 @@ export function Shell(props: ShellProps): ReactNode {
   }, []);
   // Memoized: the palette runs its searches again when the list changes, and the list only changes with the caller's access.
   const searches = useMemo(() => (access === null ? [] : registry.searches(access)), [registry, access]);
+  // "+ Create": the entries the caller may use, each one a list page that opens its create dialog when it is reached with `?new=1`.
+  const [createOpen, setCreateOpen] = useState(false);
+  const createEntries = (access === null ? [] : registry.creates(access)).flatMap((entry) => {
+    const target = routes.get(entry.route);
+    return target === undefined
+      ? []
+      : [{ id: entry.id, label: t(entry.label), path: `${target.path}?new=1` }];
+  });
   const paletteEntries = menu.flatMap((item) => {
     const target = routes.get(item.route);
     return target === undefined
@@ -269,6 +277,17 @@ export function Shell(props: ShellProps): ReactNode {
                   <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
                     {t(onMac() ? "shell.palette.shortcutMac" : "shell.palette.shortcut")}
                   </kbd>
+                </Button>
+              )}
+              {createEntries.length === 0 ? null : (
+                <Button
+                  size="sm"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setCreateOpen(true);
+                  }}
+                >
+                  {t("shell.create.open")}
                 </Button>
               )}
               {props.actions}
@@ -380,6 +399,19 @@ export function Shell(props: ShellProps): ReactNode {
             searches={searches}
             onClose={() => {
               setPaletteOpen(false);
+            }}
+            onChoose={go}
+          />
+          <CommandPalette
+            open={createOpen}
+            entries={createEntries}
+            texts={{
+              title: "shell.create.title",
+              placeholder: "shell.create.placeholder",
+              empty: "shell.create.empty",
+            }}
+            onClose={() => {
+              setCreateOpen(false);
             }}
             onChoose={go}
           />

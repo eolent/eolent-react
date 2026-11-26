@@ -116,6 +116,44 @@ describe("module registry", () => {
     expect(registry.modules()).toEqual(["Widgets"]);
   });
 
+  it("collects the create entries, filters them by access and refuses a missing route, a route with parameters and a foreign permission", () => {
+    const registry = createModuleRegistry<string>();
+    registry.register({
+      name: "Widgets",
+      routes: [
+        { id: "widgets.list", path: "/widgets", component: "L", permission: "Widgets.Widgets.Read" },
+        { id: "widgets.one", path: "/widgets/:id", component: "L" },
+      ],
+      create: [
+        { id: "widgets.create", label: "w", route: "widgets.list", permission: "Widgets.Widgets.Create" },
+      ],
+    });
+    expect(registry.creates().map((c) => c.id)).toEqual(["widgets.create"]);
+    const reader = createAccess({ tenantId: "t", permissions: ["Widgets.Widgets.Read"], features: {} });
+    const creator = createAccess({
+      tenantId: "t",
+      permissions: ["Widgets.Widgets.Read", "Widgets.Widgets.Create"],
+      features: {},
+    });
+    expect(registry.creates(reader)).toEqual([]);
+    expect(registry.creates(creator)).toHaveLength(1);
+    expect(() => {
+      registry.register({ name: "Other", create: [{ id: "other.create", label: "o", route: "nope" }] });
+    }).toThrow(/not registered/);
+    expect(() => {
+      registry.register({
+        name: "Other",
+        create: [{ id: "other.create", label: "o", route: "widgets.one" }],
+      });
+    }).toThrow(/parameters/);
+    expect(() => {
+      registry.register({
+        name: "Other",
+        create: [{ id: "widgets.create", label: "o", route: "widgets.list" }],
+      });
+    }).toThrow(/already registered/);
+  });
+
   it("hides a menu item whose route the caller may not see", () => {
     const registry = createModuleRegistry<string>();
     registry.register({

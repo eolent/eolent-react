@@ -79,6 +79,8 @@ export function CommandPalette(props: {
   readonly entries: readonly PaletteEntry[];
   /** The searches of records (companies, invoices) whose results follow the pages; none means pages only. */
   readonly searches?: readonly SearchDefinition[];
+  /** Other texts for the same list (the "+ Create" menu is a palette of its own): the title, the box's label and the empty message, as localization keys. */
+  readonly texts?: { readonly title: string; readonly placeholder: string; readonly empty: string };
   readonly onClose: () => void;
   readonly onChoose: (path: string) => void;
 }): ReactNode {
@@ -147,10 +149,12 @@ export function CommandPalette(props: {
   };
   const current = matches[active];
   const placeholder = t(
-    searches.length === 0 ? "shell.palette.placeholder" : "shell.palette.placeholderRecords",
+    props.texts?.placeholder ??
+      (searches.length === 0 ? "shell.palette.placeholder" : "shell.palette.placeholderRecords"),
   );
+  const title = t(props.texts?.title ?? "shell.palette.title");
   return (
-    <Dialog open={props.open} title={t("shell.palette.title")} onClose={props.onClose}>
+    <Dialog open={props.open} title={title} onClose={props.onClose}>
       <div className="flex flex-col gap-3">
         {props.open
           ? searches.map((definition) => (
@@ -176,7 +180,7 @@ export function CommandPalette(props: {
         <ul
           id={listId}
           role="listbox"
-          aria-label={t("shell.palette.title")}
+          aria-label={title}
           className="flex max-h-72 flex-col gap-1 overflow-y-auto"
         >
           {matches.map((entry, index) => (
@@ -212,7 +216,12 @@ export function CommandPalette(props: {
           {searching ? <p>{t("shell.palette.searching")}</p> : null}
           {failed ? <p>{t("shell.palette.failed")}</p> : null}
           {matches.length === 0 && !searching ? (
-            <p>{t(searches.length === 0 ? "shell.palette.empty" : "shell.palette.emptyRecords")}</p>
+            <p>
+              {t(
+                props.texts?.empty ??
+                  (searches.length === 0 ? "shell.palette.empty" : "shell.palette.emptyRecords"),
+              )}
+            </p>
           ) : null}
         </div>
       </div>

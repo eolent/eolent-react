@@ -107,6 +107,20 @@ export function invoicingModule(): ModuleRegistration<ComponentType> {
         permission: read,
       },
     ],
+    create: [
+      {
+        id: "invoicing.create.invoice",
+        label: "invoicing.invoices.new",
+        route: "invoicing.invoices",
+        permission: "Invoicing.Invoices.Create",
+      },
+      {
+        id: "invoicing.create.product",
+        label: "invoicing.products.new",
+        route: "invoicing.products",
+        permission: "Invoicing.Catalog.Manage",
+      },
+    ],
     search: invoicingSearches,
   };
 }

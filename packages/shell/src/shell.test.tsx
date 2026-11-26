@@ -22,6 +22,7 @@ import {
   shellMessages,
   toastActionDuration,
   toastDuration,
+  useCreateRequest,
   useRouteParams,
   useSearchState,
   useSelectedRecord,
@@ -768,6 +769,84 @@ describe("the go-to palette with record searches", () => {
     shell("/widgets", denied, () => undefined, [widgetSearch(find)]);
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     expect(screen.getByRole("combobox", { name: "Type the name of a page" })).toBeTruthy();
+  });
+});
+
+function Creatable(): React.ReactNode {
+  const [open, setOpen] = useState(false);
+  useCreateRequest(() => {
+    setOpen(true);
+  });
+  return <p>{open ? "dialog open" : "dialog closed"}</p>;
+}
+
+describe("the + Create menu", () => {
+  const creatable = () => {
+    const r = createModuleRegistry<ComponentType>();
+    r.register({
+      name: "Widgets",
+      routes: [
+        { id: "widgets.list", path: "/widgets", component: Creatable, permission: "Widgets.Widgets.Read" },
+      ],
+      create: [
+        {
+          id: "widgets.create",
+          label: "widgets.new",
+          route: "widgets.list",
+          permission: "Widgets.Widgets.Create",
+        },
+      ],
+    });
+    return r;
+  };
+  const view = (access: Access, path: string, search: string, moves: unknown[][]) => {
+    const translator = createTranslator({
+      culture: "en",
+      messages: { "widgets.new": "New widget" },
+      fallback: shellMessages,
+    });
+    return render(
+      <I18nProvider translator={translator}>
+        <Shell
+          registry={creatable()}
+          access={access}
+          path={path}
+          search={search}
+          onNavigate={(...args) => moves.push(args)}
+          title="Eolent"
+        />
+      </I18nProvider>,
+    );
+  };
+  const creator = createAccess({
+    tenantId: "t",
+    permissions: ["Widgets.Widgets.Read", "Widgets.Widgets.Create"],
+    features: {},
+  });
+
+  it("lists what the caller may create and goes to the list page with the request to open its dialog", () => {
+    const moves: unknown[][] = [];
+    view(creator, "/widgets", "", moves);
+    fireEvent.click(screen.getByRole("button", { name: "+ Create" }));
+    fireEvent.click(screen.getByRole("option", { name: "New widget" }));
+    expect(moves).toEqual([["/widgets?new=1"]]);
+  });
+
+  it("has no button for a caller who may create nothing", () => {
+    view(reader, "/widgets", "", []);
+    expect(screen.queryByRole("button", { name: "+ Create" })).toBeNull();
+  });
+
+  it("opens the dialog of the page once and takes the request out of the address", () => {
+    const moves: unknown[][] = [];
+    view(creator, "/widgets", "?new=1", moves);
+    expect(screen.getByText("dialog open")).toBeTruthy();
+    expect(moves).toEqual([["/widgets", { replace: true }]]);
+  });
+
+  it("does not open the dialog without the request", () => {
+    view(creator, "/widgets", "", []);
+    expect(screen.getByText("dialog closed")).toBeTruthy();
   });
 });
 

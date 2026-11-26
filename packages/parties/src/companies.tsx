@@ -11,6 +11,7 @@ import {
   useSelectedRecord,
   useT,
   useUnsavedChanges,
+  useCreateRequest,
 } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
@@ -130,6 +131,9 @@ export function CompaniesPage(): ReactNode {
   // The open company is in the address (`/companies/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/companies");
   const [creating, setCreating] = useState(false);
+  useCreateRequest(() => {
+    setCreating(true);
+  });
   const list = useList(
     (cursor, signal) =>
       client.get("/api/v1/companies", {

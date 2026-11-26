@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useT } from "@eolent/shell";
+import { ProblemAlert, useT, useCreateRequest } from "@eolent/shell";
 import { useChange, useList } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -70,6 +70,9 @@ export function CatalogScreen<T extends CatalogItem>(props: {
   const { config } = props;
   const [editing, setEditing] = useState<T | "new" | undefined>(undefined);
   const [selected, setSelected] = useState<string | undefined>(undefined);
+  useCreateRequest(() => {
+    setEditing("new");
+  });
   // The config is made again on every render of the page that owns it, so the list must not depend on it (it would load again after every render): the loader is read from the newest config, and the list starts again only when another entity is shown.
   const latest = useRef(config);
   latest.current = config;

@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useDate, useSearchState, useSelectedRecord, useT } from "@eolent/shell";
+import {
+  ProblemAlert,
+  RecordLink,
+  useDate,
+  useSearchState,
+  useSelectedRecord,
+  useT,
+  useCreateRequest,
+} from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import { Fields, FormActions } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -67,6 +75,9 @@ export function InvoicesPage(): ReactNode {
   // The open invoice is in the address (`/invoices/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/invoices");
   const [creating, setCreating] = useState(false);
+  useCreateRequest(() => {
+    setCreating(true);
+  });
   const sellers = useResource((signal) => client.get("/api/v1/sellers", { signal }), [client]);
   const list = useList(
     (cursor, signal) =>

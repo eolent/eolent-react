@@ -75,6 +75,20 @@ export function partiesModule(): ModuleRegistration<ComponentType> {
         permission: "Parties.Memberships.Read",
       },
     ],
+    create: [
+      {
+        id: "parties.create.company",
+        label: "parties.companies.new",
+        route: "parties.companies",
+        permission: "Parties.Companies.Create",
+      },
+      {
+        id: "parties.create.person",
+        label: "parties.people.new",
+        route: "parties.people",
+        permission: "Parties.People.Create",
+      },
+    ],
     search: partiesSearches,
   };
 }

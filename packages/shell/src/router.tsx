@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 /** How a move is made: `replace` changes the current entry of the history (filters being typed) instead of adding one. */
@@ -134,4 +134,20 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
     values[key] = hosted ? (params.get(key) ?? defaults[key] ?? "") : (local[key] ?? defaults[key] ?? "");
   }
   return [values as T, update];
+}
+
+/**
+ * Opens a create dialog when the page was reached through "+ Create" (`?new=1` in the address): `onRequest` runs once, and the mark is taken out of the address (the history entry is replaced), so a
+ * reload or Back does not open it again. Outside a shell nothing asks.
+ */
+export function useCreateRequest(onRequest: () => void): void {
+  const [{ new: requested }, update] = useSearchState({ new: "" });
+  const handler = useRef(onRequest);
+  handler.current = onRequest;
+  useEffect(() => {
+    if (requested === "1") {
+      update({ new: "" });
+      handler.current();
+    }
+  }, [requested, update]);
 }

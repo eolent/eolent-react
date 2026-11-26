@@ -4,6 +4,7 @@ export {
   RecordLink,
   RouteProvider,
   recordPath,
+  useCreateRequest,
   useRouteParams,
   useSearchState,
   useSelectedRecord,

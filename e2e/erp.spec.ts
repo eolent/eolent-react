@@ -181,6 +181,15 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await palette.getByRole("option", { name: new RegExp(`${year}1001`) }).click();
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
+
+  // "+ Create" from any page: it goes to the list and opens the create dialog, and the request is not left in the address.
+  await page.getByRole("button", { name: "+ Create" }).click();
+  await page
+    .getByRole("dialog", { name: "Create", exact: true })
+    .getByRole("option", { name: "New company" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "New company" })).toBeVisible();
+  await expect(page).toHaveURL(/\/companies$/);
 });
 
 test("a user who may only read sees no new buttons and no create dialog", async ({ page }) => {
