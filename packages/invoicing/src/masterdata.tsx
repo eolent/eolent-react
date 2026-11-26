@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useIsoSuggestions, useT } from "@eolent/shell";
+import { useAsk, ProblemAlert, useCulture, useIsoSuggestions, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, createBody } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
@@ -300,6 +300,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
   const culture = useCulture();
   const client = useClient();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const iso = useIsoSuggestions();
   const [values, setValues] = useState<Values>({ currency: "CZK" });
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
@@ -320,6 +321,7 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
   const money = new Intl.NumberFormat(culture, { minimumFractionDigits: 2 });
   return (
     <Card>
+      {asking}
       <CardHeader>
         <CardTitle as="h2">{t("invoicing.prices.title", { name: props.list.name })}</CardTitle>
       </CardHeader>
@@ -354,19 +356,30 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
                         variant="destructive"
                         disabled={change.pending}
                         onClick={() => {
-                          void change
-                            .run(async () => {
-                              await client.delete("/api/v1/prices/{priceId}", {
-                                path: { priceId: price.id },
-                                headers: { "If-Match": ifMatch(price) },
-                              });
-                              return true;
-                            })
-                            .then((done) => {
-                              if (done !== undefined) {
-                                prices.reload();
-                              }
-                            });
+                          ask(
+                            {
+                              title: t("invoicing.prices.remove.title"),
+                              detail: t("invoicing.prices.remove.detail"),
+                              confirmLabel: t("invoicing.prices.remove"),
+                              cancelLabel: t("invoicing.cancel"),
+                              destructive: true,
+                            },
+                            () => {
+                              void change
+                                .run(async () => {
+                                  await client.delete("/api/v1/prices/{priceId}", {
+                                    path: { priceId: price.id },
+                                    headers: { "If-Match": ifMatch(price) },
+                                  });
+                                  return true;
+                                })
+                                .then((done) => {
+                                  if (done !== undefined) {
+                                    prices.reload();
+                                  }
+                                });
+                            },
+                          );
                         }}
                       >
                         {t("invoicing.prices.remove")}

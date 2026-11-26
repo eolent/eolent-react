@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  useAsk,
   ProblemAlert,
   RecordLink,
   useIsoSuggestions,
@@ -441,6 +442,7 @@ function PersonActions(props: {
   const t = useT();
   const client = useClient();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const [erasing, setErasing] = useState(false);
   const [confirm, setConfirm] = useState("");
   const { person } = props;
@@ -453,6 +455,7 @@ function PersonActions(props: {
   };
   return (
     <div className="flex flex-col gap-3">
+      {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <div className="flex flex-col gap-4">
         <Allowed permission="Parties.People.Deactivate">
@@ -468,14 +471,24 @@ function PersonActions(props: {
                 variant="outline"
                 disabled={change.pending || person.isErased}
                 onClick={() => {
-                  void change
-                    .run(() =>
-                      client.post("/api/v1/people/{personId}/deactivate", {
-                        path: { personId: person.id },
-                        headers: { "If-Match": ifMatch(person) },
-                      }),
-                    )
-                    .then(finish);
+                  ask(
+                    {
+                      title: t("parties.deactivate.title", { name: label }),
+                      detail: t("parties.deactivate.detail"),
+                      confirmLabel: t("parties.action.deactivate"),
+                      cancelLabel: t("parties.cancel"),
+                    },
+                    () => {
+                      void change
+                        .run(() =>
+                          client.post("/api/v1/people/{personId}/deactivate", {
+                            path: { personId: person.id },
+                            headers: { "If-Match": ifMatch(person) },
+                          }),
+                        )
+                        .then(finish);
+                    },
+                  );
                 }}
               >
                 {t("parties.action.deactivate")}

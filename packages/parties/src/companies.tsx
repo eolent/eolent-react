@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  useAsk,
   ProblemAlert,
   RecordLink,
   useCulture,
@@ -506,6 +507,7 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
   const client = useClient();
   const specs = useAddressSpecs();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const [values, setValues] = useState<Values>({ type: "postal" });
   const { company } = props;
   const run = (call: () => Promise<unknown>): void => {
@@ -517,6 +519,7 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
   };
   return (
     <div className="flex flex-col gap-6">
+      {asking}
       <Table>
         <TableHeader>
           <TableRow>
@@ -561,11 +564,22 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
                     variant="destructive"
                     disabled={change.pending || company.isErased}
                     onClick={() => {
-                      run(() =>
-                        client.delete("/api/v1/companies/{companyId}/addresses/{addressId}", {
-                          path: { companyId: company.id, addressId: address.id },
-                          headers: { "If-Match": ifMatch(company) },
-                        }),
+                      ask(
+                        {
+                          title: t("parties.address.remove.title"),
+                          detail: t("parties.address.remove.detail", { name: company.name }),
+                          confirmLabel: t("parties.address.remove"),
+                          cancelLabel: t("parties.cancel"),
+                          destructive: true,
+                        },
+                        () => {
+                          run(() =>
+                            client.delete("/api/v1/companies/{companyId}/addresses/{addressId}", {
+                              path: { companyId: company.id, addressId: address.id },
+                              headers: { "If-Match": ifMatch(company) },
+                            }),
+                          );
+                        },
                       );
                     }}
                   >
@@ -634,6 +648,7 @@ function CompanyActions(props: {
   const t = useT();
   const client = useClient();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const [erasing, setErasing] = useState(false);
   const [confirm, setConfirm] = useState("");
   const { company } = props;
@@ -645,6 +660,7 @@ function CompanyActions(props: {
   };
   return (
     <div className="flex flex-col gap-4">
+      {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <div className="flex flex-col gap-4">
         <Allowed permission="Parties.Companies.Deactivate">
@@ -660,14 +676,24 @@ function CompanyActions(props: {
                 variant="outline"
                 disabled={change.pending || company.isErased}
                 onClick={() => {
-                  void change
-                    .run(() =>
-                      client.post("/api/v1/companies/{companyId}/deactivate", {
-                        path: { companyId: company.id },
-                        headers: { "If-Match": ifMatch(company) },
-                      }),
-                    )
-                    .then(finish);
+                  ask(
+                    {
+                      title: t("parties.deactivate.title", { name: company.name }),
+                      detail: t("parties.deactivate.detail"),
+                      confirmLabel: t("parties.action.deactivate"),
+                      cancelLabel: t("parties.cancel"),
+                    },
+                    () => {
+                      void change
+                        .run(() =>
+                          client.post("/api/v1/companies/{companyId}/deactivate", {
+                            path: { companyId: company.id },
+                            headers: { "If-Match": ifMatch(company) },
+                          }),
+                        )
+                        .then(finish);
+                    },
+                  );
                 }}
               >
                 {t("parties.action.deactivate")}

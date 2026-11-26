@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, useT, useCreateRequest } from "@eolent/shell";
+import { useAsk, ProblemAlert, useT, useCreateRequest } from "@eolent/shell";
 import { useChange, useList } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -78,9 +78,11 @@ export function CatalogScreen<T extends CatalogItem>(props: {
   latest.current = config;
   const list = useList((cursor, signal) => latest.current.load(cursor, signal), [config.title]);
   const change = useChange();
+  const [ask, asking] = useAsk();
   const found = list.items.find((item) => item.id === selected);
   return (
     <div className="flex flex-col gap-6">
+      {asking}
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle as="h1">{t(config.title)}</CardTitle>
@@ -155,13 +157,28 @@ export function CatalogScreen<T extends CatalogItem>(props: {
                         variant="outline"
                         disabled={change.pending}
                         onClick={() => {
-                          void change
-                            .run(() => config.setActive(item, item.status !== "active"))
-                            .then((done) => {
-                              if (done !== undefined) {
-                                list.reload();
-                              }
-                            });
+                          const run = (): void => {
+                            void change
+                              .run(() => config.setActive(item, item.status !== "active"))
+                              .then((done) => {
+                                if (done !== undefined) {
+                                  list.reload();
+                                }
+                              });
+                          };
+                          if (item.status === "active") {
+                            ask(
+                              {
+                                title: t("invoicing.deactivate.title"),
+                                detail: t("invoicing.deactivate.detail"),
+                                confirmLabel: t("invoicing.deactivate"),
+                                cancelLabel: t("invoicing.cancel"),
+                              },
+                              run,
+                            );
+                          } else {
+                            run();
+                          }
                         }}
                       >
                         {t(item.status === "active" ? "invoicing.deactivate" : "invoicing.reactivate")}
