@@ -179,6 +179,11 @@ export function Shell(props: ShellProps): ReactNode {
   const searches = useMemo(() => (access === null ? [] : registry.searches(access)), [registry, access]);
   // "+ Create": the entries the caller may use, each one a list page that opens its create dialog when it is reached with `?new=1`.
   const [createOpen, setCreateOpen] = useState(false);
+  // A host that gives no query string (no `search` prop) cannot carry `?new=1`: the shell remembers which page is to open its dialog.
+  const [createPath, setCreatePath] = useState<string | undefined>(undefined);
+  const clearCreate = useCallback(() => {
+    setCreatePath(undefined);
+  }, []);
   const createEntries = (access === null ? [] : registry.creates(access)).flatMap((entry) => {
     const target = routes.get(entry.route);
     return target === undefined
@@ -221,7 +226,14 @@ export function Shell(props: ShellProps): ReactNode {
     page = (
       // The boundary starts afresh for another page, and clears a shown error for another record of the same page (`/invoices` and `/invoices/:id` share their component, so the page's state, such as a list's filters, stays).
       <ErrorBoundary key={componentKey(Page)} resetKey={path} onError={props.onError}>
-        <RouteProvider path={path} search={props.search} params={matched?.params ?? {}} navigate={go}>
+        <RouteProvider
+          path={path}
+          search={props.search}
+          params={matched?.params ?? {}}
+          navigate={go}
+          createRequested={createPath !== undefined && createPath === path}
+          clearCreate={clearCreate}
+        >
           <Page />
         </RouteProvider>
       </ErrorBoundary>
@@ -413,7 +425,15 @@ export function Shell(props: ShellProps): ReactNode {
             onClose={() => {
               setCreateOpen(false);
             }}
-            onChoose={go}
+            onChoose={(target) => {
+              if (props.search === undefined) {
+                const bare = target.split("?")[0] ?? target;
+                setCreatePath(bare);
+                go(bare);
+              } else {
+                go(target);
+              }
+            }}
           />
           <ConfirmDialog
             open={leaving !== undefined}
@@ -423,6 +443,7 @@ export function Shell(props: ShellProps): ReactNode {
             destructive
             onCancel={() => {
               setLeaving(undefined);
+              setCreatePath(undefined);
             }}
             onConfirm={() => {
               const target = leaving;

@@ -799,7 +799,7 @@ describe("the + Create menu", () => {
     });
     return r;
   };
-  const view = (access: Access, path: string, search: string, moves: unknown[][]) => {
+  const view = (access: Access, path: string, search: string | undefined, moves: unknown[][]) => {
     const translator = createTranslator({
       culture: "en",
       messages: { "widgets.new": "New widget" },
@@ -830,6 +830,16 @@ describe("the + Create menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Create" }));
     fireEvent.click(screen.getByRole("option", { name: "New widget" }));
     expect(moves).toEqual([["/widgets?new=1"]]);
+  });
+
+  it("works for a host that gives no query string: the shell remembers which page is to open its dialog", () => {
+    const moves: unknown[][] = [];
+    view(creator, "/widgets", undefined, moves);
+    expect(screen.getByText("dialog closed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "+ Create" }));
+    fireEvent.click(screen.getByRole("option", { name: "New widget" }));
+    expect(moves).toEqual([["/widgets"]]);
+    expect(screen.getByText("dialog open")).toBeTruthy();
   });
 
   it("has no button for a caller who may create nothing", () => {

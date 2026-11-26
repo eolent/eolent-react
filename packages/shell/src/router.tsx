@@ -15,6 +15,10 @@ interface RouteState {
   readonly params: Readonly<Record<string, string>>;
   /** Moves to another path of the application; the path may have a query string. */
   readonly navigate: (path: string, options?: NavigateOptions) => void;
+  /** True while a "+ Create" choice waits for this page to open its dialog; used by a host that gives no query string (the choice cannot travel in the address). */
+  readonly createRequested?: boolean | undefined;
+  /** Says the request was taken. */
+  readonly clearCreate?: (() => void) | undefined;
 }
 
 const RouteContext = createContext<RouteState | undefined>(undefined);
@@ -25,6 +29,8 @@ export function RouteProvider(props: {
   readonly search?: string | undefined;
   readonly params: Readonly<Record<string, string>>;
   readonly navigate: (path: string, options?: NavigateOptions) => void;
+  readonly createRequested?: boolean | undefined;
+  readonly clearCreate?: (() => void) | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
   return <RouteContext.Provider value={props}>{props.children}</RouteContext.Provider>;
@@ -141,13 +147,23 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
  * reload or Back does not open it again. Outside a shell nothing asks.
  */
 export function useCreateRequest(onRequest: () => void): void {
+  const route = useContext(RouteContext);
   const [{ new: requested }, update] = useSearchState({ new: "" });
   const handler = useRef(onRequest);
   handler.current = onRequest;
+  // Through the address (`?new=1`) when the host gives the query string, and through the shell when it does not.
+  const viaShell = route?.createRequested === true;
+  const clearCreate = route?.clearCreate;
   useEffect(() => {
     if (requested === "1") {
       update({ new: "" });
       handler.current();
     }
   }, [requested, update]);
+  useEffect(() => {
+    if (viaShell) {
+      clearCreate?.();
+      handler.current();
+    }
+  }, [viaShell, clearCreate]);
 }
