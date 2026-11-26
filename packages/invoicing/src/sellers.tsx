@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  useAsk,
   ProblemAlert,
   RecordLink,
   useIsoSuggestions,
@@ -616,9 +617,11 @@ function SellerActions(props: {
   const t = useT();
   const client = useClient();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const { seller } = props;
   return (
     <div className="flex flex-col gap-3">
+      {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <Allowed permission={manage}>
         <div>
@@ -626,20 +629,35 @@ function SellerActions(props: {
             variant="outline"
             disabled={change.pending}
             onClick={() => {
-              void change
-                .run(() =>
-                  client.post(
-                    seller.status === "active"
-                      ? "/api/v1/sellers/{sellerId}/deactivate"
-                      : "/api/v1/sellers/{sellerId}/reactivate",
-                    { path: { sellerId: seller.id }, headers: { "If-Match": ifMatch(seller) } },
-                  ),
-                )
-                .then((done) => {
-                  if (done !== undefined) {
-                    props.onChanged();
-                  }
-                });
+              const run = (): void => {
+                void change
+                  .run(() =>
+                    client.post(
+                      seller.status === "active"
+                        ? "/api/v1/sellers/{sellerId}/deactivate"
+                        : "/api/v1/sellers/{sellerId}/reactivate",
+                      { path: { sellerId: seller.id }, headers: { "If-Match": ifMatch(seller) } },
+                    ),
+                  )
+                  .then((done) => {
+                    if (done !== undefined) {
+                      props.onChanged();
+                    }
+                  });
+              };
+              if (seller.status === "active") {
+                ask(
+                  {
+                    title: t("invoicing.deactivate.title"),
+                    detail: t("invoicing.deactivate.detail"),
+                    confirmLabel: t("invoicing.deactivate"),
+                    cancelLabel: t("invoicing.cancel"),
+                  },
+                  run,
+                );
+              } else {
+                run();
+              }
             }}
           >
             {t(seller.status === "active" ? "invoicing.deactivate" : "invoicing.reactivate")}

@@ -105,6 +105,11 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.save": "Save",
     "parties.create": "Create",
     "parties.cancel": "Cancel",
+    "parties.deactivate.title": "Deactivate {name}?",
+    "parties.deactivate.detail":
+      "It is no longer offered for new records. Records that already refer to it stay as they are, and you can reactivate it later.",
+    "parties.address.remove.title": "Remove this address?",
+    "parties.address.remove.detail": "The address is removed from {name}. This cannot be undone.",
     "parties.close": "Close",
     "parties.more": "Show more",
     "parties.empty": "Nothing to show.",
@@ -216,6 +221,11 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
     "parties.save": "Uložit",
     "parties.create": "Vytvořit",
     "parties.cancel": "Zrušit",
+    "parties.deactivate.title": "Deaktivovat {name}?",
+    "parties.deactivate.detail":
+      "P\u0159estane se nab\u00edzet pro nov\u00e9 z\u00e1znamy. Z\u00e1znamy, kter\u00e9 na n\u011bj u\u017e odkazuj\u00ed, z\u016fstanou beze zm\u011bny a pozd\u011bji ho m\u016f\u017eete znovu aktivovat.",
+    "parties.address.remove.title": "Odebrat tuto adresu?",
+    "parties.address.remove.detail": "Adresa se odebere z {name}. Nelze to vz\u00edt zp\u011bt.",
     "parties.close": "Zavřít",
     "parties.more": "Zobrazit další",
     "parties.empty": "Není co zobrazit.",

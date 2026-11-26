@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useT } from "@eolent/shell";
+import { useAsk, ProblemAlert, useCulture, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import {
   Badge,
@@ -36,6 +36,7 @@ export function RelationshipNamesPage(): ReactNode {
   const culture = useCulture();
   const client = useClient();
   const change = useChange();
+  const [ask, asking] = useAsk();
   const [editing, setEditing] = useState<RelationshipNameResponse | "new" | undefined>(undefined);
   const latest = useRef<readonly RelationshipNameResponse[]>([]);
   const { result, reload } = useResource(
@@ -53,6 +54,7 @@ export function RelationshipNamesPage(): ReactNode {
       : (latest.current.find((item) => item.id === editing.id) ?? editing);
   return (
     <Card>
+      {asking}
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle as="h1">{t("parties.names.title")}</CardTitle>
         <div className="flex gap-2">
@@ -122,19 +124,34 @@ export function RelationshipNamesPage(): ReactNode {
                         variant="outline"
                         disabled={change.pending}
                         onClick={() => {
-                          const action = name.isActive ? "deactivate" : "reactivate";
-                          void change
-                            .run(() =>
-                              client.post(`/api/v1/relationship-names/{relationshipNameId}/${action}`, {
-                                path: { relationshipNameId: name.id },
-                                headers: { "If-Match": ifMatch(name) },
-                              }),
-                            )
-                            .then((done) => {
-                              if (done !== undefined) {
-                                reload();
-                              }
-                            });
+                          const run = (): void => {
+                            const action = name.isActive ? "deactivate" : "reactivate";
+                            void change
+                              .run(() =>
+                                client.post(`/api/v1/relationship-names/{relationshipNameId}/${action}`, {
+                                  path: { relationshipNameId: name.id },
+                                  headers: { "If-Match": ifMatch(name) },
+                                }),
+                              )
+                              .then((done) => {
+                                if (done !== undefined) {
+                                  reload();
+                                }
+                              });
+                          };
+                          if (name.isActive) {
+                            ask(
+                              {
+                                title: t("parties.deactivate.title", { name: name.code }),
+                                detail: t("parties.deactivate.detail"),
+                                confirmLabel: t("parties.action.deactivate"),
+                                cancelLabel: t("parties.cancel"),
+                              },
+                              run,
+                            );
+                          } else {
+                            run();
+                          }
                         }}
                       >
                         {t(name.isActive ? "parties.action.deactivate" : "parties.action.reactivate")}

@@ -1,4 +1,6 @@
 export { I18nProvider, useCulture, useDate, useT } from "./i18n.tsx";
+export { useAsk } from "./ask.tsx";
+export type { Question } from "./ask.tsx";
 export { ErrorBoundary, ProblemAlert } from "./problem.tsx";
 export {
   RecordLink,
