@@ -628,6 +628,7 @@ function EditLineRow(props: {
   const allowed = usePermission("Invoicing.Invoices.Update");
   const formId = useId();
   const first = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     first.current?.focus();
   }, []);
@@ -693,6 +694,10 @@ function EditLineRow(props: {
             event.preventDefault();
             event.stopPropagation();
             props.onCancel();
+          } else if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+            // The fields are outside the form element (in the cells, tied to it by id): Enter saves the row explicitly rather than relying on the browser's implicit submission.
+            event.preventDefault();
+            form.current?.requestSubmit();
           }
         }}
       >
@@ -705,6 +710,7 @@ function EditLineRow(props: {
         </TableCell>
         <TableCell className="whitespace-nowrap align-top">
           <form
+            ref={form}
             id={formId}
             noValidate
             onSubmit={(event) => {

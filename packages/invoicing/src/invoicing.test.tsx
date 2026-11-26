@@ -931,6 +931,27 @@ describe("the invoices screen", () => {
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
+  it("saves the row with Enter in a field", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => draft,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    fireEvent.change(within(row).getByLabelText("Quantity"), { target: { value: "4" } });
+    fireEvent.keyDown(within(row).getByLabelText("Quantity"), { key: "Enter" });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({ body: { quantity: 4 } });
+  });
+
   it("cannot be cancelled or typed into while the change of a line is being saved", async () => {
     let finish: (value: unknown) => void = () => undefined;
     const { client } = fakeClient({
