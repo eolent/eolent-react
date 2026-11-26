@@ -190,7 +190,7 @@ export function valuesOf(resource: object, names: readonly string[]): Values {
 }
 
 /**
- * The body of a create: every field, an empty one as `null`. The generated type of a create body lists its properties as required (each may be null), and the backend's validators say which must have a
+ * The body of a create: every field as trimmed text, an empty one as `null`. Text only: a number, a checkbox or a date-time field has to be converted before it is sent (`numberOrNull`, `integerOrNull`, `booleanOrNull`; the generated screens do it field by field in `modules/fields.ts`), or the API gets a string where it expects a number or a boolean. The generated type of a create body lists its properties as required (each may be null), and the backend's validators say which must have a
  * value; the caller asserts the generated body type it sends.
  */
 export function createBody(values: Values, names: readonly string[]): Record<string, string | null> {
@@ -199,7 +199,7 @@ export function createBody(values: Values, names: readonly string[]): Record<str
   );
 }
 
-/** The JSON Merge Patch of a change: only the fields that differ from the loaded resource, an emptied one as `null` (it clears the property). */
+/** The JSON Merge Patch of a change: only the fields that differ from the loaded resource, an emptied one as `null` (it clears the property). Values are text, like those of `createBody`: convert numbers and booleans before sending. */
 export function patchBody(
   values: Values,
   original: Values,
