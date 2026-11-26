@@ -743,6 +743,12 @@ describe("the invoices screen", () => {
     await waitFor(() => {
       expect(within(totalsBox).getAllByText(/242/).length).toBeGreaterThan(0);
     });
+    // A summary beside the lines: without VAT, the VAT of each rate with its base, the total and the due date.
+    expect(within(totalsBox).getByText("Without VAT")).toBeTruthy();
+    expect(within(totalsBox).getByText(/VAT 21 % of/)).toBeTruthy();
+    expect(within(totalsBox).getByText("Total")).toBeTruthy();
+    expect(within(totalsBox).getByText("Due date")).toBeTruthy();
+    expect(within(totalsBox).getByText("Dec 9, 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => {
       expect(calls.filter((call) => call.path.endsWith("/preview")).length).toBe(2);

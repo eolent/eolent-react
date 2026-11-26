@@ -101,15 +101,20 @@ function Loaded(props: {
           {t("invoicing.close")}
         </Button>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <p className="text-sm text-muted-foreground">{customer}</p>
-        {draft ? (
-          <Header invoice={invoice} onSaved={props.onChanged} onReload={props.onReload} />
-        ) : (
-          <ReadOnlyHeader invoice={invoice} />
-        )}
-        <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} onReload={props.onReload} />
-        <Totals invoice={invoice} draft={draft} money={money} />
+      <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <p className="text-sm text-muted-foreground">{customer}</p>
+          {draft ? (
+            <Header invoice={invoice} onSaved={props.onChanged} onReload={props.onReload} />
+          ) : (
+            <ReadOnlyHeader invoice={invoice} />
+          )}
+          <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} onReload={props.onReload} />
+        </div>
+        {/* The summary stays in view beside the lines on a wide window, and follows them on a narrow one. */}
+        <aside className="lg:sticky lg:top-4 lg:self-start">
+          <Totals invoice={invoice} draft={draft} money={money} />
+        </aside>
       </CardContent>
       <Actions
         invoice={invoice}
@@ -714,6 +719,7 @@ function Totals(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
+  const date = useDate();
   const { invoice, money } = props;
   const preview = useResource(
     async (signal) =>
@@ -734,35 +740,40 @@ function Totals(props: {
     return <Spinner label={t("shell.loading")} />;
   }
   return (
-    <div className="flex flex-col gap-2" data-testid="totals">
+    <section
+      className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-4"
+      data-testid="totals"
+      aria-label={t("invoicing.totals.title")}
+    >
       <h3 className="text-sm font-medium">{t("invoicing.totals.title")}</h3>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("invoicing.field.taxRate")}</TableHead>
-            <TableHead>{t("invoicing.totals.base")}</TableHead>
-            <TableHead>{t("invoicing.totals.vat")}</TableHead>
-            <TableHead>{t("invoicing.totals.total")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {totals.vatRows.map((row) => (
-            <TableRow key={row.ratePercent}>
-              <TableCell>{row.ratePercent} %</TableCell>
-              <TableCell>{money(row.base, invoice.currency)}</TableCell>
-              <TableCell>{money(row.vat, invoice.currency)}</TableCell>
-              <TableCell>{money(row.total, invoice.currency)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <p className="text-sm">
-        {t("invoicing.field.totalLines")}: {money(totals.totalLines, invoice.currency)} ·{" "}
-        <strong>
-          {t("invoicing.field.grandTotal")}: {money(totals.grandTotal, invoice.currency)}
-        </strong>
-      </p>
-    </div>
+      <dl className="flex flex-col gap-1 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">{t("invoicing.field.totalLines")}</dt>
+          <dd>{money(totals.totalLines, invoice.currency)}</dd>
+        </div>
+        {totals.vatRows.map((row) => (
+          <div key={row.ratePercent} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">
+              {t("invoicing.totals.vatRow", {
+                rate: row.ratePercent,
+                base: money(row.base, invoice.currency),
+              })}
+            </dt>
+            <dd>{money(row.vat, invoice.currency)}</dd>
+          </div>
+        ))}
+        <div className="mt-1 flex justify-between gap-3 border-t border-border pt-2 text-base font-semibold">
+          <dt>{t("invoicing.field.grandTotal")}</dt>
+          <dd>{money(totals.grandTotal, invoice.currency)}</dd>
+        </div>
+        {invoice.dueDate === "" ? null : (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{t("invoicing.field.dueDate")}</dt>
+            <dd>{date(invoice.dueDate)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
