@@ -989,6 +989,10 @@ describe("the invoices screen", () => {
     expect((post?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toMatch(
       /[0-9a-f-]{36}/,
     );
+    // The entry row is ready for the next line: focus is back at its first field.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText("Product"));
+    });
   });
 
   it("confirms a draft with its version, only when it has lines, and the confirmed invoice is read only with a print button", async () => {

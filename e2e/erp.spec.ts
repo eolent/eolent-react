@@ -126,6 +126,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await page.getByLabel("VAT rate").selectOption({ label: `E2E 21 ${stamp} (21 %)` });
   await page.getByRole("button", { name: "Add a line" }).last().click();
   await expect(page.getByTestId("totals")).toContainText("242");
+  // The entry row is ready for the next line: focus is back at its first field.
+  await expect(page.getByLabel("Product")).toBeFocused();
 
   // Change the line in place: the backend's totals follow.
   await page.getByRole("button", { name: "Edit line" }).click();
