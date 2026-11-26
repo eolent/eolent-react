@@ -131,9 +131,10 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 
   // Change the line in place: the backend's totals follow.
   await page.getByRole("button", { name: "Edit line" }).click();
-  const editLine = page.getByRole("dialog", { name: "Edit line" });
+  const editLine = page.getByRole("row", { name: "Edit line" });
   await editLine.getByLabel("Quantity").fill("3");
-  await editLine.getByRole("button", { name: "Save" }).click();
+  // Enter in a cell saves the row (the fields belong to the form of the row by its id).
+  await editLine.getByLabel("Quantity").press("Enter");
   await expect(editLine).toHaveCount(0);
   await expect(page.getByTestId("totals")).toContainText("363");
 

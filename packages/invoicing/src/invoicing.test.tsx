@@ -856,7 +856,7 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -894,7 +894,7 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "Rework" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     fireEvent.click(await screen.findByRole("button", { name: "Load the current version" }));
@@ -912,7 +912,26 @@ describe("the invoices screen", () => {
     });
   });
 
-  it("cannot be cancelled while the change of a line is being saved", async () => {
+  it("edits a line in its own row and leaves it with Escape, without sending anything", async () => {
+    const { client, calls } = fakeClient(base(() => draft));
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    expect(within(row).getByLabelText<HTMLInputElement>("Description").value).toBe("Work");
+    fireEvent.change(within(row).getByLabelText("Quantity"), { target: { value: "9" } });
+    fireEvent.keyDown(within(row).getByLabelText("Quantity"), { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("row", { name: "Edit line" })).toBeNull();
+    });
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
+  it("cannot be cancelled or typed into while the change of a line is being saved", async () => {
     let finish: (value: unknown) => void = () => undefined;
     const { client } = fakeClient({
       ...base(() => draft),
@@ -928,12 +947,13 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(within(dialog).getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true);
     });
+    expect(within(dialog).getByLabelText("Quantity").hasAttribute("disabled")).toBe(true);
     finish(draft);
   });
 
