@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EntityPicker, Fields } from "./forms.tsx";
+import { EntityPicker, Fields, booleanOrNull, integerOrNull, numberOrNull } from "./forms.tsx";
 import { ProblemAlert } from "./problem.tsx";
 import { useNamesById } from "./data.tsx";
 import { I18nProvider } from "./i18n.tsx";
@@ -321,5 +321,59 @@ describe("Fields in two columns", () => {
     expect(screen.getByLabelText("Name").parentElement?.parentElement?.className ?? "").not.toContain(
       "grid-cols-2",
     );
+  });
+});
+
+describe("checkbox and datetime fields", () => {
+  it("shows a checkbox that holds true or false as text, and a datetime-local input", () => {
+    const onChange = vi.fn();
+    render(
+      <Fields
+        prefix="t"
+        specs={[
+          { name: "active", label: "Active", type: "checkbox" },
+          { name: "at", label: "At", type: "datetime" },
+        ]}
+        values={{ active: "false", at: "2026-11-26T10:30" }}
+        errors={{}}
+        onChange={onChange}
+      />,
+    );
+    const box = screen.getByLabelText("Active");
+    expect((box as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith("active", "true");
+    const at = screen.getByLabelText<HTMLInputElement>("At");
+    expect(at.type).toBe("datetime-local");
+    expect(at.value).toBe("2026-11-26T10:30");
+  });
+
+  it("marks a checkbox that the backend refused", () => {
+    render(
+      <Fields
+        prefix="t"
+        specs={[{ name: "active", label: "Active", type: "checkbox" }]}
+        values={{ active: "" }}
+        errors={{ active: "Must be set" }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Active").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Must be set")).toBeTruthy();
+  });
+});
+
+describe("the number and boolean helpers", () => {
+  it("send numbers as JSON numbers, keep text that is not a number, and map empty to null", () => {
+    expect(numberOrNull("12,5")).toBe(12.5);
+    expect(numberOrNull("abc")).toBe("abc");
+    expect(numberOrNull("  ")).toBeNull();
+    expect(integerOrNull("42")).toBe(42);
+    expect(integerOrNull("4.2")).toBe("4.2");
+    expect(integerOrNull(undefined)).toBeNull();
+    expect(booleanOrNull("true")).toBe(true);
+    expect(booleanOrNull("false")).toBe(false);
+    expect(booleanOrNull("")).toBeNull();
+    expect(booleanOrNull("yes")).toBe("yes");
   });
 });

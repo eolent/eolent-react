@@ -14,12 +14,16 @@ import {
 import { useResource } from "./data.tsx";
 import { ProblemAlert } from "./problem.tsx";
 
-/** One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. */
+/**
+ * One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. The value of every field is text: a `checkbox` holds `"true"` or
+ * `"false"` (empty is unset: it shows as unchecked and `booleanOrNull` turns it into `null`, so a form for a create starts a checkbox at `"false"` when the API wants a boolean, as the generated screens do; a change sends only the fields the user touched), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
+ */
 export interface FieldSpec {
   readonly name: string;
   readonly label: string;
   /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
-  readonly type?: "text" | "email" | "textarea" | "select" | "date" | "decimal" | "integer";
+  readonly type?:
+    "text" | "email" | "textarea" | "select" | "date" | "datetime" | "decimal" | "integer" | "checkbox";
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
@@ -90,6 +94,19 @@ export function Fields(props: {
                   props.onChange(spec.name, event.target.value);
                 }}
               />
+            ) : spec.type === "checkbox" ? (
+              <input
+                id={id}
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={value === "true"}
+                disabled={props.disabled === true}
+                aria-invalid={error === undefined ? undefined : true}
+                aria-describedby={error === undefined ? undefined : `${id}-error`}
+                onChange={(event) => {
+                  props.onChange(spec.name, event.target.checked ? "true" : "false");
+                }}
+              />
             ) : spec.type === "select" ? (
               <Select
                 {...common}
@@ -106,7 +123,15 @@ export function Fields(props: {
             ) : (
               <Input
                 {...common}
-                type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
+                type={
+                  spec.type === "email"
+                    ? "email"
+                    : spec.type === "date"
+                      ? "date"
+                      : spec.type === "datetime"
+                        ? "datetime-local"
+                        : "text"
+                }
                 {...(spec.suggestions === undefined
                   ? {}
                   : { list: `${id}-suggestions`, autoComplete: "off" })}
@@ -165,7 +190,7 @@ export function valuesOf(resource: object, names: readonly string[]): Values {
 }
 
 /**
- * The body of a create: every field, an empty one as `null`. The generated type of a create body lists its properties as required (each may be null), and the backend's validators say which must have a
+ * The body of a create: every field as trimmed text, an empty one as `null`. Text only: a number, a checkbox or a date-time field has to be converted before it is sent (`numberOrNull`, `integerOrNull`, `booleanOrNull`; the generated screens do it field by field in `modules/fields.ts`), or the API gets a string where it expects a number or a boolean. The generated type of a create body lists its properties as required (each may be null), and the backend's validators say which must have a
  * value; the caller asserts the generated body type it sends.
  */
 export function createBody(values: Values, names: readonly string[]): Record<string, string | null> {
@@ -174,7 +199,7 @@ export function createBody(values: Values, names: readonly string[]): Record<str
   );
 }
 
-/** The JSON Merge Patch of a change: only the fields that differ from the loaded resource, an emptied one as `null` (it clears the property). */
+/** The JSON Merge Patch of a change: only the fields that differ from the loaded resource, an emptied one as `null` (it clears the property). Values are text, like those of `createBody`: convert numbers and booleans before sending. */
 export function patchBody(
   values: Values,
   original: Values,
@@ -376,4 +401,32 @@ export function EntityPicker(props: {
       ) : null}
     </div>
   );
+}
+
+/** A number typed in a form as the JSON number the API wants; an empty field is null (the backend says whether it is required), text that is not a number stays text so that the backend refuses it with its own message. */
+export function numberOrNull(text: string | undefined): number | string | null {
+  const value = (text ?? "").trim().replace(",", ".");
+  if (value === "") {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? value : parsed;
+}
+
+/** A whole number typed in a form as the JSON number the API wants; text that is not a number stays text so that the backend refuses it with its own message. */
+export function integerOrNull(text: string | undefined): number | string | null {
+  const value = (text ?? "").trim();
+  if (value === "") {
+    return null;
+  }
+  return /^-?\d+$/.test(value) ? Number(value) : value;
+}
+
+/** A checkbox value as the JSON boolean the API wants; an empty (untouched) field is null, and text that is neither `true` nor `false` stays text so that the backend refuses it, like the number helpers. */
+export function booleanOrNull(text: string | undefined): boolean | string | null {
+  const value = (text ?? "").trim();
+  if (value === "") {
+    return null;
+  }
+  return value === "true" ? true : value === "false" ? false : value;
 }
