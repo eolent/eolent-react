@@ -131,7 +131,7 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 
   // Change the line in place: the backend's totals follow.
   await page.getByRole("button", { name: "Edit line" }).click();
-  const editLine = page.getByRole("row", { name: "Edit line" });
+  const editLine = page.getByRole("row", { name: "Edit line", exact: true });
   await editLine.getByLabel("Quantity").fill("3");
   // Enter in a cell saves the row (the fields belong to the form of the row by its id).
   await editLine.getByLabel("Quantity").press("Enter");
