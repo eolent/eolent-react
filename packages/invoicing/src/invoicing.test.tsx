@@ -289,6 +289,10 @@ describe("the tax rates screen", () => {
       expect(calls.filter((call) => call.method === "GET").length).toBe(2);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    // A deactivation asks first (ADR-0010-R2): nothing is sent until the question is confirmed.
+    const question = await screen.findByRole("dialog", { name: "Deactivate this record?" });
+    expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(false);
+    fireEvent.click(within(question).getByRole("button", { name: "Deactivate" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(true);
     });
