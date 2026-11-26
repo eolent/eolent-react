@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 /** How a move is made: `replace` changes the current entry of the history (filters being typed) instead of adding one. */
@@ -15,6 +15,10 @@ interface RouteState {
   readonly params: Readonly<Record<string, string>>;
   /** Moves to another path of the application; the path may have a query string. */
   readonly navigate: (path: string, options?: NavigateOptions) => void;
+  /** True while a "+ Create" choice waits for this page to open its dialog; used by a host that gives no query string (the choice cannot travel in the address). */
+  readonly createRequested?: boolean | undefined;
+  /** Says the request was taken. */
+  readonly clearCreate?: (() => void) | undefined;
 }
 
 const RouteContext = createContext<RouteState | undefined>(undefined);
@@ -25,6 +29,8 @@ export function RouteProvider(props: {
   readonly search?: string | undefined;
   readonly params: Readonly<Record<string, string>>;
   readonly navigate: (path: string, options?: NavigateOptions) => void;
+  readonly createRequested?: boolean | undefined;
+  readonly clearCreate?: (() => void) | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
   return <RouteContext.Provider value={props}>{props.children}</RouteContext.Provider>;
@@ -134,4 +140,30 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
     values[key] = hosted ? (params.get(key) ?? defaults[key] ?? "") : (local[key] ?? defaults[key] ?? "");
   }
   return [values as T, update];
+}
+
+/**
+ * Opens a create dialog when the page was reached through "+ Create" (`?new=1` in the address): `onRequest` runs once, and the mark is taken out of the address (the history entry is replaced), so a
+ * reload or Back does not open it again. Outside a shell nothing asks.
+ */
+export function useCreateRequest(onRequest: () => void): void {
+  const route = useContext(RouteContext);
+  const [{ new: requested }, update] = useSearchState({ new: "" });
+  const handler = useRef(onRequest);
+  handler.current = onRequest;
+  // Through the address (`?new=1`) when the host gives the query string, and through the shell when it does not.
+  const viaShell = route?.createRequested === true;
+  const clearCreate = route?.clearCreate;
+  useEffect(() => {
+    if (requested === "1") {
+      update({ new: "" });
+      handler.current();
+    }
+  }, [requested, update]);
+  useEffect(() => {
+    if (viaShell) {
+      clearCreate?.();
+      handler.current();
+    }
+  }, [viaShell, clearCreate]);
 }

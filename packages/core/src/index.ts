@@ -4,6 +4,7 @@ export { AccessFormatError, createAccess, loadAccess, parseAccessResponse } from
 export type { Access, AccessResponse, Requirement } from "./access.ts";
 export { RegistryError, createModuleRegistry } from "./registry.ts";
 export type {
+  CreateDefinition,
   MenuItemDefinition,
   ModuleRegistration,
   ModuleRegistry,

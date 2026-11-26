@@ -10,6 +10,7 @@ import {
   useSelectedRecord,
   useT,
   useUnsavedChanges,
+  useCreateRequest,
 } from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
@@ -77,6 +78,9 @@ export function PeoplePage(): ReactNode {
   const filtered = q.trim() !== "" || status !== "active";
   const [selected, setSelected] = useSelectedRecord("/people");
   const [creating, setCreating] = useState(false);
+  useCreateRequest(() => {
+    setCreating(true);
+  });
   const list = useList(
     (cursor, signal) =>
       client.get("/api/v1/people", {

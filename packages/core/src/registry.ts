@@ -29,6 +29,14 @@ export interface MenuItemDefinition extends Requirement {
   readonly group?: string;
 }
 
+/** A "+ Create" entry a module contributes: a click goes to the list page of the route and asks it to open its create dialog (`?new=1`). `label` is a localization key. */
+export interface CreateDefinition extends Requirement {
+  readonly id: string;
+  readonly label: string;
+  /** The `id` of one of the registry's routes: a list page without parameters in its path. */
+  readonly route: string;
+}
+
 /** A record a search found: where it opens and how it is shown. */
 export interface SearchResult {
   /** Unique within the search that found it. */
@@ -63,6 +71,7 @@ export interface ModuleRegistration<TComponent = unknown> {
   readonly routes?: readonly RouteDefinition<TComponent>[];
   readonly menu?: readonly MenuItemDefinition[];
   readonly search?: readonly SearchDefinition[];
+  readonly create?: readonly CreateDefinition[];
 }
 
 /** Thrown when a registration is invalid or clashes with another, at registration time rather than at render time. */
@@ -81,6 +90,8 @@ export interface ModuleRegistry<TComponent = unknown> {
   routes(access?: Access): readonly RouteDefinition<TComponent>[];
   /** The menu in display order; with an access, only the items the caller may see (and whose route the caller may see). */
   menu(access?: Access): readonly MenuItemDefinition[];
+  /** The "+ Create" entries, in registration order; with an access, only those the caller may use (and whose route the caller may see). */
+  creates(access?: Access): readonly CreateDefinition[];
   /** The record searches of the palette, in registration order; with an access, only those the caller may use. */
   searches(access?: Access): readonly SearchDefinition[];
   /** The route that serves a path, if any. */
@@ -161,6 +172,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
   const shapes = new Map<string, string>();
   const menu = new Map<string, MenuItemDefinition>();
   const searches = new Map<string, SearchDefinition>();
+  const creates = new Map<string, CreateDefinition>();
 
   function checkRequirement(owner: string, what: string, requirement: Requirement): void {
     for (const name of [requirement.permission, requirement.feature]) {
@@ -257,7 +269,24 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
         checkRequirement(module.name, what, search);
         newSearches.set(search.id, search);
       }
+      const newCreates = new Map<string, CreateDefinition>();
+      for (const entry of module.create ?? []) {
+        const what = `Create entry ${entry.id} of ${module.name}`;
+        if (creates.has(entry.id) || newCreates.has(entry.id)) {
+          throw new RegistryError(`${what} is already registered.`);
+        }
+        const target = routes.get(entry.route) ?? newRoutes.get(entry.route);
+        if (target === undefined) {
+          throw new RegistryError(`${what} points to route ${entry.route}, which is not registered.`);
+        }
+        if (target.path.includes(":")) {
+          throw new RegistryError(`${what} points to route ${entry.route}, whose path has parameters.`);
+        }
+        checkRequirement(module.name, what, entry);
+        newCreates.set(entry.id, entry);
+      }
       modules.push(module.name);
+      newCreates.forEach((entry, id) => creates.set(id, entry));
       newSearches.forEach((search, id) => searches.set(id, search));
       newRoutes.forEach((route, id) => routes.set(id, route));
       newPaths.forEach((id, path) => paths.set(path, id));
@@ -273,6 +302,11 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
             access === undefined || (access.allows(item) && access.allows(routes.get(item.route) ?? {})),
         )
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.label.localeCompare(b.label, "en")),
+    creates: (access) =>
+      [...creates.values()].filter(
+        (entry) =>
+          access === undefined || (access.allows(entry) && access.allows(routes.get(entry.route) ?? {})),
+      ),
     searches: (access) =>
       [...searches.values()].filter((search) => access === undefined || access.allows(search)),
     routeAt: (path) => match(path)?.route,

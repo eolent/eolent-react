@@ -177,6 +177,19 @@ export function Shell(props: ShellProps): ReactNode {
   }, []);
   // Memoized: the palette runs its searches again when the list changes, and the list only changes with the caller's access.
   const searches = useMemo(() => (access === null ? [] : registry.searches(access)), [registry, access]);
+  // "+ Create": the entries the caller may use, each one a list page that opens its create dialog when it is reached with `?new=1`.
+  const [createOpen, setCreateOpen] = useState(false);
+  // A host that gives no query string (no `search` prop) cannot carry `?new=1`: the shell remembers which page is to open its dialog.
+  const [createPath, setCreatePath] = useState<string | undefined>(undefined);
+  const clearCreate = useCallback(() => {
+    setCreatePath(undefined);
+  }, []);
+  const createEntries = (access === null ? [] : registry.creates(access)).flatMap((entry) => {
+    const target = routes.get(entry.route);
+    return target === undefined
+      ? []
+      : [{ id: entry.id, label: t(entry.label), path: `${target.path}?new=1` }];
+  });
   const paletteEntries = menu.flatMap((item) => {
     const target = routes.get(item.route);
     return target === undefined
@@ -213,7 +226,14 @@ export function Shell(props: ShellProps): ReactNode {
     page = (
       // The boundary starts afresh for another page, and clears a shown error for another record of the same page (`/invoices` and `/invoices/:id` share their component, so the page's state, such as a list's filters, stays).
       <ErrorBoundary key={componentKey(Page)} resetKey={path} onError={props.onError}>
-        <RouteProvider path={path} search={props.search} params={matched?.params ?? {}} navigate={go}>
+        <RouteProvider
+          path={path}
+          search={props.search}
+          params={matched?.params ?? {}}
+          navigate={go}
+          createRequested={createPath !== undefined && createPath === path}
+          clearCreate={clearCreate}
+        >
           <Page />
         </RouteProvider>
       </ErrorBoundary>
@@ -269,6 +289,17 @@ export function Shell(props: ShellProps): ReactNode {
                   <kbd className="hidden rounded border border-border px-1 text-[10px] text-muted-foreground sm:inline">
                     {t(onMac() ? "shell.palette.shortcutMac" : "shell.palette.shortcut")}
                   </kbd>
+                </Button>
+              )}
+              {createEntries.length === 0 ? null : (
+                <Button
+                  size="sm"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setCreateOpen(true);
+                  }}
+                >
+                  {t("shell.create.open")}
                 </Button>
               )}
               {props.actions}
@@ -383,6 +414,27 @@ export function Shell(props: ShellProps): ReactNode {
             }}
             onChoose={go}
           />
+          <CommandPalette
+            open={createOpen}
+            entries={createEntries}
+            texts={{
+              title: "shell.create.title",
+              placeholder: "shell.create.placeholder",
+              empty: "shell.create.empty",
+            }}
+            onClose={() => {
+              setCreateOpen(false);
+            }}
+            onChoose={(target) => {
+              if (props.search === undefined) {
+                const bare = target.split("?")[0] ?? target;
+                setCreatePath(bare);
+                go(bare);
+              } else {
+                go(target);
+              }
+            }}
+          />
           <ConfirmDialog
             open={leaving !== undefined}
             title={t("shell.unsaved.title")}
@@ -391,6 +443,7 @@ export function Shell(props: ShellProps): ReactNode {
             destructive
             onCancel={() => {
               setLeaving(undefined);
+              setCreatePath(undefined);
             }}
             onConfirm={() => {
               const target = leaving;
