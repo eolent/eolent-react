@@ -2,6 +2,8 @@
 export const partiesMessages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
     "parties.picker.company": "Find a company",
+    "parties.search.companies": "Companies",
+    "parties.search.people": "People",
     "parties.picker.person": "Find a person",
     "parties.picker.more": "More match: type more of the name",
     "parties.menu.companies": "Companies",
@@ -111,6 +113,8 @@ export const partiesMessages: Readonly<Record<string, Readonly<Record<string, st
   },
   cs: {
     "parties.picker.company": "Najít firmu",
+    "parties.search.companies": "Firmy",
+    "parties.search.people": "Osoby",
     "parties.picker.person": "Najít osobu",
     "parties.picker.more": "Vyhovuje víc záznamů: napište víc z názvu",
     "parties.menu.companies": "Firmy",

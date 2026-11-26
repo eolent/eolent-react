@@ -4,6 +4,7 @@ import { CustomerSettingsPage } from "./settings.tsx";
 import { CustomerGroupsPage, PriceListsPage, ProductsPage, TaxRatesPage, UnitsPage } from "./masterdata.tsx";
 import { InvoicesPage } from "./invoices.tsx";
 import { SellersPage } from "./sellers.tsx";
+import { invoicingSearches } from "./search.ts";
 
 /**
  * The frontend module of Invoicing: a route and a menu entry per screen, with the permissions of the backend manifest (`Invoicing.*`). Register it with `registry.register(invoicingModule())`, give the
@@ -106,5 +107,6 @@ export function invoicingModule(): ModuleRegistration<ComponentType> {
         permission: read,
       },
     ],
+    search: invoicingSearches,
   };
 }

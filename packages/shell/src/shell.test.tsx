@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import { useState } from "react";
 import { createAccess, createModuleRegistry } from "@eolent/core";
-import type { Access } from "@eolent/core";
+import type { Access, RecordSearch, SearchDefinition } from "@eolent/core";
 import type { ComponentType } from "react";
 import {
   ErrorBoundary,
@@ -56,10 +56,11 @@ function Boom(): React.ReactNode {
   });
 }
 
-function registry() {
+function registry(search?: readonly SearchDefinition[]) {
   const r = createModuleRegistry<ComponentType>();
   r.register({
     name: "Widgets",
+    ...(search === undefined ? {} : { search }),
     routes: [
       { id: "widgets.list", path: "/widgets", component: Widgets, permission: "Widgets.Widgets.Read" },
       { id: "widgets.boom", path: "/boom", component: Boom },
@@ -85,6 +86,7 @@ function shell(
   path: string,
   access: Access | null = reader,
   onNavigate: (p: string) => void = () => undefined,
+  search?: readonly SearchDefinition[],
 ) {
   const translator = createTranslator({
     culture: "en",
@@ -94,7 +96,7 @@ function shell(
   return render(
     <I18nProvider translator={translator}>
       <Shell
-        registry={registry()}
+        registry={registry(search)}
         access={access}
         path={path}
         onNavigate={onNavigate}
@@ -698,6 +700,74 @@ describe("the go-to palette", () => {
     expect(box.getAttribute("aria-activedescendant")).toContain("widgets.menu");
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(screen.getByRole("option", { name: "Widgets" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("the go-to palette with record searches", () => {
+  const found = [
+    { id: "c1", label: "Acme Ltd", detail: "12345678", path: "/widgets/c1" },
+    { id: "c2", label: "Acme Holding", path: "/widgets/c2" },
+  ];
+  const widgetSearch = (find: RecordSearch): SearchDefinition => ({
+    id: "widgets.search.widgets",
+    label: "widgets.search.widgets",
+    permission: "Widgets.Widgets.Read",
+    useSearch: () => find,
+  });
+  const open = (find: RecordSearch, navigated: string[] = []) => {
+    shell("/widgets", reader, (path) => navigated.push(path), [widgetSearch(find)]);
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    return screen.getByRole("combobox", { name: "Type the name of a page or a record" });
+  };
+
+  it("searches after two characters and lists the records after the pages, with their kind and detail", async () => {
+    const find = vi.fn<RecordSearch>(() => Promise.resolve(found));
+    const box = open(find);
+    fireEvent.change(box, { target: { value: "a" } });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(find).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "acme" } });
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Acme Ltd12345678widgets.search.widgets",
+      "Acme Holdingwidgets.search.widgets",
+    ]);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls[0]?.[0]).toBe("acme");
+  });
+
+  it("goes to the record that is chosen", async () => {
+    const navigated: string[] = [];
+    const box = open(() => Promise.resolve(found), navigated);
+    fireEvent.change(box, { target: { value: "acme" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Acme Holding/ }));
+    expect(navigated).toEqual(["/widgets/c2"]);
+  });
+
+  it("stops the request the user typed past, and says when a search failed", async () => {
+    const signals: AbortSignal[] = [];
+    const find: RecordSearch = (_query, signal) => {
+      signals.push(signal);
+      return new Promise(() => undefined);
+    };
+    const box = open(find);
+    fireEvent.change(box, { target: { value: "ac" } });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(screen.getByText("Searching…")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "acm" } });
+    expect(signals[0]?.aborted).toBe(true);
+    cleanup();
+    const failing = open(() => Promise.reject(new Error("down")));
+    fireEvent.change(failing, { target: { value: "acme" } });
+    expect(await screen.findByText("Some records could not be searched.")).toBeTruthy();
+  });
+
+  it("offers no search to a caller who may not use it", () => {
+    const find = vi.fn<RecordSearch>(() => Promise.resolve(found));
+    const denied = createAccess({ tenantId: "t", permissions: [], features: {} });
+    shell("/widgets", denied, () => undefined, [widgetSearch(find)]);
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    expect(screen.getByRole("combobox", { name: "Type the name of a page" })).toBeTruthy();
   });
 });
 

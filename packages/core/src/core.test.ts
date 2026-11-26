@@ -89,6 +89,33 @@ describe("module registry", () => {
     expect(registry.routeAt("/nope")).toBeUndefined();
   });
 
+  it("collects the record searches of the palette, filters them by access and refuses clashes and foreign permissions", () => {
+    const find = () => Promise.resolve([]);
+    const search = (id: string, permission?: string) => ({
+      id,
+      label: id,
+      useSearch: () => find,
+      ...(permission === undefined ? {} : { permission }),
+    });
+    const registry = createModuleRegistry<string>();
+    registry.register({
+      name: "Widgets",
+      search: [search("widgets.search.a", "Widgets.Widgets.Read"), search("widgets.search.b")],
+    });
+    const none = createAccess({ tenantId: "t", permissions: [], features: {} });
+    expect(registry.searches().map((s) => s.id)).toEqual(["widgets.search.a", "widgets.search.b"]);
+    expect(registry.searches(none).map((s) => s.id)).toEqual(["widgets.search.b"]);
+    expect(() => {
+      registry.register({ name: "Other", search: [search("widgets.search.a")] });
+    }).toThrow(/already registered/);
+    expect(() => {
+      registry.register({ name: "Gadgets", search: [search("gadgets.search", "Widgets.Widgets.Read")] });
+    }).toThrow(/belongs to module Widgets/);
+    // A refused registration leaves nothing behind.
+    expect(registry.searches()).toHaveLength(2);
+    expect(registry.modules()).toEqual(["Widgets"]);
+  });
+
   it("hides a menu item whose route the caller may not see", () => {
     const registry = createModuleRegistry<string>();
     registry.register({
