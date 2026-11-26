@@ -6,4 +6,5 @@ export interface FilterableProperties {
   "/api/v1/invoices": "sellerId" | "customerCompanyId" | "status" | "issuedFrom" | "issuedTo";
   "/api/v1/memberships": "companyId" | "personId" | "relationshipNameId" | "asOf";
   "/api/v1/people": "status";
+  "/api/v1/tenants": "status";
 }
