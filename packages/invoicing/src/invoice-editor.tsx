@@ -326,6 +326,15 @@ function Lines(props: {
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
+  // Set when a line was added: the focus goes back to the entry row once its fields are enabled again (a disabled field cannot take it).
+  const refocus = useRef(false);
+  const busy = change.pending;
+  useEffect(() => {
+    if (refocus.current && !busy) {
+      refocus.current = false;
+      document.getElementById("line-productId")?.focus();
+    }
+  });
   // The product whose price was asked last, and whether the user has typed a price since: a late answer for another product, or over a typed price, is not applied.
   const asked = useRef<string>("");
   const typedPrice = useRef(false);
@@ -576,12 +585,15 @@ function Lines(props: {
                     setValues({ quantity: "1", taxRateId: values.taxRateId ?? "" });
                     setPriceNote(undefined);
                     props.onChanged();
+                    // The next line is typed from where this one began: the entry row works like the last row of a grid (Tab across, Enter adds, focus back at the start).
+                    refocus.current = true;
                   }
                 });
             }}
           >
             <h4 className="text-sm font-medium">{t("invoicing.lines.add")}</h4>
-            <div className="grid gap-4 md:grid-cols-2">
+            {/* One row on a wide window, like the entry row of a grid; the labels stay, so the fields keep their names and their error messages. */}
+            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
               <Fields
                 prefix="line"
                 specs={specs}
@@ -590,11 +602,11 @@ function Lines(props: {
                 disabled={change.pending || !allowed}
                 onChange={choose}
               />
-            </div>
-            <div className="flex justify-end">
-              <Button type="submit" disabled={change.pending}>
-                {t("invoicing.lines.add")}
-              </Button>
+              <div className="flex justify-end xl:pt-6">
+                <Button type="submit" disabled={change.pending}>
+                  {t("invoicing.lines.add")}
+                </Button>
+              </div>
             </div>
           </form>
         </Allowed>
