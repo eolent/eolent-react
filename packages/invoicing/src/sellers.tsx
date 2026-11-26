@@ -12,7 +12,15 @@ import {
   useUnsavedChanges,
 } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
+import {
+  Fields,
+  FormActions,
+  StaleNotice,
+  createBody,
+  integerOrNull,
+  patchBody,
+  valuesOf,
+} from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
@@ -33,7 +41,6 @@ import {
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { integerOrNull } from "./numbers.ts";
 import { CompanyPicker, useCompanyNames } from "./picker.tsx";
 import { asBankAccountBody, asSellerBody, asSellerPatch, asSeriesBody } from "./types.ts";
 import type { SellerResponse } from "./types.ts";

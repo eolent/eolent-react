@@ -4,7 +4,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed } from "@eolent/core/react";
 import { useAsk, ProblemAlert, useCulture, useIsoSuggestions, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, createBody } from "@eolent/shell/forms";
+import { Fields, createBody, numberOrNull } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
 import {
   Button,
@@ -23,7 +23,6 @@ import {
 import { CatalogScreen } from "./catalog.tsx";
 import type { CatalogConfig } from "./catalog.tsx";
 import { useClient } from "./client.tsx";
-import { numberOrNull } from "./numbers.ts";
 import {
   asGroupBody,
   asPriceBody,
