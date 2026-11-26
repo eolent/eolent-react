@@ -814,7 +814,11 @@ describe("the invoices screen", () => {
     // A line is added by hand while the toast is still up: that create renews the key of the form.
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Extra" } });
     fireEvent.change(screen.getByLabelText("Unit price"), { target: { value: "5" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a line" }).at(-1)!);
+    const add = screen.getAllByRole("button", { name: "Add a line" }).at(-1);
+    expect(add).toBeDefined();
+    if (add !== undefined) {
+      fireEvent.click(add);
+    }
     await waitFor(() => {
       expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     });
