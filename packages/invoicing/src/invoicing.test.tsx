@@ -157,6 +157,8 @@ describe("numbers for the reader's culture", () => {
     const { result } = renderHook(() => useNumber(), { wrapper });
     expect(result.current(3.5)).toBe("3,5");
     expect(result.current(21)).toBe("21");
+    // Up to six decimals are kept; more are rounded.
+    expect(result.current(0.1234567)).toBe("0,123457");
     expect(result.current(null)).toBe("");
   });
 });
