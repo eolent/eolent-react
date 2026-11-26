@@ -7,8 +7,11 @@ export type {
   MenuItemDefinition,
   ModuleRegistration,
   ModuleRegistry,
+  RecordSearch,
   RouteDefinition,
   RouteMatch,
+  SearchDefinition,
+  SearchResult,
 } from "./registry.ts";
 export { createTenantContext } from "./tenant.ts";
 export type { TenantContext } from "./tenant.ts";

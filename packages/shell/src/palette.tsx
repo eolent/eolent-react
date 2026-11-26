@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import type { SearchDefinition, SearchResult } from "@eolent/core";
 import { Dialog, Input, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
@@ -10,6 +11,55 @@ export interface PaletteEntry {
   /** The heading of the menu section the page is in, shown after the name. */
   readonly group?: string | undefined;
   readonly path: string;
+  /** A second, quieter line of a record (its number or e-mail). */
+  readonly detail?: string | undefined;
+}
+
+/** How many characters the user types before the records are searched, and how long the box rests before the request goes out. */
+const minimumQuery = 2;
+const searchDelay = 250;
+const noSearches: readonly SearchDefinition[] = [];
+
+interface Found {
+  readonly state: "loading" | "done" | "failed";
+  readonly items: readonly SearchResult[];
+}
+
+/** Runs one record search while the palette is open: it waits a moment after the last key, stops the request the user typed past, and reports to the palette (renders nothing). */
+function Searcher(props: {
+  readonly definition: SearchDefinition;
+  readonly query: string;
+  readonly report: (id: string, found: Found | undefined) => void;
+}): ReactNode {
+  const search = props.definition.useSearch();
+  const { query, report } = props;
+  const { id } = props.definition;
+  useEffect(() => {
+    if (query.length < minimumQuery) {
+      report(id, undefined);
+      return undefined;
+    }
+    const controller = new AbortController();
+    report(id, { state: "loading", items: [] });
+    const timer = setTimeout(() => {
+      search(query, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) {
+            report(id, { state: "done", items });
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            report(id, { state: "failed", items: [] });
+          }
+        });
+    }, searchDelay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, search, id, report]);
+  return null;
 }
 
 /** Letters without accents, in lower case, so that "faktury" finds "Faktury" and "zakaznici" finds "Zákazníci". */
@@ -27,6 +77,8 @@ function fold(text: string): string {
 export function CommandPalette(props: {
   readonly open: boolean;
   readonly entries: readonly PaletteEntry[];
+  /** The searches of records (companies, invoices) whose results follow the pages; none means pages only. */
+  readonly searches?: readonly SearchDefinition[];
   readonly onClose: () => void;
   readonly onChoose: (path: string) => void;
 }): ReactNode {
@@ -35,16 +87,42 @@ export function CommandPalette(props: {
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const searches = props.searches ?? noSearches;
+  const [found, setFound] = useState<Readonly<Record<string, Found>>>({});
+  const report = useCallback((id: string, result: Found | undefined) => {
+    setFound((previous) => {
+      if (result === undefined) {
+        return id in previous
+          ? Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id))
+          : previous;
+      }
+      return { ...previous, [id]: result };
+    });
+  }, []);
+  const wantedRecords = query.trim();
   const matches = useMemo(() => {
-    const wanted = fold(query.trim());
-    return props.entries.filter(
+    const wanted = fold(wantedRecords);
+    const pages = props.entries.filter(
       (entry) => wanted === "" || fold(`${entry.label} ${entry.group ?? ""}`).includes(wanted),
     );
-  }, [props.entries, query]);
+    const records = searches.flatMap((definition) =>
+      (found[definition.id]?.items ?? []).map((item) => ({
+        id: `${definition.id}:${item.id}`,
+        label: item.label,
+        detail: item.detail,
+        group: t(definition.label),
+        path: item.path,
+      })),
+    );
+    return [...pages, ...records];
+  }, [props.entries, wantedRecords, found, searches, t]);
+  const searching = Object.values(found).some((entry) => entry.state === "loading");
+  const failed = Object.values(found).some((entry) => entry.state === "failed");
   useEffect(() => {
     if (props.open) {
       setQuery("");
       setActive(0);
+      setFound({});
       // The dialog opens in an effect of its own; the box takes focus after it.
       queueMicrotask(() => input.current?.focus());
     }
@@ -68,9 +146,17 @@ export function CommandPalette(props: {
     }
   };
   const current = matches[active];
+  const placeholder = t(
+    searches.length === 0 ? "shell.palette.placeholder" : "shell.palette.placeholderRecords",
+  );
   return (
     <Dialog open={props.open} title={t("shell.palette.title")} onClose={props.onClose}>
       <div className="flex flex-col gap-3">
+        {props.open
+          ? searches.map((definition) => (
+              <Searcher key={definition.id} definition={definition} query={wantedRecords} report={report} />
+            ))
+          : null}
         <Input
           ref={input}
           role="combobox"
@@ -78,8 +164,8 @@ export function CommandPalette(props: {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={current === undefined ? undefined : `${listId}-${current.id}`}
-          aria-label={t("shell.palette.placeholder")}
-          placeholder={t("shell.palette.placeholder")}
+          aria-label={placeholder}
+          placeholder={placeholder}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -110,16 +196,25 @@ export function CommandPalette(props: {
                 choose(entry);
               }}
             >
-              <span>{entry.label}</span>
+              <span>
+                {entry.label}
+                {entry.detail === undefined || entry.detail === "" ? null : (
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">{entry.detail}</span>
+                )}
+              </span>
               {entry.group === undefined ? null : (
                 <span className="text-xs text-muted-foreground">{entry.group}</span>
               )}
             </li>
           ))}
         </ul>
-        {matches.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("shell.palette.empty")}</p>
-        ) : null}
+        <div aria-live="polite" className="text-sm text-muted-foreground">
+          {searching ? <p>{t("shell.palette.searching")}</p> : null}
+          {failed ? <p>{t("shell.palette.failed")}</p> : null}
+          {matches.length === 0 && !searching ? (
+            <p>{t(searches.length === 0 ? "shell.palette.empty" : "shell.palette.emptyRecords")}</p>
+          ) : null}
+        </div>
       </div>
     </Dialog>
   );

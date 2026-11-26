@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 import type { ReactNode } from "react";
 import { createTranslator, shellMessages } from "./translator.ts";
 import type { Translator } from "./translator.ts";
@@ -30,18 +30,22 @@ export function useCulture(): string {
  */
 export function useDate(): (date: string | null | undefined) => string {
   const culture = useCulture();
-  return (date) => {
-    if (date === null || date === undefined || date === "") {
-      return "";
-    }
-    const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime())) {
-      return date;
-    }
-    try {
-      return new Intl.DateTimeFormat(culture, { dateStyle: "medium", timeZone: "UTC" }).format(parsed);
-    } catch {
-      return date;
-    }
-  };
+  // One function per culture: a search or an effect may depend on it.
+  return useCallback(
+    (date: string | null | undefined) => {
+      if (date === null || date === undefined || date === "") {
+        return "";
+      }
+      const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+      if (Number.isNaN(parsed.getTime())) {
+        return date;
+      }
+      try {
+        return new Intl.DateTimeFormat(culture, { dateStyle: "medium", timeZone: "UTC" }).format(parsed);
+      } catch {
+        return date;
+      }
+    },
+    [culture],
+  );
 }

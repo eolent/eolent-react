@@ -166,6 +166,19 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(popup.locator("body")).toContainText(`${year}1001`);
   const again = await page.request.get(popup.url());
   expect(again.status()).toBe(410);
+
+  // "Go to" finds records, not only pages: the customer by name, and the invoice by its number.
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Go to" });
+  await palette.getByRole("combobox").fill(`E2E Customer ${stamp}`);
+  await palette.getByRole("option", { name: new RegExp(`E2E Customer ${stamp}`) }).click();
+  await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: `E2E Customer ${stamp}` })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await palette.getByRole("combobox").fill(`${year}1001`);
+  await palette.getByRole("option", { name: new RegExp(`${year}1001`) }).click();
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
 });
 
 test("a user who may only read sees no new buttons and no create dialog", async ({ page }) => {

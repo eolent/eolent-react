@@ -29,12 +29,40 @@ export interface MenuItemDefinition extends Requirement {
   readonly group?: string;
 }
 
+/** A record a search found: where it opens and how it is shown. */
+export interface SearchResult {
+  /** Unique within the search that found it. */
+  readonly id: string;
+  readonly label: string;
+  /** A second, quieter line of text (a number, an e-mail), or none. */
+  readonly detail?: string | undefined;
+  /** The path of the page of the record, for example `/companies/42`. */
+  readonly path: string;
+}
+
+/** Looks for records by what the user typed; it must stop when `signal` aborts (the user typed on). */
+export type RecordSearch = (query: string, signal: AbortSignal) => Promise<readonly SearchResult[]>;
+
+/** A search a module contributes to the "Go to" palette, so a record (a company, an invoice) is found by name from anywhere. */
+export interface SearchDefinition extends Requirement {
+  /** Unique across all modules, for example `parties.companies`. */
+  readonly id: string;
+  /** A localization key: the heading of the results in the palette. */
+  readonly label: string;
+  /**
+   * A React hook that returns the search function (it reads the module's API client from the context). The function it returns must keep its identity between renders (`useCallback`), or the palette would
+   * search again after every render.
+   */
+  readonly useSearch: () => RecordSearch;
+}
+
 /** What a frontend module registers: the counterpart of a backend module's manifest. */
 export interface ModuleRegistration<TComponent = unknown> {
   /** The PascalCase module name, the same as in its manifest, for example `Widgets`. */
   readonly name: string;
   readonly routes?: readonly RouteDefinition<TComponent>[];
   readonly menu?: readonly MenuItemDefinition[];
+  readonly search?: readonly SearchDefinition[];
 }
 
 /** Thrown when a registration is invalid or clashes with another, at registration time rather than at render time. */
@@ -53,6 +81,8 @@ export interface ModuleRegistry<TComponent = unknown> {
   routes(access?: Access): readonly RouteDefinition<TComponent>[];
   /** The menu in display order; with an access, only the items the caller may see (and whose route the caller may see). */
   menu(access?: Access): readonly MenuItemDefinition[];
+  /** The record searches of the palette, in registration order; with an access, only those the caller may use. */
+  searches(access?: Access): readonly SearchDefinition[];
   /** The route that serves a path, if any. */
   routeAt(path: string): RouteDefinition<TComponent> | undefined;
   /** The route that serves a path with the values of its parameters (`{ id: "42" }` for `/invoices/42` served by `/invoices/:id`), if any. */
@@ -130,6 +160,7 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
   const paths = new Map<string, string>();
   const shapes = new Map<string, string>();
   const menu = new Map<string, MenuItemDefinition>();
+  const searches = new Map<string, SearchDefinition>();
 
   function checkRequirement(owner: string, what: string, requirement: Requirement): void {
     for (const name of [requirement.permission, requirement.feature]) {
@@ -217,7 +248,17 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
         checkRequirement(module.name, what, item);
         newMenu.set(item.id, item);
       }
+      const newSearches = new Map<string, SearchDefinition>();
+      for (const search of module.search ?? []) {
+        const what = `Search ${search.id} of ${module.name}`;
+        if (searches.has(search.id) || newSearches.has(search.id)) {
+          throw new RegistryError(`${what} is already registered.`);
+        }
+        checkRequirement(module.name, what, search);
+        newSearches.set(search.id, search);
+      }
       modules.push(module.name);
+      newSearches.forEach((search, id) => searches.set(id, search));
       newRoutes.forEach((route, id) => routes.set(id, route));
       newPaths.forEach((id, path) => paths.set(path, id));
       newShapes.forEach((id, shape) => shapes.set(shape, id));
@@ -232,6 +273,8 @@ export function createModuleRegistry<TComponent = unknown>(): ModuleRegistry<TCo
             access === undefined || (access.allows(item) && access.allows(routes.get(item.route) ?? {})),
         )
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.label.localeCompare(b.label, "en")),
+    searches: (access) =>
+      [...searches.values()].filter((search) => access === undefined || access.allows(search)),
     routeAt: (path) => match(path)?.route,
     matchRoute: (path) => match(path),
   };

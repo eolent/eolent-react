@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import type { Access, AuthUser, MenuItemDefinition, ModuleRegistry } from "@eolent/core";
 import { Alert, AlertDescription, AlertTitle, Button, ConfirmDialog, Spinner, cn } from "@eolent/ui";
@@ -175,6 +175,8 @@ export function Shell(props: ShellProps): ReactNode {
       document.removeEventListener("keydown", onKey);
     };
   }, []);
+  // Memoized: the palette runs its searches again when the list changes, and the list only changes with the caller's access.
+  const searches = useMemo(() => (access === null ? [] : registry.searches(access)), [registry, access]);
   const paletteEntries = menu.flatMap((item) => {
     const target = routes.get(item.route);
     return target === undefined
@@ -375,6 +377,7 @@ export function Shell(props: ShellProps): ReactNode {
           <CommandPalette
             open={paletteOpen}
             entries={paletteEntries}
+            searches={searches}
             onClose={() => {
               setPaletteOpen(false);
             }}

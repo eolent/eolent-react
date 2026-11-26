@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { BoundFunctions, queries } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
@@ -1204,5 +1204,32 @@ describe("the invoices screen", () => {
       body: { sellerId: "s1", customerCompanyId: "c1", isReverseCharge: false },
     });
     expect(await screen.findByRole("button", { name: "Confirm and take the number" })).toBeTruthy();
+  });
+});
+
+describe("the invoice search of the palette", () => {
+  it("finds invoices by number, names a draft and writes the date for the reader", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/invoices": () => ({
+        items: [
+          { id: "i1", documentNumber: "20261001", issueDate: "2026-11-25" },
+          { id: "i2", documentNumber: null, issueDate: "2026-11-26" },
+        ],
+        nextCursor: null,
+      }),
+    });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <Wrapper client={client} permissions={[]}>
+        {children}
+      </Wrapper>
+    );
+    const [invoices] = invoicingModule().search ?? [];
+    const search = renderHook(() => invoices?.useSearch(), { wrapper }).result.current;
+    expect(await search?.("2026", new AbortController().signal)).toEqual([
+      { id: "i1", label: "20261001", detail: "Nov 25, 2026", path: "/invoices/i1" },
+      { id: "i2", label: "Draft", detail: "Nov 26, 2026", path: "/invoices/i2" },
+    ]);
+    expect(calls[0]?.options?.query).toEqual({ limit: 5, q: "2026" });
+    expect(invoices?.permission).toBe("Invoicing.Invoices.Read");
   });
 });
