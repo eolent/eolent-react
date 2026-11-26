@@ -374,5 +374,6 @@ describe("the number and boolean helpers", () => {
     expect(booleanOrNull("true")).toBe(true);
     expect(booleanOrNull("false")).toBe(false);
     expect(booleanOrNull("")).toBeNull();
+    expect(booleanOrNull("yes")).toBe("yes");
   });
 });

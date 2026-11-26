@@ -422,8 +422,11 @@ export function integerOrNull(text: string | undefined): number | string | null 
   return /^-?\d+$/.test(value) ? Number(value) : value;
 }
 
-/** A checkbox value as the JSON boolean the API wants; an empty (untouched) field is null. */
-export function booleanOrNull(text: string | undefined): boolean | null {
+/** A checkbox value as the JSON boolean the API wants; an empty (untouched) field is null, and text that is neither `true` nor `false` stays text so that the backend refuses it, like the number helpers. */
+export function booleanOrNull(text: string | undefined): boolean | string | null {
   const value = (text ?? "").trim();
-  return value === "" ? null : value === "true";
+  if (value === "") {
+    return null;
+  }
+  return value === "true" ? true : value === "false" ? false : value;
 }
