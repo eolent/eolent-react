@@ -14,12 +14,16 @@ import {
 import { useResource } from "./data.tsx";
 import { ProblemAlert } from "./problem.tsx";
 
-/** One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. */
+/**
+ * One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. The value of every field is text: a `checkbox` holds `"true"` or
+ * `"false"` (empty is unset), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
+ */
 export interface FieldSpec {
   readonly name: string;
   readonly label: string;
   /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
-  readonly type?: "text" | "email" | "textarea" | "select" | "date" | "decimal" | "integer";
+  readonly type?:
+    "text" | "email" | "textarea" | "select" | "date" | "datetime" | "decimal" | "integer" | "checkbox";
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
@@ -90,6 +94,19 @@ export function Fields(props: {
                   props.onChange(spec.name, event.target.value);
                 }}
               />
+            ) : spec.type === "checkbox" ? (
+              <input
+                id={id}
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={value === "true"}
+                disabled={props.disabled === true}
+                aria-invalid={error === undefined ? undefined : true}
+                aria-describedby={error === undefined ? undefined : `${id}-error`}
+                onChange={(event) => {
+                  props.onChange(spec.name, event.target.checked ? "true" : "false");
+                }}
+              />
             ) : spec.type === "select" ? (
               <Select
                 {...common}
@@ -106,7 +123,15 @@ export function Fields(props: {
             ) : (
               <Input
                 {...common}
-                type={spec.type === "email" ? "email" : spec.type === "date" ? "date" : "text"}
+                type={
+                  spec.type === "email"
+                    ? "email"
+                    : spec.type === "date"
+                      ? "date"
+                      : spec.type === "datetime"
+                        ? "datetime-local"
+                        : "text"
+                }
                 {...(spec.suggestions === undefined
                   ? {}
                   : { list: `${id}-suggestions`, autoComplete: "off" })}
@@ -376,4 +401,29 @@ export function EntityPicker(props: {
       ) : null}
     </div>
   );
+}
+
+/** A number typed in a form as the JSON number the API wants; an empty field is null (the backend says whether it is required), text that is not a number stays text so that the backend refuses it with its own message. */
+export function numberOrNull(text: string | undefined): number | string | null {
+  const value = (text ?? "").trim().replace(",", ".");
+  if (value === "") {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? value : parsed;
+}
+
+/** A whole number typed in a form as the JSON number the API wants; text that is not a number stays text so that the backend refuses it with its own message. */
+export function integerOrNull(text: string | undefined): number | string | null {
+  const value = (text ?? "").trim();
+  if (value === "") {
+    return null;
+  }
+  return /^-?\d+$/.test(value) ? Number(value) : value;
+}
+
+/** A checkbox value as the JSON boolean the API wants; an empty (untouched) field is null. */
+export function booleanOrNull(text: string | undefined): boolean | null {
+  const value = (text ?? "").trim();
+  return value === "" ? null : value === "true";
 }

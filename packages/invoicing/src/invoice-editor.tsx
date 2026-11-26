@@ -4,7 +4,7 @@ import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, useDate, useIsoSuggestions, useT, useUnsavedChanges } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, StaleNotice, patchBody } from "@eolent/shell/forms";
+import { Fields, StaleNotice, integerOrNull, numberOrNull, patchBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Alert,
@@ -29,7 +29,6 @@ import {
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { useMoney, useNumber } from "./money.ts";
-import { integerOrNull, numberOrNull } from "./numbers.ts";
 import { useCompanyNames } from "./picker.tsx";
 import { asLineBody, asLinePatch } from "./types.ts";
 import type { InvoiceResponse } from "./types.ts";
