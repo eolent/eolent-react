@@ -391,7 +391,7 @@ function Lines(props: {
   const restore = (line: InvoiceResponse["lines"][number]): void => {
     void change
       .run(
-        async (key) => {
+        async () => {
           // The version moved on with the removal (and maybe with other changes since): the current one is read first.
           const current = await client.get("/api/v1/invoices/{invoiceId}", {
             path: { invoiceId: invoice.id },
@@ -406,11 +406,12 @@ function Lines(props: {
               lineTotal: null,
               taxRateId: line.taxRateId,
             }),
-            headers: { "If-Match": ifMatch(current), "Idempotency-Key": key },
+            // Its own key: this function lives in the toast, longer than the render that made it, and the key of the form may have been renewed by a line added meanwhile.
+            headers: { "If-Match": ifMatch(current), "Idempotency-Key": crypto.randomUUID() },
           });
           return true;
         },
-        { create: true, success: t("invoicing.lines.restored") },
+        { success: t("invoicing.lines.restored") },
       )
       .then((done) => {
         if (done !== undefined) {

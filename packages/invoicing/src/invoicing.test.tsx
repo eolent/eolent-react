@@ -790,6 +790,46 @@ describe("the invoices screen", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
+  it("sends its own idempotency key when Undo is used after another line was added", async () => {
+    let current: Record<string, unknown> = draft;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "DELETE /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        current = { ...draft, lines: [], version: "v2" };
+        return current;
+      },
+      "POST /api/v1/invoices/{invoiceId}/lines": () => {
+        current = { ...draft, version: "v3" };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("Line removed")).toBeTruthy();
+    // A line is added by hand while the toast is still up: that create renews the key of the form.
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Extra" } });
+    fireEvent.change(screen.getByLabelText("Unit price"), { target: { value: "5" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a line" }).at(-1)!);
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "POST")).toHaveLength(2);
+    });
+    const keys = calls
+      .filter((call) => call.method === "POST")
+      .map((call) => (call.options?.headers as Record<string, string>)["Idempotency-Key"]);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBeTruthy();
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it("changes a line in place with a patch of only what changed and the version, and reads the totals again", async () => {
     let current: Record<string, unknown> = draft;
     const { client, calls } = fakeClient({
