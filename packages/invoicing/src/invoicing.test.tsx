@@ -1088,6 +1088,39 @@ describe("the invoices screen", () => {
     expect(screen.getByRole("button", { name: "Edit line" }).hasAttribute("disabled")).toBe(false);
   });
 
+  it("moves focus to the first field the backend refused, in the row", async () => {
+    const refusal = new ApiError({
+      type: "urn:eolent:error:Eolent.Validation",
+      title: "Refused",
+      status: 422,
+      code: "Eolent.Validation",
+      traceId: "trace-1",
+      errors: [
+        { pointer: "/unitPrice", code: "Invalid", detail: "Must not be negative." },
+      ] as unknown as Record<string, never>[],
+    });
+    const { client } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        throw refusal;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    fireEvent.change(within(row).getByLabelText("Unit price"), { target: { value: "-5" } });
+    fireEvent.keyDown(within(row).getByLabelText("Unit price"), { key: "Enter" });
+    expect(await screen.findByText("Must not be negative.")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(row).getByLabelText("Unit price"));
+    });
+  });
+
   it("cannot be cancelled or typed into while the change of a line is being saved", async () => {
     let finish: (value: unknown) => void = () => undefined;
     const { client } = fakeClient({

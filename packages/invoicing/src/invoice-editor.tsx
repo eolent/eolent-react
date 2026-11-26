@@ -636,6 +636,13 @@ function EditLineRow(props: {
     first.current?.focus();
   }, []);
   const { invoice } = props;
+  // After a refusal that names a field, focus goes to the first of them, as in the shared `Fields`: the message is not left to be found by hand.
+  const firstInvalid = lineNames.find((name) => change.fields[name] !== undefined);
+  useEffect(() => {
+    if (firstInvalid !== undefined) {
+      document.getElementById(`${formId}-${firstInvalid}`)?.focus();
+    }
+  }, [firstInvalid, formId]);
   const line = invoice.lines.find((item) => item.id === props.lineId);
   const original: Values = {
     narration: line?.narration ?? "",
