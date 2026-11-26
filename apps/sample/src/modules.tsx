@@ -109,7 +109,7 @@ function WidgetsPage(): ReactNode {
       <Allowed permission="Widgets.Widgets.Create">
         <Card>
           <CardHeader>
-            <CardTitle>{t("sample.widgets.new")}</CardTitle>
+            <CardTitle as="h2">{t("sample.widgets.new")}</CardTitle>
           </CardHeader>
           <CardContent>
             <form
