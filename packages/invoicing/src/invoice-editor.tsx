@@ -324,7 +324,9 @@ function Lines(props: {
   const rates = useResource((signal) => client.get("/api/v1/tax-rates", { signal }), [client]);
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const [values, setValues] = useState<Values>({ quantity: "1" });
-  const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [editingId, setEditing] = useState<string | undefined>(undefined);
+  // The line being edited may be gone after a reload (removed elsewhere): then nothing is edited, and the Edit buttons work again.
+  const editing = invoice.lines.some((line) => line.id === editingId) ? editingId : undefined;
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
   // Set when a line was added: the focus goes back to the entry row once its fields are enabled again (a disabled field cannot take it).
   const refocus = useRef(false);
@@ -694,7 +696,10 @@ function EditLineRow(props: {
             event.preventDefault();
             event.stopPropagation();
             props.onCancel();
-          } else if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+          } else if (
+            event.key === "Enter" &&
+            (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+          ) {
             // The fields are outside the form element (in the cells, tied to it by id): Enter saves the row explicitly rather than relying on the browser's implicit submission.
             event.preventDefault();
             form.current?.requestSubmit();
@@ -715,7 +720,8 @@ function EditLineRow(props: {
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              if (!allowed || line === undefined) {
+              // Enter saves too, so the guard of the disabled Save button is here as well: nothing changed, nothing is sent.
+              if (!allowed || line === undefined || Object.keys(changed).length === 0) {
                 return;
               }
               const body: Record<string, unknown> = { ...changed };
