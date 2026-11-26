@@ -940,7 +940,7 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -978,7 +978,7 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "Rework" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     fireEvent.click(await screen.findByRole("button", { name: "Load the current version" }));
@@ -996,7 +996,132 @@ describe("the invoices screen", () => {
     });
   });
 
-  it("cannot be cancelled while the change of a line is being saved", async () => {
+  it("edits a line in its own row and leaves it with Escape, without sending anything", async () => {
+    const { client, calls } = fakeClient(base(() => draft));
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    expect(within(row).getByLabelText<HTMLInputElement>("Description").value).toBe("Work");
+    fireEvent.change(within(row).getByLabelText("Quantity"), { target: { value: "9" } });
+    fireEvent.keyDown(within(row).getByLabelText("Quantity"), { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("row", { name: "Edit line" })).toBeNull();
+    });
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
+  it("saves the row with Enter in a field", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => draft,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    fireEvent.change(within(row).getByLabelText("Quantity"), { target: { value: "4" } });
+    fireEvent.keyDown(within(row).getByLabelText("Quantity"), { key: "Enter" });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({ body: { quantity: 4 } });
+  });
+
+  it("sends nothing on Enter when nothing changed, and Enter in the tax rate select saves a change", async () => {
+    const { client, calls } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => draft,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    fireEvent.keyDown(within(row).getByLabelText("Quantity"), { key: "Enter" });
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    fireEvent.change(within(row).getByLabelText("Description"), { target: { value: "Rework" } });
+    fireEvent.keyDown(within(row).getByLabelText("VAT rate"), { key: "Enter" });
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+    });
+  });
+
+  it("stops editing a line that is no longer there, so the Edit buttons work again", async () => {
+    let current: Record<string, unknown> = draft;
+    const { client } = fakeClient({
+      ...base(() => current),
+      "DELETE /api/v1/invoices/{invoiceId}/lines/{lineId}": () => draft,
+    });
+    const other = { ...line, id: "l2", narration: "Other" };
+    current = { ...draft, lines: [line, other] };
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    const edits = await screen.findAllByRole("button", { name: "Edit line" });
+    const [firstEdit] = edits;
+    expect(firstEdit).toBeDefined();
+    if (firstEdit !== undefined) {
+      fireEvent.click(firstEdit);
+    }
+    await screen.findByRole("row", { name: "Edit line" });
+    // The edited line is removed elsewhere and the invoice is read again: the other line can be edited.
+    current = { ...draft, lines: [other], version: "v2" };
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("row", { name: "Edit line" })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Edit line" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("moves focus to the first field the backend refused, in the row", async () => {
+    const refusal = new ApiError({
+      type: "urn:eolent:error:Eolent.Validation",
+      title: "Refused",
+      status: 422,
+      code: "Eolent.Validation",
+      traceId: "trace-1",
+      errors: [
+        { pointer: "/unitPrice", code: "Invalid", detail: "Must not be negative." },
+      ] as unknown as Record<string, never>[],
+    });
+    const { client } = fakeClient({
+      ...base(() => draft),
+      "PATCH /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        throw refusal;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
+    const row = await screen.findByRole("row", { name: "Edit line" });
+    fireEvent.change(within(row).getByLabelText("Unit price"), { target: { value: "-5" } });
+    fireEvent.keyDown(within(row).getByLabelText("Unit price"), { key: "Enter" });
+    expect(await screen.findByText("Must not be negative.")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(row).getByLabelText("Unit price"));
+    });
+  });
+
+  it("cannot be cancelled or typed into while the change of a line is being saved", async () => {
     let finish: (value: unknown) => void = () => undefined;
     const { client } = fakeClient({
       ...base(() => draft),
@@ -1012,12 +1137,13 @@ describe("the invoices screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit line" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit line", hidden: true });
+    const dialog = await screen.findByRole("row", { name: "Edit line" });
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "3" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(within(dialog).getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true);
     });
+    expect(within(dialog).getByLabelText("Quantity").hasAttribute("disabled")).toBe(true);
     finish(draft);
   });
 
