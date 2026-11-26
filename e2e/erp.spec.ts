@@ -135,6 +135,13 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(editLine).toHaveCount(0);
   await expect(page.getByTestId("totals")).toContainText("363");
 
+  // Remove the line and take it back: the toast offers Undo, which adds the same line again.
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByTestId("totals")).not.toContainText("363");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("totals")).toContainText("363");
+  await expect(page.getByRole("cell", { name: "Consulting" })).toBeVisible();
+
   // Confirm: the invoice takes its number and is read only.
   await page.getByRole("button", { name: "Confirm and take the number" }).click();
   // It asks first: confirming takes the number for good.

@@ -6,7 +6,7 @@ import { ApiError } from "@eolent/api-client";
 import type { ErpClient } from "@eolent/api-client/erp";
 import { createAccess, createModuleRegistry } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
-import { I18nProvider, createTranslator, shellMessages } from "@eolent/shell";
+import { I18nProvider, ToastProvider, createTranslator, shellMessages } from "@eolent/shell";
 import type { ReactNode } from "react";
 import {
   CustomerSettingsPage,
@@ -107,7 +107,9 @@ function Wrapper(props: {
   return (
     <I18nProvider translator={translator}>
       <AccessProvider access={createAccess({ tenantId: "t", permissions: props.permissions, features: {} })}>
-        <InvoicingClientProvider client={props.client}>{props.children}</InvoicingClientProvider>
+        <ToastProvider>
+          <InvoicingClientProvider client={props.client}>{props.children}</InvoicingClientProvider>
+        </ToastProvider>
       </AccessProvider>
     </I18nProvider>
   );
@@ -752,6 +754,40 @@ describe("the invoices screen", () => {
     await waitFor(() => {
       expect(within(screen.getByTestId("totals")).queryByText(/242/)).toBeNull();
     });
+  });
+
+  it("offers to take a removed line back for a few seconds and adds it again on the current version", async () => {
+    let current: Record<string, unknown> = draft;
+    const { client, calls } = fakeClient({
+      ...base(() => current),
+      "DELETE /api/v1/invoices/{invoiceId}/lines/{lineId}": () => {
+        current = { ...draft, lines: [], version: "v2" };
+        return current;
+      },
+      "POST /api/v1/invoices/{invoiceId}/lines": () => {
+        current = { ...draft, version: "v3" };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("Line removed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Line restored")).toBeTruthy();
+    const post = calls.find((call) => call.method === "POST");
+    expect(post?.options).toMatchObject({
+      path: { invoiceId: "i1" },
+      body: { narration: "Work", quantity: 2, unitPrice: 100, taxRateId: "r1", productId: null },
+      headers: { "If-Match": '"v2"' },
+    });
+    // The restored line is on the page again.
+    expect(await screen.findByRole("button", { name: "Remove" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("changes a line in place with a patch of only what changed and the version, and reads the totals again", async () => {
