@@ -16,7 +16,7 @@ import { ProblemAlert } from "./problem.tsx";
 
 /**
  * One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. The value of every field is text: a `checkbox` holds `"true"` or
- * `"false"` (empty is unset), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
+ * `"false"` (empty is unset: it shows as unchecked and `booleanOrNull` turns it into `null`, so a form for a create starts a checkbox at `"false"` when the API wants a boolean, as the generated screens do; a change sends only the fields the user touched), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
  */
 export interface FieldSpec {
   readonly name: string;
