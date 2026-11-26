@@ -124,11 +124,11 @@ The packages point at `src` inside the repository and at `dist` when packed (`pu
 6. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.
 7. Never commit secrets, credentials, tokens or personal data.
 8. Keep pull requests small and tied to one plan item.
-9. **Every record has its own address.** A page that lists records and opens one (a company, a person, an invoice, a seller) registers two routes for the same component, `/things` and `/things/:id`, and keeps the open record with `useSelectedRecord("/things")`; the name in a row is a `RecordLink`, the open row is `aria-selected`. A record that opens only as local state cannot be linked, reloaded or left with Back, which is a defect, not a style choice. A test of the module counts its routes, and the end-to-end test of a new record page checks the address after opening a record and after a reload. (Master-data lists that edit a row in a dialog have no detail page and are the exception.)
+9. **Every record has its own address** (the rule is ADR-0010-R1 in the hub, which ReviewBot applies from `standards-v2`; this is how it is met here). A page that lists records and opens one registers two routes for the same component, `/things` and `/things/:id`, and keeps the open record with `useSelectedRecord("/things")`; the name in a row is a `RecordLink`, the open row is `aria-selected`. A test of the module counts its routes, and the end-to-end test of a new record page checks the address after opening a record and after a reload. Master-data lists that edit a row in a dialog have no detail page and are the exception.
 
 ## Standards
 
-ReviewBot holds pull requests in this repository to the rules the hub generates from its ADRs. A finding cites a rule id; it is advice, not a gate, and the ADR it comes from is the authority. How this is configured, and how to adopt newer rules, is in the comments of [`.reviewbot.yaml`](.reviewbot.yaml).
+ReviewBot holds pull requests in this repository to the rules the hub generates from its ADRs (`standards-v2` adds the frontend interface conventions of ADR 0010: record addresses, confirmed destructive actions, form errors, page titles, filters in the address, `Intl` formatting, development aids). A finding cites a rule id; it is advice, not a gate, and the ADR it comes from is the authority. How this is configured, and how to adopt newer rules, is in the comments of [`.reviewbot.yaml`](.reviewbot.yaml).
 
 ## Checks before proposing a change
 
