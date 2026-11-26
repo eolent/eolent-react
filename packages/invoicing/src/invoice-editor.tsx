@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { useMoney } from "./money.ts";
+import { useMoney, useNumber } from "./money.ts";
 import { integerOrNull, numberOrNull } from "./numbers.ts";
 import { useCompanyNames } from "./picker.tsx";
 import { asLineBody, asLinePatch } from "./types.ts";
@@ -318,6 +318,7 @@ function Lines(props: {
   const t = useT();
   const client = useClient();
   const money = useMoney();
+  const number = useNumber();
   const change = useChange();
   const allowed = usePermission("Invoicing.Invoices.Update");
   const { invoice } = props;
@@ -513,9 +514,9 @@ function Lines(props: {
             ) : (
               <TableRow key={line.id}>
                 <TableCell>{line.narration}</TableCell>
-                <TableCell>{line.quantity}</TableCell>
+                <TableCell>{number(line.quantity)}</TableCell>
                 <TableCell>{money(line.unitPrice, invoice.currency)}</TableCell>
-                <TableCell>{line.taxRatePercent} %</TableCell>
+                <TableCell>{number(line.taxRatePercent)} %</TableCell>
                 <TableCell>{money(line.lineTotal, invoice.currency)}</TableCell>
                 <TableCell>
                   {props.draft && allowed ? (

@@ -315,6 +315,37 @@ describe("the companies screen", () => {
   });
 });
 
+describe("deactivating a company", () => {
+  it("asks first, does nothing on Cancel, and sends the deactivate with the version after Deactivate", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [acme], nextCursor: null }),
+      "GET /api/v1/companies/{companyId}": () => acme,
+      "POST /api/v1/companies/{companyId}/deactivate": () => ({ ...acme, status: "deactivated" }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <CompaniesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    const question = await screen.findByRole("dialog", { name: "Deactivate Acme?", hidden: true });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    const again = await screen.findByRole("dialog", { name: "Deactivate Acme?", hidden: true });
+    fireEvent.click(within(again).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(true);
+    });
+    expect(calls.find((call) => call.path.endsWith("/deactivate"))?.options).toMatchObject({
+      path: { companyId: "c1" },
+      headers: { "If-Match": '"v1"' },
+    });
+  });
+});
+
 describe("the hierarchy tab of a company", () => {
   const boss = {
     id: "m1",

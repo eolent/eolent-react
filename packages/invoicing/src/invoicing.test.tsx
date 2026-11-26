@@ -19,6 +19,7 @@ import {
   invoicingModule,
   numberExample,
 } from "./index.ts";
+import { useNumber } from "./money.ts";
 
 afterEach(cleanup);
 
@@ -97,10 +98,11 @@ function fakeClient(answers: Record<string, (options: Record<string, unknown> | 
 function Wrapper(props: {
   readonly client: ErpClient;
   readonly permissions: readonly string[];
+  readonly culture?: string;
   readonly children: ReactNode;
 }): ReactNode {
   const translator = createTranslator({
-    culture: "en",
+    culture: props.culture ?? "en",
     messages: invoicingMessages.en ?? {},
     fallback: shellMessages,
   });
@@ -144,6 +146,21 @@ describe("numberExample", () => {
     ["no placeholders", 5, "no placeholders"],
   ])("writes %s with the counter %i as %s", (format, counter, expected) => {
     expect(numberExample(format, counter, 2026)).toBe(expected);
+  });
+});
+
+describe("numbers for the reader's culture", () => {
+  it("writes a quantity with the decimal separator of the culture", () => {
+    const translator = createTranslator({ culture: "cs", messages: {}, fallback: shellMessages });
+    const wrapper = ({ children }: { readonly children: ReactNode }): ReactNode => (
+      <I18nProvider translator={translator}>{children}</I18nProvider>
+    );
+    const { result } = renderHook(() => useNumber(), { wrapper });
+    expect(result.current(3.5)).toBe("3,5");
+    expect(result.current(21)).toBe("21");
+    // Up to six decimals are kept; more are rounded.
+    expect(result.current(0.1234567)).toBe("0,123457");
+    expect(result.current(null)).toBe("");
   });
 });
 
@@ -289,6 +306,10 @@ describe("the tax rates screen", () => {
       expect(calls.filter((call) => call.method === "GET").length).toBe(2);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    // A deactivation asks first (ADR-0010-R2): nothing is sent until the question is confirmed.
+    const question = await screen.findByRole("dialog", { name: "Deactivate this record?" });
+    expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(false);
+    fireEvent.click(within(question).getByRole("button", { name: "Deactivate" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/deactivate"))).toBe(true);
     });
@@ -423,6 +444,56 @@ describe("the price lists screen", () => {
     expect(calls.find((call) => call.method === "POST")?.options).toMatchObject({
       path: { priceListId: "l1" },
       body: { productId: "p1", currency: "CZK", unitPrice: 99.9 },
+    });
+  });
+
+  it("asks before it removes a price and sends the delete only after the question is confirmed", async () => {
+    const list = {
+      id: "l1",
+      name: "Retail",
+      customerGroupId: "g1",
+      validFrom: null,
+      validTo: null,
+      status: "active",
+      ...stamp,
+    };
+    const { client, calls } = fakeClient({
+      "GET /api/v1/price-lists": () => ({ items: [list] }),
+      "GET /api/v1/customer-groups": () => ({
+        items: [{ id: "g1", name: "Retail", status: "active", ...stamp }],
+      }),
+      "GET /api/v1/products": () => ({
+        items: [{ id: "p1", name: "Work hour", sku: null, unitId: "u1", status: "active", ...stamp }],
+      }),
+      "GET /api/v1/price-lists/{priceListId}/prices": () => ({
+        items: [
+          { id: "x1", priceListId: "l1", productId: "p1", currency: "CZK", unitPrice: 1500.5, ...stamp },
+        ],
+      }),
+      "DELETE /api/v1/prices/{priceId}": () => ({}),
+    });
+    render(
+      <Wrapper client={client} permissions={admin}>
+        <PriceListsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const question = await screen.findByRole("dialog", { name: "Remove this price?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Remove this price?" })).getByRole("button", {
+        name: "Remove",
+      }),
+    );
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
+      path: { priceId: "x1" },
+      headers: { "If-Match": '"v1"' },
     });
   });
 });
@@ -760,6 +831,19 @@ describe("the invoices screen", () => {
     await waitFor(() => {
       expect(within(screen.getByTestId("totals")).queryByText(/242/)).toBeNull();
     });
+  });
+
+  it("writes the quantity and the tax rate of a line for the culture of the reader", async () => {
+    const current = { ...draft, lines: [{ ...line, quantity: 3.5, taxRatePercent: 12.5, lineTotal: 350 }] };
+    const { client } = fakeClient(base(() => current));
+    render(
+      <Wrapper client={client} permissions={all} culture="cs">
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    expect(await screen.findByText("3,5")).toBeTruthy();
+    expect(screen.getByText("12,5 %")).toBeTruthy();
   });
 
   it("offers to take a removed line back for a few seconds and adds it again on the current version", async () => {

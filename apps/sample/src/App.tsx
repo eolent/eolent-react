@@ -80,6 +80,9 @@ function SignIn(props: {
   const [dev, setDev] = useState<Record<string, string>>({});
   const [pasted, setPasted] = useState("");
   useEffect(() => {
+    if (!import.meta.env.DEV) {
+      return;
+    }
     fetch("/dev/tokens")
       .then((response) => response.json() as Promise<Record<string, string>>)
       .then(setDev, () => undefined);
@@ -282,7 +285,7 @@ export function App(): ReactNode {
         </AuthProvider>
       )}
       {controls}
-      {phase.kind === "ready" ? null : (
+      {phase.kind === "ready" || !import.meta.env.DEV ? null : (
         <Alert className="mx-auto mt-4 max-w-xl">
           <AlertTitle>Development</AlertTitle>
           <AlertDescription>

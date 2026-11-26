@@ -109,7 +109,7 @@ function WidgetsPage(): ReactNode {
       <Allowed permission="Widgets.Widgets.Create">
         <Card>
           <CardHeader>
-            <CardTitle>{t("sample.widgets.new")}</CardTitle>
+            <CardTitle as="h2">{t("sample.widgets.new")}</CardTitle>
           </CardHeader>
           <CardContent>
             <form
@@ -143,7 +143,7 @@ function WidgetsPage(): ReactNode {
       </Allowed>
       <Card>
         <CardHeader>
-          <CardTitle>{t("sample.widgets.title")}</CardTitle>
+          <CardTitle as="h1">{t("sample.widgets.title")}</CardTitle>
         </CardHeader>
         <CardContent>
           {widgets.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
@@ -181,7 +181,7 @@ function AuditPage(): ReactNode {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("sample.audit.title")}</CardTitle>
+        <CardTitle as="h1">{t("sample.audit.title")}</CardTitle>
       </CardHeader>
       <CardContent>
         {entries.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}

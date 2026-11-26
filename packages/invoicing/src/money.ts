@@ -15,3 +15,12 @@ export function useMoney(): (amount: number | null | undefined, currency: string
     }
   };
 }
+
+/** A plain number (a quantity, a rate) written for the reader's culture, with as many decimals as the value has up to six; the number itself comes from the backend. */
+export function useNumber(): (value: number | null | undefined) => string {
+  const culture = useCulture();
+  return (value) =>
+    value === null || value === undefined
+      ? ""
+      : new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(value);
+}
