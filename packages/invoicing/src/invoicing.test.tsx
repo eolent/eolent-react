@@ -429,6 +429,56 @@ describe("the price lists screen", () => {
       body: { productId: "p1", currency: "CZK", unitPrice: 99.9 },
     });
   });
+
+  it("asks before it removes a price and sends the delete only after the question is confirmed", async () => {
+    const list = {
+      id: "l1",
+      name: "Retail",
+      customerGroupId: "g1",
+      validFrom: null,
+      validTo: null,
+      status: "active",
+      ...stamp,
+    };
+    const { client, calls } = fakeClient({
+      "GET /api/v1/price-lists": () => ({ items: [list] }),
+      "GET /api/v1/customer-groups": () => ({
+        items: [{ id: "g1", name: "Retail", status: "active", ...stamp }],
+      }),
+      "GET /api/v1/products": () => ({
+        items: [{ id: "p1", name: "Work hour", sku: null, unitId: "u1", status: "active", ...stamp }],
+      }),
+      "GET /api/v1/price-lists/{priceListId}/prices": () => ({
+        items: [
+          { id: "x1", priceListId: "l1", productId: "p1", currency: "CZK", unitPrice: 1500.5, ...stamp },
+        ],
+      }),
+      "DELETE /api/v1/prices/{priceId}": () => ({}),
+    });
+    render(
+      <Wrapper client={client} permissions={admin}>
+        <PriceListsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const question = await screen.findByRole("dialog", { name: "Remove this price?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Remove this price?" })).getByRole("button", {
+        name: "Remove",
+      }),
+    );
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
+      path: { priceId: "x1" },
+      headers: { "If-Match": '"v1"' },
+    });
+  });
 });
 
 describe("the customer settings screen", () => {
