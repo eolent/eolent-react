@@ -128,7 +128,7 @@ The packages point at `src` inside the repository and at `dist` when packed (`pu
 
 ## Standards
 
-ReviewBot holds pull requests in this repository to the rules the hub generates from its ADRs (`standards-v2` adds the frontend interface conventions of ADR 0010: record addresses, confirmed destructive actions, form errors, page titles, filters in the address, `Intl` formatting, development aids). A finding cites a rule id; it is advice, not a gate, and the ADR it comes from is the authority. How this is configured, and how to adopt newer rules, is in the comments of [`.reviewbot.yaml`](.reviewbot.yaml).
+ReviewBot holds pull requests in this repository to the rules the hub generates from its ADRs (the list is in the hub's `standards/rules.yaml` at the tag named in `.reviewbot.yaml`; the frontend interface conventions are ADR 0010). A finding cites a rule id; it is advice, not a gate, and the ADR it comes from is the authority. How this is configured, and how to adopt newer rules, is in the comments of [`.reviewbot.yaml`](.reviewbot.yaml).
 
 ## Checks before proposing a change
 
