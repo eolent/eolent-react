@@ -98,10 +98,11 @@ function fakeClient(answers: Record<string, (options: Record<string, unknown> | 
 function Wrapper(props: {
   readonly client: ErpClient;
   readonly permissions: readonly string[];
+  readonly culture?: string;
   readonly children: ReactNode;
 }): ReactNode {
   const translator = createTranslator({
-    culture: "en",
+    culture: props.culture ?? "en",
     messages: invoicingMessages.en ?? {},
     fallback: shellMessages,
   });
@@ -776,6 +777,19 @@ describe("the invoices screen", () => {
     await waitFor(() => {
       expect(within(screen.getByTestId("totals")).queryByText(/242/)).toBeNull();
     });
+  });
+
+  it("writes the quantity and the tax rate of a line for the culture of the reader", async () => {
+    const current = { ...draft, lines: [{ ...line, quantity: 3.5, taxRatePercent: 12.5, lineTotal: 350 }] };
+    const { client } = fakeClient(base(() => current));
+    render(
+      <Wrapper client={client} permissions={all} culture="cs">
+        <InvoicesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Draft" }));
+    expect(await screen.findByText("3,5")).toBeTruthy();
+    expect(screen.getByText("12,5 %")).toBeTruthy();
   });
 
   it("offers to take a removed line back for a few seconds and adds it again on the current version", async () => {
