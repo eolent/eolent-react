@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { ErpClient } from "@eolent/api-client/erp";
@@ -717,5 +717,36 @@ describe("a change that was refused because the record changed", () => {
       headers: { "If-Match": '"v2"' },
       body: { validTo: "2026-06-30" },
     });
+  });
+});
+
+describe("the record searches of the palette", () => {
+  it("finds companies and people with the backend's q and gives the path of their pages", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/companies": () => ({ items: [{ id: "c1", name: "Acme Ltd" }], nextCursor: null }),
+      "GET /api/v1/people": () => ({
+        items: [{ id: "p1", firstName: "Una", lastName: "Novak", email: "una@example.com" }],
+        nextCursor: null,
+      }),
+    });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <Wrapper client={client} permissions={[]}>
+        {children}
+      </Wrapper>
+    );
+    const [companies, people] = partiesModule().search ?? [];
+    const signal = new AbortController().signal;
+    const company = renderHook(() => companies?.useSearch(), { wrapper }).result.current;
+    const person = renderHook(() => people?.useSearch(), { wrapper }).result.current;
+    expect(await company?.("acme", signal)).toEqual([{ id: "c1", label: "Acme Ltd", path: "/companies/c1" }]);
+    expect(await person?.("una", signal)).toEqual([
+      { id: "p1", label: "Una Novak", detail: "una@example.com", path: "/people/p1" },
+    ]);
+    expect(calls.map((call) => call.options?.query)).toEqual([
+      { limit: 5, q: "acme" },
+      { limit: 5, q: "una" },
+    ]);
+    expect(companies?.permission).toBe("Parties.Companies.Read");
+    expect(people?.permission).toBe("Parties.People.Read");
   });
 });
