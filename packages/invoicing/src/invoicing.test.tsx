@@ -19,6 +19,7 @@ import {
   invoicingModule,
   numberExample,
 } from "./index.ts";
+import { useNumber } from "./money.ts";
 
 afterEach(cleanup);
 
@@ -144,6 +145,19 @@ describe("numberExample", () => {
     ["no placeholders", 5, "no placeholders"],
   ])("writes %s with the counter %i as %s", (format, counter, expected) => {
     expect(numberExample(format, counter, 2026)).toBe(expected);
+  });
+});
+
+describe("numbers for the reader's culture", () => {
+  it("writes a quantity with the decimal separator of the culture", () => {
+    const translator = createTranslator({ culture: "cs", messages: {}, fallback: shellMessages });
+    const wrapper = ({ children }: { readonly children: ReactNode }): ReactNode => (
+      <I18nProvider translator={translator}>{children}</I18nProvider>
+    );
+    const { result } = renderHook(() => useNumber(), { wrapper });
+    expect(result.current(3.5)).toBe("3,5");
+    expect(result.current(21)).toBe("21");
+    expect(result.current(null)).toBe("");
   });
 });
 
