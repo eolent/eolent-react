@@ -387,6 +387,64 @@ function Lines(props: {
         });
     }
   };
+  // A removed line is taken back by adding it again (it goes to the end of the list: the backend numbers the positions): the toast offers it for a few seconds.
+  const restore = (line: InvoiceResponse["lines"][number]): void => {
+    void change
+      .run(
+        async () => {
+          // The version moved on with the removal (and maybe with other changes since): the current one is read first.
+          const current = await client.get("/api/v1/invoices/{invoiceId}", {
+            path: { invoiceId: invoice.id },
+          });
+          await client.post("/api/v1/invoices/{invoiceId}/lines", {
+            path: { invoiceId: invoice.id },
+            body: asLineBody({
+              productId: line.productId,
+              narration: line.narration,
+              quantity: line.quantity,
+              unitPrice: line.unitPrice,
+              lineTotal: null,
+              taxRateId: line.taxRateId,
+            }),
+            // Its own key: this function lives in the toast, longer than the render that made it, and the key of the form may have been renewed by a line added meanwhile.
+            headers: { "If-Match": ifMatch(current), "Idempotency-Key": crypto.randomUUID() },
+          });
+          return true;
+        },
+        { success: t("invoicing.lines.restored") },
+      )
+      .then((done) => {
+        if (done !== undefined) {
+          props.onChanged();
+        }
+      });
+  };
+  const remove = (line: InvoiceResponse["lines"][number]): void => {
+    void change
+      .run(
+        async () => {
+          await client.delete("/api/v1/invoices/{invoiceId}/lines/{lineId}", {
+            path: { invoiceId: invoice.id, lineId: line.id },
+            headers: { "If-Match": ifMatch(invoice) },
+          });
+          return true;
+        },
+        {
+          success: t("invoicing.lines.removed"),
+          undo: {
+            label: t("invoicing.lines.undo"),
+            run: () => {
+              restore(line);
+            },
+          },
+        },
+      )
+      .then((done) => {
+        if (done !== undefined) {
+          props.onChanged();
+        }
+      });
+  };
   const specs: readonly FieldSpec[] = [
     {
       name: "productId",
@@ -444,22 +502,10 @@ function Lines(props: {
                 {props.draft && allowed ? (
                   <Button
                     size="sm"
-                    variant="destructive"
+                    variant="ghost"
                     disabled={change.pending}
                     onClick={() => {
-                      void change
-                        .run(async () => {
-                          await client.delete("/api/v1/invoices/{invoiceId}/lines/{lineId}", {
-                            path: { invoiceId: invoice.id, lineId: line.id },
-                            headers: { "If-Match": ifMatch(invoice) },
-                          });
-                          return true;
-                        })
-                        .then((done) => {
-                          if (done !== undefined) {
-                            props.onChanged();
-                          }
-                        });
+                      remove(line);
                     }}
                   >
                     {t("invoicing.lines.remove")}

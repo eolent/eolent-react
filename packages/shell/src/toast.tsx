@@ -5,15 +5,22 @@ import { useT } from "./i18n.tsx";
 
 export type ToastTone = "success" | "info";
 
+/** A button in a toast that takes back what the message confirms ("Undo"): it runs once and closes the toast. */
+export interface ToastAction {
+  readonly label: string;
+  readonly run: () => void;
+}
+
 interface ToastItem {
   readonly id: number;
   readonly message: string;
   readonly tone: ToastTone;
+  readonly action?: ToastAction | undefined;
 }
 
 export interface Toasts {
-  /** Shows a short message that goes away by itself after a few seconds (and has a button to close it). */
-  readonly notify: (message: string, tone?: ToastTone) => void;
+  /** Shows a short message that goes away by itself after a few seconds (and has a button to close it); with an action it stays longer, so there is time to use it. */
+  readonly notify: (message: string, tone?: ToastTone, action?: ToastAction) => void;
 }
 
 /** Nothing happens outside a shell (a page rendered alone, a test): a missing provider is not an error here, because the message only confirms what the page already shows. */
@@ -24,14 +31,17 @@ const ToastContext = createContext<Toasts>(silent);
 /** How long a message stays, in milliseconds. */
 export const toastDuration = 5000;
 
+/** How long a message with an action ("Undo") stays: reading it and deciding takes longer than reading a confirmation. */
+export const toastActionDuration = 10000;
+
 /** The messages that confirm what the user just did ("Saved"): a live region (`aria-live`, with no `status` role, which a spinner already has) at the bottom of the window, so assistive technology announces them, with at most three at a time. */
 export function ToastProvider(props: { readonly children?: ReactNode }): ReactNode {
   const t = useT();
   const [items, setItems] = useState<readonly ToastItem[]>([]);
   const next = useRef(0);
-  const notify = useCallback((message: string, tone: ToastTone = "success") => {
+  const notify = useCallback((message: string, tone: ToastTone = "success", action?: ToastAction) => {
     next.current += 1;
-    const item = { id: next.current, message, tone };
+    const item: ToastItem = { id: next.current, message, tone, action };
     setItems((previous) => [...previous.slice(-2), item]);
   }, []);
   const dismiss = useCallback((id: number) => {
@@ -61,13 +71,16 @@ function ToastView(props: {
   const { id } = props.item;
   const { onDismiss } = props;
   useEffect(() => {
-    const timer = setTimeout(() => {
-      onDismiss(id);
-    }, toastDuration);
+    const timer = setTimeout(
+      () => {
+        onDismiss(id);
+      },
+      props.item.action === undefined ? toastDuration : toastActionDuration,
+    );
     return () => {
       clearTimeout(timer);
     };
-  }, [id, onDismiss]);
+  }, [id, onDismiss, props.item.action]);
   return (
     <div
       className={cn(
@@ -76,6 +89,19 @@ function ToastView(props: {
       )}
     >
       <span>{props.item.message}</span>
+      {props.item.action === undefined ? null : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-6 px-2 text-xs"
+          onClick={() => {
+            props.item.action?.run();
+            onDismiss(id);
+          }}
+        >
+          {props.item.action.label}
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="sm"

@@ -3,6 +3,7 @@ import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { useT } from "./i18n.tsx";
 import { useToast } from "./toast.tsx";
+import type { ToastAction } from "./toast.tsx";
 
 /**
  * The data helpers of the screens (`@eolent/shell/data`): loading a resource, a keyset-paged list, a change with its precondition and idempotency key, and the field errors of a problem. They know
@@ -202,6 +203,8 @@ export interface ChangeOptions {
   readonly create?: boolean;
   /** The toast shown after a success (already localized); `null` shows none (for what is not a change the user would expect to be told about, such as asking for a print link). */
   readonly success?: string | null;
+  /** A way to take the change back, offered in the toast ("Undo"); the toast stays longer for it. */
+  readonly undo?: ToastAction;
 }
 
 /** The state of a change in flight. */
@@ -257,6 +260,8 @@ export function useChange(): ChangeState {
         if (options?.success !== null) {
           toasts.notify(
             options?.success ?? t(options?.create === true ? "shell.toast.created" : "shell.toast.saved"),
+            "success",
+            options?.undo,
           );
         }
 

@@ -20,6 +20,7 @@ import {
   useToast,
   useDate,
   shellMessages,
+  toastActionDuration,
   toastDuration,
   useRouteParams,
   useSearchState,
@@ -563,13 +564,21 @@ describe("menu groups", () => {
   });
 });
 
-function Notifier(props: { readonly message: string }): React.ReactNode {
+function Notifier(props: {
+  readonly message: string;
+  readonly undo?: (() => void) | undefined;
+}): React.ReactNode {
   const toasts = useToast();
+  const { undo } = props;
   return (
     <button
       type="button"
       onClick={() => {
-        toasts.notify(props.message);
+        toasts.notify(
+          props.message,
+          "success",
+          undo === undefined ? undefined : { label: "Undo", run: undo },
+        );
       }}
     >
       tell
@@ -578,12 +587,12 @@ function Notifier(props: { readonly message: string }): React.ReactNode {
 }
 
 describe("toasts", () => {
-  const withProvider = (message: string) => {
+  const withProvider = (message: string, undo?: () => void) => {
     const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
     return render(
       <I18nProvider translator={translator}>
         <ToastProvider>
-          <Notifier message={message} />
+          <Notifier message={message} undo={undo} />
         </ToastProvider>
       </I18nProvider>,
     );
@@ -603,6 +612,29 @@ describe("toasts", () => {
         vi.advanceTimersByTime(toastDuration);
       });
       expect(screen.queryByText("Saved")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers an action that runs once and closes the message, and keeps such a message longer", () => {
+    vi.useFakeTimers();
+    try {
+      const undo = vi.fn();
+      withProvider("Removed", undo);
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+      act(() => {
+        vi.advanceTimersByTime(toastDuration);
+      });
+      expect(screen.getByText("Removed")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(undo).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Removed")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "tell" }));
+      act(() => {
+        vi.advanceTimersByTime(toastActionDuration);
+      });
+      expect(screen.queryByText("Removed")).toBeNull();
     } finally {
       vi.useRealTimers();
     }
