@@ -484,6 +484,12 @@ function UserRoles(props: {
   const t = useT();
   const client = useClient();
   const change = useChange();
+  // The ticks the person has made, shown at once and until the user is read again (or put back when the backend refuses).
+  const [shown, setShown] = useState<Readonly<Record<string, boolean>>>({});
+  const held = props.user.roleIds.join(",");
+  useEffect(() => {
+    setShown({});
+  }, [held, props.user.version]);
   const roles = useList(
     (cursor, signal) =>
       client.get("/api/v1/roles", {
@@ -492,8 +498,9 @@ function UserRoles(props: {
       }),
     [client],
   );
-  const held = new Set(props.user.roleIds);
+  const assigned = new Set(props.user.roleIds);
   const toggle = (roleId: string, assign: boolean): void => {
+    setShown((previous) => ({ ...previous, [roleId]: assign }));
     void change
       .run(async () => {
         if (assign) {
@@ -509,7 +516,12 @@ function UserRoles(props: {
         return true;
       })
       .then((done) => {
-        if (done !== undefined) {
+        if (done === undefined) {
+          // Refused: the tick goes back to what the user holds.
+          setShown((previous) =>
+            Object.fromEntries(Object.entries(previous).filter(([key]) => key !== roleId)),
+          );
+        } else {
           props.onChanged();
         }
       });
@@ -530,7 +542,7 @@ function UserRoles(props: {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={held.has(role.id)}
+                  checked={shown[role.id] ?? assigned.has(role.id)}
                   disabled={!props.mayAssign || change.pending}
                   onChange={(event) => {
                     toggle(role.id, event.target.checked);

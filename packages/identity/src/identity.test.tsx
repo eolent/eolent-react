@@ -453,6 +453,30 @@ describe("the users screen", () => {
     });
   });
 
+  it("shows a role tick at once and puts it back when the backend refuses", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+      "GET /api/v1/roles": () => ({ items: [reader, clerk], nextCursor: null }),
+      "PUT /api/v1/users/{userId}/roles/{roleId}": () => {
+        throw problem(403, "Eolent.Forbidden");
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Roles" }));
+    fireEvent.click(await screen.findByLabelText("Clerk"));
+    expect(screen.getByLabelText<HTMLInputElement>("Clerk").checked).toBe(true);
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Clerk").checked).toBe(false);
+    });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
   it("leaves the role ticks disabled for a person who may read roles but not assign them", async () => {
     const { client } = fakeClient({
       "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
