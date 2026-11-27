@@ -123,6 +123,67 @@ describe("OIDC session", () => {
     expect(session.getUser()?.subject).toBe("u1");
   });
 
+  it("has not ended while the user is signed in, and has ended when the token expires and is not renewed", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    expect(session.hasEnded?.()).toBe(false);
+    f.set({ ...user, expired: true });
+    f.fire();
+    await vi.waitFor(() => {
+      expect(session.getUser()).toBeUndefined();
+    });
+    expect(session.hasEnded?.()).toBe(true);
+  });
+
+  it("reports a stored user that had already expired at load as an ended session", async () => {
+    const session = createOidcSession({ ...options, manager: fake({ ...user, expired: true }).manager });
+    await session.getToken();
+    expect(session.getUser()).toBeUndefined();
+    expect(session.hasEnded?.()).toBe(true);
+  });
+
+  it("does not report a session that nobody had as ended, and clears the flag by the next sign-in", async () => {
+    const f = fake(null);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    expect(session.hasEnded?.()).toBe(false);
+    f.set(user);
+    await session.completeSignIn("https://app/cb?code=1");
+    expect(session.hasEnded?.()).toBe(false);
+    f.set({ ...user, expired: true });
+    f.fire();
+    await vi.waitFor(() => {
+      expect(session.hasEnded?.()).toBe(true);
+    });
+    f.set(user);
+    await session.completeSignIn("https://app/cb?code=2");
+    expect(session.hasEnded?.()).toBe(false);
+    expect(session.getUser()?.subject).toBe("u1");
+  });
+
+  it("is not an ended session when the person signs out", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    await session.signOut();
+    expect(session.hasEnded?.()).toBe(false);
+  });
+
+  it("invalidates the session at once when the backend refuses the token: the user is gone and the session has ended", async () => {
+    const f = fake(user);
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await session.getToken();
+    const listener = vi.fn();
+    session.subscribe(listener);
+    await session.invalidate?.();
+    expect(f.manager.removeUser).toHaveBeenCalled();
+    expect(session.getUser()).toBeUndefined();
+    expect(session.hasEnded?.()).toBe(true);
+    expect(listener).toHaveBeenCalled();
+    expect(await session.getToken()).toBeUndefined();
+  });
+
   it("serves one user object between changes, so a React subscription does not loop", async () => {
     const f = fake(user);
     const session = createOidcSession({ ...options, manager: f.manager });

@@ -18,6 +18,13 @@ export interface AuthSession {
   /** Completes a sign-in from the URL the identity provider redirected back to; resolves with the `returnTo` of the sign-in, if there was one. */
   readonly completeSignIn: (url: string) => Promise<string | undefined>;
   readonly signOut: () => Promise<void>;
+  /**
+   * Whether the session was lost without the person signing out: the token expired and could not be renewed, the provider refused the renewal, or the backend refused the token (`invalidate`). True from then until the next sign-in; a sign-out by the person
+   * does not set it. A session that cannot tell (a static one) leaves this out and the application treats it as false.
+   */
+  readonly hasEnded?: () => boolean;
+  /** Drops the stored user at once, as an ended session: the backend refused the token, so there is no point in sending it again. Resolves when the user is gone. */
+  readonly invalidate?: () => Promise<void>;
   /** Calls the listener when the user changes (sign-in, sign-out, expiry); returns the function that stops it. */
   readonly subscribe: (listener: () => void) => () => void;
 }
