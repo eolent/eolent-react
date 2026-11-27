@@ -109,7 +109,8 @@ export interface ClientOptions {
   /**
    * Reads the body of a response that was not a success, for a backend whose errors are not Eolent problem details (a surface with its own error shape next to the Eolent one, `{"errors": {...}}`, say).
    * It gets the status, the text of the body and its content type, and returns the {@link Problem} to throw, or `undefined` to leave the body to the default reading (problem details, or a synthetic `Eolent.Unexpected`).
-   * A failure of this function does not change the error that is thrown: the default reading applies.
+   * It runs for every response that is not a success, so it also gets what is not JSON: an empty body, a proxy's HTML page, a `5xx` text. It must decline (return `undefined`) for what it does not recognise.
+   * A value without a string `code` and a numeric `status` counts as a refusal, and so does a function that throws: the default reading applies, and the failure is not reported, so a parser that matters should log inside itself.
    */
   parseError?: (response: {
     readonly status: number;
@@ -284,7 +285,11 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
       const contentType = response.headers.get("content-type") ?? "";
       let custom: Problem | undefined;
       try {
-        custom = options.parseError?.({ status: response.status, text, contentType });
+        const candidate = options.parseError?.({ status: response.status, text, contentType });
+        // What a parser returns is checked for the two members that callers branch on: a value without them is a refusal to read, not an error to throw.
+        if (candidate && typeof candidate.code === "string" && typeof candidate.status === "number") {
+          custom = candidate;
+        }
       } catch {
         // A failing parser must not hide the error: the default reading applies.
       }
