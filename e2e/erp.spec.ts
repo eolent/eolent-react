@@ -213,6 +213,8 @@ test("a user who may only read sees no new buttons and no create dialog", async 
 
 test("the screens switch to Czech", async ({ page }) => {
   await signInAs(page, "tenant a");
+  // The language buttons are in the person's menu.
+  await page.getByRole("button", { name: /^Account menu/ }).click();
   await page.getByRole("button", { name: "Česky" }).click();
   await expect(page.getByRole("link", { name: "Firmy", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Faktury", exact: true }).click();

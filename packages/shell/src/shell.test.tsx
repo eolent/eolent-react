@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import { useState } from "react";
@@ -82,6 +82,12 @@ function registry(search?: readonly SearchDefinition[]) {
 }
 
 const reader: Access = createAccess({ tenantId: "t", permissions: ["Widgets.Widgets.Read"], features: {} });
+const readerOfAcme: Access = createAccess({
+  tenantId: "t",
+  tenantName: "Acme",
+  permissions: ["Widgets.Widgets.Read"],
+  features: {},
+});
 
 function shell(
   path: string,
@@ -141,7 +147,48 @@ describe("shell page chrome", () => {
         />
       </I18nProvider>,
     );
+    // Nobody is signed in here, so the controls stay in the header.
     expect(screen.getByRole("banner").textContent).toContain("Theme");
+  });
+
+  it("keeps the application's controls and Sign out in the person's menu", () => {
+    const onSignOut = vi.fn();
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    render(
+      <I18nProvider translator={translator}>
+        <Shell
+          registry={registry()}
+          access={readerOfAcme}
+          path="/widgets"
+          onNavigate={() => undefined}
+          title="Eolent"
+          user={{ subject: "u1", name: "Una Novak", email: "una@acme.test" }}
+          onSignOut={onSignOut}
+          actions={<button type="button">Theme</button>}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Theme" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Account menu: Una Novak" }));
+    const panel = screen.getByRole("group", { name: "Account menu: Una Novak" });
+    expect(within(panel).getByText("una@acme.test")).toBeTruthy();
+    expect(within(panel).getByText("Tenant: Acme")).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Theme" })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("closes the person's menu with Escape, giving the focus back to its button, and with a click outside", () => {
+    shell("/widgets");
+    const button = screen.getByRole("button", { name: "Account menu: Una" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Account menu: Una" })).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("group", { name: "Account menu: Una" })).toBeNull();
   });
 });
 
@@ -944,9 +991,15 @@ describe("shell", () => {
     expect(screen.getByText("widgets page")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Widgets" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
-    // Once in the header and once at the top of the drawer, which shows on phones only.
-    expect(screen.getAllByText("Signed in as Una")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // At the top of the drawer, which shows on phones only; the header has the person's menu, closed until it is asked for.
+    expect(screen.getAllByText("Signed in as Una")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Account menu: Una" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("shows the tenant's name beside the title when the access has one", () => {
+    shell("/widgets", readerOfAcme);
+    expect(screen.getByRole("banner").textContent).toContain("Acme");
   });
 
   it("navigates through the application's router on a plain click only", () => {

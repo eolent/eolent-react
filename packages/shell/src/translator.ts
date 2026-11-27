@@ -133,6 +133,8 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.loading": "Loading…",
   "shell.signOut": "Sign out",
   "shell.signedInAs": "Signed in as {name}",
+  "shell.user.menu": "Account menu: {name}",
+  "shell.user.tenant": "Tenant: {name}",
   "shell.menu": "Main menu",
   "shell.menu.toggle": "Menu",
   "shell.toast.saved": "Saved",
