@@ -1,4 +1,9 @@
 {
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Eolent minimal sample",
+    "version": "1.0.0"
+  },
   "paths": {
     "/api/v1/audit-logs": {
       "get": {

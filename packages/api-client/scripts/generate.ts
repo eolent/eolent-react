@@ -59,12 +59,16 @@ for (const { spec, schema, filterable } of descriptions) {
 // ones the screens were written for is found there, not by a person.
 const platformPaths = /^\/api\/v1\/(users|roles|permissions|tenants|audit-logs)(\/|$)/;
 const whole = JSON.parse(readFileSync(new URL("../openapi/v1.json", import.meta.url), "utf8")) as {
+  openapi?: unknown;
+  info?: unknown;
   paths: Record<string, unknown>;
   components?: unknown;
 };
-// The error responses of every operation refer to #/components/schemas/Problem, so the file carries the components too: it stands on its own.
+// The error responses of every operation refer to #/components/schemas/Problem, so the file carries the components, and the version and info of the description, too: it is a complete OpenAPI document on its own.
 const platform = `${JSON.stringify(
   {
+    openapi: whole.openapi,
+    info: whole.info,
     paths: Object.fromEntries(Object.entries(whole.paths).filter(([path]) => platformPaths.test(path))),
     components: whole.components,
   },

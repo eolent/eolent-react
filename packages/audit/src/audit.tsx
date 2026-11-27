@@ -50,10 +50,16 @@ const empty = {
   traceId: "",
 };
 
-/** The instant of a `datetime-local` value (the person's own time zone) as the ISO text the API filters by, or undefined when it is not a date. */
-function isoOf(local: string): string | undefined {
+/**
+ * The instant of a `datetime-local` value (the person's own time zone) as the ISO text the API filters by, or undefined when it is not a date. The field has a precision of a minute, so `end` makes it the last
+ * millisecond of that minute: an upper bound then includes the whole minute the person chose.
+ */
+function isoOf(local: string, end = false): string | undefined {
   const parsed = new Date(local);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  if (Number.isNaN(parsed.getTime())) {
+    return undefined;
+  }
+  return new Date(parsed.getTime() + (end ? 59_999 : 0)).toISOString();
 }
 
 /** A moment as the person's language writes it, to the second; the text itself when it cannot be read as one. */
@@ -134,7 +140,7 @@ export function AuditPage(): ReactNode {
   const [selected, setSelected] = useSelectedRecord("/audit-logs");
   const filtered = Object.values(filters).some((value) => value.trim() !== "");
   const from = filters.from === "" ? undefined : isoOf(filters.from);
-  const to = filters.to === "" ? undefined : isoOf(filters.to);
+  const to = filters.to === "" ? undefined : isoOf(filters.to, true);
   const filter: Record<string, string> = {
     ...(from === undefined ? {} : { "occurredAt[gte]": from }),
     ...(to === undefined ? {} : { "occurredAt[lte]": to }),

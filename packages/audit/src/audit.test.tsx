@@ -195,7 +195,10 @@ describe("the audit screen", () => {
     const filter = (calls.at(-1)?.options as { filter: Record<string, string> }).filter;
     // The bounds are the person's local times as instants.
     expect(filter["occurredAt[gte]"]).toBe(new Date("2026-11-27T09:00").toISOString());
-    expect(filter["occurredAt[lte]"]).toBe(new Date("2026-11-27T11:00").toISOString());
+    // The upper bound is the last millisecond of the chosen minute, so an entry at 11:00:30 is inside the range.
+    expect(filter["occurredAt[lte]"]).toBe(
+      new Date(new Date("2026-11-27T11:00").getTime() + 59_999).toISOString(),
+    );
     expect(screen.getByText("No entry matches these filters.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => {
