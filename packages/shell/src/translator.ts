@@ -148,6 +148,12 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.session.ended.detail":
     "You were signed out because the session expired or could not be renewed. Sign in again to continue where you were.",
   "shell.session.signIn": "Sign in",
+  "shell.validation.required": "This field is required.",
+  "shell.validation.maxLength": "Use at most {max} characters.",
+  "shell.validation.integer": "Enter a whole number, for example 12.",
+  "shell.validation.decimal": "Enter a number, for example 12.50.",
+  "shell.validation.email": "Enter an e-mail address, for example name@example.com.",
+  "shell.validation.guid": "Enter an identifier of the form 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
   "shell.palette.open": "Go to…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -176,4 +182,23 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.error.retry": "Try again",
   "shell.error.copy": "Copy reference",
   "shell.error.copied": "Copied",
+};
+
+/**
+ * The Czech texts of the shell that the kit itself carries: the session, the person's menu and the validation messages. The rest of the Czech shell texts come from the application or the backend's localization resources; an application adds these to the
+ * fallback of its translator for the culture `cs` (`{ ...shellMessages, ...shellMessagesCs, ...modules }`). Every key is a key of {@link shellMessages}.
+ */
+export const shellMessagesCs: Readonly<Record<string, string>> = {
+  "shell.session.ended.title": "Vaše přihlášení skončilo",
+  "shell.session.ended.detail":
+    "Byli jste odhlášeni, protože přihlášení vypršelo a nešlo obnovit. Přihlaste se znovu a budete pokračovat tam, kde jste skončili.",
+  "shell.session.signIn": "Přihlásit se",
+  "shell.user.menu": "Nabídka účtu: {name}",
+  "shell.user.tenant": "Tenant: {name}",
+  "shell.validation.required": "Toto pole je povinné.",
+  "shell.validation.maxLength": "Použijte nejvýše {max} znaků.",
+  "shell.validation.integer": "Zadejte celé číslo, například 12.",
+  "shell.validation.decimal": "Zadejte číslo, například 12,50.",
+  "shell.validation.email": "Zadejte e-mailovou adresu, například jmeno@example.com.",
+  "shell.validation.guid": "Zadejte identifikátor ve tvaru 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
 };

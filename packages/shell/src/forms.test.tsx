@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EntityPicker, Fields, booleanOrNull, integerOrNull, numberOrNull } from "./forms.tsx";
+import {
+  EntityPicker,
+  Fields,
+  booleanOrNull,
+  integerOrNull,
+  numberOrNull,
+  useValidation,
+  validateValues,
+} from "./forms.tsx";
+import type { FieldSpec, Values } from "./forms.tsx";
 import { ProblemAlert } from "./problem.tsx";
 import { useNamesById } from "./data.tsx";
 import { I18nProvider } from "./i18n.tsx";
 import { useIsoSuggestions } from "./iso.ts";
-import { createTranslator, shellMessages } from "./translator.ts";
+import { createTranslator, shellMessages, shellMessagesCs } from "./translator.ts";
 
 afterEach(cleanup);
 
@@ -375,5 +385,130 @@ describe("the number and boolean helpers", () => {
     expect(booleanOrNull("false")).toBe(false);
     expect(booleanOrNull("")).toBeNull();
     expect(booleanOrNull("yes")).toBe("yes");
+  });
+});
+
+describe("client-side validation", () => {
+  const english = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+  const specs: readonly FieldSpec[] = [
+    { name: "name", label: "Name", required: true, maxLength: 5 },
+    { name: "qty", label: "Quantity", type: "integer" },
+    { name: "price", label: "Price", type: "decimal" },
+    { name: "email", label: "E-mail", type: "email" },
+    { name: "ticket", label: "Ticket", format: "guid" },
+    { name: "done", label: "Done", type: "checkbox", required: true },
+  ];
+  const check = (values: Values) => validateValues(specs, values, english.t);
+
+  it("says a required field is empty, also when it holds only spaces, and accepts a value", () => {
+    expect(check({ name: "" }).name).toBe("This field is required.");
+    expect(check({ name: "   " }).name).toBe("This field is required.");
+    expect(check({ name: "Ann" }).name).toBeUndefined();
+  });
+
+  it("counts characters, not code units, for the longest value", () => {
+    expect(check({ name: "abcde" }).name).toBeUndefined();
+    expect(check({ name: "abcdef" }).name).toBe("Use at most 5 characters.");
+    expect(check({ name: "😀😀😀😀😀" }).name).toBeUndefined();
+  });
+
+  it("checks the form of whole numbers, numbers (a comma is allowed), e-mail addresses and identifiers, and lets an empty optional field be", () => {
+    const base = { name: "Ann" };
+    expect(
+      check({
+        ...base,
+        qty: "12",
+        price: "12,50",
+        email: "a@b.cz",
+        ticket: "0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c",
+      }),
+    ).toEqual({});
+    expect(check({ ...base, qty: "", price: "", email: "", ticket: "" })).toEqual({});
+    expect(check({ ...base, qty: "1.5" }).qty).toBe("Enter a whole number, for example 12.");
+    expect(check({ ...base, qty: "abc" }).qty).toBeDefined();
+    expect(check({ ...base, price: "12.5.1" }).price).toBe("Enter a number, for example 12.50.");
+    expect(check({ ...base, email: "not-an-email" }).email).toBe(
+      "Enter an e-mail address, for example name@example.com.",
+    );
+    expect(check({ ...base, ticket: "123" }).ticket).toBe(
+      "Enter an identifier of the form 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+    );
+  });
+
+  it("has no rule for a checkbox, a select or a date, and reports the first broken rule of each field", () => {
+    expect(check({ name: "Ann", done: "" }).done).toBeUndefined();
+    expect(check({ name: "x".repeat(9), email: "x" }).name).toBe("Use at most 5 characters.");
+  });
+
+  it("speaks the language of the translator", () => {
+    const czech = createTranslator({
+      culture: "cs",
+      messages: {},
+      fallback: { ...shellMessages, ...shellMessagesCs },
+    });
+    expect(validateValues(specs, { name: "" }, czech.t).name).toBe("Toto pole je povinné.");
+  });
+
+  function Form(props: { readonly onSend: (values: Values) => void }) {
+    const [values, setValues] = useState<Values>({ name: "", qty: "" });
+    const validation = useValidation(specs);
+    return (
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (validation.check(values)) {
+            props.onSend(values);
+          }
+        }}
+      >
+        <Fields
+          prefix="f"
+          specs={specs}
+          values={values}
+          errors={validation.errors}
+          onChange={(name, value) => {
+            const next = { ...values, [name]: value };
+            setValues(next);
+            validation.edit(name, next);
+          }}
+        />
+        <button type="submit">Send</button>
+      </form>
+    );
+  }
+
+  it("sends nothing while a rule is broken, shows the messages, focuses the first refused field, and lets the message go when the value is right", () => {
+    const onSend = vi.fn();
+    render(
+      <I18nProvider translator={english}>
+        <Form onSend={onSend} />
+      </I18nProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).not.toHaveBeenCalled();
+    const name = screen.getByLabelText(/Name/);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("This field is required.")).toBeTruthy();
+    expect(screen.getByText("Enter a whole number, for example 12.")).toBeTruthy();
+    expect(document.activeElement).toBe(name);
+    // Typing a right value clears that field's message; the other stays until it is put right as well.
+    fireEvent.change(name, { target: { value: "Ann" } });
+    expect(screen.queryByText("This field is required.")).toBeNull();
+    expect(screen.getByText("Enter a whole number, for example 12.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).toHaveBeenCalledOnce();
+  });
+
+  it("does not mark a field the person has not been refused for while typing", () => {
+    render(
+      <I18nProvider translator={english}>
+        <Form onSend={() => undefined} />
+      </I18nProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "abc" } });
+    expect(screen.queryByText("Enter a whole number, for example 12.")).toBeNull();
   });
 });
