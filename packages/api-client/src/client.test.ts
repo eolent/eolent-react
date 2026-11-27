@@ -136,6 +136,65 @@ describe("the typed client", () => {
     expect((failure as ApiError).problem.traceId).toBe("abc");
   });
 
+  it("tells the application about a 401 before throwing it, and whether a token was sent", async () => {
+    const problem = {
+      type: "urn:eolent:error:Eolent.Unauthenticated",
+      title: "Authentication is required",
+      status: 401,
+      code: "Eolent.Unauthenticated",
+      traceId: "t",
+    };
+    const { fetch } = fake(() => json(problem, 401, "application/problem+json"));
+    const calls: boolean[] = [];
+    const onUnauthorized = (info: { readonly sentToken: boolean }): void => {
+      calls.push(info.sentToken);
+    };
+    const withToken = createClient({
+      baseUrl: "https://api.example.com",
+      fetch,
+      getToken: () => "tok",
+      onUnauthorized,
+    });
+    const withoutToken = createClient({ baseUrl: "https://api.example.com", fetch, onUnauthorized });
+    expect(await withToken.get("/api/v1/widgets").catch((error: unknown) => error)).toBeInstanceOf(ApiError);
+    expect(await withoutToken.get("/api/v1/widgets").catch((error: unknown) => error)).toBeInstanceOf(
+      ApiError,
+    );
+    expect(calls).toEqual([true, false]);
+  });
+
+  it("keeps the 401 error when the callback throws, and does not call it for other failures", async () => {
+    const problem = {
+      type: "urn:eolent:error:Eolent.Forbidden",
+      title: "No",
+      status: 403,
+      code: "Eolent.Forbidden",
+      traceId: "t",
+    };
+    let called = 0;
+    const throwing = {
+      onUnauthorized: () => {
+        called += 1;
+        throw new Error("boom");
+      },
+    };
+    const forbidden = createClient({
+      baseUrl: "https://api.example.com",
+      fetch: fake(() => json(problem, 403, "application/problem+json")).fetch,
+      ...throwing,
+    });
+    await forbidden.get("/api/v1/widgets").catch(() => undefined);
+    expect(called).toBe(0);
+    const unauthorized = createClient({
+      baseUrl: "https://api.example.com",
+      fetch: fake(() => json({ ...problem, status: 401 }, 401, "application/problem+json")).fetch,
+      ...throwing,
+    });
+    const failure = await unauthorized.get("/api/v1/widgets").catch((error: unknown) => error);
+    expect(called).toBe(1);
+    expect((failure as ApiError).status).toBe(401);
+  });
+
   it("makes a problem of a failure that is not problem details, so a caller always gets an ApiError", async () => {
     const { fetch } = fake(
       () =>

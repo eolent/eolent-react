@@ -142,6 +142,10 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.unsaved.detail": "What you changed on this page is not saved and will be lost.",
   "shell.unsaved.leave": "Leave",
   "shell.unsaved.stay": "Stay",
+  "shell.session.ended.title": "Your session has ended",
+  "shell.session.ended.detail":
+    "You were signed out because the session expired or could not be renewed. Sign in again to continue where you were.",
+  "shell.session.signIn": "Sign in",
   "shell.palette.open": "Go to…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",

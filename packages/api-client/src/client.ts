@@ -101,6 +101,11 @@ export interface ClientOptions {
   getLanguage?: () => string | undefined;
   /** The `fetch` to use; the global one by default. */
   fetch?: typeof fetch;
+  /**
+   * Called when the backend answers `401`, before the error is thrown: the application learns that the token it sent was refused (it was revoked, or the session ended) and can end the session instead of showing an error on every page.
+   * Whether the call carried a token is told in `sentToken`: a `401` for a call without one only says that nobody is signed in. A failure of this callback does not change the error that is thrown.
+   */
+  onUnauthorized?: (info: { readonly sentToken: boolean }) => void;
 }
 
 type Args<Ps, F, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
@@ -256,6 +261,13 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
     }
     const text = await response.text();
     if (!response.ok) {
+      if (response.status === 401) {
+        try {
+          options.onUnauthorized?.({ sentToken: Boolean(token) });
+        } catch {
+          // The callback must not hide the 401 that the caller gets.
+        }
+      }
       throw new ApiError(problemOf(response.status, text, response.headers.get("content-type") ?? ""));
     }
     if (text.length === 0) {

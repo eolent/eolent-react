@@ -82,6 +82,8 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     );
   // The user as the UI sees it is kept as one object and replaced only when the stored user changes, because `useSyncExternalStore` compares snapshots by identity.
   let current: AuthUser | undefined;
+  // True when a user that was signed in is gone without a sign-out: an expired token, a refused renewal, a token the backend refused. It ends with the next sign-in.
+  let ended = false;
   let sequence = 0;
   const listeners = new Set<() => void>();
   const notify = (): void => {
@@ -107,6 +109,9 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     }
     const before = current;
     apply(found);
+    if (before !== undefined && current === undefined) {
+      ended = true;
+    }
     if (before !== current) {
       notify();
     }
@@ -130,11 +135,24 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       return found === null || found.expired === true ? undefined : found.access_token;
     },
     getUser: () => current,
+    hasEnded: () => ended,
+    invalidate: async () => {
+      const wasSignedIn = current !== undefined;
+      sequence += 1;
+      try {
+        await manager.removeUser();
+      } finally {
+        apply(null);
+        ended = ended || wasSignedIn;
+        notify();
+      }
+    },
     signIn: (returnTo) => manager.signinRedirect(returnTo === undefined ? undefined : { state: returnTo }),
     completeSignIn: async (url) => {
       const signedIn = await manager.signinCallback(url);
       sequence += 1;
       apply(signedIn);
+      ended = current === undefined && ended;
       notify();
       const state = signedIn?.state;
       return typeof state === "string" ? state : undefined;
@@ -150,6 +168,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       } finally {
         sequence += 1;
         apply(null);
+        ended = false;
         notify();
       }
     },
