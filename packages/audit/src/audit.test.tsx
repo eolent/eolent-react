@@ -264,9 +264,11 @@ describe("the audit screen", () => {
     expect(calls.find((call) => call.path === "/api/v1/audit-logs/{id}")?.options).toMatchObject({
       path: { id: "e1" },
     });
-    const changes = within(
-      await screen.findByRole("heading", { name: "Changes" }).then((h) => h.parentElement!),
-    );
+    const heading = await screen.findByRole("heading", { name: "Changes" });
+    if (heading.parentElement === null) {
+      throw new Error("The heading has no section.");
+    }
+    const changes = within(heading.parentElement);
     expect(changes.getByText("/title")).toBeTruthy();
     expect(changes.getByText("Printer is on fire")).toBeTruthy();
     expect(changes.getByText("open")).toBeTruthy();
