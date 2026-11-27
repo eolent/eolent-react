@@ -22,6 +22,22 @@ function useUserSearch(): RecordSearch {
   );
 }
 
+/** Searches the roles for the "Go to" palette. The list has no search parameter and a tenant has a handful of roles, so the first page is filtered here. */
+function useRoleSearch(): RecordSearch {
+  const client = useClient();
+  return useCallback(
+    async (query, signal) => {
+      const page = await client.get("/api/v1/roles", { query: { limit: 100 }, signal });
+      const needle = query.trim().toLowerCase();
+      return page.items
+        .filter((role) => role.name.toLowerCase().includes(needle))
+        .slice(0, shown)
+        .map((role) => ({ id: role.id, label: role.name, path: `/roles/${role.id}` }));
+    },
+    [client],
+  );
+}
+
 /** The record searches of the Identity module. */
 export const identitySearches: readonly SearchDefinition[] = [
   {
@@ -29,5 +45,11 @@ export const identitySearches: readonly SearchDefinition[] = [
     label: "identity.search.users",
     permission: "Identity.Users.Read",
     useSearch: useUserSearch,
+  },
+  {
+    id: "identity.search.roles",
+    label: "identity.search.roles",
+    permission: "Identity.Roles.Read",
+    useSearch: useRoleSearch,
   },
 ];

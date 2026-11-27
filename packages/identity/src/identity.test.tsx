@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import {
   IdentityClientProvider,
   MissingClientError,
+  RolesPage,
   UsersPage,
   identityMessages,
   identityModule,
@@ -126,6 +127,10 @@ function Wrapper(props: {
 }
 
 const all = [
+  "Identity.Roles.Create",
+  "Identity.Roles.Update",
+  "Identity.Roles.Delete",
+  "Identity.Roles.Grant",
   "Identity.Users.Read",
   "Identity.Users.Invite",
   "Identity.Users.Update",
@@ -149,8 +154,29 @@ describe("the module", () => {
     const reading = createAccess({ tenantId: "t", permissions: ["Identity.Users.Read"], features: {} });
     expect(registry.routes(reading).map((route) => route.path)).toEqual(["/users", "/users/:id"]);
     expect(registry.menu(reading).map((item) => item.label)).toEqual(["identity.menu.users"]);
+    const both = createAccess({
+      tenantId: "t",
+      permissions: ["Identity.Users.Read", "Identity.Roles.Read"],
+      features: {},
+    });
+    expect(registry.routes(both).map((route) => route.path)).toEqual([
+      "/users",
+      "/users/:id",
+      "/roles",
+      "/roles/:id",
+    ]);
+    expect(registry.menu(both).map((item) => item.label)).toEqual([
+      "identity.menu.users",
+      "identity.menu.roles",
+    ]);
     // Nothing held, a similar name held, an unknown name held: no route, no menu entry.
-    for (const permissions of [[], ["Identity.Users"], ["Identity.User.Read"], ["identity.users.read"]]) {
+    for (const permissions of [
+      [],
+      ["Identity.Users"],
+      ["Identity.User.Read"],
+      ["identity.users.read"],
+      ["Identity.Roles"],
+    ]) {
       const access = createAccess({ tenantId: "t", permissions, features: {} });
       expect(registry.routes(access)).toEqual([]);
       expect(registry.menu(access)).toEqual([]);
@@ -377,6 +403,12 @@ describe("the users screen", () => {
     expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
       path: { userId: "u1", roleId: "r1" },
     });
+    // The removal went through (204, no body): the user is read again.
+    await waitFor(() => {
+      expect(
+        calls.filter((call) => call.method === "GET" && call.path === "/api/v1/users/{userId}").length,
+      ).toBeGreaterThan(2);
+    });
   });
 
   it("leaves the role ticks disabled for a person who may read roles but not assign them", async () => {
@@ -488,5 +520,290 @@ describe("the users screen", () => {
         </I18nProvider>,
       );
     }).toThrow(MissingClientError);
+  });
+});
+
+const catalogue = {
+  items: [
+    { name: "Tracker.Tickets", parent: null, module: "tracker" },
+    { name: "Tracker.Tickets.Read", parent: "Tracker.Tickets", module: "tracker" },
+    { name: "Tracker.Tickets.Create", parent: "Tracker.Tickets", module: "tracker" },
+    { name: "Audit.AuditLogs", parent: null, module: "audit" },
+    { name: "Audit.AuditLogs.Read", parent: "Audit.AuditLogs", module: "audit" },
+  ],
+};
+
+const administrator = {
+  ...reader,
+  id: "ra",
+  name: "Tenant administrator",
+  description: "Holds every permission",
+  isAdministrator: true,
+  permissions: catalogue.items.map((item) => item.name),
+};
+
+const readerWithRead = { ...reader, permissions: ["Tracker.Tickets.Read"] };
+
+describe("the roles screen", () => {
+  it("lists the roles with the administrator role marked, and offers a new role only to who may create one", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [administrator, readerWithRead], nextCursor: null }),
+    });
+    const view = render(
+      <Wrapper client={client} permissions={["Identity.Roles.Read"]}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("Ticket reader")).toBeTruthy();
+    expect(screen.getByText("Administrator")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New role" })).toBeNull();
+    view.unmount();
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "New role" })).toBeTruthy();
+  });
+
+  it("creates a role with an idempotency key after checking the name, with one call for a double click", async () => {
+    let posts = 0;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => reader,
+      "GET /api/v1/permissions": () => catalogue,
+      "POST /api/v1/roles": async () => {
+        posts += 1;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return reader;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New role" }));
+    const dialog = await screen.findByRole("dialog", { name: "New role", hidden: true });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(await within(dialog).findByText("This field is required.")).toBeTruthy();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(dialog).getByLabelText("Name"));
+    });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: " Ticket reader " } });
+    const button = within(dialog).getByRole("button", { name: "Create" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST")).toBe(true);
+    });
+    expect(posts).toBe(1);
+    const post = calls.find((call) => call.method === "POST");
+    expect(post?.options).toMatchObject({ body: { name: "Ticket reader", description: null } });
+    expect((post?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("renames a role with its version and leaves the administrator role read-only with no actions", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [administrator, reader], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": (options) =>
+        (options?.path as { roleId: string }).roleId === "ra" ? administrator : reader,
+      "PATCH /api/v1/roles/{roleId}": () => ({ ...reader, name: "Reader", version: "v2" }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    const name = await screen.findByLabelText("Name");
+    fireEvent.change(name, { target: { value: "Reader" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({
+      path: { roleId: "r1" },
+      body: { name: "Reader" },
+      headers: { "If-Match": '"v1"' },
+    });
+    fireEvent.click(screen.getByRole("link", { name: "Tenant administrator" }));
+    expect(await screen.findByText(/cannot be changed or deleted/)).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Name").disabled).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Actions" })).toBeNull();
+  });
+
+  it("shows the catalogue as ticks by module and group, and grants and removes one permission with one call each", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => readerWithRead,
+      "GET /api/v1/permissions": () => catalogue,
+      "POST /api/v1/roles/{roleId}/grants": async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return {
+          ...readerWithRead,
+          permissions: ["Tracker.Tickets.Read", "Tracker.Tickets.Create"],
+          version: "v2",
+        };
+      },
+      "DELETE /api/v1/roles/{roleId}/grants/{permission}": () => undefined,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+    const read = await screen.findByLabelText<HTMLInputElement>("Tracker.Tickets.Read");
+    const create = screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Create");
+    expect(read.checked).toBe(true);
+    expect(create.checked).toBe(false);
+    // A group is a permission of its own: ticking what is in it does not tick it.
+    expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets").checked).toBe(false);
+    fireEvent.click(create);
+    // The tick shows at once, before the backend has answered.
+    expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Create").checked).toBe(true);
+    // A second click while the call is out reaches nothing (the box is disabled; jsdom flips a disabled box all the same, so only the calls are checked).
+    fireEvent.click(create);
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST" && call.path.endsWith("/grants"))).toBe(true);
+    });
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(calls.find((call) => call.method === "POST")?.options).toMatchObject({
+      path: { roleId: "r1" },
+      body: { permissions: ["Tracker.Tickets.Create"] },
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Read").disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByLabelText("Tracker.Tickets.Read"));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
+      path: { roleId: "r1", permission: "Tracker.Tickets.Read" },
+    });
+    // A removal answers 204 with no body: it is not a refusal, so the tick stays off and the role is read again.
+    await waitFor(() => {
+      expect(
+        calls.filter((call) => call.method === "GET" && call.path === "/api/v1/roles/{roleId}").length,
+      ).toBeGreaterThan(2);
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Read").checked).toBe(false);
+  });
+
+  it("puts a tick back and shows the problem when the backend refuses the grant", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => readerWithRead,
+      "GET /api/v1/permissions": () => catalogue,
+      "POST /api/v1/roles/{roleId}/grants": () => {
+        throw problem(403, "Eolent.Forbidden");
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+    fireEvent.click(await screen.findByLabelText("Tracker.Tickets.Create"));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Create").checked).toBe(false);
+    });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("shows the administrator role with every permission ticked and no way to change one, and a person who may not grant sees the ticks but cannot change them", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [administrator, readerWithRead], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": (options) =>
+        (options?.path as { roleId: string }).roleId === "ra" ? administrator : readerWithRead,
+      "GET /api/v1/permissions": () => catalogue,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Tenant administrator" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+    const boxes = await screen.findAllByRole<HTMLInputElement>("checkbox");
+    expect(boxes).toHaveLength(catalogue.items.length);
+    expect(boxes.every((box) => box.checked && box.disabled)).toBe(true);
+    cleanup();
+    render(
+      <Wrapper client={client} permissions={["Identity.Roles.Read"]}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+    const reading = await screen.findByLabelText<HTMLInputElement>("Tracker.Tickets.Read");
+    expect(reading.checked).toBe(true);
+    expect(reading.disabled).toBe(true);
+  });
+
+  it("asks before it deletes a role, does nothing on Cancel, and hides the action from a person who may not delete", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => readerWithRead,
+      "DELETE /api/v1/roles/{roleId}": () => undefined,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete role" }));
+    const question = await screen.findByRole("dialog", {
+      name: "Delete the role Ticket reader?",
+      hidden: true,
+    });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete role" }));
+    const again = await screen.findByRole("dialog", { name: "Delete the role Ticket reader?", hidden: true });
+    fireEvent.click(within(again).getByRole("button", { name: "Delete role" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
+    // The deletion went through (204, no body): the list is read again and the detail closes.
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "GET" && call.path === "/api/v1/roles").length).toBe(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("tab", { name: "Actions" })).toBeNull();
+    });
+    cleanup();
+    render(
+      <Wrapper client={client} permissions={["Identity.Roles.Read"]}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
+  });
+
+  it("renders in Czech", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={all} culture="cs">
+        <RolesPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("heading", { name: "Role" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nová role" })).toBeTruthy();
   });
 });

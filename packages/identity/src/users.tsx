@@ -483,13 +483,19 @@ function UserRoles(props: {
   const held = new Set(props.user.roleIds);
   const toggle = (roleId: string, assign: boolean): void => {
     void change
-      .run(() =>
-        assign
-          ? client.put("/api/v1/users/{userId}/roles/{roleId}", { path: { userId: props.user.id, roleId } })
-          : client.delete("/api/v1/users/{userId}/roles/{roleId}", {
-              path: { userId: props.user.id, roleId },
-            }),
-      )
+      .run(async () => {
+        if (assign) {
+          await client.put("/api/v1/users/{userId}/roles/{roleId}", {
+            path: { userId: props.user.id, roleId },
+          });
+        } else {
+          await client.delete("/api/v1/users/{userId}/roles/{roleId}", {
+            path: { userId: props.user.id, roleId },
+          });
+        }
+        // A removal answers 204 with no body: the value that says it went through is this one, not what the client returned.
+        return true;
+      })
       .then((done) => {
         if (done !== undefined) {
           props.onChanged();
