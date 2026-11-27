@@ -70,6 +70,8 @@ export function RolesPage(): ReactNode {
   const client = useClient();
   const [selected, setSelected] = useSelectedRecord("/roles");
   const [creating, setCreating] = useState(false);
+  // While the new role is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
+  const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
@@ -153,12 +155,14 @@ export function RolesPage(): ReactNode {
       )}
       <Dialog
         open={creating}
+        dismissible={!busy}
         title={t("identity.roles.new")}
         onClose={() => {
           setCreating(false);
         }}
       >
         <NewRole
+          onPending={setBusy}
           onCreated={(id) => {
             setCreating(false);
             setSelected(id);
@@ -174,6 +178,7 @@ export function RolesPage(): ReactNode {
 }
 
 function NewRole(props: {
+  readonly onPending: (pending: boolean) => void;
   readonly onCreated: (id: string) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -183,6 +188,13 @@ function NewRole(props: {
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({});
+  const { onPending } = props;
+  useEffect(() => {
+    onPending(change.pending);
+    return () => {
+      onPending(false);
+    };
+  }, [change.pending, onPending]);
   return (
     <form
       noValidate
@@ -226,7 +238,7 @@ function NewRole(props: {
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
+        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
           {t("identity.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
