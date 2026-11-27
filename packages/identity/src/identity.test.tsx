@@ -763,6 +763,31 @@ describe("the roles screen", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Read").checked).toBe(false);
   });
 
+  it("shows permissions nested more than one level below a group", async () => {
+    const deep = {
+      items: [
+        { name: "A.B", parent: null, module: "a" },
+        { name: "A.B.C", parent: "A.B", module: "a" },
+        { name: "A.B.C.D", parent: "A.B.C", module: "a" },
+      ],
+    };
+    const { client } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => readerWithRead,
+      "GET /api/v1/permissions": () => deep,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+    expect(await screen.findByLabelText("A.B")).toBeTruthy();
+    expect(screen.getByLabelText("A.B.C")).toBeTruthy();
+    expect(screen.getByLabelText("A.B.C.D")).toBeTruthy();
+  });
+
   it("puts a tick back and shows the problem when the backend refuses the grant", async () => {
     const { client } = fakeClient({
       "GET /api/v1/roles": () => ({ items: [readerWithRead], nextCursor: null }),
