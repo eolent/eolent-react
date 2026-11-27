@@ -65,7 +65,8 @@ describe.each(modules)(
       const labels = [
         ...readFileSync(join(folder, "module.ts"), "utf8").matchAll(/label: "([A-Za-z.]+)"/g),
       ].map((match) => match[1] ?? "");
-      expect(labels.length).toBeGreaterThan(1);
+      // The number of labels is the module's own: a module that loses its menu entries or its create actions must say so here.
+      expect(labels.length).toBe(expectedLabels);
       expect(labels.filter((key) => !en.includes(key))).toEqual([]);
       for (const key of dynamic) {
         expect(en).toContain(`${name}.${key}`);
