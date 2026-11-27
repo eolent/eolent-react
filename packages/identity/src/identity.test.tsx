@@ -377,6 +377,12 @@ describe("the users screen", () => {
     expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
       path: { userId: "u1", roleId: "r1" },
     });
+    // The removal went through (204, no body): the user is read again.
+    await waitFor(() => {
+      expect(
+        calls.filter((call) => call.method === "GET" && call.path === "/api/v1/users/{userId}").length,
+      ).toBeGreaterThan(2);
+    });
   });
 
   it("leaves the role ticks disabled for a person who may read roles but not assign them", async () => {
