@@ -68,7 +68,7 @@ const platform = `${JSON.stringify(
 )}\n`;
 const platformUrl = new URL("../openapi/platform.v1.json", import.meta.url);
 if (check) {
-  let current = "";
+  let current: string;
   try {
     current = readFileSync(platformUrl, "utf8");
   } catch {
