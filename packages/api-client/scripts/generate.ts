@@ -60,9 +60,14 @@ for (const { spec, schema, filterable } of descriptions) {
 const platformPaths = /^\/api\/v1\/(users|roles|permissions|tenants|audit-logs)(\/|$)/;
 const whole = JSON.parse(readFileSync(new URL("../openapi/v1.json", import.meta.url), "utf8")) as {
   paths: Record<string, unknown>;
+  components?: unknown;
 };
+// The error responses of every operation refer to #/components/schemas/Problem, so the file carries the components too: it stands on its own.
 const platform = `${JSON.stringify(
-  { paths: Object.fromEntries(Object.entries(whole.paths).filter(([path]) => platformPaths.test(path))) },
+  {
+    paths: Object.fromEntries(Object.entries(whole.paths).filter(([path]) => platformPaths.test(path))),
+    components: whole.components,
+  },
   null,
   2,
 )}\n`;
