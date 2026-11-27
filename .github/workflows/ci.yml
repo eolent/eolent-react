@@ -35,6 +35,9 @@ jobs:
           scripts/check-release-version.sh "$(node -p "require('./packages/core/package.json').version")"
           gate=$(grep -nE '^ *(- )?run: scripts/check-release-version.sh' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
           pack=$(grep -nE '^ *(- )?run: pnpm install' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
+          # The gate step must be able to run: no `if:` and no `continue-on-error:` between its name and the next step.
+          disabled=$(awk '/- name: The trademark gate/ {f=1; next} f && /^      - / {exit} f && /^ *(if|continue-on-error):/ {print}' .github/workflows/release.yml)
+          [[ -z "$disabled" ]] || { echo "The trademark gate step of the release workflow must not have if: or continue-on-error: ($disabled)."; exit 1; }
           [[ -n "$gate" && -n "$pack" && "$gate" -lt "$pack" ]] || { echo "The release workflow must call scripts/check-release-version.sh before it installs and packs."; exit 1; }
 
   # The packages as they will be published (plan item P0): built, packed, checked (metadata, files, entry points), then installed into an empty project and type-checked and loaded as a consumer sees them.
