@@ -105,6 +105,12 @@ jobs:
         env:
           EOLENT_BROWSER_RESULTS: ${{ runner.temp }}/browser-results
         run: build/check-web-template.sh "$GITHUB_WORKSPACE/artifacts" --browser
+      # The deployment (docs/plans/deployment-kit.md in eolent-dotnet, K3): a generated application with its web project, brought up by its own compose file: Caddy serves the web project built against THESE packages and proxies the API.
+      # (The script brings its stack down itself and, when a check fails, prints `docker compose ps` and the logs of every service before it does: see its cleanup.)
+      - name: The compose file of a generated application with its web project, against these packages
+        if: steps.token.outputs.available == 'true'
+        working-directory: eolent-dotnet
+        run: build/check-compose.sh "$GITHUB_WORKSPACE/artifacts"
       - name: The traces, screenshots and logs of the browser test
         if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v4
