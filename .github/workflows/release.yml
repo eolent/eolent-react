@@ -45,7 +45,9 @@ jobs:
       - name: The trademark gate
         env:
           TRADEMARK_CLEARED: ${{ vars.TRADEMARK_CLEARED }}
-        run: scripts/check-release-version.sh "${{ steps.version.outputs.version }}"
+          # Through the environment, not spliced into the script: the version is read from the tagged commit.
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/check-release-version.sh "$VERSION"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
