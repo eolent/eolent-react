@@ -5,7 +5,7 @@ import { ApiError } from "@eolent/api-client";
 import type { Client } from "@eolent/api-client";
 import { createAccess, createModuleRegistry } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
-import { I18nProvider, ToastProvider, createTranslator, shellMessages } from "@eolent/shell";
+import { I18nProvider, ToastProvider, createTranslator, shellMessages, shellMessagesCs } from "@eolent/shell";
 import type { ReactNode } from "react";
 import {
   IdentityClientProvider,
@@ -143,6 +143,13 @@ describe("the texts", () => {
 });
 
 describe("the module", () => {
+  it("puts its menu entries in a group that the shell has a heading for, in both languages", () => {
+    const groups = new Set(identityModule().menu?.map((item) => item.group));
+    expect([...groups]).toEqual(["administration"]);
+    expect(shellMessages["shell.group.administration"]).toBeTruthy();
+    expect(shellMessagesCs["shell.group.administration"]).toBeTruthy();
+  });
+
   it("registers the users with the permission of the backend manifest, and shows nothing to a person who does not hold it (deny by default)", () => {
     const registry = createModuleRegistry();
     registry.register(identityModule());
