@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { identityMessages } from "../packages/identity/src/messages.ts";
 import { invoicingMessages } from "../packages/invoicing/src/messages.ts";
 import { partiesMessages } from "../packages/parties/src/messages.ts";
+import { tenantsMessages } from "../packages/tenants/src/messages.ts";
 import { createMessageCatalog } from "../packages/shell/src/data.tsx";
 
 // The screens of a module use only keys of their own prefix, and every key exists in English and in Czech with the same set of keys.
@@ -34,6 +35,12 @@ const modules = [
     messages: identityMessages,
     labels: 4,
     dynamic: ["status.invited", "status.active", "status.disabled"],
+  },
+  {
+    name: "tenants",
+    messages: tenantsMessages,
+    labels: 2,
+    dynamic: ["status.active", "status.suspended"],
   },
 ] as const;
 
