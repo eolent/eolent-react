@@ -136,6 +136,13 @@ describe("OIDC session", () => {
     expect(session.hasEnded?.()).toBe(true);
   });
 
+  it("reports a stored user that had already expired at load as an ended session", async () => {
+    const session = createOidcSession({ ...options, manager: fake({ ...user, expired: true }).manager });
+    await session.getToken();
+    expect(session.getUser()).toBeUndefined();
+    expect(session.hasEnded?.()).toBe(true);
+  });
+
   it("does not report a session that nobody had as ended, and clears the flag by the next sign-in", async () => {
     const f = fake(null);
     const session = createOidcSession({ ...options, manager: f.manager });

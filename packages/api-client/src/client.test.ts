@@ -163,6 +163,26 @@ describe("the typed client", () => {
     expect(calls).toEqual([true, false]);
   });
 
+  it("leaves no unhandled rejection when an async callback fails", async () => {
+    const problem = {
+      type: "urn:eolent:error:Eolent.Unauthenticated",
+      title: "Authentication is required",
+      status: 401,
+      code: "Eolent.Unauthenticated",
+      traceId: "t",
+    };
+    const { fetch } = fake(() => json(problem, 401, "application/problem+json"));
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      fetch,
+      getToken: () => "tok",
+      onUnauthorized: () => Promise.reject(new Error("boom")),
+    });
+    const failure = await client.get("/api/v1/widgets").catch((error: unknown) => error);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((failure as ApiError).status).toBe(401);
+  });
+
   it("keeps the 401 error when the callback throws, and does not call it for other failures", async () => {
     const problem = {
       type: "urn:eolent:error:Eolent.Forbidden",

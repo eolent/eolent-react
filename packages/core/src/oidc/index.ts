@@ -109,7 +109,8 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     }
     const before = current;
     apply(found);
-    if (before !== undefined && current === undefined) {
+    // A stored user that has already expired (the page was reloaded after the token ran out) is a lost session as well; the library does not remove it.
+    if (current === undefined && (before !== undefined || found?.expired === true)) {
       ended = true;
     }
     if (before !== current) {

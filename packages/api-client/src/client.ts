@@ -105,7 +105,7 @@ export interface ClientOptions {
    * Called when the backend answers `401`, before the error is thrown: the application learns that the token it sent was refused (it was revoked, or the session ended) and can end the session instead of showing an error on every page.
    * Whether the call carried a token is told in `sentToken`: a `401` for a call without one only says that nobody is signed in. A failure of this callback does not change the error that is thrown.
    */
-  onUnauthorized?: (info: { readonly sentToken: boolean }) => void;
+  onUnauthorized?: (info: { readonly sentToken: boolean }) => void | Promise<void>;
 }
 
 type Args<Ps, F, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
@@ -263,7 +263,10 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
     if (!response.ok) {
       if (response.status === 401) {
         try {
-          options.onUnauthorized?.({ sentToken: Boolean(token) });
+          // An async callback (one that calls `invalidate`, say) must not leave a rejection unhandled, and must not hide the 401.
+          void Promise.resolve(options.onUnauthorized?.({ sentToken: Boolean(token) })).catch(
+            () => undefined,
+          );
         } catch {
           // The callback must not hide the 401 that the caller gets.
         }
