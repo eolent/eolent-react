@@ -22,3 +22,10 @@ export const asInviteBody = (fields: {
   fields.displayName === null
     ? { email: fields.email }
     : { email: fields.email, displayName: fields.displayName };
+
+/** The permission catalogue of the installed modules (`GET /api/v1/permissions`): a permission, the group it belongs to (null for a group) and its module. */
+export type PermissionsResponse = JsonBody<paths["/api/v1/permissions"]["get"]>;
+/** One permission of the catalogue. */
+export type PermissionItem = PermissionsResponse["items"][number];
+/** The body of a new role. */
+export type CreateRoleBody = JsonRequest<paths["/api/v1/roles"]["post"]>;
