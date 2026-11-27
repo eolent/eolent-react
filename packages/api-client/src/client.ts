@@ -106,6 +106,16 @@ export interface ClientOptions {
    * Whether the call carried a token is told in `sentToken`: a `401` for a call without one only says that nobody is signed in. A failure of this callback does not change the error that is thrown.
    */
   onUnauthorized?: (info: { readonly sentToken: boolean }) => void | Promise<void>;
+  /**
+   * Reads the body of a response that was not a success, for a backend whose errors are not Eolent problem details (a surface with its own error shape next to the Eolent one, `{"errors": {...}}`, say).
+   * It gets the status, the text of the body and its content type, and returns the {@link Problem} to throw, or `undefined` to leave the body to the default reading (problem details, or a synthetic `Eolent.Unexpected`).
+   * A failure of this function does not change the error that is thrown: the default reading applies.
+   */
+  parseError?: (response: {
+    readonly status: number;
+    readonly text: string;
+    readonly contentType: string;
+  }) => Problem | undefined;
 }
 
 type Args<Ps, F, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
@@ -271,7 +281,14 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
           // The callback must not hide the 401 that the caller gets.
         }
       }
-      throw new ApiError(problemOf(response.status, text, response.headers.get("content-type") ?? ""));
+      const contentType = response.headers.get("content-type") ?? "";
+      let custom: Problem | undefined;
+      try {
+        custom = options.parseError?.({ status: response.status, text, contentType });
+      } catch {
+        // A failing parser must not hide the error: the default reading applies.
+      }
+      throw new ApiError(custom ?? problemOf(response.status, text, contentType));
     }
     if (text.length === 0) {
       return undefined;

@@ -163,6 +163,43 @@ describe("the typed client", () => {
     expect(calls).toEqual([true, false]);
   });
 
+  it("lets the application read an error body that is not problem details, and falls back when it declines or fails", async () => {
+    const { fetch } = fake(() => json({ errors: { title: ["can't be blank"] } }, 422, "application/json"));
+    const read = (response: { readonly status: number; readonly text: string }) => {
+      const body = JSON.parse(response.text) as { errors: Record<string, string[]> };
+      const field = Object.keys(body.errors)[0] ?? "";
+      const message = body.errors[field]?.[0] ?? "";
+      return {
+        type: "urn:example:validation",
+        title: `${field} ${message}`,
+        status: response.status,
+        code: "Example.Validation",
+        traceId: "",
+      };
+    };
+    const parsed = createClient({ baseUrl: "https://api.example.com", fetch, parseError: read });
+    const failure = await parsed.get("/api/v1/widgets").catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe("Example.Validation");
+    expect((failure as ApiError).status).toBe(422);
+    expect((failure as ApiError).problem.title).toBe("title can't be blank");
+
+    const declined = createClient({ baseUrl: "https://api.example.com", fetch, parseError: () => undefined });
+    expect(((await declined.get("/api/v1/widgets").catch((error: unknown) => error)) as ApiError).code).toBe(
+      "Eolent.Unexpected",
+    );
+    const broken = createClient({
+      baseUrl: "https://api.example.com",
+      fetch,
+      parseError: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(((await broken.get("/api/v1/widgets").catch((error: unknown) => error)) as ApiError).code).toBe(
+      "Eolent.Unexpected",
+    );
+  });
+
   it("leaves no unhandled rejection when an async callback fails", async () => {
     const problem = {
       type: "urn:eolent:error:Eolent.Unauthenticated",
