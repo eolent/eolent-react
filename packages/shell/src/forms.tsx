@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Fragment, useCallback, useDeferredValue, useEffect, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import {
   Alert,
   AlertDescription,
@@ -58,8 +58,12 @@ export function Fields(props: {
     .map((spec) => spec.name);
   const invalidKey = invalid.join("|");
   const { prefix } = props;
+  // Only a field that is newly refused takes the focus: when a refused field is put right the set of refused fields shrinks, and the focus must stay in the field the person is typing in, not jump to the next refused one.
+  const named = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    const first = invalidKey === "" ? undefined : invalidKey.split("|")[0];
+    const now = invalidKey === "" ? [] : invalidKey.split("|");
+    const first = now.find((field) => !named.current.has(field));
+    named.current = new Set(now);
     if (first !== undefined) {
       document.getElementById(`${prefix}-${first}`)?.focus();
     }

@@ -494,8 +494,11 @@ describe("client-side validation", () => {
     expect(screen.getByText("Enter a whole number, for example 12.")).toBeTruthy();
     expect(document.activeElement).toBe(name);
     // Typing a right value clears that field's message; the other stays until it is put right as well.
+    name.focus();
     fireEvent.change(name, { target: { value: "Ann" } });
     expect(screen.queryByText("This field is required.")).toBeNull();
+    // The field that was put right keeps the focus: it does not jump to the next refused field.
+    expect(document.activeElement).toBe(name);
     expect(screen.getByText("Enter a whole number, for example 12.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Quantity/), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
