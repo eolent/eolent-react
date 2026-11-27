@@ -11,6 +11,7 @@ const modules = [
   {
     name: "parties",
     messages: partiesMessages,
+    labels: 6,
     dynamic: [
       "status.active",
       "status.deactivated",
@@ -22,44 +23,54 @@ const modules = [
       "addressType.other",
     ],
   },
-  { name: "invoicing", messages: invoicingMessages, dynamic: ["status.active", "status.deactivated"] },
+  {
+    name: "invoicing",
+    messages: invoicingMessages,
+    labels: 10,
+    dynamic: ["status.active", "status.deactivated"],
+  },
   {
     name: "identity",
     messages: identityMessages,
+    labels: 2,
     dynamic: ["status.invited", "status.active", "status.disabled"],
   },
 ] as const;
 
-describe.each(modules)("the texts of the $name screens", ({ name, messages, dynamic }) => {
-  it("have English and Czech under the prefix of the module for every key the screens use, and the same keys in both languages", () => {
-    const catalog = createMessageCatalog();
-    catalog.register(name, messages);
-    const en = Object.keys(messages.en ?? {}).sort();
-    const cs = Object.keys(messages.cs ?? {}).sort();
-    expect(cs).toEqual(en);
-    const folder = join(import.meta.dirname, "..", "packages", name, "src");
-    const code = readdirSync(folder)
-      .filter(
-        (file) =>
-          /\.tsx?$/.test(file) &&
-          !file.endsWith(".test.tsx") &&
-          file !== "messages.ts" &&
-          file !== "module.ts",
-      )
-      .map((file) => readFileSync(join(folder, file), "utf8"))
-      .join("\n");
-    const used = [...code.matchAll(new RegExp(`"(${name}\\.[A-Za-z.]+)"`, "g"))].map(
-      (match) => match[1] ?? "",
-    );
-    expect(used.length).toBeGreaterThan(30);
-    expect(used.filter((key) => !en.includes(key))).toEqual([]);
-    const labels = [
-      ...readFileSync(join(folder, "module.ts"), "utf8").matchAll(/label: "([A-Za-z.]+)"/g),
-    ].map((match) => match[1] ?? "");
-    expect(labels.length).toBeGreaterThan(1);
-    expect(labels.filter((key) => !en.includes(key))).toEqual([]);
-    for (const key of dynamic) {
-      expect(en).toContain(`${name}.${key}`);
-    }
-  });
-});
+describe.each(modules)(
+  "the texts of the $name screens",
+  ({ name, messages, dynamic, labels: expectedLabels }) => {
+    it("have English and Czech under the prefix of the module for every key the screens use, and the same keys in both languages", () => {
+      const catalog = createMessageCatalog();
+      catalog.register(name, messages);
+      const en = Object.keys(messages.en ?? {}).sort();
+      const cs = Object.keys(messages.cs ?? {}).sort();
+      expect(cs).toEqual(en);
+      const folder = join(import.meta.dirname, "..", "packages", name, "src");
+      const code = readdirSync(folder)
+        .filter(
+          (file) =>
+            /\.tsx?$/.test(file) &&
+            !file.endsWith(".test.tsx") &&
+            file !== "messages.ts" &&
+            file !== "module.ts",
+        )
+        .map((file) => readFileSync(join(folder, file), "utf8"))
+        .join("\n");
+      const used = [...code.matchAll(new RegExp(`"(${name}\\.[A-Za-z.]+)"`, "g"))].map(
+        (match) => match[1] ?? "",
+      );
+      expect(used.length).toBeGreaterThan(30);
+      expect(used.filter((key) => !en.includes(key))).toEqual([]);
+      const labels = [
+        ...readFileSync(join(folder, "module.ts"), "utf8").matchAll(/label: "([A-Za-z.]+)"/g),
+      ].map((match) => match[1] ?? "");
+      // The number of labels is the module's own: a module that loses its menu entries or its create actions must say so here.
+      expect(labels.length).toBe(expectedLabels);
+      expect(labels.filter((key) => !en.includes(key))).toEqual([]);
+      for (const key of dynamic) {
+        expect(en).toContain(`${name}.${key}`);
+      }
+    });
+  },
+);
