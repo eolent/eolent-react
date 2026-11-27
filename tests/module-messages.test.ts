@@ -36,7 +36,12 @@ const modules = [
     labels: 4,
     dynamic: ["status.invited", "status.active", "status.disabled"],
   },
-  { name: "tenants", messages: tenantsMessages, dynamic: ["status.active", "status.suspended"] },
+  {
+    name: "tenants",
+    messages: tenantsMessages,
+    labels: 2,
+    dynamic: ["status.active", "status.suspended"],
+  },
 ] as const;
 
 describe.each(modules)(
