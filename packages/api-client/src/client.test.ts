@@ -188,6 +188,14 @@ describe("the typed client", () => {
     expect(((await declined.get("/api/v1/widgets").catch((error: unknown) => error)) as ApiError).code).toBe(
       "Eolent.Unexpected",
     );
+    const lying = createClient({
+      baseUrl: "https://api.example.com",
+      fetch,
+      parseError: (response) => ({ ...read(response), status: 200 }),
+    });
+    expect(((await lying.get("/api/v1/widgets").catch((error: unknown) => error)) as ApiError).status).toBe(
+      422,
+    );
     const shapeless = createClient({
       baseUrl: "https://api.example.com",
       fetch,
