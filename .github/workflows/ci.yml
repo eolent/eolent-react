@@ -252,12 +252,12 @@ jobs:
           EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
         run: pnpm e2e:erp
       - name: The backend's log
-        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
+        if: failure() && steps.token.outputs.available == 'true'
         run: |
           cat "$RUNNER_TEMP/sample.log"
           cat "$RUNNER_TEMP/erp.log"
       - name: Playwright report
-        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
+        if: failure() && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
