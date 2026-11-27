@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
@@ -150,6 +150,8 @@ export function RolesPage(): ReactNode {
           onChanged={list.reload}
           onClose={() => {
             setSelected(undefined);
+            // A grant or a removal changed the permission count shown in the list: it is read again when the detail closes, not after every tick (which would empty the list and drop its pages).
+            list.reload();
           }}
         />
       )}
@@ -297,7 +299,7 @@ function RoleDetail(props: {
           ]}
         >
           {tab === "details" ? <RoleForm role={role} onSaved={done} onReload={reload} /> : null}
-          {tab === "permissions" ? <PermissionGrid role={role} onChanged={done} /> : null}
+          {tab === "permissions" ? <PermissionGrid role={role} onChanged={reload} /> : null}
           {tab === "actions" && !role.isAdministrator ? (
             <RoleActions
               role={role}
@@ -414,6 +416,8 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   const client = useClient();
   const change = useChange();
   const mayGrant = usePermission("Identity.Roles.Grant");
+  // A tick whose call is out: a second event for any box sends nothing and changes nothing (the boxes are disabled only after the next render).
+  const inFlight = useRef(false);
   // The ticks the person has made and the backend has not yet confirmed by a new version of the role.
   const [shown, setShown] = useState<Readonly<Record<string, boolean>>>({});
   const version = props.role.version;
@@ -434,9 +438,10 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   const locked = !mayGrant || props.role.isAdministrator || change.pending;
   const toggle = (name: string, grant: boolean): void => {
     // A second event for a box while a call is out sends nothing, and must not look like a refusal of the first.
-    if (locked) {
+    if (locked || inFlight.current) {
       return;
     }
+    inFlight.current = true;
     setShown((previous) => ({ ...previous, [name]: grant }));
     void change
       .run(async () => {
@@ -454,6 +459,7 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
         return true;
       })
       .then((done) => {
+        inFlight.current = false;
         if (done === undefined) {
           // Refused: the tick goes back to what the role holds.
           setShown((previous) =>
