@@ -9,6 +9,7 @@ import { RouteProvider } from "./router.tsx";
 import type { NavigateOptions } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
 import { useUnsavedRegistry } from "./unsaved.tsx";
+import { UserMenu } from "./user-menu.tsx";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -23,7 +24,7 @@ export interface ShellProps {
   readonly onNavigate: (path: string, options?: NavigateOptions) => void;
   readonly user?: AuthUser | undefined;
   readonly onSignOut?: (() => void) | undefined;
-  /** Controls for the application's own preferences (language, theme), shown in the header before the user. */
+  /** Controls for the application's own preferences (language, theme): they sit in the person's menu (the header itself when nobody is signed in). */
   readonly actions?: ReactNode;
   /** The product name in the header. */
   readonly title: string;
@@ -274,6 +275,14 @@ export function Shell(props: ShellProps): ReactNode {
                 {t("shell.menu.toggle")}
               </Button>
               <strong className="truncate">{props.title}</strong>
+              {props.access?.tenantName === undefined ? null : (
+                <span
+                  className="hidden truncate text-muted-foreground sm:inline"
+                  title={props.access.tenantName}
+                >
+                  {props.access.tenantName}
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm md:gap-3">
               {menu.length === 0 ? null : (
@@ -302,19 +311,19 @@ export function Shell(props: ShellProps): ReactNode {
                   {t("shell.create.open")}
                 </Button>
               )}
-              {props.actions}
-              {props.user === undefined ? null : (
-                <span
-                  className="hidden min-w-0 truncate sm:inline"
-                  title={props.user.name ?? props.user.subject}
-                >
-                  {t("shell.signedInAs", { name: props.user.name ?? props.user.subject })}
-                </span>
-              )}
-              {props.onSignOut === undefined ? null : (
-                <Button variant="outline" size="sm" onClick={props.onSignOut}>
-                  {t("shell.signOut")}
-                </Button>
+              {props.user === undefined ? (
+                <>
+                  {props.actions}
+                  {props.onSignOut === undefined ? null : (
+                    <Button variant="outline" size="sm" onClick={props.onSignOut}>
+                      {t("shell.signOut")}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <UserMenu user={props.user} tenantName={props.access?.tenantName} onSignOut={props.onSignOut}>
+                  {props.actions}
+                </UserMenu>
               )}
             </div>
           </header>

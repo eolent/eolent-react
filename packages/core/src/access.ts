@@ -3,6 +3,8 @@ import { permissionNamePattern } from "./names.ts";
 /** What `GET /api/v1/me/access` returns (spec/permissions.md section 4). */
 export interface AccessResponse {
   readonly tenantId: string;
+  /** The tenant's display name, when the backend knows it (optional in the specification: spec/permissions.md section 4). */
+  readonly tenantName?: string;
   readonly permissions: readonly string[];
   readonly features: Readonly<Record<string, boolean | number | string>>;
 }
@@ -16,6 +18,8 @@ export interface Requirement {
 /** The caller's access in one tenant, with the tests the UI needs. Permissions are matched exactly: the list the backend sends is already expanded. */
 export interface Access {
   readonly tenantId: string;
+  /** The tenant's display name, or undefined when the backend gave none. */
+  readonly tenantName?: string;
   has(permission: string): boolean;
   hasAny(permissions: readonly string[]): boolean;
   /** The effective value of a feature, or undefined when no installed module declares it. */
@@ -37,7 +41,7 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   if (typeof body !== "object" || body === null) {
     throw new AccessFormatError("The access response is not an object.");
   }
-  const { tenantId, permissions, features } = body as Record<string, unknown>;
+  const { tenantId, tenantName, permissions, features } = body as Record<string, unknown>;
   if (typeof tenantId !== "string" || tenantId.length === 0) {
     throw new AccessFormatError("The access response has no tenantId.");
   }
@@ -51,7 +55,14 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   if (!values.every(([, v]) => typeof v === "boolean" || typeof v === "number" || typeof v === "string")) {
     throw new AccessFormatError("A feature of the access response is not a boolean, an integer or a string.");
   }
-  return { tenantId, permissions, features: Object.fromEntries(values) };
+  // The name is for display only: anything but a non-empty string is taken as "no name", so a cosmetic field never stops the application.
+  const name = typeof tenantName === "string" && tenantName.trim().length > 0 ? tenantName.trim() : undefined;
+  return {
+    tenantId,
+    ...(name === undefined ? {} : { tenantName: name }),
+    permissions,
+    features: Object.fromEntries(values),
+  };
 }
 
 /** Builds the {@link Access} tests of a response. */
@@ -61,6 +72,7 @@ export function createAccess(response: AccessResponse): Access {
   const has = (permission: string): boolean => permissions.has(permission);
   return {
     tenantId: response.tenantId,
+    ...(response.tenantName === undefined ? {} : { tenantName: response.tenantName }),
     has,
     hasAny: (list) => list.some(has),
     feature: (name) => features.get(name),

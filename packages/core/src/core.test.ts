@@ -48,6 +48,18 @@ describe("access", () => {
     }
   });
 
+  it("reads the tenant's name when there is one and ignores it when it is not a usable name", () => {
+    const base = { tenantId: "t", permissions: [], features: {} };
+    expect(parseAccessResponse({ ...base, tenantName: "Acme" }).tenantName).toBe("Acme");
+    expect(createAccess(parseAccessResponse({ ...base, tenantName: "Acme" })).tenantName).toBe("Acme");
+    expect(parseAccessResponse({ ...base, tenantName: "  Acme  " }).tenantName).toBe("Acme");
+    for (const tenantName of [undefined, "", "   ", 7, null, {}]) {
+      const response = parseAccessResponse({ ...base, tenantName });
+      expect(response.tenantName).toBeUndefined();
+      expect("tenantName" in response).toBe(false);
+    }
+  });
+
   it("loads access through a getter", async () => {
     const loaded = await loadAccess(() =>
       Promise.resolve({ tenantId: "t", permissions: ["A.B"], features: {} }),
