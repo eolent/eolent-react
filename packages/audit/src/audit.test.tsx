@@ -265,7 +265,7 @@ describe("the audit screen", () => {
       path: { id: "e1" },
     });
     const changes = within(
-      await screen.findByRole("heading", { name: "Changes" }).then((h) => h.parentElement as HTMLElement),
+      await screen.findByRole("heading", { name: "Changes" }).then((h) => h.parentElement!),
     );
     expect(changes.getByText("/title")).toBeTruthy();
     expect(changes.getByText("Printer is on fire")).toBeTruthy();
