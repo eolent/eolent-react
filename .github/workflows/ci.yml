@@ -33,7 +33,8 @@ jobs:
         run: |
           scripts/check-release-version.sh --self-test
           scripts/check-release-version.sh "$(node -p "require('./packages/core/package.json').version")"
-          gate=$(grep -nE '^ *(- )?run: scripts/check-release-version.sh' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
+          # The line is exactly the call: nothing after it (no `|| true`, no `; exit 0`) may keep the gate from failing the job.
+          gate=$(grep -nE '^ *(- )?run: scripts/check-release-version.sh "\$VERSION"$' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
           pack=$(grep -nE '^ *(- )?run: pnpm install' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
           # The gate step must be able to run: no `if:` and no `continue-on-error:` between its name and the next step.
           disabled=$(awk '/- name: The trademark gate/ {f=1; next} f && /^      - / {exit} f && /^ *(if|continue-on-error):/ {print}' .github/workflows/release.yml)
