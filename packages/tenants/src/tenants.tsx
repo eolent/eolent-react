@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
@@ -132,6 +132,8 @@ export function TenantsPage(): ReactNode {
   const filtered = q.trim() !== "" || status !== "";
   const [selected, setSelected] = useSelectedRecord("/tenants");
   const [creating, setCreating] = useState(false);
+  // While the new tenant is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
+  const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
@@ -257,12 +259,14 @@ export function TenantsPage(): ReactNode {
       )}
       <Dialog
         open={creating}
+        dismissible={!busy}
         title={t("tenants.new")}
         onClose={() => {
           setCreating(false);
         }}
       >
         <NewTenant
+          onPending={setBusy}
           onCreated={(id) => {
             setCreating(false);
             setSelected(id);
@@ -278,6 +282,7 @@ export function TenantsPage(): ReactNode {
 }
 
 function NewTenant(props: {
+  readonly onPending: (pending: boolean) => void;
   readonly onCreated: (id: string) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -287,6 +292,13 @@ function NewTenant(props: {
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({});
+  const { onPending } = props;
+  useEffect(() => {
+    onPending(change.pending);
+    return () => {
+      onPending(false);
+    };
+  }, [change.pending, onPending]);
   return (
     <form
       noValidate
@@ -331,7 +343,7 @@ function NewTenant(props: {
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
+        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
           {t("tenants.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
