@@ -406,10 +406,11 @@ describe("client-side validation", () => {
     expect(check({ name: "Ann" }).name).toBeUndefined();
   });
 
-  it("counts characters, not code units, for the longest value", () => {
+  it("counts the longest value in UTF-16 code units, as the backend does, so an emoji counts two", () => {
     expect(check({ name: "abcde" }).name).toBeUndefined();
     expect(check({ name: "abcdef" }).name).toBe("Use at most 5 characters.");
-    expect(check({ name: "😀😀😀😀😀" }).name).toBeUndefined();
+    expect(check({ name: "😀😀" }).name).toBeUndefined();
+    expect(check({ name: "😀😀😀" }).name).toBe("Use at most 5 characters.");
   });
 
   it("checks the form of whole numbers, numbers (a comma is allowed), e-mail addresses and identifiers, and lets an empty optional field be", () => {
@@ -426,6 +427,9 @@ describe("client-side validation", () => {
     expect(check({ ...base, qty: "", price: "", email: "", ticket: "" })).toEqual({});
     expect(check({ ...base, qty: "1.5" }).qty).toBe("Enter a whole number, for example 12.");
     expect(check({ ...base, qty: "abc" }).qty).toBeDefined();
+    // The form of integerOrNull: a leading + would be sent as text.
+    expect(check({ ...base, qty: "+5" }).qty).toBe("Enter a whole number, for example 12.");
+    expect(check({ ...base, qty: "-5" }).qty).toBeUndefined();
     expect(check({ ...base, price: "12.5.1" }).price).toBe("Enter a number, for example 12.50.");
     expect(check({ ...base, email: "not-an-email" }).email).toBe(
       "Enter an e-mail address, for example name@example.com.",

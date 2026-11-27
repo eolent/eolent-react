@@ -31,7 +31,7 @@ export interface FieldSpec {
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
   readonly help?: string | undefined;
   readonly required?: boolean;
-  /** For a text field: the longest value, in characters (the backend's own limit; the client says so before it sends). */
+  /** For a text field: the longest value, counted in UTF-16 code units like the backend's `MaximumLength` (an emoji counts two), so a value the client accepts is not refused by the server for its length. */
   readonly maxLength?: number;
   /** A format the value must have: `guid` is the textual form of a UUID. The types `email`, `integer` and `decimal` have their own formats. */
   readonly format?: "guid";
@@ -190,13 +190,14 @@ export function FormActions(props: { readonly children?: ReactNode }): ReactNode
 
 type Translate = Translator["t"];
 
-const integerPattern = /^[+-]?\d+$/;
+// The same form as `integerOrNull` converts: a leading + is not one (the value would be sent as text).
+const integerPattern = /^-?\d+$/;
 const decimalPattern = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * What can be said about the values before anything is sent: a required field is empty, a text is longer than the backend takes, a number is not a number, an e-mail address or an identifier has not the form.
+ * What can be said about the values before anything is sent: a required field is empty, a text is longer than the backend takes (counted as the backend counts, in UTF-16 code units), a number is not a number, an e-mail address or an identifier has not the form.
  * It returns the message of the first broken rule of each field that breaks one, keyed by the name of the field, in the language of `t`. The backend stays the authority (a rule it has and this does not is still shown from its answer); these rules only spare a round trip and say it earlier.
  * An empty field is "required" or fine, never a format error; a checkbox, a select and the date fields have no rule here (the control keeps their form).
  */
@@ -226,7 +227,7 @@ export function validateValues(
       found[spec.name] = t("shell.validation.email");
     } else if (spec.format === "guid" && !guidPattern.test(value)) {
       found[spec.name] = t("shell.validation.guid");
-    } else if (spec.maxLength !== undefined && Array.from(value).length > spec.maxLength) {
+    } else if (spec.maxLength !== undefined && value.length > spec.maxLength) {
       found[spec.name] = t("shell.validation.maxLength", { max: spec.maxLength });
     }
   }
