@@ -65,6 +65,8 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 
 `@eolent/identity` (plan `docs/plans/platform-screens.md`, R7) is the frontend module of the identity platform module, built like `@eolent/parties` but typed with the default `Client` of `@eolent/api-client` (the platform operations are the same in every host): `identityModule()` registers the users (`/users`, `/users/:id`, menu group `administration`) with the permissions `Identity.Users.*`, `identityMessages` has the English and Czech texts, `IdentityClientProvider` gives the screens the client. A control or a route whose permission is not held is not shown, and every request sends one call however often the button is pressed (`useChange`).
 
+`@eolent/tenants` (R8, the same plan) is the frontend module of the tenants platform module, for host operators: `tenantsModule()` registers `/tenants` and `/tenants/:id` (menu group `host`) with the host permissions `Tenants.Tenants.*` and `Identity.TenantAdministrators.Invite`, which only a host principal can hold; the detail shows the tenant id with a copy button, because the identity provider must put it into the tokens of the tenant's people. Same client rule as identity (`TenantsClientProvider`, the default `Client`).
+
 ## The shell (R5)
 
 `@eolent/shell` is the admin shell. It depends on `@eolent/core` (registry, access, auth user), `@eolent/ui` (components) and `@eolent/api-client` (`ApiError`), and has one third-party runtime dependency, intl-messageformat (ADR 0005).
