@@ -289,6 +289,23 @@ describe("the tenants screen", () => {
     expect(await screen.findByText("The id is copied.")).toBeTruthy();
   });
 
+  it("does nothing, and does not throw, when there is no Clipboard API", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    const { client } = fakeClient({
+      "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
+      "GET /api/v1/tenants/{tenantId}": () => initech,
+    });
+    render(
+      <Wrapper client={client} permissions={["Tenants.Tenants.Read"]}>
+        <TenantsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the id" }));
+    expect(screen.getByText("t1")).toBeTruthy();
+    expect(screen.queryByText("The id is copied.")).toBeNull();
+  });
+
   it("renames with the version of the loaded tenant, only the changed field, and shows a refused change as stale with the typed input kept", async () => {
     let refuse = false;
     const { client, calls } = fakeClient({
