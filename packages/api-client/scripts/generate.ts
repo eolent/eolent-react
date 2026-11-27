@@ -54,6 +54,46 @@ for (const { spec, schema, filterable } of descriptions) {
   }
 }
 
+// The operations of the platform modules (users, roles, permissions, tenants, the audit log) are the same in every host, and the screens of @eolent/identity, @eolent/tenants and @eolent/audit are typed with them. The kit ships
+// this part of the description (openapi/platform.v1.json, in the package) so that the checks that generate an application can compare the application's own description with it: a host whose platform operations differ from the
+// ones the screens were written for is found there, not by a person.
+const platformPaths = /^\/api\/v1\/(users|roles|permissions|tenants|audit-logs)(\/|$)/;
+const whole = JSON.parse(readFileSync(new URL("../openapi/v1.json", import.meta.url), "utf8")) as {
+  openapi?: unknown;
+  info?: unknown;
+  paths: Record<string, unknown>;
+  components?: unknown;
+};
+// The error responses of every operation refer to #/components/schemas/Problem, so the file carries the components, and the version and info of the description, too: it is a complete OpenAPI document on its own.
+const platform = `${JSON.stringify(
+  {
+    openapi: whole.openapi,
+    info: whole.info,
+    paths: Object.fromEntries(Object.entries(whole.paths).filter(([path]) => platformPaths.test(path))),
+    components: whole.components,
+  },
+  null,
+  2,
+)}\n`;
+const platformUrl = new URL("../openapi/platform.v1.json", import.meta.url);
+if (check) {
+  let current: string;
+  try {
+    current = readFileSync(platformUrl, "utf8");
+  } catch {
+    current = "";
+  }
+  if (current !== platform) {
+    console.error(
+      "openapi/platform.v1.json is not the platform part of openapi/v1.json. Run: pnpm api:generate",
+    );
+    mismatch = true;
+  }
+} else {
+  writeFileSync(platformUrl, platform);
+  console.log("openapi/platform.v1.json written.");
+}
+
 if (check) {
   if (mismatch) {
     process.exit(1);

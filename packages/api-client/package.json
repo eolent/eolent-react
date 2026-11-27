@@ -23,6 +23,7 @@
   },
   "files": [
     "dist",
+    "openapi/platform.v1.json",
     "README.md",
     "LICENSE"
   ],

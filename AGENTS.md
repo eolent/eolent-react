@@ -67,6 +67,8 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 
 `@eolent/tenants` (R8, the same plan) is the frontend module of the tenants platform module, for host operators: `tenantsModule()` registers `/tenants` and `/tenants/:id` (menu group `host`) with the host permissions `Tenants.Tenants.*` and `Identity.TenantAdministrators.Invite`, which only a host principal can hold; the detail shows the tenant id with a copy button, because the identity provider must put it into the tokens of the tenant's people. Same client rule as identity (`TenantsClientProvider`, the default `Client`).
 
+`@eolent/audit` (R10, the same plan) is the read-only frontend module of the audit platform module: `auditModule()` registers `/audit-logs` and `/audit-logs/:id` (menu group `administration`) with `Audit.AuditLogs.Read`; the filters are in the address and are sent as the API names them (`occurredAt[gte]`, `actor.id`, `resource.type`, ...); an entry's change set is a table, and a value the backend redacted (`redacted: true`) is never shown. The description types `actor`, `resource` and `changes` as free objects, so the screens read them through the shapes in `types.ts`.
+
 ## The shell (R5)
 
 `@eolent/shell` is the admin shell. It depends on `@eolent/core` (registry, access, auth user), `@eolent/ui` (components) and `@eolent/api-client` (`ApiError`), and has one third-party runtime dependency, intl-messageformat (ADR 0005).
