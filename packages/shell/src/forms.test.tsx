@@ -439,8 +439,26 @@ describe("client-side validation", () => {
     );
   });
 
-  it("has no rule for a checkbox, a select or a date, and reports the first broken rule of each field", () => {
+  it('has no rule for a checkbox, and only "required" for a select, a date and a date-time', () => {
     expect(check({ name: "Ann", done: "" }).done).toBeUndefined();
+    const dated: readonly FieldSpec[] = [
+      { name: "due", label: "Due", type: "date", required: true },
+      { name: "at", label: "At", type: "datetime", required: true },
+      { name: "kind", label: "Kind", type: "select", required: true },
+      { name: "opt", label: "Optional", type: "date" },
+    ];
+    expect(Object.keys(validateValues(dated, {}, english.t))).toEqual(["due", "at", "kind"]);
+    expect(
+      validateValues(dated, { due: "2026-11-27", at: "2026-11-27T10:00", kind: "a" }, english.t),
+    ).toEqual({});
+  });
+
+  it("checks only the named fields when it is asked to, as for a patch of the fields the person changed", () => {
+    expect(Object.keys(validateValues(specs, { name: "", qty: "x" }, english.t, ["qty"]))).toEqual(["qty"]);
+    expect(validateValues(specs, { name: "", qty: "1" }, english.t, [])).toEqual({});
+  });
+
+  it("reports the first broken rule of each field", () => {
     expect(check({ name: "x".repeat(9), email: "x" }).name).toBe("Use at most 5 characters.");
   });
 

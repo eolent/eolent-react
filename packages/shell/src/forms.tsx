@@ -199,17 +199,21 @@ const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /**
  * What can be said about the values before anything is sent: a required field is empty, a text is longer than the backend takes (counted as the backend counts, in UTF-16 code units), a number is not a number, an e-mail address or an identifier has not the form.
  * It returns the message of the first broken rule of each field that breaks one, keyed by the name of the field, in the language of `t`. The backend stays the authority (a rule it has and this does not is still shown from its answer); these rules only spare a round trip and say it earlier.
- * An empty field is "required" or fine, never a format error; a checkbox, a select and the date fields have no rule here (the control keeps their form).
+ * An empty field is "required" or fine, never a format error; a checkbox has no rule here, and a select and the date fields only "required" (the control keeps their form). `only` limits the check to the named fields: a form that sends just the fields the person changed (a merge patch) validates those, so a stored value that was already outside the rules does not block an unrelated change.
  */
 export function validateValues(
   specs: readonly FieldSpec[],
   values: Values,
   t: Translate,
+  only?: readonly string[],
 ): Readonly<Record<string, string>> {
   const found: Record<string, string> = {};
   for (const spec of specs) {
+    if (only !== undefined && !only.includes(spec.name)) {
+      continue;
+    }
     const type = spec.type ?? "text";
-    if (type === "checkbox" || type === "select" || type === "date" || type === "datetime") {
+    if (type === "checkbox") {
       continue;
     }
     const value = (values[spec.name] ?? "").trim();
@@ -217,6 +221,10 @@ export function validateValues(
       if (spec.required === true) {
         found[spec.name] = t("shell.validation.required");
       }
+      continue;
+    }
+    // The controls of a date, a date-time and a select keep the form of their value themselves: only "required" is checked for them.
+    if (type === "select" || type === "date" || type === "datetime") {
       continue;
     }
     if (type === "integer" && !integerPattern.test(value)) {
@@ -235,21 +243,21 @@ export function validateValues(
 }
 
 /**
- * Client-side validation of a form (`validateValues`) with the state a form needs: `check(values)` validates every field on submit, shows the messages and says whether the form may be sent; `edit(name, values)` re-checks one field the person is typing in
+ * Client-side validation of a form (`validateValues`) with the state a form needs: `check(values, only?)` validates every field on submit (or just the named ones: the fields of a patch), shows the messages and says whether the form may be sent; `edit(name, values)` re-checks one field the person is typing in
  * while it is marked, so its message goes away when it is right (and no new message appears under a field the person has not been refused for); `clear()` forgets the messages. Pass `errors` to `Fields` (the focus then goes to the first refused field, as for a refusal by the backend, with
  * `aria-invalid` and `aria-describedby`); a refusal by the backend is shown from `useChange` as before and wins over a client message of the same field.
  */
 export function useValidation(specs: readonly FieldSpec[]): {
   readonly errors: Readonly<Record<string, string>>;
-  readonly check: (values: Values) => boolean;
+  readonly check: (values: Values, only?: readonly string[]) => boolean;
   readonly edit: (name: string, values: Values) => void;
   readonly clear: () => void;
 } {
   const t = useT();
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const check = useCallback(
-    (values: Values): boolean => {
-      const found = validateValues(specs, values, t);
+    (values: Values, only?: readonly string[]): boolean => {
+      const found = validateValues(specs, values, t, only);
       setErrors(found);
       return Object.keys(found).length === 0;
     },
