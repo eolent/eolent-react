@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Fragment, useDeferredValue, useEffect, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import {
   Alert,
   AlertDescription,
@@ -12,6 +12,8 @@ import {
   cn,
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
+import { useT } from "./i18n.tsx";
+import type { Translator } from "./translator.ts";
 import { ProblemAlert } from "./problem.tsx";
 
 /**
@@ -29,6 +31,10 @@ export interface FieldSpec {
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
   readonly help?: string | undefined;
   readonly required?: boolean;
+  /** For a text field: the longest value, counted in UTF-16 code units like the backend's `MaximumLength` (an emoji counts two), so a value the client accepts is not refused by the server for its length. */
+  readonly maxLength?: number;
+  /** A format the value must have: `guid` is the textual form of a UUID. The types `email`, `integer` and `decimal` have their own formats. */
+  readonly format?: "guid";
   /** In a form of two columns the field takes the whole row (a textarea always does). */
   readonly wide?: boolean;
 }
@@ -52,8 +58,12 @@ export function Fields(props: {
     .map((spec) => spec.name);
   const invalidKey = invalid.join("|");
   const { prefix } = props;
+  // Only a field that is newly refused takes the focus: when a refused field is put right the set of refused fields shrinks, and the focus must stay in the field the person is typing in, not jump to the next refused one.
+  const named = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    const first = invalidKey === "" ? undefined : invalidKey.split("|")[0];
+    const now = invalidKey === "" ? [] : invalidKey.split("|");
+    const first = now.find((field) => !named.current.has(field));
+    named.current = new Set(now);
     if (first !== undefined) {
       document.getElementById(`${prefix}-${first}`)?.focus();
     }
@@ -176,6 +186,104 @@ export function FormActions(props: { readonly children?: ReactNode }): ReactNode
       {props.children}
     </div>
   );
+}
+
+type Translate = Translator["t"];
+
+// The same form as `integerOrNull` converts: a leading + is not one (the value would be sent as text).
+const integerPattern = /^-?\d+$/;
+const decimalPattern = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * What can be said about the values before anything is sent: a required field is empty, a text is longer than the backend takes (counted as the backend counts, in UTF-16 code units), a number is not a number, an e-mail address or an identifier has not the form.
+ * It returns the message of the first broken rule of each field that breaks one, keyed by the name of the field, in the language of `t`. The backend stays the authority (a rule it has and this does not is still shown from its answer); these rules only spare a round trip and say it earlier.
+ * An empty field is "required" or fine, never a format error; a checkbox has no rule here, and a select and the date fields only "required" (the control keeps their form). `only` limits the check to the named fields: a form that sends just the fields the person changed (a merge patch) validates those, so a stored value that was already outside the rules does not block an unrelated change.
+ */
+export function validateValues(
+  specs: readonly FieldSpec[],
+  values: Values,
+  t: Translate,
+  only?: readonly string[],
+): Readonly<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const spec of specs) {
+    if (only !== undefined && !only.includes(spec.name)) {
+      continue;
+    }
+    const type = spec.type ?? "text";
+    if (type === "checkbox") {
+      continue;
+    }
+    const value = (values[spec.name] ?? "").trim();
+    if (value === "") {
+      if (spec.required === true) {
+        found[spec.name] = t("shell.validation.required");
+      }
+      continue;
+    }
+    // The controls of a date, a date-time and a select keep the form of their value themselves: only "required" is checked for them.
+    if (type === "select" || type === "date" || type === "datetime") {
+      continue;
+    }
+    if (type === "integer" && !integerPattern.test(value)) {
+      found[spec.name] = t("shell.validation.integer");
+    } else if (type === "decimal" && !decimalPattern.test(value)) {
+      found[spec.name] = t("shell.validation.decimal");
+    } else if (type === "email" && !emailPattern.test(value)) {
+      found[spec.name] = t("shell.validation.email");
+    } else if (spec.format === "guid" && !guidPattern.test(value)) {
+      found[spec.name] = t("shell.validation.guid");
+    } else if (spec.maxLength !== undefined && value.length > spec.maxLength) {
+      found[spec.name] = t("shell.validation.maxLength", { max: spec.maxLength });
+    }
+  }
+  return found;
+}
+
+/**
+ * Client-side validation of a form (`validateValues`) with the state a form needs: `check(values, only?)` validates every field on submit (or just the named ones: the fields of a patch), shows the messages and says whether the form may be sent; `edit(name, values)` re-checks one field the person is typing in
+ * while it is marked, so its message goes away when it is right (and no new message appears under a field the person has not been refused for); `clear()` forgets the messages. Pass `errors` to `Fields` (the focus then goes to the first refused field, as for a refusal by the backend, with
+ * `aria-invalid` and `aria-describedby`); a refusal by the backend is shown from `useChange` as before and wins over a client message of the same field.
+ */
+export function useValidation(specs: readonly FieldSpec[]): {
+  readonly errors: Readonly<Record<string, string>>;
+  readonly check: (values: Values, only?: readonly string[]) => boolean;
+  readonly edit: (name: string, values: Values) => void;
+  readonly clear: () => void;
+} {
+  const t = useT();
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const check = useCallback(
+    (values: Values, only?: readonly string[]): boolean => {
+      const found = validateValues(specs, values, t, only);
+      setErrors(found);
+      return Object.keys(found).length === 0;
+    },
+    [specs, t],
+  );
+  const edit = useCallback(
+    (name: string, values: Values): void => {
+      setErrors((previous) => {
+        if (!Object.hasOwn(previous, name)) {
+          return previous;
+        }
+        const now = validateValues(
+          specs.filter((spec) => spec.name === name),
+          values,
+          t,
+        )[name];
+        const others = Object.fromEntries(Object.entries(previous).filter(([field]) => field !== name));
+        return now === undefined ? others : { ...others, [name]: now };
+      });
+    },
+    [specs, t],
+  );
+  const clear = useCallback(() => {
+    setErrors({});
+  }, []);
+  return { errors, check, edit, clear };
 }
 
 /** The values of a form as the backend knows a resource: a missing or null property is an empty field. */

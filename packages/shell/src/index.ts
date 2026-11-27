@@ -25,5 +25,6 @@ export {
   loadTranslator,
   parseResources,
   shellMessages,
+  shellMessagesCs,
 } from "./translator.ts";
 export type { LocalizationResources, MessageValues, Translator, TranslatorOptions } from "./translator.ts";
