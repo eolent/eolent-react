@@ -386,22 +386,22 @@ function RoleForm(props: {
   );
 }
 
-/** The catalogue as the grid shows it: by module, the groups (permissions with no parent) and what is in each. */
+/** The catalogue as the grid shows it: by module, the groups (permissions with no parent) and, under each, everything that descends from it with its depth. */
 interface Group {
   readonly module: string;
   readonly head: PermissionItem;
-  readonly members: readonly PermissionItem[];
+  readonly members: readonly { readonly item: PermissionItem; readonly depth: number }[];
 }
 
 function groupsOf(items: readonly PermissionItem[]): readonly Group[] {
   const names = new Set(items.map((item) => item.name));
   const heads = items.filter((item) => item.parent === null || !names.has(item.parent));
+  const below = (parent: string, depth: number, seen: ReadonlySet<string>): Group["members"] =>
+    items
+      .filter((item) => item.parent === parent && !seen.has(item.name))
+      .flatMap((item) => [{ item, depth }, ...below(item.name, depth + 1, new Set([...seen, item.name]))]);
   return heads
-    .map((head) => ({
-      module: head.module,
-      head,
-      members: items.filter((item) => item.parent === head.name),
-    }))
+    .map((head) => ({ module: head.module, head, members: below(head.name, 1, new Set([head.name])) }))
     .sort((a, b) => a.module.localeCompare(b.module) || a.head.name.localeCompare(b.head.name));
 }
 
@@ -433,6 +433,10 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   const isHeld = (name: string): boolean => props.role.isAdministrator || (shown[name] ?? held.has(name));
   const locked = !mayGrant || props.role.isAdministrator || change.pending;
   const toggle = (name: string, grant: boolean): void => {
+    // A second event for a box while a call is out sends nothing, and must not look like a refusal of the first.
+    if (locked) {
+      return;
+    }
     setShown((previous) => ({ ...previous, [name]: grant }));
     void change
       .run(async () => {
@@ -472,10 +476,11 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
           <legend className="px-1 text-xs uppercase tracking-wide text-muted-foreground">
             {group.module}
           </legend>
-          {[group.head, ...group.members].map((item) => (
+          {[{ item: group.head, depth: 0 }, ...group.members].map(({ item, depth }) => (
             <label
               key={item.name}
-              className={`flex items-center gap-2 ${item === group.head ? "font-medium" : "ml-6"}`}
+              className={`flex items-center gap-2 ${depth === 0 ? "font-medium" : ""}`}
+              style={depth === 0 ? undefined : { marginLeft: `${String(depth * 1.5)}rem` }}
             >
               <input
                 type="checkbox"
