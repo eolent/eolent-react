@@ -123,9 +123,9 @@ The packages point at `src` inside the repository and at `dist` when packed (`pu
 5. A change to a published package needs a changeset (`pnpm changeset`).
 6. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.
 7. Never commit secrets, credentials, tokens or personal data.
-8. This repository is built to be public. No file, test, fixture, document or commit message names a customer, an employer, an internal project or a private repository, or holds the path of a machine; sample data uses invented names and the domains `example.com`, `*.example` and `*.test`. A reference to a plan that lives elsewhere says what the plan decided, not where it is kept.
 8. Keep pull requests small and tied to one plan item.
 9. **Every record has its own address** (the rule is ADR-0010-R1 in the hub, which ReviewBot applies from the hub tag pinned in `.reviewbot.yaml`; this is how it is met here). A record that opens only as local state cannot be linked, reloaded or left with Back, which is a defect, not a style choice. A page that lists records and opens one registers two routes for the same component, `/things` and `/things/:id`, and keeps the open record with `useSelectedRecord("/things")`; the name in a row is a `RecordLink`, the open row is `aria-selected`. A test of the module counts its routes, and the end-to-end test of a new record page checks the address after opening a record and after a reload. Master-data lists that edit a row in a dialog have no detail page and are the exception.
+10. This repository is built to be public. No file, test, fixture, document or commit message names a customer, an employer, an internal project or a private repository, or holds the path of a machine; sample data uses invented names and the domains `example.com`, `*.example` and `*.test`. A reference to a plan that lives elsewhere says what the plan decided, not where it is kept.
 
 ## Standards
 
