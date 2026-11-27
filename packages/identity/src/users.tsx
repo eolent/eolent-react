@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
@@ -112,6 +112,8 @@ export function UsersPage(): ReactNode {
   const filtered = q.trim() !== "" || status !== "";
   const [selected, setSelected] = useSelectedRecord("/users");
   const [inviting, setInviting] = useState(false);
+  // While the invitation is on its way the dialog cannot be closed: closing it would drop the form's idempotency key, and a second try would be a second invitation.
+  const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setInviting(true);
   });
@@ -241,12 +243,14 @@ export function UsersPage(): ReactNode {
       )}
       <Dialog
         open={inviting}
+        dismissible={!busy}
         title={t("identity.users.invite")}
         onClose={() => {
           setInviting(false);
         }}
       >
         <InviteUser
+          onPending={setBusy}
           onInvited={(id) => {
             setInviting(false);
             setSelected(id);
@@ -262,6 +266,7 @@ export function UsersPage(): ReactNode {
 }
 
 function InviteUser(props: {
+  readonly onPending: (pending: boolean) => void;
   readonly onInvited: (id: string) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -271,6 +276,13 @@ function InviteUser(props: {
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({});
+  const { onPending } = props;
+  useEffect(() => {
+    onPending(change.pending);
+    return () => {
+      onPending(false);
+    };
+  }, [change.pending, onPending]);
   return (
     <form
       noValidate
@@ -314,7 +326,7 @@ function InviteUser(props: {
       />
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
+        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
           {t("identity.cancel")}
         </Button>
         <Button type="submit" disabled={change.pending}>
