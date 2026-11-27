@@ -22,17 +22,28 @@ function useUserSearch(): RecordSearch {
   );
 }
 
-/** Searches the roles for the "Go to" palette. The list has no search parameter and a tenant has a handful of roles, so the first page is filtered here. */
+/** Searches the roles for the "Go to" palette. The list has no search parameter and a tenant has a handful of roles, so its pages are filtered here. */
 function useRoleSearch(): RecordSearch {
   const client = useClient();
   return useCallback(
     async (query, signal) => {
-      const page = await client.get("/api/v1/roles", { query: { limit: 100 }, signal });
       const needle = query.trim().toLowerCase();
-      return page.items
-        .filter((role) => role.name.toLowerCase().includes(needle))
-        .slice(0, shown)
-        .map((role) => ({ id: role.id, label: role.name, path: `/roles/${role.id}` }));
+      const found: { id: string; label: string; path: string }[] = [];
+      let cursor: string | undefined;
+      // The list has no search parameter: pages are read, in order, until enough roles match or there are no more.
+      do {
+        const page = await client.get("/api/v1/roles", {
+          query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+          signal,
+        });
+        for (const role of page.items) {
+          if (role.name.toLowerCase().includes(needle)) {
+            found.push({ id: role.id, label: role.name, path: `/roles/${role.id}` });
+          }
+        }
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined && found.length < shown);
+      return found.slice(0, shown);
     },
     [client],
   );

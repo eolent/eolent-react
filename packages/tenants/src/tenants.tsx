@@ -107,6 +107,10 @@ function TenantId(props: { readonly id: string }): ReactNode {
           variant="outline"
           onClick={() => {
             // Copying can be refused (no secure context, no permission): the id stays on the screen to select by hand.
+            // No Clipboard API outside a secure context (plain http on a LAN address): the click does nothing and the id stays on the screen.
+            if (typeof navigator.clipboard === "undefined") {
+              return;
+            }
             navigator.clipboard
               .writeText(props.id)
               .then(() => {
