@@ -56,10 +56,12 @@ test("a user with no permissions gets no menu and no access to the page", async 
 
 test("the interface switches to Czech and to dark", async ({ page }) => {
   await signInAs(page, "tenant a");
-  // The language and theme buttons are in the person's menu.
-  await page.getByRole("button", { name: /^Account menu/ }).click();
+  // The language and theme buttons are in the person's menu; a new language renders the page again, which closes the menu, so it is opened again where it is needed.
+  const account = page.getByRole("button", { name: /^Account menu/ });
+  await account.click();
   await page.getByRole("button", { name: "Česky" }).click();
   await expect(page.getByRole("link", { name: "Widgety" })).toBeVisible();
+  await account.click();
   await expect(page.getByRole("button", { name: "Odhlásit" })).toBeVisible();
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);

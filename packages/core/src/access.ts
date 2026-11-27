@@ -56,7 +56,7 @@ export function parseAccessResponse(body: unknown): AccessResponse {
     throw new AccessFormatError("A feature of the access response is not a boolean, an integer or a string.");
   }
   // The name is for display only: anything but a non-empty string is taken as "no name", so a cosmetic field never stops the application.
-  const name = typeof tenantName === "string" && tenantName.trim().length > 0 ? tenantName : undefined;
+  const name = typeof tenantName === "string" && tenantName.trim().length > 0 ? tenantName.trim() : undefined;
   return {
     tenantId,
     ...(name === undefined ? {} : { tenantName: name }),

@@ -40,8 +40,8 @@ export function UserMenu(props: {
       return undefined;
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
+      // Escape that something else has handled (a dialog above, the palette) is not the menu's; the event is not stopped, so those handlers still see it.
+      if (event.key === "Escape" && !event.defaultPrevented) {
         setOpen(false);
         buttonRef.current?.focus();
       }

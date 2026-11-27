@@ -52,6 +52,7 @@ describe("access", () => {
     const base = { tenantId: "t", permissions: [], features: {} };
     expect(parseAccessResponse({ ...base, tenantName: "Acme" }).tenantName).toBe("Acme");
     expect(createAccess(parseAccessResponse({ ...base, tenantName: "Acme" })).tenantName).toBe("Acme");
+    expect(parseAccessResponse({ ...base, tenantName: "  Acme  " }).tenantName).toBe("Acme");
     for (const tenantName of [undefined, "", "   ", 7, null, {}]) {
       const response = parseAccessResponse({ ...base, tenantName });
       expect(response.tenantName).toBeUndefined();
