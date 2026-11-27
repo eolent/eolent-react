@@ -265,6 +265,41 @@ describe("the users screen", () => {
     expect((post?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toBeTruthy();
   });
 
+  it("cannot be closed with Escape while the invitation is on its way, so the idempotency key of the form is not lost, and can be closed afterwards", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+      "POST /api/v1/users": async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        throw problem(400, "Eolent.Validation", [
+          { code: "Eolent.Validation.Invalid", pointer: "/email", detail: "That address is not accepted." },
+        ]);
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Invite a user" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a user", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("E-mail"), { target: { value: "x@example.test" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST")).toBe(true);
+    });
+    // Escape asks the dialog to cancel: while the call is out the event is prevented, and the Cancel button is off.
+    await waitFor(() => {
+      expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
+    });
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+    expect(await within(dialog).findByText("That address is not accepted.")).toBeTruthy();
+    await waitFor(() => {
+      expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(false);
+    });
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(true);
+  });
+
   it("shows the refusal of the backend under the field and as a problem when it names none, and focuses the refused field", async () => {
     const { client } = fakeClient({
       "GET /api/v1/users": () => ({ items: [], nextCursor: null }),
