@@ -26,6 +26,14 @@ jobs:
       - run: pnpm test
       - name: The generated API types match the OpenAPI description
         run: pnpm api:check
+      # The trademark gate of the release workflow (docs/releasing.md): the rule is tested here, and the workflow must call it, and must call it before it installs and packs.
+      - name: The release gate refuses what it should, and the release workflow calls it
+        run: |
+          scripts/check-release-version.sh --self-test
+          scripts/check-release-version.sh "$(node -p "require('./packages/core/package.json').version")"
+          gate=$(grep -n 'scripts/check-release-version.sh' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
+          pack=$(grep -n 'pnpm install' .github/workflows/release.yml | head -n 1 | cut -d: -f1)
+          [[ -n "$gate" && -n "$pack" && "$gate" -lt "$pack" ]] || { echo "The release workflow must call scripts/check-release-version.sh before it installs and packs."; exit 1; }
 
   # The packages as they will be published (plan item P0): built, packed, checked (metadata, files, entry points), then installed into an empty project and type-checked and loaded as a consumer sees them.
   packages:

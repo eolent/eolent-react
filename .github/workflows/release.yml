@@ -41,6 +41,11 @@ jobs:
             echo "The tag $GITHUB_REF_NAME does not match the version $version of the packages."
             exit 1
           fi
+      # The trademark gate: until the maintainer records the clearance (the repository variable TRADEMARK_CLEARED is "true"), only X.Y.Z-alpha.N is packed. This stops a stable version at the first step, not at the publication.
+      - name: The trademark gate
+        env:
+          TRADEMARK_CLEARED: ${{ vars.TRADEMARK_CLEARED }}
+        run: scripts/check-release-version.sh "${{ steps.version.outputs.version }}"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
