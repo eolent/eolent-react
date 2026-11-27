@@ -106,14 +106,14 @@ jobs:
           EOLENT_BROWSER_RESULTS: ${{ runner.temp }}/browser-results
         run: build/check-web-template.sh "$GITHUB_WORKSPACE/artifacts" --browser
       - name: The traces, screenshots and logs of the browser test
-        if: failure() && steps.token.outputs.available == 'true'
+        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: browser-results
           path: ${{ runner.temp }}/browser-results
           if-no-files-found: ignore
       - name: The logs of the reference identity provider
-        if: failure() && steps.token.outputs.available == 'true'
+        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
         working-directory: eolent-dotnet
         run: deploy/reference-idp/up.sh logs
       - name: Remove the reference identity provider
@@ -252,12 +252,12 @@ jobs:
           EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
         run: pnpm e2e:erp
       - name: The backend's log
-        if: failure() && steps.token.outputs.available == 'true'
+        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
         run: |
           cat "$RUNNER_TEMP/sample.log"
           cat "$RUNNER_TEMP/erp.log"
       - name: Playwright report
-        if: failure() && steps.token.outputs.available == 'true'
+        if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
