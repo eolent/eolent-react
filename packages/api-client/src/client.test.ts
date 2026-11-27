@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ApiError, createClient, ifMatch } from "./index.ts";
-import type { RequestOptions } from "./index.ts";
+import type { Problem, RequestOptions } from "./index.ts";
 
 interface Seen {
   url: string;
