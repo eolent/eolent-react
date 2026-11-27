@@ -1,0 +1,325 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { ApiError } from "@eolent/api-client";
+import type { Client } from "@eolent/api-client";
+import { createAccess, createModuleRegistry } from "@eolent/core";
+import { AccessProvider } from "@eolent/core/react";
+import { I18nProvider, ToastProvider, createTranslator, shellMessages } from "@eolent/shell";
+import type { ReactNode } from "react";
+import { AuditClientProvider, AuditPage, MissingClientError, auditMessages, auditModule } from "./index.ts";
+
+afterEach(cleanup);
+
+interface Call {
+  readonly method: string;
+  readonly path: string;
+  readonly options: Record<string, unknown> | undefined;
+}
+
+const created = {
+  id: "e1",
+  occurredAt: "2026-11-27T10:15:30Z",
+  tenantId: "t1",
+  actor: { type: "user", id: "u1" },
+  kind: "create",
+  outcome: "succeeded",
+  operation: "trackerTicketsCreate",
+  resource: { type: "Tracker.Ticket", id: "k1" },
+  traceId: "0123456789abcdef0123456789abcdef",
+  changes: [
+    { path: "/title", new: "Printer is on fire" },
+    { path: "/status", old: "open", new: "closed" },
+    { path: "/count", old: 1, new: 2 },
+    { path: "/secret", redacted: true },
+  ],
+};
+const denied = {
+  id: "e2",
+  occurredAt: "2026-11-27T10:16:00Z",
+  tenantId: "t1",
+  actor: { type: "user", id: "u2" },
+  kind: "create",
+  outcome: "denied",
+  operation: "trackerTicketsCreate",
+  traceId: "fedcba9876543210fedcba9876543210",
+};
+const system = {
+  id: "e3",
+  occurredAt: "2026-11-27T10:17:00Z",
+  tenantId: null,
+  actor: { type: "system" },
+  kind: "action",
+  outcome: "succeeded",
+  traceId: "11111111111111111111111111111111",
+};
+
+/** A client that answers from a table of `METHOD path` to a function, and records every call. */
+function fakeClient(answers: Record<string, (options: Record<string, unknown> | undefined) => unknown>): {
+  client: Client;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  const on =
+    (method: string) =>
+    (path: string, options?: Record<string, unknown>): Promise<unknown> => {
+      calls.push({ method, path, options });
+      const answer = answers[`${method} ${path}`];
+      if (answer === undefined) {
+        return Promise.reject(new Error(`unexpected ${method} ${path}`));
+      }
+      try {
+        return Promise.resolve(answer(options));
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error("failed"));
+      }
+    };
+  return { client: { get: on("GET") } as unknown as Client, calls };
+}
+
+function Wrapper(props: {
+  readonly client: Client;
+  readonly permissions: readonly string[];
+  readonly culture?: "en" | "cs";
+  readonly children: ReactNode;
+}): ReactNode {
+  const culture = props.culture ?? "en";
+  const translator = createTranslator({
+    culture,
+    messages: auditMessages[culture] ?? {},
+    fallback: shellMessages,
+  });
+  return (
+    <I18nProvider translator={translator}>
+      <ToastProvider>
+        <AccessProvider
+          access={createAccess({ tenantId: "t", permissions: props.permissions, features: {} })}
+        >
+          <AuditClientProvider client={props.client}>{props.children}</AuditClientProvider>
+        </AccessProvider>
+      </ToastProvider>
+    </I18nProvider>
+  );
+}
+
+const reading = ["Audit.AuditLogs.Read"];
+
+describe("the texts", () => {
+  it("has every English text in Czech too", () => {
+    expect(Object.keys(auditMessages.cs ?? {}).sort()).toEqual(Object.keys(auditMessages.en ?? {}).sort());
+  });
+});
+
+describe("the module", () => {
+  it("registers with the permission of the backend manifest and shows nothing to a person who does not hold it (deny by default)", () => {
+    const registry = createModuleRegistry();
+    registry.register(auditModule());
+    const access = createAccess({ tenantId: "t", permissions: reading, features: {} });
+    expect(registry.routes(access).map((route) => route.path)).toEqual(["/audit-logs", "/audit-logs/:id"]);
+    expect(registry.menu(access).map((item) => item.label)).toEqual(["audit.menu.log"]);
+    for (const permissions of [[], ["Audit.AuditLogs"], ["Audit.AuditLog.Read"], ["audit.auditlogs.read"]]) {
+      const denied = createAccess({ tenantId: "t", permissions, features: {} });
+      expect(registry.routes(denied)).toEqual([]);
+      expect(registry.menu(denied)).toEqual([]);
+    }
+  });
+});
+
+describe("the audit screen", () => {
+  it("lists the entries with who, what, the outcome and the record, a denied one marked, and a system actor named", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [created, denied, system], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByText("trackerTicketsCreate")).toHaveLength(2);
+    expect(within(table).getByText("Denied")).toBeTruthy();
+    expect(within(table).getAllByText("Succeeded")).toHaveLength(2);
+    expect(within(table).getByText("Tracker.Ticket")).toBeTruthy();
+    expect(within(table).getByText("System")).toBeTruthy();
+    // A person who may not read users sees the id as text, not as a link.
+    expect(within(table).queryByRole("link", { name: "u1" })).toBeNull();
+    expect(within(table).getByText("u1")).toBeTruthy();
+  });
+
+  it("links the person to their page for a viewer who may read users", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [created], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={[...reading, "Identity.Users.Read"]}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    const link = await screen.findByRole<HTMLAnchorElement>("link", { name: "u1" });
+    expect(link.getAttribute("href")).toBe("/users/u1");
+  });
+
+  it("sends the filters the person chose as the API names them, and nothing for an empty one", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("No entries yet.")).toBeTruthy();
+    expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25 }, filter: {} });
+    fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "denied" } });
+    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "create" } });
+    fireEvent.change(screen.getByLabelText("Operation"), { target: { value: " trackerTicketsCreate " } });
+    fireEvent.change(screen.getByLabelText("Record type"), { target: { value: "Tracker.Ticket" } });
+    fireEvent.change(screen.getByLabelText("Record id"), { target: { value: "k1" } });
+    fireEvent.change(screen.getByLabelText("Person id"), { target: { value: "u2" } });
+    fireEvent.change(screen.getByLabelText("Trace id"), { target: { value: "abc" } });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-27T09:00" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-27T11:00" } });
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({
+        filter: {
+          outcome: "denied",
+          kind: "create",
+          operation: "trackerTicketsCreate",
+          "resource.type": "Tracker.Ticket",
+          "resource.id": "k1",
+          "actor.id": "u2",
+          traceId: "abc",
+        },
+      });
+    });
+    const filter = (calls.at(-1)?.options as { filter: Record<string, string> }).filter;
+    // The bounds are the person's local times as instants.
+    expect(filter["occurredAt[gte]"]).toBe(new Date("2026-11-27T09:00").toISOString());
+    expect(filter["occurredAt[lte]"]).toBe(new Date("2026-11-27T11:00").toISOString());
+    expect(screen.getByText("No entry matches these filters.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ filter: {} });
+    });
+  });
+
+  it("pages the log with load more", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/audit-logs": (options) =>
+        (options?.query as { cursor?: string }).cursor === undefined
+          ? { items: [created], nextCursor: "next" }
+          : { items: [denied], nextCursor: null },
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    await waitFor(() => {
+      expect(screen.getByText("Denied")).toBeTruthy();
+    });
+    expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25, cursor: "next" } });
+  });
+
+  it("shows the problem of a refused list with a retry", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/audit-logs": () => {
+        throw new ApiError({
+          type: "urn:eolent:error:Eolent.Forbidden",
+          title: "Not permitted",
+          status: 403,
+          code: "Eolent.Forbidden",
+          traceId: "trace-1",
+        });
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /retry|try again/i })).toBeTruthy();
+  });
+
+  it("opens one entry with its fields and the change set: values as they are, a redacted one without values, and a cut-off notice", async () => {
+    const full = {
+      ...created,
+      onBehalfOf: { type: "user", id: "u9" },
+      changesTruncated: true,
+      suppressed: 3,
+    };
+    const { client, calls } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [created], nextCursor: null }),
+      "GET /api/v1/audit-logs/{id}": () => full,
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: /Nov 27, 2026|27\. 11\. 2026|2026/ }));
+    expect(await screen.findByText("Audit entry")).toBeTruthy();
+    expect(calls.find((call) => call.path === "/api/v1/audit-logs/{id}")?.options).toMatchObject({
+      path: { id: "e1" },
+    });
+    const changes = within(
+      await screen.findByRole("heading", { name: "Changes" }).then((h) => h.parentElement as HTMLElement),
+    );
+    expect(changes.getByText("/title")).toBeTruthy();
+    expect(changes.getByText("Printer is on fire")).toBeTruthy();
+    expect(changes.getByText("open")).toBeTruthy();
+    expect(changes.getByText("closed")).toBeTruthy();
+    expect(changes.getByText("1")).toBeTruthy();
+    expect(changes.getByText("2")).toBeTruthy();
+    expect(changes.getByText("changed (value not recorded)")).toBeTruthy();
+    expect(changes.getByText("The change set was cut off: not every property is listed.")).toBeTruthy();
+    expect(screen.getByText("3 similar entries were left out.")).toBeTruthy();
+    expect(screen.getByText("On behalf of")).toBeTruthy();
+    expect(screen.getByText("0123456789abcdef0123456789abcdef")).toBeTruthy();
+  });
+
+  it("says that an entry has no change set when it has none", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [denied], nextCursor: null }),
+      "GET /api/v1/audit-logs/{id}": () => denied,
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: /2026/ }));
+    expect(await screen.findByText("This entry records no change of a property.")).toBeTruthy();
+  });
+
+  it("renders in Czech", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [denied], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={reading} culture="cs">
+        <AuditPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("heading", { name: "Auditní záznam" })).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("Odepřeno")).toBeTruthy();
+  });
+
+  it("fails loudly without a client provider", () => {
+    expect(() => {
+      render(
+        <I18nProvider
+          translator={createTranslator({
+            culture: "en",
+            messages: auditMessages.en ?? {},
+            fallback: shellMessages,
+          })}
+        >
+          <AuditPage />
+        </I18nProvider>,
+      );
+    }).toThrow(MissingClientError);
+  });
+});
