@@ -87,10 +87,18 @@ describe("the README of each package", () => {
       listed,
       `${folder}/README.md has no heading "### \`${heading}\`" for this entry point`,
     ).toBeDefined();
-    const missing = exportsOf(entry).filter((name) => !(name in left) && listed?.has(name) !== true);
+    const exported = exportsOf(entry);
+    const missing = exported.filter((name) => !(name in left) && listed?.has(name) !== true);
     expect(
       missing,
       `${folder}/README.md does not list these exports under "### \`${heading}\`" as "- \`Name\` (kind): ..."`,
     ).toEqual([]);
+    const stale = [...(listed ?? [])].filter((name) => !exported.includes(name));
+    expect(
+      stale,
+      `${folder}/README.md lists these under "### \`${heading}\`" but the entry point does not export them`,
+    ).toEqual([]);
+    const staleLeft = Object.keys(left).filter((name) => !exported.includes(name));
+    expect(staleLeft, `notDocumented of ${heading} names things the entry point does not export`).toEqual([]);
   });
 });
