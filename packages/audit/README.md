@@ -16,4 +16,19 @@ catalog.register("audit", auditMessages);
 // <AuditClientProvider client={client}> around the shell: the client of `createClient` from @eolent/api-client
 ```
 
+## API
+
+### `@eolent/audit`
+
+- `AuditClientProvider` (function): Gives the screens of the module the client of the backend (`createClient` of `@eolent/api-client`: the operations of the platform modules are the same in every host).
+- `MissingClientError` (class): Thrown when a screen of the module is used without its client: a wiring mistake, never "no data".
+- `useClient` (function): The client of the nearest provider.
+- `AuditPage` (function): The audit log of the tenant, newest first, with its filters in the address, and one entry (`/audit-logs/<id>`) with its change set. Read-only.
+- `auditMessages` (value): The texts of the Audit screens, by culture; every key starts with `audit.` (register them with `createMessageCatalog().register("audit", auditMessages)`).
+- `auditModule` (function): The frontend module of Audit: the log (`/audit-logs`) and one entry (`/audit-logs/:id`), and a menu entry in the group Administration, with the permission of the backend manifest (`Audit.AuditLogs.Read`). The screens are read-only. Register it with `registry.register(auditModule())`, give the shell an `AuditClientProvider`, and register `auditMessages` in the message catalog.
+- `AuditActor` (interface): A person or a system that acted: `type` is `user`, `agent`, `system` or `host`, and `id` names it when it has an id.
+- `AuditChange` (interface): One property of an entry's change set: its path, the old and the new value, or `redacted` when the value is secret and was not recorded (spec/audit.md section 2).
+- `AuditEntry` (interface): An audit entry as the screens read it. The description types `actor`, `resource` and `changes` as free objects (the contract, `spec/audit-entry.schema.json`, is the authority), so the screens read them through these shapes and treat every property as optional.
+- `AuditResource` (interface): The record an entry is about.
+
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.

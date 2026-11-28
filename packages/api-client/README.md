@@ -12,4 +12,84 @@ npm install @eolent/api-client
 import { createClient } from "@eolent/api-client";
 ```
 
+## Using it
+
+`createClientFor<Paths, Filterable>(options)` makes a client typed by an OpenAPI description: `Paths` is the `paths` interface that `openapi-typescript` generated, `Filterable` the filterable properties by path. A path that does not exist, a missing path parameter or a wrong body is a compile error. `createClient(options)` is the same for the sample's description, and `createErpClient` of `@eolent/api-client/erp` for the sales-invoicing host.
+
+```ts
+import { createClientFor } from "@eolent/api-client";
+import type { FilterableProperties } from "./generated/filterable.ts";
+import type { paths } from "./generated/schema.ts";
+
+const client = createClientFor<paths, FilterableProperties>({
+  baseUrl: "https://api.example.com",
+  getToken: () => session.getToken(), // read for every request, so a renewed token is used at once
+});
+const page = await client.get("/api/v1/widgets", { query: { limit: 10 } });
+await client.patch("/api/v1/widgets/{widgetId}", {
+  path: { widgetId: id },
+  body,
+  headers: { "If-Match": ifMatch(widget) },
+});
+```
+
+A response that is not a success throws `ApiError` (`error.problem` has `code`, `status`, `title`, `detail`, `traceId`; branch on `code`, never on the text). A change of a versioned resource sends `If-Match` (`ifMatch(resource)` builds it from `version`); a create that may be repeated sends an `Idempotency-Key`.
+
+### `parseError`: a backend whose errors are not Eolent problem details
+
+`ClientOptions.parseError` reads the body of a response that was not a success, for a backend whose error bodies have another shape (a surface with its own format next to the Eolent one, `{"errors": {...}}`, say). It gets `{ status, text, contentType }` and returns the `Problem` to throw, or `undefined` to leave the body to the default reading. It runs for every failed response, so it must decline what it does not recognise (an empty body, a proxy's HTML page). The status of the thrown error is always the HTTP status of the response.
+
+```ts
+const client = createClientFor<paths, FilterableProperties>({
+  baseUrl,
+  getToken: () => session.getToken(),
+  parseError: ({ status, text, contentType }) => {
+    if (!contentType.includes("json")) return undefined;
+    const errors = (JSON.parse(text) as { errors?: Record<string, string[]> }).errors;
+    if (errors === undefined) return undefined;
+    const [field, messages = []] = Object.entries(errors)[0] ?? [];
+    return {
+      type: "about:blank",
+      title: "Request failed",
+      status,
+      code: `Backend.${field ?? "Error"}`,
+      detail: messages.join(", "),
+      traceId: "",
+    };
+  },
+});
+```
+
+The client sends `Authorization: Bearer <token>` whenever `getToken` returns a token (a call without one sends no `Authorization` header, and a `401` for it only says that nobody is signed in: `onUnauthorized` is told so by `sentToken`).
+
+## API
+
+### `@eolent/api-client`
+
+- `ApiError` (class): A response that was not a success: the problem details the backend sent, or a synthetic one when the body was not problem details.
+- `createClient` (function): Creates the client of the default description (the sample's description); a backend with other modules has its own, for example `createErpClient` of `@eolent/api-client/erp`.
+- `createClientFor` (function): Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an `ApiError`; a `204` returns `undefined`.
+- `ifMatch` (function): The `If-Match` value for a change of a versioned resource: its `version` in double quotes, the same as the `ETag` the backend sent (spec/api-conventions.md section 7). The client returns response bodies and not headers, so this is how a caller gets the value: `headers: { "If-Match": ifMatch(widget) }`.
+- `Client` (type): The client of the default description (the sample's description, `openapi/v1.json` in the kit's source repository; the file is not in the package).
+- `ClientOf` (interface): The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`). `Client` is the one of the default description; a backend with other modules has its own (`ErpClient` in `@eolent/api-client/erp`).
+- `ClientOptions` (interface): The options of `createClient` and `createClientFor`: `baseUrl`, `getToken`, `getTenant`, `getLanguage`, `fetch`, `onUnauthorized` (called on a `401` with `{ sentToken }`, whether the call carried a token; the application ends its session there) and `parseError` (see the section above).
+- `Method` (type): `"get" | "post" | "put" | "patch" | "delete"`, the methods of the client.
+- `PathsFor` (type): The paths of the default description (the sample's) that have an operation for the method.
+- `PathsOf` (type): The paths of a description (the `paths` interface that openapi-typescript generates) that have an operation for the method.
+- `Problem` (type): The error format of the API (spec/error-format.md): what every non-success response says.
+- `RequestOptions` (type): The options of a call, as far as the operation needs them: `path` when it has path parameters, `body` when it takes one, `query` for its query parameters, and `filter` for the `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound).
+- `FilterableProperties` (interface): Generated from the description: the properties each list accepts in `filter`, by path.
+- `components` (interface): Generated by openapi-typescript from the sample's description; never edited.
+- `operations` (interface): Generated by openapi-typescript from the sample's description (`openapi/v1.json` in the kit's source repository); never edited. A screen types a response as `operations["<operationId>"]["responses"][200]["content"]["application/json"]`.
+- `paths` (interface): Generated by openapi-typescript from the sample's description; never edited. It is the `Ps` of `createClientFor<Ps, F>()`.
+
+### `@eolent/api-client/erp`
+
+- `createErpClient` (function): Creates the client of the sales-invoicing host; the options are those of `createClient`.
+- `ErpClient` (type): The client of the sales-invoicing host (Parties and Invoicing): typed from the description of the sales-invoicing sample (`openapi/erp.v1.json` in the kit's source repository; not in the package).
+- `ErpComponents` (interface): Generated from the sales-invoicing description; never edited.
+- `ErpFilterableProperties` (interface): Generated from the sales-invoicing description: the properties each list accepts in `filter`.
+- `ErpOperations` (interface): Generated from `openapi/erp.v1.json`; never edited.
+- `ErpPaths` (interface): Generated from `openapi/erp.v1.json`; never edited.
+
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.

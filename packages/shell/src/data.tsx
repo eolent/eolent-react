@@ -58,7 +58,7 @@ export type Loaded<T> =
   | { readonly state: "failed"; readonly problem: Problem };
 
 /**
- * Loads a resource when `deps` change and again on `reload()`. A change of `deps` (another record) starts again from loading, so a screen never shows the old record under the new key; `reload()` keeps the
+ * Loads a resource when `deps` change and again on `reload()`. A change of `deps` (another record) starts again from loading, but in an effect, so the render in which `deps` changed still returns the previous record: key the screen by the record's id (`key={id}`) and it never shows one record under another's key; `reload()` keeps the
  * value on screen until the new one arrives, so a form that is open stays mounted and what was typed in it stays. A late answer of an old load is ignored.
  */
 export function useResource<T>(
