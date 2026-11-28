@@ -303,6 +303,50 @@ describe("password session", () => {
       }
     });
 
+    it("ignores the answer of a login that was still waiting when the person signed out or another login began", async () => {
+      const waiting: ((login: PasswordLogin) => void)[] = [];
+      const s = session({ login: () => new Promise<PasswordLogin>((resolve) => waiting.push(resolve)) });
+      const first = s.logIn(credentials);
+      await s.signOut();
+      waiting[0]?.({ token: "late", user: una });
+      await first;
+      expect(s.getUser()).toBeUndefined();
+      expect(await s.getToken()).toBeUndefined();
+      const older = s.logIn(credentials);
+      const newer = s.logIn(credentials);
+      waiting[2]?.({ token: "newer", user: una });
+      await newer;
+      waiting[1]?.({ token: "older", user: { subject: "u2" } });
+      await older;
+      expect(await s.getToken()).toBe("newer");
+      const refused = s.logIn(credentials);
+      await s.invalidate?.();
+      waiting[3]?.({ token: "after", user: una });
+      await refused;
+      expect(s.getUser()).toBeUndefined();
+      expect(s.hasEnded?.()).toBe(true);
+    });
+
+    it("keeps the session in memory when storage is given as undefined on purpose, and uses sessionStorage when the option is left out", async () => {
+      const fake = memoryStorage();
+      vi.stubGlobal("sessionStorage", fake);
+      try {
+        const memoryOnly = createPasswordSession<Credentials>({
+          login: () => Promise.resolve({ token: "tok", user: una }),
+          storage: undefined,
+        });
+        await memoryOnly.logIn(credentials);
+        expect(fake.data.size).toBe(0);
+        const standard = createPasswordSession<Credentials>({
+          login: () => Promise.resolve({ token: "tok", user: una }),
+        });
+        await standard.logIn(credentials);
+        expect(fake.data.size).toBe(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("works in memory when the environment has no sessionStorage", async () => {
       const s = createPasswordSession<Credentials>({
         login: () => Promise.resolve({ token: "tok", user: una }),

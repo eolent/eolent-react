@@ -83,18 +83,22 @@ function defaultStorage(): PasswordSessionOptions<unknown>["storage"] {
  * A token with an expiry (`expiresAt` from `login`, else the JWT's `exp`) is dropped when it passes, the listeners are told at that moment (a timer), and `hasEnded()` is then true until the next sign-in. A token with no known expiry never ends by time:
  * it is kept until `signOut` or `invalidate`, so a host that wants a time limit puts `exp` in its tokens. `signIn` and `completeSignIn` do nothing (there is no redirect): the application shows its form whenever `getUser()` is undefined.
  * When the storage is missing or throws, `logIn` still succeeds and the session lives in memory (a reload signs out); a stored value that is not valid is ignored, and one past its expiry is dropped at once and counts as an ended session.
- * A failed `login` rejects and leaves the current session as it was.
+ * A failed `login` rejects and leaves the current session as it was. A `login` still waiting for the host when `signOut` or `invalidate` is called, or when another `logIn` begins, is ignored when it answers: only the latest sign-in can start a session.
+ * It is meant for the browser (it uses `sessionStorage` and a timer); `storage: undefined` given on purpose keeps the session in memory only.
  */
 export function createPasswordSession<Credentials>(
   options: PasswordSessionOptions<Credentials>,
 ): PasswordSession<Credentials> {
-  const storage = options.storage ?? defaultStorage();
+  // `storage: undefined` given on purpose means memory only; leaving the option out means sessionStorage.
+  const storage = "storage" in options ? options.storage : defaultStorage();
   const key = options.storageKey ?? "eolent.password-session";
   const now = options.now ?? ((): number => Date.now());
   const listeners = new Set<() => void>();
   let ended = false;
   let current: Stored | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Counts the sign-ins and the endings of the session: a sign-in that was still waiting for its host when the person signed out, or when a later sign-in began, must not bring a session back.
+  let generation = 0;
 
   const passed = (stored: Stored | undefined): boolean =>
     stored?.expires !== undefined && stored.expires <= now();
@@ -174,11 +178,13 @@ export function createPasswordSession<Credentials>(
     signIn: () => Promise.resolve(),
     completeSignIn: () => Promise.resolve(undefined),
     signOut: () => {
+      generation += 1;
       set(undefined, false);
       return Promise.resolve();
     },
     hasEnded: () => ended || passed(current),
     invalidate: () => {
+      generation += 1;
       set(undefined, true);
       return Promise.resolve();
     },
@@ -189,7 +195,14 @@ export function createPasswordSession<Credentials>(
       };
     },
     logIn: async (credentials) => {
+      generation += 1;
+      const mine = generation;
       const result = await options.login(credentials);
+      if (mine !== generation) {
+        // The person signed out, the host refused a token, or another sign-in began while this one waited: its answer is not wanted any more.
+        return;
+      }
+
       const expires = result.expiresAt ?? jwtExpiry(result.token);
       set({ token: result.token, user: result.user, ...(expires === undefined ? {} : { expires }) }, false);
     },
