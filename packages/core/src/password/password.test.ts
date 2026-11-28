@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPasswordSession, jwtExpiry } from "./index.ts";
 import type { PasswordLogin } from "./index.ts";
 
@@ -64,6 +64,13 @@ describe("jwtExpiry", () => {
 });
 
 describe("password session", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("signs in through the application's login call, keeps the result and tells listeners", async () => {
     const login = vi.fn(() => Promise.resolve({ token: "tok", user: una }));
     const storage = memoryStorage();
@@ -142,6 +149,60 @@ describe("password session", () => {
       expect(s.hasEnded?.()).toBe(true);
       expect(await s.getToken()).toBeUndefined();
       expect(listener).toHaveBeenCalledTimes(1);
+      expect(storage.data.size).toBe(0);
+    });
+
+    it("tells the listeners when the token expires, without anything reading the session", async () => {
+      const s = session({
+        login: () => Promise.resolve({ token: "opaque", user: una, expiresAt: Date.now() + 5000 }),
+        now: () => Date.now(),
+      });
+      await s.logIn(credentials);
+      const listener = vi.fn();
+      s.subscribe(listener);
+      vi.advanceTimersByTime(4999);
+      expect(listener).not.toHaveBeenCalled();
+      expect(s.getUser()).toEqual(una);
+      vi.advanceTimersByTime(1);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(s.getUser()).toBeUndefined();
+      expect(s.hasEnded?.()).toBe(true);
+    });
+
+    it("stops the timer when the person signs out, and waits out an expiry longer than a timer can", async () => {
+      const s = session({
+        login: () =>
+          Promise.resolve({ token: "opaque", user: una, expiresAt: Date.now() + 40 * 24 * 3600 * 1000 }),
+        now: () => Date.now(),
+      });
+      await s.logIn(credentials);
+      const listener = vi.fn();
+      s.subscribe(listener);
+      vi.advanceTimersByTime(39 * 24 * 3600 * 1000);
+      expect(listener).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2 * 24 * 3600 * 1000);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(s.hasEnded?.()).toBe(true);
+      await s.logIn(credentials);
+      listener.mockClear();
+      await s.signOut();
+      expect(listener).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60 * 24 * 3600 * 1000);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(s.hasEnded?.()).toBe(false);
+    });
+
+    it("drops a restored token at its expiry too", () => {
+      const storage = memoryStorage({
+        [key]: JSON.stringify({ token: "t", user: una, expires: Date.now() + 3000 }),
+      });
+      const s = session({ storage, now: () => Date.now() });
+      const listener = vi.fn();
+      s.subscribe(listener);
+      expect(s.getUser()).toEqual(una);
+      vi.advanceTimersByTime(3000);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(s.hasEnded?.()).toBe(true);
       expect(storage.data.size).toBe(0);
     });
 

@@ -53,7 +53,7 @@ export const session = createPasswordSession<Credentials>({
 // In the application: show the form while `useAuthUser()` is undefined; give `() => session.getToken()` to the API client.
 ```
 
-The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with no known expiry never ends by time (it lasts until `signOut` or `invalidate`), so a host that wants a time limit puts `exp` in its tokens. A failed `login` rejects and leaves the current session as it was; when `sessionStorage` is missing or throws, `logIn` still works and the session lives in memory (a reload signs out).
+The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with no known expiry never ends by time (it lasts until `signOut` or `invalidate`), so a host that wants a time limit puts `exp` in its tokens, or `login` returns `expiresAt`; an opaque token has no `exp` the session can read, so without `expiresAt` it stays valid in the page until the tab closes. A token with a known expiry is dropped when it passes, and the listeners (`useAuthUser`) are told at that moment. A failed `login` rejects and leaves the current session as it was; when `sessionStorage` is missing or throws, `logIn` still works and the session lives in memory (a reload signs out).
 
 ## API
 

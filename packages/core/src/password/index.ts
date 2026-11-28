@@ -47,6 +47,9 @@ export function jwtExpiry(token: string): number | undefined {
   }
 }
 
+/** The longest delay `setTimeout` accepts (about 24.8 days); a longer wait is made in steps. */
+const maxTimerDelay = 2_147_483_647;
+
 function isStored(value: unknown): value is Stored {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -77,7 +80,7 @@ function defaultStorage(): PasswordSessionOptions<unknown>["storage"] {
  * **The token is kept in `sessionStorage`, where any script that runs in the page can read it** (the OIDC session of `@eolent/core/oidc` has the same property): keep the page free of injected script (a Content-Security-Policy is the usual defence).
  * There is no renewal, no refresh token and no revocation: when the token expires or the host refuses it (`invalidate`), the session has ended and the person signs in again.
  *
- * A token with an expiry (`expiresAt` from `login`, else the JWT's `exp`) is dropped when it passes, and `hasEnded()` is then true until the next sign-in. A token with no known expiry never ends by time:
+ * A token with an expiry (`expiresAt` from `login`, else the JWT's `exp`) is dropped when it passes, the listeners are told at that moment (a timer), and `hasEnded()` is then true until the next sign-in. A token with no known expiry never ends by time:
  * it is kept until `signOut` or `invalidate`, so a host that wants a time limit puts `exp` in its tokens. `signIn` and `completeSignIn` do nothing (there is no redirect): the application shows its form whenever `getUser()` is undefined.
  * When the storage is missing or throws, `logIn` still succeeds and the session lives in memory (a reload signs out); a stored value that is not valid is ignored, and one past its expiry is dropped at once and counts as an ended session.
  * A failed `login` rejects and leaves the current session as it was.
@@ -91,6 +94,7 @@ export function createPasswordSession<Credentials>(
   const listeners = new Set<() => void>();
   let ended = false;
   let current: Stored | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const passed = (stored: Stored | undefined): boolean =>
     stored?.expires !== undefined && stored.expires <= now();
@@ -107,10 +111,36 @@ export function createPasswordSession<Credentials>(
     }
   }
 
+  // A token with a known expiry is dropped when it passes, and the listeners are told, so a page that is open at that moment stops showing the person (a read alone would not notify anyone).
+  // A delay longer than the timers allow is waited out in steps.
+  function schedule(): void {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+
+    if (current?.expires === undefined) {
+      return;
+    }
+
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        if (passed(current)) {
+          set(undefined, true);
+        } else {
+          schedule();
+        }
+      },
+      Math.min(Math.max(current.expires - now(), 0), maxTimerDelay),
+    );
+  }
+
   function set(next: Stored | undefined, hasEnded: boolean): void {
     current = next;
     ended = hasEnded;
     persist(next);
+    schedule();
     for (const listener of [...listeners]) {
       listener();
     }
@@ -125,6 +155,7 @@ export function createPasswordSession<Credentials>(
         persist(undefined);
       } else {
         current = restored;
+        schedule();
       }
     }
   } catch {
