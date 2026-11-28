@@ -21,7 +21,7 @@ tests/                    repository-level tests (the layout test)
 packages/<name>/          one package per folder; folder name = package name without the scope
 ```
 
-Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@eolent/core` (R3, exists), `@eolent/ui` (R4, exists), `@eolent/shell` (R5, exists). Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
+Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@eolent/core` (R3, exists), `@eolent/ui` (R4, exists), `@eolent/shell` (R5, exists). The README of each package is its API reference for an agent: the command line indexes `web/node_modules/@eolent/*/README.md` of an application, so `search_docs` answers for the kit. Each README has an `## API` section with one subsection per entry point of `exports` and a line for every export, and `tests/readme-coverage.test.ts` fails when an export is not named in a code span or heading of its package's README (a name left out on purpose goes in `notDocumented` of that test, with the reason). Package names are `@eolent/<name>`, lowercase, hyphen-separated. All packages share one version (lockstep, one changeset `fixed` group). The layout test in `tests/layout.test.ts` checks the names and the shared version.
 
 ## The API client (R2)
 
