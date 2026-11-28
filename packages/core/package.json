@@ -1,7 +1,7 @@
 {
   "name": "@eolent/core",
   "version": "0.1.0-alpha.0",
-  "description": "Eolent frontend core: module registry, access model, tenant context and the AuthSession interface, with React bindings in @eolent/core/react and the OIDC sign-in in @eolent/core/oidc.",
+  "description": "Eolent frontend core: module registry, access model, tenant context and the AuthSession interface, with React bindings in @eolent/core/react, the OIDC sign-in in @eolent/core/oidc and a password-form sign-in for a host that issues its own tokens in @eolent/core/password.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -19,7 +19,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./react": "./src/react/index.tsx",
-    "./oidc": "./src/oidc/index.ts"
+    "./oidc": "./src/oidc/index.ts",
+    "./password": "./src/password/index.ts"
   },
   "peerDependencies": {
     "@types/react": "^19.0.0",
@@ -69,6 +70,10 @@
       "./oidc": {
         "types": "./dist/oidc/index.d.ts",
         "default": "./dist/oidc/index.js"
+      },
+      "./password": {
+        "types": "./dist/password/index.d.ts",
+        "default": "./dist/password/index.js"
       }
     }
   },

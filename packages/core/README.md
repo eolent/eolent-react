@@ -15,7 +15,7 @@ import { useAccess } from "@eolent/core/react";
 
 ## Using it
 
-**The sign-in is an `AuthSession`** (`@eolent/core`), the only thing the rest of the kit knows about authentication: `getToken()` (what the API client's `getToken` option takes), `getUser()`, `signIn(returnTo?)`, `completeSignIn(url)`, `signOut()`, `subscribe(listener)` and, for a session that can end by itself, `hasEnded()` and `invalidate()`. Two implementations: `createOidcSession` of `@eolent/core/oidc` (authorization code with PKCE at an identity provider) and `createStaticAuthSession` (a token the application already has: tests and samples; it cannot sign in); an application with another way to sign in implements the interface itself. Wrap the application in `AuthProvider` of `@eolent/core/react`; pass `() => session.getToken()` to the API client.
+**The sign-in is an `AuthSession`** (`@eolent/core`), the only thing the rest of the kit knows about authentication: `getToken()` (what the API client's `getToken` option takes), `getUser()`, `signIn(returnTo?)`, `completeSignIn(url)`, `signOut()`, `subscribe(listener)` and, for a session that can end by itself, `hasEnded()` and `invalidate()`. Three implementations: `createOidcSession` of `@eolent/core/oidc` (authorization code with PKCE at an identity provider), `createPasswordSession` of `@eolent/core/password` (a host that issues its own tokens from a password form) and `createStaticAuthSession` (a token the application already has: tests and samples; it cannot sign in); an application with another way to sign in implements the interface itself. Wrap the application in `AuthProvider` of `@eolent/core/react`; pass `() => session.getToken()` to the API client.
 
 ```ts
 import { createModuleRegistry, loadAccess } from "@eolent/core";
@@ -23,6 +23,37 @@ import { AccessProvider, Allowed, usePermission } from "@eolent/core/react";
 ```
 
 A frontend module registers `{ name, routes, menu, create?, search? }` into a registry (`createModuleRegistry()`); `routes(access)` and `menu(access)` return only what the caller may see. The caller's access is `GET /api/v1/me/access` (`loadAccess`); `usePermission("Invoicing.Invoices.Read")` and `<Allowed permission="...">` ask it.
+
+### A host that issues its own tokens: `@eolent/core/password`
+
+**The token is kept in `sessionStorage`, where any script that runs in the page can read it, and there is no renewal, no refresh token and no revocation** (a Content-Security-Policy and a page free of injected script are the defence; when the token expires or the host refuses it the person signs in again). Use the OIDC session when you have an identity provider; use this one only when your host issues the tokens itself (`AddEolentOwnTokens` in the kernel).
+
+You give `createPasswordSession` one function, the call to your host; it does the rest (keeps the token and the user, restores them after a reload, drops the token at its expiry, reports `hasEnded()`, implements `invalidate` and `signOut`). The form is yours: it calls `session.logIn(credentials)` and shows the error that `login` rejected with.
+
+```tsx
+import { createPasswordSession } from "@eolent/core/password";
+
+type Credentials = { email: string; password: string };
+
+export const session = createPasswordSession<Credentials>({
+  login: async ({ email, password }) => {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) throw new Error("The e-mail address or the password is not right.");
+    const body = (await response.json()) as { token: string; name: string; email: string };
+    return { token: body.token, user: { subject: body.email, name: body.name, email: body.email } };
+  },
+});
+
+// In the sign-in form (fields and buttons from @eolent/ui and @eolent/shell/forms):
+//   try { await session.logIn({ email, password }); } catch (error) { setMessage((error as Error).message); }
+// In the application: show the form while `useAuthUser()` is undefined; give `() => session.getToken()` to the API client.
+```
+
+The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with no known expiry never ends by time (it lasts until `signOut` or `invalidate`), so a host that wants a time limit puts `exp` in its tokens, or `login` returns `expiresAt`; an opaque token has no `exp` the session can read, so without `expiresAt` it stays valid in the page until the tab closes. A token with a known expiry is dropped when it passes, and the listeners (`useAuthUser`) are told at that moment. A failed `login` rejects and leaves the current session as it was; when `sessionStorage` is missing or throws, `logIn` still works and the session lives in memory (a reload signs out).
 
 ## API
 
@@ -72,5 +103,13 @@ A frontend module registers `{ name, routes, menu, create?, search? }` into a re
 - `OidcManager` (interface): The part of oidc-client-ts's `UserManager` that the session uses; a test supplies a fake.
 - `OidcUser` (interface): The user of an OIDC session as the library gives it: `access_token`, `expired?`, `state?` and a `profile` with `sub`, `name?` and `email?`, which the session maps to an `AuthUser`.
 - `OidcSessionOptions` (interface): The options of `createOidcSession`: `authority`, `clientId`, `redirectUri`, `postLogoutRedirectUri?`, `silentRedirectUri?`, `scope?` (default `openid profile`) and, for a test, a fake `manager`.
+
+### `@eolent/core/password`
+
+- `createPasswordSession` (function): The sign-in of a host that issues its own tokens: `createPasswordSession<Credentials>({ login, storage?, storageKey?, now? })` returns an `AuthSession` with `logIn(credentials)`. See the section above for what it keeps, when it ends and the warning about where the token lives.
+- `jwtExpiry` (function): The expiry of a JWT (its `exp` claim) in milliseconds since the epoch, or `undefined` when the token is not a JWT, has no `exp`, or cannot be read.
+- `PasswordLogin` (interface): What the application's login call returns: `token`, `user` (an `AuthUser`) and optionally `expiresAt` (milliseconds since the epoch).
+- `PasswordSession` (interface): An `AuthSession` that also signs in: `logIn(credentials)`.
+- `PasswordSessionOptions` (interface): The options of `createPasswordSession`: `login` (the application's call to its host), `storage?` (default `sessionStorage`), `storageKey?` (default `eolent.password-session`) and `now?` (the clock, for tests).
 
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.
