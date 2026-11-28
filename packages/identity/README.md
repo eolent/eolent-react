@@ -16,4 +16,19 @@ catalog.register("identity", identityMessages);
 // <IdentityClientProvider client={client}> around the shell: the client of `createClient` from @eolent/api-client
 ```
 
+## API
+
+### `@eolent/identity`
+
+- `IdentityClientProvider` (function): Gives the screens of the module the client of the backend (`createClient` of `@eolent/api-client`: the operations of the platform modules are the same in every host).
+- `MissingClientError` (class): Thrown when a screen of the module is used without its client: a wiring mistake, never "no data".
+- `useClient` (function): The client of the nearest provider.
+- `identityMessages` (value): The texts of the Identity screens, by culture; every key starts with `identity.` (register them with `createMessageCatalog().register("identity", identityMessages)`).
+- `identityModule` (function): The frontend module of Identity: the users (the list and `/users/:id`, which opens one) and the roles (`/roles`, `/roles/:id`, with the grid of permissions), their menu entries in the group Administration, the create actions and the searches for the "Go to" palette, with the permissions of the backend manifest (`Identity.*`). Register it with `registry.register(identityModule())`, give the shell an `IdentityClientProvider`, and register `identityMessages` in the message catalog.
+- `RolesPage` (function): The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`) with the grid of its permissions.
+- `UsersPage` (function): The users of the tenant: a searchable list with a state filter, the form that invites one, and the detail of the selected one (`/users/<id>`).
+- `PermissionItem` (type): One permission of the catalogue.
+- `RoleResponse` (type): A role as the API shows it (`GET /api/v1/roles/{roleId}`).
+- `UserResponse` (type): A user as the API shows it (`GET /api/v1/users/{userId}`).
+
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.
