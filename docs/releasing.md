@@ -1,6 +1,6 @@
 # Releasing the packages
 
-The four packages (`@eolent/api-client`, `@eolent/core`, `@eolent/ui`, `@eolent/shell`) are released together with one version (ADR 0004, lockstep: the changesets configuration keeps them in one fixed group). The release workflow (`.github/workflows/release.yml`) does everything up to the publication on every version tag, and publishes only when two switches are on. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
+The nine packages (`@eolent/api-client`, `core`, `ui`, `shell`, `identity`, `tenants`, `audit`, `parties` and `invoicing`) are released together with one version (ADR 0004, lockstep: the changesets configuration keeps them in one fixed group). The release workflow (`.github/workflows/release.yml`) does everything up to the publication on every version tag, and publishes only when two switches are on. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
 
 ## What the pipeline does
 
