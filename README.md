@@ -28,7 +28,7 @@ pnpm install
 pnpm check:packages      # one tarball per package in ./artifacts, about a minute
 ```
 
-The web project then points every `@eolent/*` dependency at a tarball. The whole recipe, with the script that does it, is in part 5 of the [tutorial in eolent-dotnet](https://github.com/eolent/eolent-dotnet/blob/main/docs/tutorial-ticket-tracker.md) ("The kit, before it is published").
+The web project then points every `@eolent/*` dependency at a tarball. The whole recipe, with the script that does it, is in part 5 of the tutorial (`docs/tutorial-ticket-tracker.md`, section "The kit, before it is published") of the `eolent-dotnet` repository. That repository is private until the first alpha is published, so you need read access to it to follow the link: https://github.com/eolent/eolent-dotnet/blob/main/docs/tutorial-ticket-tracker.md.
 
 ## Releasing
 
