@@ -103,6 +103,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.token.outputs.available == 'true'
       - name: Pack the kit
+        id: pack
         if: steps.token.outputs.available == 'true'
         run: pnpm check:packages
       - uses: actions/setup-dotnet@v4
@@ -110,6 +111,7 @@ jobs:
         with:
           global-json-file: eolent-dotnet/global.json
       - name: Build eolent-dotnet (its packages, command line tool and templates)
+        id: dotnet
         if: steps.token.outputs.available == 'true'
         working-directory: eolent-dotnet
         run: |
@@ -128,10 +130,10 @@ jobs:
         env:
           EOLENT_BROWSER_RESULTS: ${{ runner.temp }}/browser-results
         run: build/check-web-template.sh "$GITHUB_WORKSPACE/artifacts" --browser
-      # The own-tokens checks do not depend on the identity provider above: they run whenever the job was not cancelled, so a failed browser proof does not hide them.
+      # The own-tokens checks do not depend on the identity provider, the browser proof or the default compose check above: they run when the kit was packed and eolent-dotnet built (and the job was not cancelled), so a failure of the identity provider, the browser proof or the default stack does not hide them, and a failed setup step does not make them fail for a second reason.
       # The same application made with `eolent new --auth own --web` (a host with its own tokens): its web project signs in with a password form on the kit's `createPasswordSession` (`@eolent/core/password`), against THESE packages. No browser proof: that variant has no identity provider to sign in at.
       - name: Generate an application with its own tokens and a web project, check its sign-in and screens against these packages
-        if: ${{ !cancelled() && steps.token.outputs.available == 'true' }}
+        if: ${{ !cancelled() && steps.token.outputs.available == 'true' && steps.pack.outcome == 'success' && steps.dotnet.outcome == 'success' }}
         working-directory: eolent-dotnet
         env:
           CHECK_AUTH: own
@@ -143,7 +145,7 @@ jobs:
         working-directory: eolent-dotnet
         run: build/check-compose.sh "$GITHUB_WORKSPACE/artifacts"
       - name: The compose file of an application with its own tokens and its web project, against these packages
-        if: ${{ !cancelled() && steps.token.outputs.available == 'true' }}
+        if: ${{ !cancelled() && steps.token.outputs.available == 'true' && steps.pack.outcome == 'success' && steps.dotnet.outcome == 'success' }}
         working-directory: eolent-dotnet
         env:
           CHECK_AUTH: own
