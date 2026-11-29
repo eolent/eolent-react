@@ -48,7 +48,7 @@ Bulk import screens, the legacy migration tools, reports, a rich text or PDF lay
 - **Size.** About 80 backend operations are used. The slices keep each pull request to one concern; if S3 to S5 run long, they split by entity group rather than by layer.
 - **The e2e job needs the backend sample to build.** It already works that way for the minimal sample (secret `EOLENT_DOTNET_READ_TOKEN`); the erp host adds build time, so the job caches the NuGet packages.
 
-## Open questions (also kept in the strategy repository's `autopilot-open-questions.md`)
+## Open questions
 
 - **27.** Should the host always send a Content-Security-Policy on the print page? This plan says yes: the strict one above.
 - **28.** A short-lived print link instead of the session token: this plan builds it (S0a, S0). Confirm that the platform may grow such links for other downloads later.
