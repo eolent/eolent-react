@@ -1,6 +1,6 @@
 # Plan: follow-ups of the Parties and Invoicing screens
 
-Status: proposed 2026-11-25. These are the open questions 29 to 33 of the autopilot run (the file `autopilot-open-questions.md` in the private `eolent/strategy` repository, rows 29 to 33) that can be done without a new decision of the owner (question 30 is looked at and left open, with the reason below). C2 (`eolent entity add`), C4 (the MCP server) and the bulk migration runner are larger and get plans of their own.
+Status: proposed 2026-11-25. These are the open questions 29 to 33 of the maintainers' planning notes (rows 29 to 33 of their list of open questions) that can be done without a new decision of the owner (question 30 is looked at and left open, with the reason below). C2 (`eolent entity add`), C4 (the MCP server) and the bulk migration runner are larger and get plans of their own.
 
 ## What
 
