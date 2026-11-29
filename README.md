@@ -2,7 +2,7 @@
 
 The frontend kit of [Eolent](https://github.com/eolent/eolent), an open-source modular application framework: a pnpm monorepo of `@eolent/*` npm packages. The kit works against any backend that follows the specification in the hub repository, because it reads the OpenAPI description and the module manifest.
 
-> **Status:** bootstrap. The workspace, checks and CI exist; the packages are built in the order of the project plan (`@eolent/api-client`, `@eolent/core`, `@eolent/ui`, `@eolent/shell`).
+> **Status:** pre-alpha, not published. Nine packages are built, checked and packed on every pull request: `@eolent/api-client`, `core`, `ui`, `shell` (the base), `identity`, `tenants` and `audit` (the platform screens, which every generated web project uses) and `parties` and `invoicing` (the screens of the Parties and Invoicing modules).
 
 ## Work on it
 
@@ -18,6 +18,17 @@ Warnings are not tolerated: TypeScript runs in `strict` mode with `noUncheckedIn
 ## Layout
 
 See [AGENTS.md](AGENTS.md).
+
+## Using the kit before it is published
+
+The packages are not on npm yet, so a project that depends on them (the web project that `eolent new --web` generates) installs them from tarballs that you build here:
+
+```bash
+pnpm install
+pnpm check:packages      # one tarball per package in ./artifacts, about a minute
+```
+
+The web project then points every `@eolent/*` dependency at a tarball. The whole recipe, with the script that does it, is in part 5 of the [tutorial in eolent-dotnet](https://github.com/eolent/eolent-dotnet/blob/main/docs/tutorial-ticket-tracker.md) ("The kit, before it is published").
 
 ## Releasing
 
