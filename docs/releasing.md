@@ -20,7 +20,7 @@ While no trademark clearance is recorded, **only an alpha prerelease can be rele
 
 ## The two switches that guard publication
 
-1. The repository variable **`PUBLISH_ENABLED`** is `true`. Alpha prereleases (`X.Y.Z-alpha.N`) may be published before the trademark clearance (decision Q2 of 2026-11-25, recorded in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md): the registry names and organisations are reserved first, the clearance goes on in parallel), so the variable is set when the one-time setup below is done. Every other version (beta, release candidate, stable) is stopped by the trademark gate above until `TRADEMARK_CLEARED` is set as well.
+1. The repository variable **`PUBLISH_ENABLED`** is `true`. Alpha prereleases (`X.Y.Z-alpha.N`) may be published before the trademark clearance (decision Q2 of 2026-11-25, recorded in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md): the registry names and organisations are reserved first, the clearance goes on in parallel), so the variable is set when steps 1 to 4 of the one-time setup below are done (the packages exist and have their trusted publishers). Every other version (beta, release candidate, stable) is stopped by the trademark gate above until `TRADEMARK_CLEARED` is set as well.
 2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
 
 When both hold, the job publishes the tarballs with `npm publish --provenance` and **trusted publishing**: there is no npm token in the repository or its secrets.
