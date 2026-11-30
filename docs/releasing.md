@@ -20,7 +20,7 @@ While no trademark clearance is recorded, **only an alpha prerelease can be rele
 
 ## The two switches that guard publication
 
-1. The repository variable **`PUBLISH_ENABLED`** is `true`. It stays unset until the trademark clearance of the release checklist is done.
+1. The repository variable **`PUBLISH_ENABLED`** is `true`. Alpha prereleases (`X.Y.Z-alpha.N`) may be published before the trademark clearance (decision Q2 of 2026-11-25, recorded in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md): the registry names and organisations are reserved first, the clearance goes on in parallel), so the variable is set when steps 1 to 4 of the one-time setup below are done (the packages exist and have their trusted publishers). Every other version (beta, release candidate, stable) is stopped by the trademark gate above until `TRADEMARK_CLEARED` is set as well.
 2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
 
 When both hold, the job publishes the tarballs with `npm publish --provenance` and **trusted publishing**: there is no npm token in the repository or its secrets.
@@ -28,10 +28,10 @@ When both hold, the job publishes the tarballs with `npm publish --provenance` a
 ## One-time setup (the maintainer, on the websites)
 
 1. npmjs.com: the organisation `eolent` exists (it owns the scope `@eolent`).
-2. A package must exist on npm before it can be given a trusted publisher. The first publication of each package is therefore done once by hand from a maintainer's machine, with two-factor authentication, **after the trademark gate** (for example `npm publish --access public` of a tarball that the release job produced). Until the packages exist, do not attempt trusted publishing.
+2. A package must exist on npm before it can be given a trusted publisher. The first publication of each package is therefore done once by hand from a maintainer's machine, with two-factor authentication. This manual publish does not pass through the workflow, so the gate does not govern it: it keeps the controls of the release: the maintainer publishes only the tarballs that the release job produced for the tagged commit (downloaded from its run, never rebuilt), only an alpha, with the dist-tag `next` and never `latest`, the person who approves the `release` environment is the person who publishes, and the publication is recorded in the release notes (for example `npm publish --access public --tag next` of a tarball that the release job produced). Until the packages exist, do not attempt trusted publishing.
 3. npmjs.com, each package, Settings, Trusted Publisher: GitHub Actions, organisation `eolent`, repository `eolent-react`, workflow `release.yml`, environment `release`.
 4. GitHub, repository settings: create the environment `release` with the maintainer as required reviewer.
-5. Leave `PUBLISH_ENABLED` unset until the release checklist is complete.
+5. Leave `PUBLISH_ENABLED` unset until steps 1 to 4 are done (the packages exist and have their trusted publishers); then set it to `true`, so that the next alpha tag can be published by the workflow. It does not lift the trademark gate: a version that is not an alpha still stops at the first step of the `pack` job.
 
 ## To release
 
