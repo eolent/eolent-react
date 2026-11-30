@@ -1,0 +1,57 @@
+# @eolent/identity
+
+## 0.1.0-alpha.1
+
+### Minor Changes
+
+- eed76f9: The Identity screens gain the roles: the list, a new role, the detail at `/roles/<id>` (rename with the version precondition, delete after a question), and the grid of permissions built from the catalogue (a tick is a grant and an untick a removal, one call each, applied at once and put back when the backend refuses; the tenant administrator role is shown with everything ticked and cannot be changed). Removals answer 204 with no body: the screens now tell a removal that went through from a refused one by the call's own result.
+- f664353: New package: the Identity screens as a frontend module for the shell. This first release has the users of a tenant: the list with a search and a state filter, the invitation, the detail at `/users/<id>` (rename with the version precondition, the roles of the user, disable and enable), the search of users in the "Go to" palette, and English and Czech texts. The roles screens follow.
+
+### Patch Changes
+
+- Updated dependencies [e9ac85a]
+- Updated dependencies [308ecf3]
+- Updated dependencies [0b2eb74]
+- Updated dependencies [3808e18]
+- Updated dependencies [268d018]
+- Updated dependencies [8fe4adc]
+- Updated dependencies [7c115ed]
+- Updated dependencies [2426fdd]
+- Updated dependencies [06521bf]
+- Updated dependencies [722553c]
+- Updated dependencies [dda45f8]
+- Updated dependencies [1f5880f]
+- Updated dependencies [8a55700]
+- Updated dependencies [cc2e6cd]
+- Updated dependencies [d9bbe03]
+- Updated dependencies [cd52f32]
+- Updated dependencies [4053db5]
+- Updated dependencies [69b49f5]
+- Updated dependencies [ff743e0]
+- Updated dependencies [124817d]
+- Updated dependencies [64bd24d]
+- Updated dependencies [0f58ce4]
+- Updated dependencies [198b5c2]
+- Updated dependencies [b34976b]
+- Updated dependencies [2ca183e]
+- Updated dependencies [9ad8a1f]
+- Updated dependencies [21918d2]
+- Updated dependencies [10a69a1]
+- Updated dependencies [29c4ca5]
+- Updated dependencies [9628e35]
+- Updated dependencies [f00a1b7]
+- Updated dependencies [b306869]
+- Updated dependencies [6a7e35a]
+- Updated dependencies [40953cf]
+- Updated dependencies [8eea117]
+- Updated dependencies [c5db28e]
+- Updated dependencies [91297ed]
+- Updated dependencies [530b642]
+- Updated dependencies [b55e159]
+- Updated dependencies [68b3800]
+- Updated dependencies [e41016d]
+- Updated dependencies [ecf8f78]
+  - @eolent/api-client@0.1.0-alpha.1
+  - @eolent/ui@0.1.0-alpha.1
+  - @eolent/shell@0.1.0-alpha.1
+  - @eolent/core@0.1.0-alpha.1

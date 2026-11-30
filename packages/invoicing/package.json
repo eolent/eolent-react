@@ -1,6 +1,6 @@
 {
   "name": "@eolent/invoicing",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "description": "The Invoicing screens of Eolent: sellers with series and bank accounts, tax rates, units, products, customer groups, price lists, customer settings and sales invoices, as a frontend module for the shell.",
   "license": "Apache-2.0",
   "repository": {

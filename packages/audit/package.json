@@ -1,6 +1,6 @@
 {
   "name": "@eolent/audit",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "description": "The Audit screens of Eolent: the audit log of a tenant, with its filters and the change set of one entry, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {

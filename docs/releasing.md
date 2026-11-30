@@ -35,7 +35,7 @@ When both hold, the job publishes the tarballs with `npm publish --provenance` a
 
 ## To release
 
-1. Add a changeset for each change (`pnpm changeset`), then `pnpm version-packages` in a pull request that raises the versions and writes the changelogs. All checks green.
+1. Add a changeset for each change (`pnpm changeset`), then `pnpm version-packages` in a pull request that raises the versions and writes the changelogs. All checks green. The repository is in the changesets **pre mode** (tag `alpha`, `.changeset/pre.json`): the versions are `0.1.0-alpha.N`, and the first stable release is made after `pnpm changeset pre exit`.
 2. Tag the merge commit `vX.Y.Z` (or `vX.Y.Z-alpha.N`) and push the tag. The tag must equal the version, or the workflow stops.
 3. Read the `pack` job: the checked tarballs and the SBOM are its artifacts. To rehearse, run the workflow by hand from the Actions tab (`publish` off): the artifacts are produced and nothing is pushed.
 4. With `PUBLISH_ENABLED` on, approve the `release` environment.
