@@ -2,7 +2,7 @@
 // the metadata npm shows, the files that must and must not be inside, and the shape of the entry points (publint, and are-the-types-wrong for ESM-only packages).
 // Usage: node scripts/check-packages.ts [folder] [expected-version]
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,8 +13,16 @@ const problems: string[] = [];
 
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
-const packageFolders = readdirSync(join(root, "packages"), { withFileTypes: true }).filter((entry) =>
-  entry.isDirectory(),
+// A private package is not published from here: @eolent/parties and @eolent/invoicing are add-on modules that move to repositories of their own (hub ADR 0013),
+// and their next versions are published from there, so this repository packs and checks only the packages it publishes.
+const packageFolders = readdirSync(join(root, "packages"), { withFileTypes: true }).filter(
+  (entry) =>
+    entry.isDirectory() &&
+    (
+      JSON.parse(readFileSync(join(root, "packages", entry.name, "package.json"), "utf8")) as {
+        private?: boolean;
+      }
+    ).private !== true,
 );
 for (const entry of packageFolders) {
   execFileSync("pnpm", ["pack", "--pack-destination", join(process.cwd(), folder)], {
