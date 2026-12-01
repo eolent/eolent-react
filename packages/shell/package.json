@@ -64,7 +64,7 @@
     "react",
     "multi-tenant"
   ],
-  "homepage": "https://github.com/eolent/eolent",
+  "homepage": "https://eolentislabs.com/eolent/",
   "exports": {
     ".": "./src/index.ts",
     "./data": "./src/data.tsx",
