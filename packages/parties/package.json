@@ -1,6 +1,6 @@
 {
   "name": "@eolent/parties",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "The Parties screens of Eolent: companies with their addresses, people, relationship names and memberships, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "private": true,
