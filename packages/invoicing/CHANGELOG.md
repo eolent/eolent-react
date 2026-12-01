@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Version moves with the lockstep of the other packages (`tests/layout.test.ts` requires one version for all). This package is private and is not published from this repository; the code is unchanged.
+- Version only, for the lockstep (private, not published from this repository).
 
 ## 0.1.0-alpha.1
 

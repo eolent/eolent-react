@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Released together with `Eolent.*` 0.1.0-alpha.2, which fixes the packaging of the `Eolent.Templates` package (the published alpha.1 wrote folders instead of the files `Dockerfile` and `Caddyfile`). A generated web project asks npm for the kit at the version of the tool that made it, so the kit has the same version; the code of this package is unchanged.
+- Released in lockstep with `Eolent.*` 0.1.0-alpha.2 (no change in this package).
 
 ## 0.1.0-alpha.1
 
