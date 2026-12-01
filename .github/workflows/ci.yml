@@ -18,7 +18,7 @@ jobs:
     name: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +60,7 @@ jobs:
     name: packages (pack, check, consumer smoke)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -89,9 +89,9 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::warning::The secret EOLENT_DOTNET_READ_TOKEN is not set: the web project check did NOT run, so this check is not a gate."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.token.outputs.available == 'true'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
@@ -175,7 +175,7 @@ jobs:
     name: licences
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -221,9 +221,9 @@ jobs:
             echo "### End-to-end tests did not run" >> "$GITHUB_STEP_SUMMARY"
             echo "The secret \`EOLENT_DOTNET_READ_TOKEN\` is not set, so the sample backend was not built and no test ran. This check passes without being a gate." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.token.outputs.available == 'true'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
