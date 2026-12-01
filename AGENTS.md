@@ -118,7 +118,7 @@ In CI the job `e2e (sample app against the sample backend)` checks out eolent-do
 
 ## Packages and releases (P0)
 
-The packages point at `src` inside the repository and at `dist` when packed (`publishConfig`). `pnpm build` compiles each package with `scripts/build-package.ts` (extensions rewritten to `.js` in the JavaScript and the declarations); a new package needs a `tsconfig.build.json`, the `build` script, `files`, `publishConfig` and a README like the others. `pnpm check:packages` and `pnpm check:consumer` check the tarballs and install them into an empty project; both run in CI. Releases are described in `docs/releasing.md`.
+The packages point at `src` inside the repository and at `dist` when packed (`publishConfig`). `pnpm build` compiles each package with `scripts/build-package.ts` (extensions rewritten to `.js` in the JavaScript and the declarations); a new package needs a `tsconfig.build.json`, the `build` script, `files`, `publishConfig` and a README like the others. `pnpm check:packages` and `pnpm check:consumer` check the tarballs and install them into an empty project; both run in CI. `@eolent/parties` and `@eolent/invoicing` are `private`: they are add-on modules that move to repositories of their own (`eolent-parties-react`, `eolent-invoicing-react`; hub ADR 0013). `0.1.0-alpha.1` was their last version published from here, so the package check skips them and the consumer test does not install them. They are still built, tested and used by `apps/erp-sample` here until they move. Releases are described in `docs/releasing.md`.
 
 ## Rules
 

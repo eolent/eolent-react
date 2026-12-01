@@ -41,10 +41,8 @@ import * as ui from "@eolent/ui";
 import { Shell, I18nProvider } from "@eolent/shell";
 import { useList, useChange, createMessageCatalog } from "@eolent/shell/data";
 import { createErpClient } from "@eolent/api-client/erp";
-import { partiesModule, PartiesClientProvider } from "@eolent/parties";
-import { invoicingModule, InvoicingClientProvider } from "@eolent/invoicing";
 
-export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, createErpClient, partiesModule, PartiesClientProvider, invoicingModule, InvoicingClientProvider];
+export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, createErpClient];
 `,
 );
 writeFileSync(
@@ -75,8 +73,6 @@ for (const entry of [
   "@eolent/ui",
   "@eolent/shell",
   "@eolent/shell/data",
-  "@eolent/parties",
-  "@eolent/invoicing",
 ]) {
   run("node", [
     "--input-type=module",
