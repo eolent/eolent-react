@@ -1,0 +1,19 @@
+# @eolent/api-client
+
+## 0.1.0-alpha.1
+
+### Minor Changes
+
+- e9ac85a: `parseError` in the client options: a backend whose error bodies are not Eolent problem details (a surface with its own error shape next to the Eolent one) tells the client how to read them. The function gets the status, the body text and the content type and returns the `Problem` to throw, or `undefined` to keep the default reading; a failing function, or a value without a string `code` and a numeric `status`, falls back to the default reading (the `status` of the error is always the HTTP status; the failure is not reported: a parser that matters logs inside itself).
+- 0b2eb74: First version of the API client: a typed fetch client with no runtime dependency, and the pipeline that generates its types from a backend's OpenAPI description (`openapi-typescript`), with a CI check that the generated file is up to date.
+- 3808e18: The OpenAPI copies and the generated types follow eolent-dotnet main again (the identity module and the localization resources endpoint are in the types).
+- 268d018: The OpenAPI copies and the generated types follow eolent-dotnet main: the tenants endpoints (list, read, suspend, reactivate) are in the types, and the minimal sample's `/api/v1/me/access` is tagged `tenants`.
+- d9bbe03: A second typed client: `createErpClient` and `ErpClient` of `@eolent/api-client/erp`, typed from the description of the sales-invoicing host (Parties and Invoicing). `createClient` is generic over the description (`createClientFor`, `ClientOf`).
+- 198b5c2: Required header parameters of an operation are required options of the call: a change of a versioned resource must pass `headers: { "If-Match": ifMatch(widget) }`, checked at compile time (`ifMatch` builds the quoted value from the `version`). The description is refreshed from the backend (the widgets gain `version`, the `ETag` header and the 412 and 428 responses).
+- 6a7e35a: A session that was lost without a sign-out can be told apart. `createClient` takes `onUnauthorized({ sentToken })`, called when the backend answers `401` (an error in the callback does not change the error that is thrown). `AuthSession` gains the optional `hasEnded()` (true from the moment a signed-in user is gone because the token expired, the renewal failed or the backend refused the token, until the next sign-in; a sign-out by the person does not set it) and `invalidate()` (drops the stored user at once). The OIDC session implements both. `shellMessages` has the texts `shell.session.ended.title`, `shell.session.ended.detail` and `shell.session.signIn` for the page that says "Your session has ended".
+
+### Patch Changes
+
+- 308ecf3: The package ships `openapi/platform.v1.json`, the part of its description that the platform screens (`@eolent/identity`, `@eolent/tenants`, `@eolent/audit`) are typed with, so that a check can compare an application's own description with it.
+- 64bd24d: A company has a Reporting tab (for who may read memberships) that shows who reports to whom as an indented list: in force today, on a day, or the whole history. The typed client declares `asOf` of the hierarchy.
+- 0f58ce4: The description is refreshed from the backend: the create operations accept an optional `Idempotency-Key` header (pass it in `headers`) and list the `422` and `503` responses. Required header parameters stay required and optional ones optional.
