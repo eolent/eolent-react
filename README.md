@@ -2,7 +2,7 @@
 
 The frontend kit of [Eolent](https://github.com/eolent/eolent), an open-source framework for multi-tenant business applications: a pnpm monorepo of `@eolent/*` npm packages. The kit works against any backend that follows the [specification](https://github.com/eolent/eolent/tree/main/spec) in the hub repository; [`eolent-dotnet`](https://github.com/eolent/eolent-dotnet) is the reference backend and generates a web project on this kit. By [Eolentis Labs](https://www.eolentislabs.com).
 
-> **Status: alpha (`0.1.0-alpha.N`).** The packages are published under the `next` tag, not `latest`. Anything may change in any release; breaking changes are recorded in the backend repository's [changelog and stability page](https://github.com/eolent/eolent-dotnet/blob/main/docs/stability.md), which also lists the known limitations of this alpha. There has been no outside security review.
+> **Status: alpha (`0.1.0-alpha.N`).** Every alpha is published under the `next` tag. npm's `latest` tag may also point to an alpha while there is no stable release (npm sets it when a package is first published, and a maintainer may remove it), so `@next` is the form to use in commands: it does not depend on that. Anything may change in any release; breaking changes are recorded in the backend repository's [changelog and stability page](https://github.com/eolent/eolent-dotnet/blob/main/docs/stability.md), which also lists the known limitations of this alpha. There has been no outside security review.
 
 ## The packages
 
