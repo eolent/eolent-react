@@ -1,5 +1,11 @@
 # @eolent/ui
 
+## 0.1.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.1.0-alpha.2 (no change in this package).
+
 ## 0.1.0-alpha.1
 
 ### Minor Changes

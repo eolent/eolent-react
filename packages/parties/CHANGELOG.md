@@ -1,5 +1,11 @@
 # @eolent/parties
 
+## 0.1.0-alpha.2
+
+### Patch Changes
+
+- Version only, for the lockstep (private, not published from this repository).
+
 ## 0.1.0-alpha.1
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@eolent/core",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Eolent frontend core: module registry, access model, tenant context and the AuthSession interface, with React bindings in @eolent/core/react, the OIDC sign-in in @eolent/core/oidc and a password-form sign-in for a host that issues its own tokens in @eolent/core/password.",
   "license": "Apache-2.0",
   "repository": {
