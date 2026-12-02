@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Released in lockstep with `Eolent.*` 0.2.0-alpha.2 (no change in this package). The .NET release fixes the `eolent` MCP server's restores with NuGet's signature check on and pins old transitive packages to supported versions.
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.2. The ERP description (`openapi/erp.v1.json`, `createErpClient`) is the backend's new golden copy: a PATCH body lists no required properties any more (eolent-dotnet#186), so the generated body types of the ERP PATCH operations have every property optional. The platform and sample descriptions are unchanged.
 
 ## 0.2.0-alpha.1
 
