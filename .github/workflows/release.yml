@@ -145,5 +145,6 @@ jobs:
               echo "Could not look up $name@$VERSION: $lookup"
               exit 1
             fi
-            npm publish "$tarball" --access public --provenance --tag "$tag"
+            # "./" matters: npm reads "artifacts/x.tgz" as a GitHub repository shorthand (user/repo) and tries to clone it, so a path with no leading "./" fails with a git error.
+            npm publish "./$tarball" --access public --provenance --tag "$tag"
           done
