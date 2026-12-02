@@ -147,9 +147,10 @@ jobs:
             if [[ "$VERSION" == *-* ]]; then
               # Does the package have a stable version on npm? E404 (not published yet) means no; any other failure stops the run.
               status=0
-              versions=$(npm view "$name" versions --json 2>&1) || status=$?
-              if [[ $status -ne 0 ]] && ! grep -q "E404" <<<"$versions"; then
-                echo "Could not list the versions of $name: $versions"
+              # Only stdout is parsed as JSON: a warning npm writes to stderr must not break the parse.
+              versions=$(npm view "$name" versions --json 2>"$RUNNER_TEMP/npm-view.err") || status=$?
+              if [[ $status -ne 0 ]] && ! grep -q "E404" "$RUNNER_TEMP/npm-view.err"; then
+                echo "Could not list the versions of $name: $(cat "$RUNNER_TEMP/npm-view.err")"
                 exit 1
               fi
               [[ $status -ne 0 ]] && versions='[]'
