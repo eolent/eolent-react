@@ -1,5 +1,11 @@
 # @eolent/ui
 
+## 0.2.0-alpha.1
+
+### Minor Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.1 (no change in this package). `@eolent/parties` and `@eolent/invoicing` are no longer published from this repository: their 0.2.0-alpha.1 comes from `eolent-parties-react` and `eolent-invoicing-react` (hub ADR 0013).
+
 ## 0.1.0-alpha.2
 
 ### Patch Changes

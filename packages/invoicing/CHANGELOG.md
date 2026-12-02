@@ -1,5 +1,11 @@
 # @eolent/invoicing
 
+## 0.2.0-alpha.1
+
+### Minor Changes
+
+- Version only, for the lockstep (private, not published from this repository; its 0.2.0-alpha.1 is published from its own repository, hub ADR 0013).
+
 ## 0.1.0-alpha.2
 
 ### Patch Changes
