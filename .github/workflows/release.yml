@@ -124,13 +124,11 @@ jobs:
           npm --version
           node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11 || (a===11 && (b<5 || (b===5 && c<1)))) { console.error('npm is too old for trusted publishing'); process.exit(1); }" "$(npm --version)"
       # Trusted publishing: npm trusts this repository and workflow (set per package on npmjs.com) and accepts the identity token of the job. There is no npm token in the repository, and the provenance statement is created by npm.
-      # A prerelease (a version with a hyphen) goes to the dist-tag "next", never to "latest". A package whose version is already on npm is skipped, so a run that stopped half way can be run again.
+      # The dist-tag: a stable version goes to "latest". A prerelease (a version with a hyphen) goes to "latest" too while the package has no stable version on npm, so a plain `npm install` gets the newest alpha (trusted publishing can only publish, not move a dist-tag, and a publish takes one tag, so "next" is not also set); once a stable version exists, a prerelease goes to "next" and "latest" stays on the stable one. A package whose version is already on npm is skipped, so a run that stopped half way can be run again.
       - name: Publish the tarballs
         env:
           VERSION: ${{ needs.pack.outputs.version }}
         run: |
-          tag=latest
-          case "$VERSION" in *-*) tag=next ;; esac
           for tarball in artifacts/*.tgz; do
             name=$(tar -xzOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name")
             # The lookup prints the version when it is on npm, prints nothing (or fails with E404) when it is not; any other failure (a network error) stops the run.
@@ -145,6 +143,22 @@ jobs:
               echo "Could not look up $name@$VERSION: $lookup"
               exit 1
             fi
+            tag=latest
+            if [[ "$VERSION" == *-* ]]; then
+              # Does the package have a stable version on npm? E404 (not published yet) means no; any other failure stops the run.
+              status=0
+              # Only stdout is parsed as JSON: a warning npm writes to stderr must not break the parse.
+              versions=$(npm view "$name" versions --json 2>"$RUNNER_TEMP/npm-view.err") || status=$?
+              if [[ $status -ne 0 ]] && ! grep -q "E404" "$RUNNER_TEMP/npm-view.err"; then
+                echo "Could not list the versions of $name: $(cat "$RUNNER_TEMP/npm-view.err")"
+                exit 1
+              fi
+              [[ $status -ne 0 ]] && versions='[]'
+              # npm prints a single version as a string, several as an array.
+              stable=$(node -e 'const v = JSON.parse(process.argv[1]); console.log([].concat(v).some((x) => !x.includes("-")) ? "yes" : "no")' "$versions")
+              if [[ "$stable" == "yes" ]]; then tag=next; fi
+            fi
+            echo "Publishing $name@$VERSION under the dist-tag $tag."
             # "./" matters: npm reads "artifacts/x.tgz" as a GitHub repository shorthand (user/repo) and tries to clone it, so a path with no leading "./" fails with a git error.
             npm publish "./$tarball" --access public --provenance --tag "$tag"
           done
