@@ -1,6 +1,6 @@
 {
   "name": "@eolent/identity",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "description": "The Identity screens of Eolent: users and roles of a tenant, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {
