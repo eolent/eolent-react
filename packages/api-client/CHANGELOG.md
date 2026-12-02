@@ -1,5 +1,11 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.2. The ERP description (`openapi/erp.v1.json`, `createErpClient`) is the backend's new golden copy: a PATCH body lists no required properties any more (eolent-dotnet#186), so the generated body types of the ERP PATCH operations have every property optional. The platform and sample descriptions are unchanged.
+
 ## 0.2.0-alpha.1
 
 ### Minor Changes

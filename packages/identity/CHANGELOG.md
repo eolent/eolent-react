@@ -1,5 +1,11 @@
 # @eolent/identity
 
+## 0.2.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.2 (no change in this package). The .NET release fixes the `eolent` MCP server's restores with NuGet's signature check on and pins old transitive packages to supported versions.
+
 ## 0.2.0-alpha.1
 
 ### Minor Changes
