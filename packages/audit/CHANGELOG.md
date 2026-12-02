@@ -1,5 +1,11 @@
 # @eolent/audit
 
+## 0.2.0-alpha.3
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.3 (no change in this package). The .NET release changes the command line tool for agents (migrations restore a stale host, `add_entity` takes a reference field) and `Eolent.Architecture` (no NetArchTest.Rules).
+
 ## 0.2.0-alpha.2
 
 ### Patch Changes

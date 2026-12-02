@@ -1,6 +1,6 @@
 {
   "name": "@eolent/shell",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "description": "Eolent admin shell: the layout, the menu from the module registry, the route outlet with its access check, the error boundary with the problem-details display, and the translator for ICU messages.",
   "license": "Apache-2.0",
   "repository": {
