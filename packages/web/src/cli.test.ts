@@ -187,9 +187,26 @@ describe("eolent-web", () => {
     expect(await main(["frobnicate"])).toBe(2);
     expect(await main(["add", "--web", web()])).toBe(2);
     expect(
-      await run("add", "--name", "my app", "--eolent-version", "1", "--api-url", "http://localhost:8081"),
+      await run("add", "--name", "my app", "--eolent-version", "1.0.0", "--api-url", "http://localhost:8081"),
     ).toBe(2);
     expect(await run("add", "--name", "Tickets", "--eolent-version", "1")).toBe(2);
+    expect(
+      await run(
+        "add",
+        "--name",
+        "Tickets",
+        "--eolent-version",
+        '1.0.0"',
+        "--api-url",
+        "http://localhost:8081",
+      ),
+    ).toBe(2);
+    expect(() =>
+      parseDefinition({
+        ...definition,
+        fields: [{ name: "title", type: "string", required: true, length: "120" }],
+      }),
+    ).toThrow("length of title");
     expect(() =>
       parseDefinition({ ...definition, fields: [...definition.fields, definition.fields[0]] }),
     ).toThrow("given twice");

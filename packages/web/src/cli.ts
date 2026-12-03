@@ -80,7 +80,11 @@ function add(report: Report, options: Map<string, string>): void {
   // Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
   const apiUrl = required(options, "api-url");
   if (!/^https?:\/\/[^\s"'`]+$/.test(apiUrl)) throw new UsageError("--api-url must be an http or https URL");
-  const settings = { name, eolentVersion: required(options, "eolent-version"), apiUrl, auth } as const;
+  // The version goes into package.json: a semantic version, nothing that could break the JSON.
+  const eolentVersion = required(options, "eolent-version");
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(eolentVersion))
+    throw new UsageError("--eolent-version must be a version such as 0.2.0-alpha.4");
+  const settings = { name, eolentVersion, apiUrl, auth } as const;
   const next = [`cd ${folder} && npm install`, "eolent-web sync --openapi <the host's /openapi/v1.json>"];
   if (report.dryRun) {
     // The same checks as the real run: a dry run that plans what the run would refuse would be a wrong answer.

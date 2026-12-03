@@ -92,6 +92,11 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (!types.includes(f.type as FieldType))
       problem(`the type of ${String(f.name)} is not one of ${types.join(", ")}`);
     if (typeof f.required !== "boolean") problem(`required of ${String(f.name)} must be true or false`);
+    // The length goes into the generated code (maxLength, the form's checks): a whole number, as the schema says.
+    if (f.length !== undefined && !(Number.isInteger(f.length) && (f.length as number) >= 1))
+      problem(`the length of ${String(f.name)} must be a whole number of 1 or more`);
+    if (f.reference !== undefined && (typeof f.reference !== "string" || !pascal.test(f.reference)))
+      problem(`the reference of ${String(f.name)} must be a PascalCase name`);
   }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");
