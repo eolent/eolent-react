@@ -1,0 +1,36 @@
+// The texts of the Note screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+export const noteMessages = {
+  en: {
+    "tracker.note.title": "Notes",
+    "tracker.note.menu": "Notes",
+    "tracker.note.new": "New note",
+    "tracker.note.none": "There are no notes yet.",
+    "tracker.note.field.body": "Body",
+    "tracker.note.create": "Create",
+    "tracker.note.cancel": "Cancel",
+    "tracker.note.close": "Close",
+    "tracker.note.more": "Load more",
+    "tracker.note.yes": "Yes",
+    "tracker.note.no": "No",
+    "tracker.note.stale.title": "This note changed meanwhile",
+    "tracker.note.stale.detail": "Someone saved a newer version. Load it to see what changed; what you typed stays in the form.",
+    "tracker.note.stale.reload": "Load the current version",
+  },
+  cs: {
+    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
+    "tracker.note.title": "Notes",
+    "tracker.note.menu": "Notes",
+    "tracker.note.field.body": "Body",
+    "tracker.note.none": "Zatím tu nic není.",
+    "tracker.note.new": "Nový záznam",
+    "tracker.note.create": "Vytvořit",
+    "tracker.note.cancel": "Zrušit",
+    "tracker.note.close": "Zavřít",
+    "tracker.note.more": "Načíst další",
+    "tracker.note.yes": "Ano",
+    "tracker.note.no": "Ne",
+    "tracker.note.stale.title": "Záznam se mezitím změnil",
+    "tracker.note.stale.detail": "Někdo uložil novější verzi. Načtěte ji, abyste viděli, co se změnilo; to, co jste napsali, ve formuláři zůstane.",
+    "tracker.note.stale.reload": "Načíst aktuální verzi",
+  },
+} as const;

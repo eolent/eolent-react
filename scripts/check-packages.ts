@@ -79,7 +79,11 @@ for (const tarball of tarballs) {
     "no compiled JavaScript or declarations in dist",
   );
   need(!files.some((file) => file.startsWith("src/")), "the sources are in the tarball");
-  need(!files.some((file) => /\.test\.tsx?$/.test(file)), "test files are in the tarball");
+  // The web project template of @eolent/web carries the tests of the project it writes; they are files, not this package's tests.
+  need(
+    !files.some((file) => /\.test\.tsx?$/.test(file) && !file.startsWith("template/")),
+    "test files are in the tarball",
+  );
   need(
     (manifest.main ?? "").startsWith("./dist/") && (manifest.types ?? "").startsWith("./dist/"),
     "main and types do not point into dist (publishConfig was not applied)",

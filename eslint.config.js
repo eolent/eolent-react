@@ -4,7 +4,18 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
   // Generated files (the API types) are the generator's output: they are checked by regenerating them (pnpm api:check), not by lint rules.
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/generated/**", ".changeset/**", "pnpm-lock.yaml"] },
+  {
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/generated/**",
+      ".changeset/**",
+      "pnpm-lock.yaml",
+      // The web project template and the .NET output it is held to are files of another project, checked by @eolent/web's golden tests.
+      "packages/web/template/**",
+      "packages/web/golden/**",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

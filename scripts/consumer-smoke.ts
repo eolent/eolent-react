@@ -73,6 +73,7 @@ for (const entry of [
   "@eolent/ui",
   "@eolent/shell",
   "@eolent/shell/data",
+  "@eolent/web",
 ]) {
   run("node", [
     "--input-type=module",
