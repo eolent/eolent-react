@@ -161,10 +161,16 @@ async function readDescription(source: string): Promise<string> {
   } else {
     text = readFileSync(source, "utf8");
   }
+  let parsed: unknown;
   try {
-    JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch {
     throw new Error(`${source} is not JSON, so not an API description`);
+  }
+  // Checked before anything is written, so a wrong document never replaces the project's description.
+  const document = (typeof parsed === "object" && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  if (typeof document.openapi !== "string" || typeof document.paths !== "object" || document.paths === null) {
+    throw new Error(`${source} is not an OpenAPI description (it needs openapi and paths)`);
   }
   return text;
 }

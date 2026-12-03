@@ -138,7 +138,7 @@ describe("eolent-web", () => {
       "http://localhost:8081",
     );
     const description = join(folder, "v1.json");
-    writeFileSync(description, '{"openapi":"3.1.0"}');
+    writeFileSync(description, '{"openapi":"3.1.0","paths":{}}');
     out = "";
     expect(await run("sync", "--openapi", description, "--dry-run", "--json")).toBe(0);
     expect((JSON.parse(out) as { steps: { status: string }[] }).steps.map((s) => s.status)).toEqual([
@@ -166,10 +166,13 @@ describe("eolent-web", () => {
       "done",
       "done",
     ]);
-    expect(readFileSync(join(web(), "openapi", "v1.json"), "utf8")).toBe('{"openapi":"3.1.0"}\n');
+    expect(readFileSync(join(web(), "openapi", "v1.json"), "utf8")).toBe('{"openapi":"3.1.0","paths":{}}\n');
     expect(existsSync(join(web(), "generated.txt"))).toBe(true);
     writeFileSync(description, "not json");
     expect(await run("sync", "--openapi", description)).toBe(1);
+    writeFileSync(description, '{"title":"not a description"}');
+    expect(await run("sync", "--openapi", description)).toBe(1);
+    expect(readFileSync(join(web(), "openapi", "v1.json"), "utf8")).toBe('{"openapi":"3.1.0","paths":{}}\n');
   });
 
   it("names the operations as the backend does, whatever the module's name", () => {
