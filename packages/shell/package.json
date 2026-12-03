@@ -23,12 +23,12 @@
     "@eolent/api-client": "workspace:*",
     "@eolent/core": "workspace:*",
     "@eolent/ui": "workspace:*",
-    "intl-messageformat": "12.2.0"
+    "intl-messageformat": "12.2.1"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "jsdom": "31.0.1",
     "react": "19.3.1",
