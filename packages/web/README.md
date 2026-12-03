@@ -11,7 +11,7 @@ npx @eolent/web@<version> add --name Tickets --eolent-version <version> --api-ur
 ## Using it
 
 ```
-eolent-web add [--web <folder>] --name <Name> --eolent-version <version> [--api-url <url>] [--auth oidc|own]
+eolent-web add [--web <folder>] --name <Name> --eolent-version <version> --api-url <url> [--auth oidc|own]
 eolent-web sync --openapi <file or URL> [--web <folder>]
 eolent-web screens --definition <file> [--web <folder>]
 ```

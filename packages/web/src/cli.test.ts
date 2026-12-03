@@ -55,7 +55,17 @@ describe("eolent-web", () => {
     ).toBe(0);
     expect(existsSync(join(web(), ".gitignore"))).toBe(true);
     expect(readFileSync(join(web(), "vite.config.ts"), "utf8")).toContain("http://localhost:8081");
-    expect(await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4")).toBe(0);
+    expect(
+      await run(
+        "add",
+        "--name",
+        "Tickets",
+        "--eolent-version",
+        "0.2.0-alpha.4",
+        "--api-url",
+        "http://localhost:8081",
+      ),
+    ).toBe(0);
     writeFileSync(join(folder, "definition.json"), JSON.stringify(definition));
     expect(await run("screens", "--definition", join(folder, "definition.json"), "--json")).toBe(0);
     const page = readFileSync(join(web(), "src/modules/tracker/work-item.tsx"), "utf8");
@@ -67,7 +77,15 @@ describe("eolent-web", () => {
   });
 
   it("a repeat skips every file, and a changed file stops the command before anything is written", async () => {
-    await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4");
+    await run(
+      "add",
+      "--name",
+      "Tickets",
+      "--eolent-version",
+      "0.2.0-alpha.4",
+      "--api-url",
+      "http://localhost:8081",
+    );
     writeFileSync(join(folder, "definition.json"), JSON.stringify(definition));
     await run("screens", "--definition", join(folder, "definition.json"));
     out = "";
@@ -83,12 +101,41 @@ describe("eolent-web", () => {
   it("a dry run of add refuses a folder of something else, as the run does", async () => {
     mkdirSync(web(), { recursive: true });
     writeFileSync(join(web(), "notes.txt"), "mine");
-    expect(await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4", "--dry-run")).toBe(1);
-    expect(await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4")).toBe(1);
+    expect(
+      await run(
+        "add",
+        "--name",
+        "Tickets",
+        "--eolent-version",
+        "0.2.0-alpha.4",
+        "--api-url",
+        "http://localhost:8081",
+        "--dry-run",
+      ),
+    ).toBe(1);
+    expect(
+      await run(
+        "add",
+        "--name",
+        "Tickets",
+        "--eolent-version",
+        "0.2.0-alpha.4",
+        "--api-url",
+        "http://localhost:8081",
+      ),
+    ).toBe(1);
   });
 
   it("sync writes the description and reports the generation as it went", async () => {
-    await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4");
+    await run(
+      "add",
+      "--name",
+      "Tickets",
+      "--eolent-version",
+      "0.2.0-alpha.4",
+      "--api-url",
+      "http://localhost:8081",
+    );
     const description = join(folder, "v1.json");
     writeFileSync(description, '{"openapi":"3.1.0"}');
     out = "";
@@ -139,7 +186,22 @@ describe("eolent-web", () => {
   it("refuses a wrong command line with 2 and an invalid definition with 1", async () => {
     expect(await main(["frobnicate"])).toBe(2);
     expect(await main(["add", "--web", web()])).toBe(2);
-    await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4");
+    expect(
+      await run("add", "--name", "my app", "--eolent-version", "1", "--api-url", "http://localhost:8081"),
+    ).toBe(2);
+    expect(await run("add", "--name", "Tickets", "--eolent-version", "1")).toBe(2);
+    expect(() =>
+      parseDefinition({ ...definition, fields: [...definition.fields, definition.fields[0]] }),
+    ).toThrow("given twice");
+    await run(
+      "add",
+      "--name",
+      "Tickets",
+      "--eolent-version",
+      "0.2.0-alpha.4",
+      "--api-url",
+      "http://localhost:8081",
+    );
     writeFileSync(
       join(folder, "bad.json"),
       JSON.stringify({ ...definition, fields: [{ name: "count", type: "int", required: true }] }),

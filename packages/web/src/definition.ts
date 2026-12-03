@@ -83,8 +83,11 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof d[key] !== "boolean") problem(`${key} must be true or false`);
   }
   if (!Array.isArray(d.fields) || d.fields.length === 0) problem("fields must be a non-empty list");
+  const names = new Set<unknown>();
   for (const field of d.fields as unknown[]) {
     const f = field as Record<string, unknown>;
+    if (names.has(f.name)) problem(`the field ${String(f.name)} is given twice`);
+    names.add(f.name);
     if (typeof f.name !== "string" || !camel.test(f.name)) problem("a field's name must be camelCase");
     if (!types.includes(f.type as FieldType))
       problem(`the type of ${String(f.name)} is not one of ${types.join(", ")}`);

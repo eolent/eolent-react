@@ -29,7 +29,7 @@ interface Report {
 
 const usage = `eolent-web <command> [options] [--json] [--dry-run]
 
-  add [--web <folder>] --name <Name> --eolent-version <version> [--api-url <url>] [--auth oidc|own]
+  add [--web <folder>] --name <Name> --eolent-version <version> --api-url <url> [--auth oidc|own]
       Writes the web project (default folder: web) of an application.
   sync --openapi <file or URL> [--web <folder>]
       Writes the host's OpenAPI description to <folder>/openapi/v1.json and generates the typed client from it
@@ -73,12 +73,15 @@ function add(report: Report, options: Map<string, string>): void {
   const folder = resolve(options.get("web") ?? "web");
   const auth = options.get("auth") ?? "oidc";
   if (auth !== "oidc" && auth !== "own") throw new UsageError("--auth is oidc or own");
-  const settings = {
-    name: required(options, "name"),
-    eolentVersion: required(options, "eolent-version"),
-    apiUrl: options.get("api-url") ?? "http://localhost:8080",
-    auth,
-  } as const;
+  const name = required(options, "name");
+  // The name goes into the page title, package.json and TypeScript: an application name, as both command lines make it.
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
+    throw new UsageError("--name must be PascalCase (letters and digits, a capital first)");
+  // Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
+  const apiUrl = required(options, "api-url");
+  if (!/^https?:\/\/[^\s"'`]+$/.test(apiUrl)) throw new UsageError("--api-url must be an http or https URL");
+  const settings = { name, eolentVersion: required(options, "eolent-version"), apiUrl, auth } as const;
+  const next = [`cd ${folder} && npm install`, "eolent-web sync --openapi <the host's /openapi/v1.json>"];
   if (report.dryRun) {
     // The same checks as the real run: a dry run that plans what the run would refuse would be a wrong answer.
     const state = webFolderState(folder);
@@ -89,6 +92,7 @@ function add(report: Report, options: Map<string, string>): void {
       status: state === "exists" ? "skipped" : "planned",
       ...(state === "exists" ? { detail: "the web project already exists" } : {}),
     });
+    report.next = next;
     return;
   }
   const result = addWeb(folder, settings);
@@ -98,7 +102,7 @@ function add(report: Report, options: Map<string, string>): void {
     status: result === "written" ? "done" : "skipped",
     ...(result === "exists" ? { detail: "the web project already exists" } : {}),
   });
-  report.next = [`cd ${folder} && npm install`, "eolent-web sync --openapi <the host's /openapi/v1.json>"];
+  report.next = next;
 }
 
 async function sync(report: Report, options: Map<string, string>): Promise<void> {
