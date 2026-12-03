@@ -1,5 +1,29 @@
 # @eolent/identity
 
+## 0.2.0-alpha.3
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.3 (no change in this package). The .NET release changes the command line tool for agents (migrations restore a stale host, `add_entity` takes a reference field) and `Eolent.Architecture` (no NetArchTest.Rules).
+
+## 0.2.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.2 (no change in this package). The .NET release fixes the `eolent` MCP server's restores with NuGet's signature check on and pins old transitive packages to supported versions.
+
+## 0.2.0-alpha.1
+
+### Minor Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.1 (no change in this package). `@eolent/parties` and `@eolent/invoicing` are no longer published from this repository: their 0.2.0-alpha.1 comes from `eolent-parties-react` and `eolent-invoicing-react` (hub ADR 0013).
+
+## 0.1.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.1.0-alpha.2 (no change in this package).
+
 ## 0.1.0-alpha.1
 
 ### Minor Changes

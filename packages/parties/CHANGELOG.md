@@ -1,5 +1,29 @@
 # @eolent/parties
 
+## 0.2.0-alpha.3
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.3 (no change in this package). The .NET release changes the command line tool for agents (migrations restore a stale host, `add_entity` takes a reference field) and `Eolent.Architecture` (no NetArchTest.Rules).
+
+## 0.2.0-alpha.2
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.2 (no change in this package). The .NET release fixes the `eolent` MCP server's restores with NuGet's signature check on and pins old transitive packages to supported versions.
+
+## 0.2.0-alpha.1
+
+### Minor Changes
+
+- Version only, for the lockstep (private, not published from this repository; its 0.2.0-alpha.1 is published from its own repository, hub ADR 0013).
+
+## 0.1.0-alpha.2
+
+### Patch Changes
+
+- Version only, for the lockstep (private, not published from this repository).
+
 ## 0.1.0-alpha.1
 
 ### Minor Changes
