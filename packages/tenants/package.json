@@ -1,6 +1,6 @@
 {
   "name": "@eolent/tenants",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "description": "The Tenants screens of Eolent: the host operator's list of tenants, a new tenant, rename, suspend and reactivate, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {

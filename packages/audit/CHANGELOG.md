@@ -1,5 +1,11 @@
 # @eolent/audit
 
+## 0.2.0-alpha.4
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.4 (no change in this package). The .NET release gives each clone of the reference identity provider its own Docker Compose project, so a reset in one clone no longer deletes another clone's data.
+
 ## 0.2.0-alpha.3
 
 ### Patch Changes
