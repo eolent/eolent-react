@@ -798,7 +798,10 @@ function fill(template: string, names: Names, tokens: Map<string, string>): stri
   });
   for (const [token, value] of tokens) {
     if (value.length === 0 && lineTokens.has(token)) {
-      text = text.replace(new RegExp("^[ \\t]*" + token.replace(/[$^]/g, "\\$&") + "\\n", "gm"), "");
+      text = text.replace(
+        new RegExp("^[ \\t]*" + token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\n", "gm"),
+        "",
+      );
     }
     text = text.split(token).join(value);
   }
