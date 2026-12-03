@@ -217,10 +217,14 @@ function screens(report: Report, options: Map<string, string>): void {
     throw new Error(`${String(conflicts)} file(s) already exist with other content; nothing was written`);
   }
   if (!report.dryRun) {
-    for (const [path, text] of writes) {
-      if (report.steps.find((s) => s.target === path)?.status !== "done") continue;
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, text);
+    // A write that fails (the disk, permissions) leaves the steps after it "planned": the report says what was written,
+    // and a repeat writes the rest (a file that is already the same is skipped).
+    const pending = report.steps.filter((s) => s.status === "done");
+    for (const step of pending) step.status = "planned";
+    for (const step of pending) {
+      mkdirSync(dirname(step.target), { recursive: true });
+      writeFileSync(step.target, writes.get(step.target) ?? "");
+      step.status = "done";
     }
   }
   report.next = [`cd ${folder} && npm run typecheck && npm test`];
