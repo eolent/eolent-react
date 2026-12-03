@@ -2112,15 +2112,15 @@ export interface operations {
                     note?: string | null;
                 };
                 "application/json": {
-                    name: string | null;
-                    kind: string | null;
-                    registrationNumber: string | null;
-                    taxNumber: string | null;
-                    country: string | null;
-                    email: string | null;
-                    phone: string | null;
-                    language: string | null;
-                    note: string | null;
+                    name?: string | null;
+                    kind?: string | null;
+                    registrationNumber?: string | null;
+                    taxNumber?: string | null;
+                    country?: string | null;
+                    email?: string | null;
+                    phone?: string | null;
+                    language?: string | null;
+                    note?: string | null;
                 };
             };
         };
@@ -2508,14 +2508,14 @@ export interface operations {
                     isPrimary?: boolean | null;
                 };
                 "application/json": {
-                    type: string | null;
-                    line1: string | null;
-                    line2: string | null;
-                    city: string | null;
-                    postalCode: string | null;
-                    region: string | null;
-                    country: string | null;
-                    isPrimary: boolean | null;
+                    type?: string | null;
+                    line1?: string | null;
+                    line2?: string | null;
+                    city?: string | null;
+                    postalCode?: string | null;
+                    region?: string | null;
+                    country?: string | null;
+                    isPrimary?: boolean | null;
                 };
             };
         };
@@ -3295,7 +3295,7 @@ export interface operations {
                     name?: string | null;
                 };
                 "application/json": {
-                    name: string | null;
+                    name?: string | null;
                 };
             };
         };
@@ -4948,21 +4948,21 @@ export interface operations {
                 };
                 "application/json": {
                     /** Format: uuid */
-                    customerCompanyId: string | null;
-                    currency: string | null;
+                    customerCompanyId?: string | null;
+                    currency?: string | null;
                     /** Format: date */
-                    issueDate: string | null;
+                    issueDate?: string | null;
                     /** Format: date */
-                    taxPointDate: string | null;
+                    taxPointDate?: string | null;
                     /** Format: date */
-                    dueDate: string | null;
-                    paymentTermDays: number | null;
-                    printLanguage: string | null;
-                    isReverseCharge: boolean | null;
+                    dueDate?: string | null;
+                    paymentTermDays?: number | null;
+                    printLanguage?: string | null;
+                    isReverseCharge?: boolean | null;
                     /** Format: uuid */
-                    bankAccountId: string | null;
-                    note: string | null;
-                    conversionRate: number | null;
+                    bankAccountId?: string | null;
+                    note?: string | null;
+                    conversionRate?: number | null;
                 };
             };
         };
@@ -5729,14 +5729,14 @@ export interface operations {
                     productId?: string | null;
                 };
                 "application/json": {
-                    narration: string | null;
-                    quantity: number | null;
-                    unitPrice: number | null;
-                    lineTotal: number | null;
+                    narration?: string | null;
+                    quantity?: number | null;
+                    unitPrice?: number | null;
+                    lineTotal?: number | null;
                     /** Format: uuid */
-                    taxRateId: string | null;
+                    taxRateId?: string | null;
                     /** Format: uuid */
-                    productId: string | null;
+                    productId?: string | null;
                 };
             };
         };
@@ -6513,11 +6513,11 @@ export interface operations {
                     reportsToMembershipId?: string | null;
                 };
                 "application/json": {
-                    position: string | null;
+                    position?: string | null;
                     /** Format: date */
-                    validFrom: string | null;
+                    validFrom?: string | null;
                     /** Format: uuid */
-                    reportsToMembershipId: string | null;
+                    reportsToMembershipId?: string | null;
                 };
             };
         };
@@ -7280,14 +7280,14 @@ export interface operations {
                     confirmDistinct?: boolean | null;
                 };
                 "application/json": {
-                    firstName: string | null;
-                    lastName: string | null;
-                    title: string | null;
-                    email: string | null;
-                    phone: string | null;
-                    language: string | null;
-                    note: string | null;
-                    confirmDistinct: boolean | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    title?: string | null;
+                    email?: string | null;
+                    phone?: string | null;
+                    language?: string | null;
+                    note?: string | null;
+                    confirmDistinct?: boolean | null;
                 };
             };
         };
@@ -8098,13 +8098,13 @@ export interface operations {
                     validTo?: string | null;
                 };
                 "application/json": {
-                    name: string | null;
+                    name?: string | null;
                     /** Format: uuid */
-                    customerGroupId: string | null;
+                    customerGroupId?: string | null;
                     /** Format: date */
-                    validFrom: string | null;
+                    validFrom?: string | null;
                     /** Format: date */
-                    validTo: string | null;
+                    validTo?: string | null;
                 };
             };
         };
@@ -8660,8 +8660,8 @@ export interface operations {
                     currency?: string | null;
                 };
                 "application/json": {
-                    unitPrice: number | null;
-                    currency: string | null;
+                    unitPrice?: number | null;
+                    currency?: string | null;
                 };
             };
         };
@@ -9036,10 +9036,10 @@ export interface operations {
                     unitId?: string | null;
                 };
                 "application/json": {
-                    name: string | null;
-                    sku: string | null;
+                    name?: string | null;
+                    sku?: string | null;
                     /** Format: uuid */
-                    unitId: string | null;
+                    unitId?: string | null;
                 };
             };
         };
@@ -9624,7 +9624,7 @@ export interface operations {
                     } | null;
                 };
                 "application/json": {
-                    texts: {
+                    texts?: {
                         [key: string]: string;
                     } | null;
                 };
@@ -10738,10 +10738,10 @@ export interface operations {
                     defaultPrintLanguage?: string | null;
                 };
                 "application/json": {
-                    defaultCurrency: string | null;
-                    accountingCurrency: string | null;
-                    defaultPaymentTermDays: number | null;
-                    defaultPrintLanguage: string | null;
+                    defaultCurrency?: string | null;
+                    accountingCurrency?: string | null;
+                    defaultPaymentTermDays?: number | null;
+                    defaultPrintLanguage?: string | null;
                 };
             };
         };
@@ -11742,13 +11742,13 @@ export interface operations {
                     isStandard?: boolean | null;
                 };
                 "application/json": {
-                    name: string | null;
-                    ratePercent: number | null;
+                    name?: string | null;
+                    ratePercent?: number | null;
                     /** Format: date */
-                    validFrom: string | null;
+                    validFrom?: string | null;
                     /** Format: date */
-                    validTo: string | null;
-                    isStandard: boolean | null;
+                    validTo?: string | null;
+                    isStandard?: boolean | null;
                 };
             };
         };
@@ -12787,7 +12787,7 @@ export interface operations {
                     name?: string | null;
                 };
                 "application/json": {
-                    name: string | null;
+                    name?: string | null;
                 };
             };
         };

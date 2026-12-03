@@ -1,6 +1,6 @@
 {
   "name": "@eolent/api-client",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-alpha.3",
   "description": "Eolent API client: a small typed fetch client over the types generated from a backend's OpenAPI description. No runtime dependency.",
   "license": "Apache-2.0",
   "repository": {
