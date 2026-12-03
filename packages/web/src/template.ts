@@ -84,13 +84,21 @@ export function webFiles(options: WebOptions): Map<string, string> {
   return files;
 }
 
+export const foreignFolder = (folder: string): string =>
+  `${folder} exists, is not empty and is not a web project of Eolent; move it away or choose another folder`;
+
+/** What is at [folder]: a web project already, nothing (or an empty folder), or files of something else. */
+export function webFolderState(folder: string): "exists" | "empty" | "foreign" {
+  if (existsSync(join(folder, "package.json"))) return "exists";
+  return existsSync(folder) && readdirSync(folder).length > 0 ? "foreign" : "empty";
+}
+
 /** Writes the web project into [folder]: refused when the folder has files of its own; skipped when it is a web project already. */
 export function addWeb(folder: string, options: WebOptions): "written" | "exists" {
-  if (existsSync(join(folder, "package.json"))) return "exists";
-  if (existsSync(folder) && readdirSync(folder).length > 0) {
-    throw new Error(
-      `${folder} exists, is not empty and is not a web project of Eolent; move it away or choose another folder`,
-    );
+  const state = webFolderState(folder);
+  if (state === "exists") return "exists";
+  if (state === "foreign") {
+    throw new Error(foreignFolder(folder));
   }
   for (const [path, text] of webFiles(options)) {
     const target = join(folder, path);

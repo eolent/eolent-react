@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseDefinition } from "./definition.ts";
 import { moduleFolder, moduleIndex, registerInModule, registerModule, screenFiles } from "./screens.ts";
-import { addWeb } from "./template.ts";
+import { addWeb, foreignFolder, webFolderState } from "./template.ts";
 
 interface Step {
   readonly action: string;
@@ -80,10 +80,14 @@ function add(report: Report, options: Map<string, string>): void {
     auth,
   } as const;
   if (report.dryRun) {
+    // The same checks as the real run: a dry run that plans what the run would refuse would be a wrong answer.
+    const state = webFolderState(folder);
+    if (state === "foreign") throw new Error(foreignFolder(folder));
     report.steps.push({
       action: "edit",
       target: folder,
-      status: existsSync(join(folder, "package.json")) ? "skipped" : "planned",
+      status: state === "exists" ? "skipped" : "planned",
+      ...(state === "exists" ? { detail: "the web project already exists" } : {}),
     });
     return;
   }
@@ -108,21 +112,53 @@ async function sync(report: Report, options: Map<string, string>): Promise<void>
     );
   }
   const target = join(folder, "openapi", "v1.json");
-  const text = /^https?:\/\//.test(source)
-    ? await (await fetch(source)).text()
-    : readFileSync(source, "utf8");
-  JSON.parse(text);
-  report.steps.push({ action: "edit", target, status: report.dryRun ? "planned" : "done" });
-  report.steps.push({
-    action: "run",
-    target: "npm run api:generate",
-    status: report.dryRun ? "planned" : "done",
-  });
-  if (report.dryRun) return;
+  const text = await readDescription(source);
+  if (report.dryRun) {
+    report.steps.push({ action: "edit", target, status: "planned" });
+    report.steps.push({ action: "run", target: "npm run api:generate", status: "planned" });
+    return;
+  }
+  // Each step is reported when it has happened, so a failed generation is not reported as done.
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, text.endsWith("\n") ? text : text + "\n");
-  execFileSync("npm", ["run", "api:generate"], { cwd: folder, stdio: ["ignore", "ignore", "inherit"] });
+  report.steps.push({ action: "edit", target, status: "done" });
+  const generate: Step = { action: "run", target: "npm run api:generate", status: "failed" };
+  report.steps.push(generate);
+  try {
+    // npm is a .cmd file on Windows, which Node starts only through a shell.
+    execFileSync("npm", ["run", "api:generate"], {
+      cwd: folder,
+      stdio: ["ignore", "ignore", "pipe"],
+      shell: process.platform === "win32",
+    });
+  } catch (error) {
+    const stderr = (error as { stderr?: Buffer }).stderr?.toString().trim() ?? "";
+    generate.detail = stderr.slice(-600) || "npm run api:generate failed";
+    throw new Error("the typed client was not generated; the description was written to " + target, {
+      cause: error,
+    });
+  }
+  generate.status = "done";
   report.next = [`cd ${folder} && npm run typecheck`];
+}
+
+/** The description from a file or a URL, checked to be JSON; a URL that does not answer 200 is an error, not a description. */
+async function readDescription(source: string): Promise<string> {
+  let text: string;
+  if (/^https?:\/\//.test(source)) {
+    const response = await fetch(source);
+    if (!response.ok)
+      throw new Error(`${source} answered ${String(response.status)}, not the API description`);
+    text = await response.text();
+  } else {
+    text = readFileSync(source, "utf8");
+  }
+  try {
+    JSON.parse(text);
+  } catch {
+    throw new Error(`${source} is not JSON, so not an API description`);
+  }
+  return text;
 }
 
 function screens(report: Report, options: Map<string, string>): void {

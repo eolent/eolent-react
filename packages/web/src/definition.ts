@@ -92,6 +92,14 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");
+  for (const [name, target] of Object.entries(d.references as Record<string, unknown>)) {
+    const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
+    if (typeof t.entity !== "string" || !pascal.test(t.entity))
+      problem(`the entity of references.${name} must be a PascalCase name`);
+    for (const key of ["apiPath", "idParam", "display"]) {
+      if (typeof t[key] !== "string" || t[key] === "") problem(`${key} of references.${name} must be a text`);
+    }
+  }
   const definition = json as EntityDefinition;
   for (const field of definition.fields.filter((f) => f.reference !== undefined)) {
     if (definition.references[field.name] === undefined)

@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
+import { parseDefinition } from "./definition.ts";
 import { conditional } from "./template.ts";
 
 const definition = {
@@ -77,6 +78,62 @@ describe("eolent-web", () => {
     out = "";
     expect(await run("screens", "--definition", join(folder, "definition.json"), "--json")).toBe(1);
     expect((JSON.parse(out) as { error: string }).error).toContain("nothing was written");
+  });
+
+  it("a dry run of add refuses a folder of something else, as the run does", async () => {
+    mkdirSync(web(), { recursive: true });
+    writeFileSync(join(web(), "notes.txt"), "mine");
+    expect(await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4", "--dry-run")).toBe(1);
+    expect(await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4")).toBe(1);
+  });
+
+  it("sync writes the description and reports the generation as it went", async () => {
+    await run("add", "--name", "Tickets", "--eolent-version", "0.2.0-alpha.4");
+    const description = join(folder, "v1.json");
+    writeFileSync(description, '{"openapi":"3.1.0"}');
+    out = "";
+    expect(await run("sync", "--openapi", description, "--dry-run", "--json")).toBe(0);
+    expect((JSON.parse(out) as { steps: { status: string }[] }).steps.map((s) => s.status)).toEqual([
+      "planned",
+      "planned",
+    ]);
+    expect(await run("sync", "--openapi", description)).toBe(1); // no npm install yet
+    mkdirSync(join(web(), "node_modules", "openapi-typescript"), { recursive: true });
+    const script = (code: string): void => {
+      const manifest = JSON.parse(readFileSync(join(web(), "package.json"), "utf8")) as {
+        scripts: Record<string, string>;
+      };
+      manifest.scripts["api:generate"] = `node -e "${code}"`;
+      writeFileSync(join(web(), "package.json"), JSON.stringify(manifest));
+    };
+    script("process.exit(3)");
+    out = "";
+    expect(await run("sync", "--openapi", description, "--json")).toBe(1);
+    const failed = JSON.parse(out) as { steps: { target: string; status: string }[] };
+    expect(failed.steps.map((s) => s.status)).toEqual(["done", "failed"]);
+    script("require('fs').writeFileSync('generated.txt','x')");
+    out = "";
+    expect(await run("sync", "--openapi", description, "--json")).toBe(0);
+    expect((JSON.parse(out) as { steps: { status: string }[] }).steps.map((s) => s.status)).toEqual([
+      "done",
+      "done",
+    ]);
+    expect(readFileSync(join(web(), "openapi", "v1.json"), "utf8")).toBe('{"openapi":"3.1.0"}\n');
+    expect(existsSync(join(web(), "generated.txt"))).toBe(true);
+    writeFileSync(description, "not json");
+    expect(await run("sync", "--openapi", description)).toBe(1);
+  });
+
+  it("refuses a reference target without its paths or display", () => {
+    const refers = {
+      ...definition,
+      fields: [
+        ...definition.fields,
+        { name: "ticketId", type: "guid", required: false, reference: "Ticket" },
+      ],
+      references: { ticketId: { entity: "Ticket", apiPath: "tickets", idParam: "ticketId" } },
+    };
+    expect(() => parseDefinition(refers)).toThrow("display of references.ticketId must be a text");
   });
 
   it("refuses a wrong command line with 2 and an invalid definition with 1", async () => {
