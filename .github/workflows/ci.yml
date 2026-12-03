@@ -111,7 +111,7 @@ jobs:
         id: pack
         if: steps.token.outputs.available == 'true'
         run: pnpm check:packages
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: steps.token.outputs.available == 'true'
         with:
           global-json-file: eolent-dotnet/global.json
@@ -231,7 +231,7 @@ jobs:
           # The token is not left in eolent-dotnet/.git/config for the later steps.
           persist-credentials: false
           path: eolent-dotnet
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: steps.token.outputs.available == 'true'
         with:
           global-json-file: eolent-dotnet/global.json
