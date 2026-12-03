@@ -193,7 +193,7 @@ describe("eolent-web", () => {
       ],
       references: { ticketId: { entity: "Ticket", apiPath: "tickets", idParam: "ticketId" } },
     };
-    expect(() => parseDefinition(refers)).toThrow("display of references.ticketId must be a text");
+    expect(() => parseDefinition(refers)).toThrow("display of references.ticketId must be a camelCase name");
     const typo = {
       ...definition,
       references: {
@@ -201,6 +201,12 @@ describe("eolent-web", () => {
       },
     };
     expect(() => parseDefinition(typo)).toThrow("references.ticketID names no field");
+    expect(() => parseDefinition({ ...definition, apiPath: 'work-items"; alert(1); "' })).toThrow(
+      "apiPath must be lower-case words",
+    );
+    expect(() => parseDefinition({ ...definition, idParam: "work item" })).toThrow(
+      "idParam must be a camelCase name",
+    );
   });
 
   it("refuses a wrong command line with 2 and an invalid definition with 1", async () => {

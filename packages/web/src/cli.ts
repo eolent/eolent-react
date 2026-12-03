@@ -154,7 +154,8 @@ async function sync(report: Report, options: Map<string, string>): Promise<void>
 async function readDescription(source: string): Promise<string> {
   let text: string;
   if (/^https?:\/\//.test(source)) {
-    const response = await fetch(source);
+    // A host that does not answer stops the command with a message, not a hang.
+    const response = await fetch(source, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok)
       throw new Error(`${source} answered ${String(response.status)}, not the API description`);
     text = await response.text();

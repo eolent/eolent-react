@@ -54,6 +54,18 @@ export interface EntityDefinition {
 const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
 const pascal = /^[A-Z][A-Za-z0-9]*$/;
 const camel = /^[a-z][A-Za-z0-9]*$/;
+// The names go into TypeScript string literals and URLs as they are, so each has a shape with nothing to escape.
+const shapes: Readonly<Record<string, readonly [RegExp, string]>> = {
+  apiPath: [/^[a-z0-9]+(-[a-z0-9]+)*$/, "lower-case words joined by hyphens"],
+  idParam: [camel, "a camelCase name"],
+  operationPrefix: [camel, "a camelCase name"],
+  deletePermission: [pascal, "a PascalCase name"],
+  display: [camel, "a camelCase name"],
+};
+const shaped = (value: unknown, key: string): boolean => {
+  const shape = shapes[key];
+  return typeof value === "string" && (shape === undefined || shape[0].test(value));
+};
 
 /** The field that names a row: the first required text field, else the first text field. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
@@ -77,7 +89,7 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof d[key] !== "string" || !pascal.test(d[key])) problem(`${key} must be a PascalCase name`);
   }
   for (const key of ["apiPath", "idParam", "operationPrefix", "deletePermission"]) {
-    if (typeof d[key] !== "string" || d[key] === "") problem(`${key} must be a text`);
+    if (!shaped(d[key], key)) problem(`${key} must be ${shapes[key]?.[1] ?? "a text"}`);
   }
   for (const key of ["create", "update", "delete"]) {
     if (typeof d[key] !== "boolean") problem(`${key} must be true or false`);
@@ -106,7 +118,8 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof t.entity !== "string" || !pascal.test(t.entity))
       problem(`the entity of references.${name} must be a PascalCase name`);
     for (const key of ["apiPath", "idParam", "display"]) {
-      if (typeof t[key] !== "string" || t[key] === "") problem(`${key} of references.${name} must be a text`);
+      if (!shaped(t[key], key))
+        problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
     }
   }
   const definition = json as EntityDefinition;
