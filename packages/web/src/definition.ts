@@ -85,6 +85,7 @@ export function parseDefinition(json: unknown): EntityDefinition {
   if (!Array.isArray(d.fields) || d.fields.length === 0) problem("fields must be a non-empty list");
   const names = new Set<unknown>();
   for (const field of d.fields as unknown[]) {
+    if (typeof field !== "object" || field === null) problem("each field must be an object");
     const f = field as Record<string, unknown>;
     if (names.has(f.name)) problem(`the field ${String(f.name)} is given twice`);
     names.add(f.name);

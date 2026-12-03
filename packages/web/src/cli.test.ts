@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
 import { parseDefinition } from "./definition.ts";
+import { screenFiles } from "./screens.ts";
 import { conditional } from "./template.ts";
 
 const definition = {
@@ -169,6 +170,15 @@ describe("eolent-web", () => {
     expect(existsSync(join(web(), "generated.txt"))).toBe(true);
     writeFileSync(description, "not json");
     expect(await run("sync", "--openapi", description)).toBe(1);
+  });
+
+  it("names the operations as the backend does, whatever the module's name", () => {
+    const kotlin = { ...definition, module: "TimeTracking", operationPrefix: "timeTrackingWorkItems" };
+    const page = screenFiles(parseDefinition(kotlin)).find((f) => f.path === "work-item.tsx")?.text ?? "";
+    expect(page).toContain('operations["timeTrackingWorkItemsGet"]');
+    expect(page).toContain('operations["timeTrackingWorkItemsCreate"]');
+    expect(page).not.toContain("timetrackingWorkItems");
+    expect(() => parseDefinition({ ...definition, fields: [null] })).toThrow("each field must be an object");
   });
 
   it("refuses a reference target without its paths or display", () => {

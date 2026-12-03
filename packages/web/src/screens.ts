@@ -813,6 +813,8 @@ function fill(template: string, names: Names, tokens: Map<string, string>): stri
   const aEntity =
     (names.words.length > 0 && "aeiou".includes(names.words.charAt(0)) ? "an " : "a ") + names.words;
   const replacements: [string, string][] = [
+    // The operation ids are the backend's (operationPrefix): .NET writes trackerWorkItems, Kotlin timeTrackingWorkItems for a module TimeTracking.
+    ["@operationPrefix@", e.operationPrefix],
     ["@Entity@", e.entity],
     ["@entityword@", names.words],
     ["@aentity@", aEntity],
