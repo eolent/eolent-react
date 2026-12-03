@@ -157,7 +157,7 @@ jobs:
         run: build/check-compose.sh "$GITHUB_WORKSPACE/artifacts"
       - name: The traces, screenshots and logs of the browser test
         if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-results
           path: ${{ runner.temp }}/browser-results
@@ -308,7 +308,7 @@ jobs:
           cat "$RUNNER_TEMP/erp.log"
       - name: Playwright report
         if: failure() && steps.token.outputs.available == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
