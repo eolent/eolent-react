@@ -67,7 +67,11 @@ class Names {
   readonly words: string;
   readonly pluralWords: string;
 
-  constructor(readonly definition: EntityDefinition) {
+  // A plain field, not a parameter property: Node runs this source with type stripping only (the package's bin in the repository).
+  readonly definition: EntityDefinition;
+
+  constructor(definition: EntityDefinition) {
+    this.definition = definition;
     this.moduleKey = definition.module.toLowerCase();
     this.moduleFolder = kebab(definition.module);
     this.file = kebab(definition.entity);

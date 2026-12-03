@@ -71,7 +71,8 @@ function problemOf(error: unknown): Problem {
     : { type: "urn:eolent:error:Eolent.Unexpected", title: "", status: 0, code: "Eolent.Unexpected", traceId: "" };
 }
 
-function SignIn(props: { readonly problem: Problem | undefined; readonly ended: boolean }): ReactNode {
+// onSignedIn: the form signed the person in, so the application loads what they may do (the session only changes its user, which the access effect does not wait for while the form is shown).
+function SignIn(props: { readonly problem: Problem | undefined; readonly ended: boolean; readonly onSignedIn: () => void }): ReactNode {
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -100,6 +101,7 @@ function SignIn(props: { readonly problem: Problem | undefined; readonly ended: 
               session.logIn({ email, password }).then(
                 () => {
                   setPending(false);
+                  props.onSignedIn();
                 },
                 (error: unknown) => {
                   setMessage(error instanceof Error ? error.message : "The sign-in failed.");
@@ -274,7 +276,13 @@ export function App(): ReactNode {
   return (
     <I18nProvider translator={translator}>
       {phase.kind === "signedOut" ? (
-        <SignIn problem={phase.problem} ended={phase.ended === true} />
+        <SignIn
+          problem={phase.problem}
+          ended={phase.ended === true}
+          onSignedIn={() => {
+            setPhase({ kind: "loading" });
+          }}
+        />
       ) : (
         <AuthProvider session={session}>
           <AccessProvider access={phase.access}>
