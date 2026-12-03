@@ -194,6 +194,13 @@ describe("eolent-web", () => {
       references: { ticketId: { entity: "Ticket", apiPath: "tickets", idParam: "ticketId" } },
     };
     expect(() => parseDefinition(refers)).toThrow("display of references.ticketId must be a text");
+    const typo = {
+      ...definition,
+      references: {
+        ticketID: { entity: "Ticket", apiPath: "tickets", idParam: "ticketId", display: "name" },
+      },
+    };
+    expect(() => parseDefinition(typo)).toThrow("references.ticketID names no field");
   });
 
   it("refuses a wrong command line with 2 and an invalid definition with 1", async () => {

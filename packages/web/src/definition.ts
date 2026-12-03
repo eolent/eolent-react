@@ -110,6 +110,11 @@ export function parseDefinition(json: unknown): EntityDefinition {
     }
   }
   const definition = json as EntityDefinition;
+  // A target no field refers to is a typo in a field's name, not something to ignore.
+  for (const name of Object.keys(definition.references)) {
+    if (definition.fields.find((f) => f.name === name)?.reference === undefined)
+      problem(`references.${name} names no field that has a reference`);
+  }
   for (const field of definition.fields.filter((f) => f.reference !== undefined)) {
     if (definition.references[field.name] === undefined)
       problem(`${field.name} refers to ${String(field.reference)}, which references does not describe`);
