@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+// eolent-web: the web project of an Eolent application, for any backend. The .NET and Kotlin command lines call it
+// (`npx @eolent/web@<version> ...`); it works with what every Eolent host publishes, so the screens never depend on the
+// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong. With --json the only output on
+// stdout is one report: { command, ok, dryRun, steps: [{ action, target, status, detail? }], error, next? }.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseDefinition } from "./definition.ts";
+import { moduleFolder, moduleIndex, registerInModule, registerModule, screenFiles } from "./screens.ts";
+import { addWeb, foreignFolder, webFolderState } from "./template.ts";
+
+interface Step {
+  readonly action: string;
+  readonly target: string;
+  status: string;
+  detail?: string;
+}
+
+interface Report {
+  readonly command: string;
+  ok: boolean;
+  readonly dryRun: boolean;
+  readonly steps: Step[];
+  error: string | null;
+  next?: string[];
+}
+
+const usage = `eolent-web <command> [options] [--json] [--dry-run]
+
+  add [--web <folder>] --name <Name> --eolent-version <version> --api-url <url> [--auth oidc|own]
+      Writes the web project (default folder: web) of an application.
+  sync --openapi <file or URL> [--web <folder>]
+      Writes the host's OpenAPI description to <folder>/openapi/v1.json and generates the typed client from it
+      (npm run api:generate; needs npm install in the web project first).
+  screens --definition <file> [--web <folder>]
+      Writes the screens of an entity (list, create form, detail, texts, tests) from an entity definition (the JSON that
+      the backend's command line writes; definition.schema.json in this package) and registers them in the module and in
+      src/modules/index.ts. Never overwrites a file: one with other content stops the command before anything is written.
+
+Exit codes: 0 done, 1 a step failed, 2 the command line is wrong.
+`;
+
+class UsageError extends Error {}
+
+function parse(argv: readonly string[]): {
+  command: string;
+  options: Map<string, string>;
+  flags: Set<string>;
+} {
+  const [command, ...rest] = argv;
+  const options = new Map<string, string>();
+  const flags = new Set<string>();
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i] ?? "";
+    if (word === "--json" || word === "--dry-run" || word === "--help") flags.add(word);
+    else if (word.startsWith("--") && i + 1 < rest.length && !(rest[i + 1] ?? "").startsWith("--"))
+      options.set(word.slice(2), rest[++i] ?? "");
+    else throw new UsageError(`unknown or incomplete option ${word}`);
+  }
+  if (command === undefined) throw new UsageError("no command given");
+  return { command, options, flags };
+}
+
+const required = (options: Map<string, string>, name: string): string => {
+  const value = options.get(name);
+  if (value === undefined || value === "") throw new UsageError(`--${name} is required`);
+  return value;
+};
+
+function add(report: Report, options: Map<string, string>): void {
+  const folder = resolve(options.get("web") ?? "web");
+  const auth = options.get("auth") ?? "oidc";
+  if (auth !== "oidc" && auth !== "own") throw new UsageError("--auth is oidc or own");
+  const name = required(options, "name");
+  // The name goes into the page title, package.json and TypeScript: an application name, as both command lines make it.
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
+    throw new UsageError("--name must be PascalCase (letters and digits, a capital first)");
+  // Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
+  const apiUrl = required(options, "api-url");
+  if (!/^https?:\/\/[^\s"'`]+$/.test(apiUrl)) throw new UsageError("--api-url must be an http or https URL");
+  // The version goes into package.json: a semantic version, nothing that could break the JSON.
+  const eolentVersion = required(options, "eolent-version");
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(eolentVersion))
+    throw new UsageError("--eolent-version must be a version such as 0.2.0-alpha.4");
+  const settings = { name, eolentVersion, apiUrl, auth } as const;
+  const next = [`cd ${folder} && npm install`, "eolent-web sync --openapi <the host's /openapi/v1.json>"];
+  if (report.dryRun) {
+    // The same checks as the real run: a dry run that plans what the run would refuse would be a wrong answer.
+    const state = webFolderState(folder);
+    if (state === "foreign") throw new Error(foreignFolder(folder));
+    report.steps.push({
+      action: "edit",
+      target: folder,
+      status: state === "exists" ? "skipped" : "planned",
+      ...(state === "exists" ? { detail: "the web project already exists" } : {}),
+    });
+    report.next = next;
+    return;
+  }
+  const result = addWeb(folder, settings);
+  report.steps.push({
+    action: "edit",
+    target: folder,
+    status: result === "written" ? "done" : "skipped",
+    ...(result === "exists" ? { detail: "the web project already exists" } : {}),
+  });
+  report.next = next;
+}
+
+async function sync(report: Report, options: Map<string, string>): Promise<void> {
+  const folder = resolve(options.get("web") ?? "web");
+  const source = required(options, "openapi");
+  if (!existsSync(join(folder, "package.json")))
+    throw new Error(`there is no web project at ${folder}: write it with eolent-web add first`);
+  if (!report.dryRun && !existsSync(join(folder, "node_modules", "openapi-typescript"))) {
+    throw new Error(
+      `the web project has no installed dependencies: run npm install in ${folder}, then sync again`,
+    );
+  }
+  const target = join(folder, "openapi", "v1.json");
+  const text = await readDescription(source);
+  if (report.dryRun) {
+    report.steps.push({ action: "edit", target, status: "planned" });
+    report.steps.push({ action: "run", target: "npm run api:generate", status: "planned" });
+    return;
+  }
+  // Each step is reported when it has happened, so a failed generation is not reported as done.
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text.endsWith("\n") ? text : text + "\n");
+  report.steps.push({ action: "edit", target, status: "done" });
+  const generate: Step = { action: "run", target: "npm run api:generate", status: "failed" };
+  report.steps.push(generate);
+  try {
+    // npm is a .cmd file on Windows, which Node starts only through a shell.
+    execFileSync("npm", ["run", "api:generate"], {
+      cwd: folder,
+      stdio: ["ignore", "ignore", "pipe"],
+      shell: process.platform === "win32",
+    });
+  } catch (error) {
+    const stderr = (error as { stderr?: Buffer }).stderr?.toString().trim() ?? "";
+    generate.detail = stderr.slice(-600) || "npm run api:generate failed";
+    throw new Error("the typed client was not generated; the description was written to " + target, {
+      cause: error,
+    });
+  }
+  generate.status = "done";
+  report.next = [`cd ${folder} && npm run typecheck`];
+}
+
+/** The description from a file or a URL, checked to be JSON; a URL that does not answer 200 is an error, not a description. */
+async function readDescription(source: string): Promise<string> {
+  let text: string;
+  if (/^https?:\/\//.test(source)) {
+    // A host that does not answer stops the command with a message, not a hang.
+    const response = await fetch(source, { signal: AbortSignal.timeout(60_000) });
+    if (!response.ok)
+      throw new Error(`${source} answered ${String(response.status)}, not the API description`);
+    text = await response.text();
+  } else {
+    text = readFileSync(source, "utf8");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${source} is not JSON, so not an API description`);
+  }
+  // Checked before anything is written, so a wrong document never replaces the project's description.
+  const document = (typeof parsed === "object" && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  if (typeof document.openapi !== "string" || typeof document.paths !== "object" || document.paths === null) {
+    throw new Error(`${source} is not an OpenAPI description (it needs openapi and paths)`);
+  }
+  return text;
+}
+
+function screens(report: Report, options: Map<string, string>): void {
+  const folder = resolve(options.get("web") ?? "web");
+  const definition = parseDefinition(
+    JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
+  );
+  const modules = join(folder, "src", "modules");
+  if (!existsSync(join(modules, "index.ts")))
+    throw new Error(
+      `${modules}/index.ts is missing: the screens go into a web project made by eolent-web add`,
+    );
+  const module = join(modules, moduleFolder(definition.module));
+  const writes = new Map<string, string>();
+  for (const file of screenFiles(definition)) writes.set(join(module, file.path), file.text);
+  const index = join(module, "index.ts");
+  writes.set(
+    index,
+    registerInModule(
+      existsSync(index) ? readFileSync(index, "utf8") : moduleIndex(definition.module),
+      definition,
+    ),
+  );
+  const registry = join(modules, "index.ts");
+  writes.set(registry, registerModule(readFileSync(registry, "utf8"), definition.module));
+  // The registrations may change; every other file is new or the same, never overwritten.
+  const changing = new Set([index, registry]);
+  for (const [path, text] of writes) {
+    const exists = existsSync(path);
+    const same = exists && readFileSync(path, "utf8") === text;
+    const status = same
+      ? "skipped"
+      : exists && !changing.has(path)
+        ? "failed"
+        : report.dryRun
+          ? "planned"
+          : "done";
+    report.steps.push({
+      action: "edit",
+      target: path,
+      status,
+      ...(status === "failed" ? { detail: "exists with other content; not overwritten" } : {}),
+    });
+  }
+  const conflicts = report.steps.filter((s) => s.status === "failed").length;
+  if (conflicts > 0) {
+    for (const step of report.steps) if (step.status === "done") step.status = "planned";
+    throw new Error(`${String(conflicts)} file(s) already exist with other content; nothing was written`);
+  }
+  if (!report.dryRun) {
+    // A write that fails (the disk, permissions) leaves the steps after it "planned": the report says what was written,
+    // and a repeat writes the rest (a file that is already the same is skipped).
+    const pending = report.steps.filter((s) => s.status === "done");
+    for (const step of pending) step.status = "planned";
+    for (const step of pending) {
+      mkdirSync(dirname(step.target), { recursive: true });
+      writeFileSync(step.target, writes.get(step.target) ?? "");
+      step.status = "done";
+    }
+  }
+  report.next = [`cd ${folder} && npm run typecheck && npm test`];
+}
+
+export async function main(argv: readonly string[]): Promise<number> {
+  const json = argv.includes("--json");
+  let report: Report = {
+    command: argv[0] ?? "",
+    ok: true,
+    dryRun: argv.includes("--dry-run"),
+    steps: [],
+    error: null,
+  };
+  let code = 0;
+  try {
+    const { command, options, flags } = parse(argv);
+    if (flags.has("--help") || command === "help") {
+      if (!json) process.stdout.write(usage);
+    } else if (command === "add") add(report, options);
+    else if (command === "sync") await sync(report, options);
+    else if (command === "screens") screens(report, options);
+    else throw new UsageError(`unknown command '${command}'`);
+  } catch (error) {
+    report = { ...report, ok: false, error: error instanceof Error ? error.message : String(error) };
+    code = error instanceof UsageError ? 2 : 1;
+  }
+  if (json) process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+  else {
+    for (const step of report.steps)
+      process.stdout.write(
+        `${step.status.padEnd(8)} ${step.action} ${step.target}${step.detail === undefined ? "" : ` (${step.detail})`}\n`,
+      );
+    if (report.error !== null)
+      process.stderr.write(`error: ${report.error}${code === 2 ? "; see eolent-web help" : ""}\n`);
+    for (const line of report.next ?? []) process.stdout.write(`next: ${line}\n`);
+  }
+  return code;
+}
+
+// Run as a program (node dist/cli.js, or the eolent-web link npm makes), not when imported.
+const invoked = process.argv[1];
+if (
+  invoked !== undefined &&
+  existsSync(invoked) &&
+  pathToFileURL(realpathSync(invoked)).href === import.meta.url
+) {
+  process.exitCode = await main(process.argv.slice(2));
+}

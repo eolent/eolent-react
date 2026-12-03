@@ -1,0 +1,137 @@
+// The entity definition: what a backend's command line hands to `eolent-web screens` (one JSON file). The screens depend on
+// it and on the backend's OpenAPI description only, never on the backend's language: the API path, the id parameter and the
+// operation ids come from the backend, because each stack names them its own way.
+
+/** The types a field can have (the command lines' `--field name:type`). */
+export type FieldType = "string" | "int" | "long" | "decimal" | "bool" | "date" | "datetime" | "guid";
+
+export interface FieldDefinition {
+  /** The name on the wire (camelCase). */
+  readonly name: string;
+  readonly type: FieldType;
+  readonly required: boolean;
+  /** The longest text of a string field. */
+  readonly length?: number;
+  /** The entity of the same module whose id this guid field holds. */
+  readonly reference?: string;
+}
+
+/** An entity a reference field points at, as its picker needs it. */
+export interface ReferenceTargetDefinition {
+  readonly entity: string;
+  /** The path of its list under /api/v1 (`tickets`, `work-items`). */
+  readonly apiPath: string;
+  /** The name of the id in the path of its record (`ticketId`). */
+  readonly idParam: string;
+  /** The wire name of the field that names a row. */
+  readonly display: string;
+}
+
+export interface EntityDefinition {
+  readonly definitionVersion: 1;
+  /** The module's name (PascalCase, `Tracker`). */
+  readonly module: string;
+  /** The entity (PascalCase, `WorkItem`). */
+  readonly entity: string;
+  /** Its plural (PascalCase, `WorkItems`): the permissions are `<module>.<plural>.Read` and so on. */
+  readonly plural: string;
+  /** The path of its list under /api/v1, as the backend serves it (`workitems` on .NET, `work-items` on Kotlin). */
+  readonly apiPath: string;
+  /** The id parameter of its record's path (`workitemId` on .NET, `workItemId` on Kotlin). */
+  readonly idParam: string;
+  /** The operation ids' prefix (`trackerWorkItems`): `<prefix>Get`, `<prefix>Create`, `<prefix>Update`. */
+  readonly operationPrefix: string;
+  readonly fields: readonly FieldDefinition[];
+  readonly create: boolean;
+  readonly update: boolean;
+  readonly delete: boolean;
+  /** The last part of the delete permission (`Delete`, or `Moderate`). */
+  readonly deletePermission: string;
+  /** The targets of the reference fields, by field name. */
+  readonly references: Readonly<Record<string, ReferenceTargetDefinition>>;
+}
+
+const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
+const pascal = /^[A-Z][A-Za-z0-9]*$/;
+const camel = /^[a-z][A-Za-z0-9]*$/;
+// The names go into TypeScript string literals and URLs as they are, so each has a shape with nothing to escape.
+const shapes: Readonly<Record<string, readonly [RegExp, string]>> = {
+  apiPath: [/^[a-z0-9]+(-[a-z0-9]+)*$/, "lower-case words joined by hyphens"],
+  idParam: [camel, "a camelCase name"],
+  operationPrefix: [camel, "a camelCase name"],
+  deletePermission: [pascal, "a PascalCase name"],
+  display: [camel, "a camelCase name"],
+};
+const shaped = (value: unknown, key: string): boolean => {
+  const shape = shapes[key];
+  return typeof value === "string" && (shape === undefined || shape[0].test(value));
+};
+
+/** The field that names a row: the first required text field, else the first text field. */
+export function displayOf(definition: EntityDefinition): FieldDefinition {
+  const text = definition.fields.filter((f) => f.type === "string");
+  const display = text.find((f) => f.required) ?? text[0];
+  if (display === undefined) {
+    throw new Error(`${definition.entity} has no text field to name its rows`);
+  }
+  return display;
+}
+
+/** Reads and checks a definition; the error names the first problem. */
+export function parseDefinition(json: unknown): EntityDefinition {
+  const problem = (message: string): never => {
+    throw new Error(`the entity definition is not valid: ${message}`);
+  };
+  if (typeof json !== "object" || json === null) return problem("it is not a JSON object");
+  const d = json as Record<string, unknown>;
+  if (d.definitionVersion !== 1) problem("definitionVersion must be 1");
+  for (const key of ["module", "entity", "plural"]) {
+    if (typeof d[key] !== "string" || !pascal.test(d[key])) problem(`${key} must be a PascalCase name`);
+  }
+  for (const key of ["apiPath", "idParam", "operationPrefix", "deletePermission"]) {
+    if (!shaped(d[key], key)) problem(`${key} must be ${shapes[key]?.[1] ?? "a text"}`);
+  }
+  for (const key of ["create", "update", "delete"]) {
+    if (typeof d[key] !== "boolean") problem(`${key} must be true or false`);
+  }
+  if (!Array.isArray(d.fields) || d.fields.length === 0) problem("fields must be a non-empty list");
+  const names = new Set<unknown>();
+  for (const field of d.fields as unknown[]) {
+    if (typeof field !== "object" || field === null) problem("each field must be an object");
+    const f = field as Record<string, unknown>;
+    if (names.has(f.name)) problem(`the field ${String(f.name)} is given twice`);
+    names.add(f.name);
+    if (typeof f.name !== "string" || !camel.test(f.name)) problem("a field's name must be camelCase");
+    if (!types.includes(f.type as FieldType))
+      problem(`the type of ${String(f.name)} is not one of ${types.join(", ")}`);
+    if (typeof f.required !== "boolean") problem(`required of ${String(f.name)} must be true or false`);
+    // The length goes into the generated code (maxLength, the form's checks): a whole number, as the schema says.
+    if (f.length !== undefined && !(Number.isInteger(f.length) && (f.length as number) >= 1))
+      problem(`the length of ${String(f.name)} must be a whole number of 1 or more`);
+    if (f.reference !== undefined && (typeof f.reference !== "string" || !pascal.test(f.reference)))
+      problem(`the reference of ${String(f.name)} must be a PascalCase name`);
+  }
+  if (typeof d.references !== "object" || d.references === null)
+    problem("references must be an object (empty when no field refers)");
+  for (const [name, target] of Object.entries(d.references as Record<string, unknown>)) {
+    const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
+    if (typeof t.entity !== "string" || !pascal.test(t.entity))
+      problem(`the entity of references.${name} must be a PascalCase name`);
+    for (const key of ["apiPath", "idParam", "display"]) {
+      if (!shaped(t[key], key))
+        problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
+    }
+  }
+  const definition = json as EntityDefinition;
+  // A target no field refers to is a typo in a field's name, not something to ignore.
+  for (const name of Object.keys(definition.references)) {
+    if (definition.fields.find((f) => f.name === name)?.reference === undefined)
+      problem(`references.${name} names no field that has a reference`);
+  }
+  for (const field of definition.fields.filter((f) => f.reference !== undefined)) {
+    if (definition.references[field.name] === undefined)
+      problem(`${field.name} refers to ${String(field.reference)}, which references does not describe`);
+  }
+  displayOf(definition);
+  return definition;
+}

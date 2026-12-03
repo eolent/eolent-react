@@ -1,0 +1,38 @@
+// The texts of the Ticket screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+export const ticketMessages = {
+  en: {
+    "tracker.ticket.title": "Tickets",
+    "tracker.ticket.menu": "Tickets",
+    "tracker.ticket.new": "New ticket",
+    "tracker.ticket.none": "There are no tickets yet.",
+    "tracker.ticket.field.name": "Name",
+    "tracker.ticket.create": "Create",
+    "tracker.ticket.save": "Save",
+    "tracker.ticket.cancel": "Cancel",
+    "tracker.ticket.close": "Close",
+    "tracker.ticket.more": "Load more",
+    "tracker.ticket.yes": "Yes",
+    "tracker.ticket.no": "No",
+    "tracker.ticket.stale.title": "This ticket changed meanwhile",
+    "tracker.ticket.stale.detail": "Someone saved a newer version. Load it to see what changed; what you typed stays in the form.",
+    "tracker.ticket.stale.reload": "Load the current version",
+  },
+  cs: {
+    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
+    "tracker.ticket.title": "Tickets",
+    "tracker.ticket.menu": "Tickets",
+    "tracker.ticket.field.name": "Name",
+    "tracker.ticket.none": "Zatím tu nic není.",
+    "tracker.ticket.new": "Nový záznam",
+    "tracker.ticket.create": "Vytvořit",
+    "tracker.ticket.save": "Uložit",
+    "tracker.ticket.cancel": "Zrušit",
+    "tracker.ticket.close": "Zavřít",
+    "tracker.ticket.more": "Načíst další",
+    "tracker.ticket.yes": "Ano",
+    "tracker.ticket.no": "Ne",
+    "tracker.ticket.stale.title": "Záznam se mezitím změnil",
+    "tracker.ticket.stale.detail": "Někdo uložil novější verzi. Načtěte ji, abyste viděli, co se změnilo; to, co jste napsali, ve formuláři zůstane.",
+    "tracker.ticket.stale.reload": "Načíst aktuální verzi",
+  },
+} as const;
