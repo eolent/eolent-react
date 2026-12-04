@@ -51,6 +51,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm test
       - name: Build, pack and check the packages
         run: pnpm check:packages artifacts "${{ steps.version.outputs.version }}"

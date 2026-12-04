@@ -184,7 +184,7 @@ export function Shell(props: ShellProps): ReactNode {
   const [createPath, setCreatePath] = useState<string | undefined>(undefined);
   const clearCreate = useCallback(() => {
     setCreatePath(undefined);
-  }, []);
+  }, [setCreatePath]);
   const createEntries = (access === null ? [] : registry.creates(access)).flatMap((entry) => {
     const target = routes.get(entry.route);
     return target === undefined

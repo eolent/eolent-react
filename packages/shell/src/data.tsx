@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { useT } from "./i18n.tsx";
@@ -354,7 +354,8 @@ export function useNamesById(
     read,
     names: new Map(),
   });
-  const [, setVersion] = useState(0);
+  // Counts the names that arrived; a new count renders the names again.
+  const [, nameArrived] = useReducer((count: number) => count + 1, 0);
   if (kept.current.read !== read) {
     kept.current = { read, names: new Map() };
   }
@@ -370,13 +371,13 @@ export function useNamesById(
         (name) => {
           if (!controller.signal.aborted) {
             names.set(id, name);
-            setVersion((version) => version + 1);
+            nameArrived();
           }
         },
         () => {
           if (!controller.signal.aborted) {
             names.set(id, id);
-            setVersion((version) => version + 1);
+            nameArrived();
           }
         },
       );

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from "react";
+import { createContext, use, useCallback } from "react";
 import type { ReactNode } from "react";
 import { createTranslator, shellMessages } from "./translator.ts";
 import type { Translator } from "./translator.ts";
@@ -16,12 +16,12 @@ export function I18nProvider(props: {
 
 /** The `t` function of the nearest translator. */
 export function useT(): Translator["t"] {
-  return useContext(I18nContext).t;
+  return use(I18nContext).t;
 }
 
 /** The culture of the nearest translator. */
 export function useCulture(): string {
-  return useContext(I18nContext).culture;
+  return use(I18nContext).culture;
 }
 
 /**

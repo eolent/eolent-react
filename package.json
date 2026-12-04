@@ -13,9 +13,10 @@
   },
   "type": "module",
   "scripts": {
+    "prepare": "simple-git-hooks",
     "build": "pnpm -r --if-present run build",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r run typecheck",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -34,14 +35,28 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@changesets/cli": "3.1.0",
+    "@eslint-react/eslint-plugin": "5.30.8",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "lint-staged": "17.6.3",
     "prettier": "3.10.1",
     "publint": "0.3.25",
+    "simple-git-hooks": "2.14.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{js,ts,tsx}": [
+      "prettier --write",
+      "eslint --max-warnings=0 --no-warn-ignored"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write --ignore-unknown"
   }
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 
 /** What a page reports to the shell: which of its forms hold input that is not saved. */
 export interface UnsavedRegistry {
@@ -38,7 +38,7 @@ export function useUnsavedRegistry(): {
  * palette and the links of the shell only.
  */
 export function useUnsavedChanges(dirty: boolean): void {
-  const registry = useContext(UnsavedContext);
+  const registry = use(UnsavedContext);
   const [id] = useState(() => Symbol("unsaved"));
   useEffect(() => {
     if (!dirty) {

@@ -323,7 +323,7 @@ function NewInvoice(props: {
   const t = useT();
   const client = useClient();
   const change = useChange();
-  const [values, setValues] = useState<Values>({ issueDate: today() });
+  const [values, setValues] = useState<Values>(() => ({ issueDate: today() }));
   // With exactly one seller there is nothing to choose: it is selected.
   const onlySeller = props.sellers.length === 1 ? props.sellers[0]?.value : undefined;
   useEffect(() => {

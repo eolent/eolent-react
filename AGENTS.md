@@ -12,7 +12,8 @@ The React and TypeScript frontend kit of Eolent. The specification, the conforma
 package.json              root scripts and the pinned tools (private, never published)
 pnpm-workspace.yaml       workspace: packages/*
 tsconfig.base.json        shared strict compiler options; each package extends it
-eslint.config.js          ESLint flat config, strict type-checked rules
+eslint.config.js          ESLint flat config, strict type-checked rules and the React rules; no warning is allowed
+.editorconfig             editor basics; Prettier (.prettierrc.json) decides the formatting
 vitest.config.ts          test runner: tests/ and packages/*/src/**/*.test.ts
 allowed-licenses.json     licences ADR 0005 allows; used by the CI licence scan
 scripts/                  repository scripts (the licence scan)
