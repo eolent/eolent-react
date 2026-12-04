@@ -1,5 +1,11 @@
 # @eolent/parties
 
+## 0.2.0-alpha.5
+
+### Patch Changes
+
+- React lint rules are enforced (zero warnings); the code of this package follows them, with no change to its API or behaviour. Released in lockstep with `Eolent.*` 0.2.0-alpha.5 and the first release of `@eolent/web`.
+
 ## 0.2.0-alpha.4
 
 ### Patch Changes

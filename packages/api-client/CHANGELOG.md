@@ -1,5 +1,11 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.5
+
+### Patch Changes
+
+- Released in lockstep with `Eolent.*` 0.2.0-alpha.5 and the first release of `@eolent/web` (no change in this package).
+
 ## 0.2.0-alpha.4
 
 ### Patch Changes
