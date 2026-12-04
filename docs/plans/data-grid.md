@@ -1,0 +1,48 @@
+# Plan: a real data grid for the list screens (G1)
+
+Status: proposed. Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
+
+## Where things stand
+
+- The "table" of `@eolent/ui` is a set of thin wrappers (`Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`). It has no sorting, no filtering, no column control and no keyboard model.
+- Each list page writes its own columns by hand (users, roles, tenants, audit entries, companies, people, memberships, invoices, the catalog lists, the generated tracker screens).
+- Lists are **keyset-paged on the server** (`useList`, `LoadMore` in `@eolent/shell/data`), and filters and sorting are **server-side**: the operation declares `x-eolent-filterable` and `x-eolent-sortable`, and a property outside those lists is a validation error. The filters of a page are in the address (`useSearchState`), and an open record is in the address too (`useSelectedRecord`, `RecordLink`).
+- ADR 0005 already names "TanStack Table for data grids" in the UI kit row, and lists TanStack Table (MIT) as adopted. Nothing in this repository uses it yet.
+
+## Why not AG Grid
+
+1. The features asked for (column filtering, sorting) are server-side here, and AG Grid's server-side row model is part of the Enterprise edition. The Community edition filters and sorts only the rows that are loaded; on a cursor-paged list that silently covers the first pages only.
+2. Enterprise is a paid commercial licence. ADR 0005 rule 1 asks for permissive runtime dependencies and `allowed-licenses.json` has no entry for it; using it needs an amendment of the ADR in the hub.
+3. Its own theme and CSS would sit beside the Tailwind tokens of `@eolent/ui`, against the "copied as source and owned here" approach.
+
+The one realistic use of AG Grid Community is a fully loaded, small list with a client-side model. No screen of the kit is like that, so it is not planned. If it is ever wanted, it needs its own ADR 0005 row first.
+
+## Decisions (made here, change by editing this file)
+
+1. **TanStack Table, headless, behind our own component.** `DataGrid` renders into the existing `Table*` components, so the Tailwind tokens, dark mode and the look stay. No TanStack type appears in a public interface (ADR 0005 rule 3): a screen passes our own column description.
+2. **The server decides.** The grid runs TanStack Table in manual mode for sorting and filtering. A column offers a sort control only if its property is in `x-eolent-sortable` of the operation, and a filter control only if it is in `x-eolent-filterable`; a column that is neither stays plain.
+3. **Filter kinds per column**: text (a contains-search through `q` where the operation is `x-eolent-searchable`, otherwise an exact `filter[prop]`), a select (fixed options, `filter[prop]` with a list meaning "any of"), a date or number range (`[gte]` and `[lte]`).
+4. **State is in the address.** Sort and column filters go through `useSearchState`, so a filtered or sorted list can be linked and reloaded, and "Clear filters" covers them. A change of sort or filter starts again from the first page (a new `deps` for `useList`).
+5. **Rows keep the record rules** (AGENTS.md rule 9): the name cell is a `RecordLink`, the open row is `aria-selected`, and `/things` and `/things/:id` stay one component.
+6. **Paging stays keyset.** The grid ends with `LoadMore`; with `includeTotal=true` it can show a row count. No page numbers and no jump to the page N, because the cursor is opaque.
+7. **Texts come from the caller**, already localized (the kit has no strings of its own); the grid's own labels (sort, filter, clear, columns) are passed in or come from `shell.*` keys, English and Czech.
+8. **Accessibility**: real table semantics (`aria-sort` on the sorted header, labelled filter controls, the filter row reachable by keyboard), no div grid.
+9. **Virtualisation, column resizing, grouping, pinned columns and export are out of this plan.** Rows come in pages, so virtualisation is not needed; TanStack Virtual (MIT, ADR row first) is the answer if a screen ever loads thousands of rows.
+
+## Steps
+
+**G1a, `@eolent/ui` or `@eolent/shell` (decided in the pull request, the data hooks are in the shell): the component.** `DataGrid` with column description (`id`, `header`, `cell`, `sort`, `filter`), the header sort button, the filter row or popover, column visibility, the empty and loading states, `LoadMore`. ADR 0005 check: the TanStack Table row exists; the licence scan must pass with the new runtime dependency. Unit tests in jsdom (sort cycle, filter change, `aria-sort`, keyboard). README `## API` bullets (`tests/readme-coverage.test.ts`). A changeset.
+
+**G1b, `@eolent/shell`: the state.** A helper that turns the grid's sort and filters into the `sort` and `filter` options of the API client and into the address, and checks them against the operation's declared properties at compile time where the generated `filterable.ts` allows it. Tests with the fake client.
+
+**G1c, `@eolent/audit`: first screen.** Its filters are the richest (`occurredAt[gte]`, `actor.id`, `resource.type`), so it proves the design. The end-to-end test checks the address after a sort and a filter, and after a reload.
+
+**G1d, the other lists, one pull request each:** identity (users, roles), tenants, then parties and invoicing (these two live in `apps/erp-sample` here until they move to their own repositories), then the catalog lists.
+
+**G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
+
+## Open points
+
+- A list whose operation declares no sortable or filterable property gets the plain grid (a visual change only). Which columns are useful to filter depends on what each backend list declares; the screens that need more ask for it in the backend, not here.
+- Bulk actions and row selection need backend support (listed in `ui-gaps.md`); the grid keeps a place for a selection column but builds none now.
+- Whether `DataGrid` lives in `@eolent/ui` (no data knowledge, state passed in) with the address and API mapping in `@eolent/shell` (G1b) is the intended split; G1a confirms it.
