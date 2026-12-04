@@ -1069,6 +1069,43 @@ describe("error boundary", () => {
     expect(screen.getByText("recovered")).toBeTruthy();
   });
 
+  it("keeps the error while the reset key stays and renders the children again for a new key", () => {
+    let fail = true;
+    function Flaky(): React.ReactNode {
+      if (fail) {
+        throw new Error("secret internals");
+      }
+      return <p>recovered</p>;
+    }
+    const error = console.error;
+    console.error = () => undefined;
+    let view: ReturnType<typeof render>;
+    try {
+      view = render(
+        <ErrorBoundary resetKey="/a">
+          <Flaky />
+        </ErrorBoundary>,
+      );
+    } finally {
+      console.error = error;
+    }
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    fail = false;
+    view.rerender(
+      <ErrorBoundary resetKey="/a">
+        <Flaky />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
+    view.rerender(
+      <ErrorBoundary resetKey="/b">
+        <Flaky />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText("recovered")).toBeTruthy();
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+  });
+
   it("problem alert hides the made-up problem of a response that was not an Eolent error, and an empty trace id", () => {
     render(
       <ProblemAlert

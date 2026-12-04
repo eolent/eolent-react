@@ -29,7 +29,7 @@ Each package's `README.md` documents its exports; the same text is what the `eol
 
 ## Work on it
 
-You need Node.js 22.18 or newer and pnpm (the version is in `package.json`; `corepack enable` installs it).
+You need Node.js 22.22.2 or newer (24.15 or newer on Node 24) and pnpm (the version is in `package.json`; `corepack enable` installs it).
 
 ```bash
 pnpm install
