@@ -81,24 +81,26 @@ interface BoundaryProps {
 interface BoundaryState {
   readonly error: unknown;
   readonly failed: boolean;
+  /** The `resetKey` the state belongs to: when the prop differs, the error is cleared before the next render. */
+  readonly resetKey: string | undefined;
 }
 
 /** Catches errors thrown while rendering below it. An `ApiError` shows as problem details; anything else as a plain failure. "Try again" renders the children again. */
 export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
-  override state: BoundaryState = { error: undefined, failed: false };
+  override state: BoundaryState = { error: undefined, failed: false, resetKey: this.props.resetKey };
 
-  static getDerivedStateFromError(error: unknown): BoundaryState {
+  static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
     return { error, failed: true };
+  }
+
+  static getDerivedStateFromProps(props: BoundaryProps, state: BoundaryState): Partial<BoundaryState> | null {
+    return props.resetKey === state.resetKey
+      ? null
+      : { error: undefined, failed: false, resetKey: props.resetKey };
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
     this.props.onError?.(error, info);
-  }
-
-  override componentDidUpdate(previous: BoundaryProps): void {
-    if (this.state.failed && previous.resetKey !== this.props.resetKey) {
-      this.setState({ error: undefined, failed: false });
-    }
   }
 
   private readonly retry = (): void => {

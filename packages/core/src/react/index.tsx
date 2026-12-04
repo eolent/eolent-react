@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, use, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import type { Access, Requirement } from "../access.ts";
 import type { AuthSession, AuthUser } from "../auth.ts";
@@ -33,7 +33,7 @@ export function TenantProvider(props: {
 
 /** The caller's access, or null while there is none. */
 export function useAccess(): Access | null {
-  const access = useContext(AccessContext);
+  const access = use(AccessContext);
   if (access === undefined) {
     throw new MissingProviderError("AccessProvider");
   }
@@ -52,7 +52,7 @@ export function useFeature(name: string): boolean | number | string | undefined 
 
 /** The current tenant id; re-renders when it changes. */
 export function useTenantId(): string | undefined {
-  const tenant = useContext(TenantReactContext);
+  const tenant = use(TenantReactContext);
   if (tenant === undefined) {
     throw new MissingProviderError("TenantProvider");
   }
@@ -88,7 +88,7 @@ export function AuthProvider(props: {
 
 /** The session itself, for `signIn`, `signOut` and the API client's `getToken`. */
 export function useAuthSession(): AuthSession {
-  const session = useContext(AuthReactContext);
+  const session = use(AuthReactContext);
   if (session === undefined) {
     throw new MissingProviderError("AuthProvider");
   }

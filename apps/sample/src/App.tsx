@@ -83,9 +83,13 @@ function SignIn(props: {
     if (!import.meta.env.DEV) {
       return;
     }
-    fetch("/dev/tokens")
+    const controller = new AbortController();
+    fetch("/dev/tokens", { signal: controller.signal })
       .then((response) => response.json() as Promise<Record<string, string>>)
       .then(setDev, () => undefined);
+    return () => {
+      controller.abort();
+    };
   }, []);
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">

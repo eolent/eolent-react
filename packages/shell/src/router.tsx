@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 /** How a move is made: `replace` changes the current entry of the history (filters being typed) instead of adding one. */
@@ -33,12 +33,12 @@ export function RouteProvider(props: {
   readonly clearCreate?: (() => void) | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
-  return <RouteContext.Provider value={props}>{props.children}</RouteContext.Provider>;
+  return <RouteContext value={props}>{props.children}</RouteContext>;
 }
 
 /** The values of the parameters of the current route (`{ id }` for `/invoices/:id`); empty outside a shell. */
 export function useRouteParams(): Readonly<Record<string, string>> {
-  return useContext(RouteContext)?.params ?? {};
+  return use(RouteContext)?.params ?? {};
 }
 
 /** The address of a record of a list page: `/invoices` and `42` give `/invoices/42` (the id is escaped). */
@@ -53,7 +53,7 @@ export function recordPath(base: string, id: string): string {
 export function useSelectedRecord(
   base: string,
 ): readonly [string | undefined, (id: string | undefined) => void] {
-  const route = useContext(RouteContext);
+  const route = use(RouteContext);
   const [local, setLocal] = useState<string | undefined>(undefined);
   const navigate = route?.navigate;
   const search = route?.search ?? "";
@@ -79,7 +79,7 @@ export function RecordLink(props: {
   readonly className?: string | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
-  const search = useContext(RouteContext)?.search ?? "";
+  const search = use(RouteContext)?.search ?? "";
   return (
     <a
       href={`${recordPath(props.base, props.id)}${search}`}
@@ -104,7 +104,7 @@ export function RecordLink(props: {
 export function useSearchState<T extends Readonly<Record<string, string>>>(
   defaults: T,
 ): readonly [T, (patch: Partial<T>) => void] {
-  const route = useContext(RouteContext);
+  const route = use(RouteContext);
   const [local, setLocal] = useState<Partial<T>>({});
   const latest = useRef(route?.search);
   latest.current = route?.search;
@@ -147,7 +147,7 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
  * reload or Back does not open it again. Outside a shell nothing asks.
  */
 export function useCreateRequest(onRequest: () => void): void {
-  const route = useContext(RouteContext);
+  const route = use(RouteContext);
   const [{ new: requested }, update] = useSearchState({ new: "" });
   const handler = useRef(onRequest);
   handler.current = onRequest;

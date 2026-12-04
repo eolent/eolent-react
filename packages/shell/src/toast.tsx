@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, cn } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
@@ -49,7 +49,7 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   }, []);
   const value = useMemo(() => ({ notify }), [notify]);
   return (
-    <ToastContext.Provider value={value}>
+    <ToastContext value={value}>
       {props.children}
       <div
         aria-live="polite"
@@ -59,7 +59,7 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
           <ToastView key={item.id} item={item} label={t("shell.toast.dismiss")} onDismiss={dismiss} />
         ))}
       </div>
-    </ToastContext.Provider>
+    </ToastContext>
   );
 }
 
@@ -118,5 +118,5 @@ function ToastView(props: {
 
 /** The toasts of the shell: `notify("Saved")`. Outside a shell it does nothing. */
 export function useToast(): Toasts {
-  return useContext(ToastContext);
+  return use(ToastContext);
 }

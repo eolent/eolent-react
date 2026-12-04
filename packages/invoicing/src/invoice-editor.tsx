@@ -324,7 +324,7 @@ function Lines(props: {
   const rates = useResource((signal) => client.get("/api/v1/tax-rates", { signal }), [client]);
   const products = useResource((signal) => client.get("/api/v1/products", { signal }), [client]);
   const [values, setValues] = useState<Values>({ quantity: "1" });
-  const [editingId, setEditing] = useState<string | undefined>(undefined);
+  const [editingId, setEditingId] = useState<string | undefined>(undefined);
   // The line being edited may be gone after a reload (removed elsewhere): then nothing is edited, and the Edit buttons work again.
   const editing = invoice.lines.some((line) => line.id === editingId) ? editingId : undefined;
   const [priceNote, setPriceNote] = useState<string | undefined>(undefined);
@@ -502,11 +502,11 @@ function Lines(props: {
                 lineId={line.id}
                 rateOptions={rateOptions}
                 onSaved={() => {
-                  setEditing(undefined);
+                  setEditingId(undefined);
                   props.onChanged();
                 }}
                 onCancel={() => {
-                  setEditing(undefined);
+                  setEditingId(undefined);
                 }}
                 onReload={props.onReload}
               />
@@ -525,7 +525,7 @@ function Lines(props: {
                       className="mr-2"
                       disabled={change.pending || editing !== undefined}
                       onClick={() => {
-                        setEditing(line.id);
+                        setEditingId(line.id);
                       }}
                     >
                       {t("invoicing.lines.edit")}

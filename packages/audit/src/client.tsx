@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 import type { ReactNode } from "react";
 import type { Client } from "@eolent/api-client";
 
@@ -22,7 +22,7 @@ export function AuditClientProvider(props: {
 
 /** The client of the nearest provider. */
 export function useClient(): Client {
-  const client = useContext(ClientContext);
+  const client = use(ClientContext);
   if (client === undefined) {
     throw new MissingClientError();
   }
