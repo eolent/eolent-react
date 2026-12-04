@@ -34,3 +34,12 @@ export {
   buttonVariants,
 } from "./components.tsx";
 export type { AlertProps, BadgeProps, ButtonProps } from "./components.tsx";
+export { DataGrid } from "./data-grid.tsx";
+export type {
+  DataGridLabels,
+  DataGridProps,
+  GridColumn,
+  GridFilter,
+  GridFilters,
+  GridSort,
+} from "./data-grid.tsx";
