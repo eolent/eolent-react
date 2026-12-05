@@ -1,6 +1,6 @@
 # eolent-react
 
-The frontend kit of [Eolent](https://github.com/eolent/eolent), an open-source framework for multi-tenant business applications: a pnpm monorepo of `@eolent/*` npm packages. The kit works against any backend that follows the [specification](https://github.com/eolent/eolent/tree/main/spec) in the hub repository; [`eolent-dotnet`](https://github.com/eolent/eolent-dotnet) is the reference backend and generates a web project on this kit. By [Eolentis Labs](https://www.eolentislabs.com).
+The frontend kit of [Eolent](https://github.com/eolent/eolent), an open-source framework for multi-tenant business applications: a pnpm monorepo of `@eolent/*` npm packages. The kit works against any backend that follows the [specification](https://github.com/eolent/eolent/tree/main/spec) in the hub repository, and both of Eolent's backends generate a web project on it: .NET with [`eolent-dotnet`](https://github.com/eolent/eolent-dotnet), the reference backend, and Java with [`eolent-kotlin`](https://github.com/eolent/eolent-kotlin) (Kotlin and Spring Boot). By [Eolentis Labs](https://www.eolentislabs.com).
 
 > **Status: alpha (`0.1.0-alpha.N`).** While there is no stable release, every alpha is published under npm's `latest` tag, so a plain install gets the newest alpha. Once a stable version exists, `latest` stays on it and the prereleases go to `next`. Anything may change in any release; breaking changes are recorded in the backend repository's [changelog and stability page](https://github.com/eolent/eolent-dotnet/blob/main/docs/stability.md), which also lists the known limitations of this alpha. There has been no outside security review.
 
@@ -17,7 +17,7 @@ The frontend kit of [Eolent](https://github.com/eolent/eolent), an open-source f
 
 ## Use it
 
-The usual way is not to install the packages by hand: `eolent new <Name> --web` (or `eolent web add` in an existing application) generates a web project that depends on them and has screens for your entities. Follow [Getting started](https://github.com/eolent/eolent-dotnet/blob/main/docs/getting-started.md) in the backend repository.
+The usual way is not to install the packages by hand: `eolent new <Name> --web` (or `eolent web add` in an existing application) generates a web project that depends on them and has screens for your entities. Follow getting started in the backend repository: [.NET](https://github.com/eolent/eolent-dotnet/blob/main/docs/getting-started.md) or [Java (Kotlin)](https://github.com/eolent/eolent-kotlin/blob/main/docs/getting-started.md).
 
 To use the kit with another backend that follows the specification:
 
