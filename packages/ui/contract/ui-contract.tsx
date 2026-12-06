@@ -420,7 +420,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
     });
 
     describe("Dialog", () => {
-      it("opens the native dialog modally when open, names it by its title, renders the content only while open and reports a close", () => {
+      it("opens the native dialog modally when open, names it by its title, renders the content only while open, and reports the user's close but not the caller's", () => {
         const closed: string[] = [];
         const view = render(
           <ui.Dialog open={false} onClose={() => closed.push("closed")} title="Erase company">
@@ -433,10 +433,22 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <p>Type the name to confirm</p>
           </ui.Dialog>,
         );
-        const dialog = screen.getByRole("dialog", { name: "Erase company" });
+        const dialog = screen.getByRole<HTMLDialogElement>("dialog", { name: "Erase company" });
         expect(dialog.tagName).toBe("DIALOG");
         expect(dialog.hasAttribute("open")).toBe(true);
         expect(screen.getByText("Type the name to confirm")).toBeTruthy();
+        // Escape (the browser closes the dialog itself): the user's close is reported.
+        dialog.close();
+        expect(closed).toEqual(["closed"]);
+        view.rerender(<ui.Dialog open={false} onClose={() => closed.push("closed")} title="Erase company" />);
+        expect(screen.queryByText("Type the name to confirm")).toBeNull();
+        // Opened again and closed by the caller: that close is not reported.
+        view.rerender(
+          <ui.Dialog open onClose={() => closed.push("closed")} title="Erase company">
+            <p>Type the name to confirm</p>
+          </ui.Dialog>,
+        );
+        expect(screen.getByRole("dialog").hasAttribute("open")).toBe(true);
         view.rerender(<ui.Dialog open={false} onClose={() => closed.push("closed")} title="Erase company" />);
         expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(false);
         expect(closed).toEqual(["closed"]);
@@ -483,6 +495,35 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         fireEvent.click(screen.getByRole("button", { name: "Delete" }));
         expect(chosen).toEqual(["cancel", "confirm"]);
+      });
+
+      it("does not call onCancel when the caller closes it after a confirm", () => {
+        const chosen: string[] = [];
+        function Host(): ReactNode {
+          const [open, setOpen] = useState(true);
+          return (
+            <ui.ConfirmDialog
+              open={open}
+              title="Delete?"
+              confirmLabel="Delete"
+              cancelLabel="Cancel"
+              onConfirm={() => {
+                chosen.push("confirm");
+                setOpen(false);
+              }}
+              onCancel={() => {
+                chosen.push("cancel");
+                setOpen(false);
+              }}
+            >
+              x
+            </ui.ConfirmDialog>
+          );
+        }
+        render(<Host />);
+        fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+        expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+        expect(chosen).toEqual(["confirm"]);
       });
 
       it("works neither button and ignores Escape while a request runs", () => {

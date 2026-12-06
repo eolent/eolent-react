@@ -353,8 +353,9 @@ export function Tabs({
 }
 
 /**
- * A modal dialog on the native `<dialog>` element: focus handling, Escape and the backdrop are the browser's. `onClose` is called when it closes by any means (the buttons, Escape, the backdrop), and the caller
- * **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog.
+ * A modal dialog on the native `<dialog>` element: focus handling, Escape and the backdrop are the browser's. `onClose` is called when the user closes it (Escape, or a form with `method="dialog"`
+ * inside it), and the caller **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog.
+ * A close that the caller causes by setting `open` to false is not reported.
  */
 export function Dialog({
   open,
@@ -371,14 +372,18 @@ export function Dialog({
   readonly children?: ReactNode;
 }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
+  // A close that the caller caused by setting `open` to false is not reported: `onClose` is for the user's closes, so a cancel handler does not also run after a confirmed action.
+  const closingForCaller = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog === null) {
       return;
     }
     if (open && !dialog.open) {
+      closingForCaller.current = false;
       dialog.showModal();
     } else if (!open && dialog.open) {
+      closingForCaller.current = true;
       dialog.close();
     }
   }, [open]);
@@ -391,7 +396,13 @@ export function Dialog({
           event.preventDefault();
         }
       }}
-      onClose={onClose}
+      onClose={() => {
+        if (closingForCaller.current) {
+          closingForCaller.current = false;
+        } else {
+          onClose();
+        }
+      }}
       className="m-auto w-full max-w-lg rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/40"
     >
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>

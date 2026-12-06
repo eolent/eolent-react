@@ -7,9 +7,9 @@ import { compile } from "tailwindcss";
 const require = createRequire(import.meta.url);
 const tailwindDir = dirname(require.resolve("tailwindcss/package.json"));
 
-/** Compiles the stylesheet at `file` (a path) with Tailwind and builds the utilities of `candidates` (the class names that a scan of the sources would find). */
-export async function compileWithTailwind(file: string, candidates: readonly string[] = []): Promise<string> {
-  const compiler = await compile(readFileSync(file, "utf8"), {
+/** Compiles the stylesheet at `file` (a path) with Tailwind; the result knows the `@source` folders (`sources`) and builds the CSS for a list of class names (`build`). */
+export function compileStylesheet(file: string): ReturnType<typeof compile> {
+  return compile(readFileSync(file, "utf8"), {
     base: dirname(file),
     loadStylesheet: (id, base) => {
       const path =
@@ -21,5 +21,10 @@ export async function compileWithTailwind(file: string, candidates: readonly str
       return Promise.resolve({ path, base: dirname(path), content: readFileSync(path, "utf8") });
     },
   });
+}
+
+/** Compiles the stylesheet at `file` (a path) with Tailwind and builds the utilities of `candidates` (the class names that a scan of the sources would find). */
+export async function compileWithTailwind(file: string, candidates: readonly string[] = []): Promise<string> {
+  const compiler = await compileStylesheet(file);
   return compiler.build([...candidates]);
 }
