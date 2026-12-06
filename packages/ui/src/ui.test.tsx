@@ -2,7 +2,20 @@
 // The default kit's own tests: what is specific to its Tailwind classes. The behaviour every implementation must have is in the contract tests (contract.test.tsx).
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Badge, Button, Dialog, cn } from "./index.ts";
+import {
+  Badge,
+  Button,
+  Columns,
+  Dialog,
+  Heading,
+  Icon,
+  Inline,
+  Page,
+  Stack,
+  Text,
+  Toolbar,
+  cn,
+} from "./index.ts";
 
 afterEach(cleanup);
 
@@ -55,5 +68,110 @@ describe("Dialog", () => {
     dialog.setAttribute("open", "");
     dialog.dispatchEvent(new Event("close"));
     expect(closed).toEqual([]);
+  });
+});
+
+// The default kit maps each step of the contract to the Tailwind class the screens wrote before DS1b (docs/plans/design-system-scales.md), so a converted screen renders the same.
+describe("the default kit's scales", () => {
+  function classesOf(testId: string): string[] {
+    return screen.getByTestId(testId).className.split(/\s+/);
+  }
+
+  it("maps the gap steps to Tailwind's 1, 2, 3, 4 and 6", () => {
+    render(
+      <>
+        {(["xs", "sm", "md", "lg", "xl"] as const).map((gap) => (
+          <Stack key={gap} data-testid={gap} gap={gap} />
+        ))}
+      </>,
+    );
+    expect(classesOf("xs")).toContain("gap-1");
+    expect(classesOf("sm")).toContain("gap-2");
+    expect(classesOf("md")).toContain("gap-3");
+    expect(classesOf("lg")).toContain("gap-4");
+    expect(classesOf("xl")).toContain("gap-6");
+  });
+
+  it("writes a layout that changes with the width with the breakpoint prefixes", () => {
+    render(
+      <>
+        <Stack
+          data-testid="row"
+          gap={{ base: "sm", sm: "xl" }}
+          direction={{ base: "vertical", sm: "horizontal" }}
+          align={{ sm: "center" }}
+          justify={{ sm: "between" }}
+        />
+        <Columns data-testid="columns" columns={{ base: 2, md: 3 }} gap="xl" rowGap="xs" />
+        <Columns data-testid="aside" aside="lg" gap="xl" />
+        <Inline data-testid="inline" />
+        <Toolbar data-testid="toolbar" />
+      </>,
+    );
+    expect(classesOf("row")).toEqual(
+      expect.arrayContaining([
+        "flex",
+        "flex-col",
+        "sm:flex-row",
+        "gap-2",
+        "sm:gap-6",
+        "sm:items-center",
+        "sm:justify-between",
+      ]),
+    );
+    expect(classesOf("columns")).toEqual(
+      expect.arrayContaining(["grid", "grid-cols-2", "md:grid-cols-3", "gap-x-6", "gap-y-1"]),
+    );
+    expect(classesOf("columns")).not.toContain("gap-6");
+    expect(classesOf("aside")).toEqual(
+      expect.arrayContaining(["grid", "lg:grid-cols-[minmax(0,1fr)_17rem]", "gap-6"]),
+    );
+    expect(classesOf("inline")).toEqual(expect.arrayContaining(["inline-flex", "items-center", "gap-2"]));
+    expect(classesOf("toolbar")).toEqual(expect.arrayContaining(["flex", "flex-wrap", "items-end", "gap-3"]));
+  });
+
+  it("keeps a row gap of its own at every width when the gap changes with the width", () => {
+    render(
+      <Stack data-testid="rows" wrap direction="horizontal" gap={{ base: "sm", md: "xl" }} rowGap="xs" />,
+    );
+    expect(classesOf("rows")).toEqual(expect.arrayContaining(["gap-x-2", "md:gap-x-6", "gap-y-1"]));
+    expect(classesOf("rows")).not.toContain("md:gap-6");
+  });
+
+  it("maps the text sizes to Tailwind's xs, sm, base and lg, and leaves the size out when none is given", () => {
+    render(
+      <>
+        <Text data-testid="sm" size="sm" tone="muted" />
+        <Text data-testid="base" size="base" weight="medium" />
+        <Text data-testid="lg" size="lg" tone="destructive" />
+        <Text data-testid="xl" size="xl" weight="semibold" />
+        <Text data-testid="plain" />
+        <Heading data-testid="heading" level={3} />
+      </>,
+    );
+    expect(classesOf("sm")).toEqual(expect.arrayContaining(["text-xs", "text-muted-foreground"]));
+    expect(classesOf("base")).toEqual(expect.arrayContaining(["text-sm", "font-medium"]));
+    expect(classesOf("lg")).toEqual(expect.arrayContaining(["text-base", "text-destructive"]));
+    expect(classesOf("xl")).toEqual(expect.arrayContaining(["text-lg", "font-semibold"]));
+    expect(screen.getByTestId("plain").className).toBe("");
+    expect(classesOf("heading")).toEqual(expect.arrayContaining(["text-sm", "font-medium"]));
+  });
+
+  it("draws a page as the main card the screens wrote, with the title as CardTitle h1", () => {
+    render(<Page title="Tenants">body</Page>);
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-lg");
+    expect(screen.getByText("body").className).toContain("gap-4");
+  });
+
+  it("keeps a stack vertical below the first breakpoint of a direction given without base", () => {
+    render(<Stack data-testid="late-row" direction={{ md: "horizontal" }} />);
+    expect(classesOf("late-row")).toEqual(expect.arrayContaining(["flex-col", "md:flex-row"]));
+  });
+
+  it("draws an icon at 1rem, in the current colour", () => {
+    const { container } = render(<Icon name="search" />);
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("class")).toContain("size-4");
+    expect(svg?.getAttribute("stroke")).toBe("currentColor");
   });
 });

@@ -1,0 +1,453 @@
+// The layout and text parts of the contract (plan docs/plans/design-system-seam.md, decisions 2 and 6): a screen says what it means (a gap step, a breakpoint, a text size) and the
+// implementation decides how it looks. The default kit maps each step to the Tailwind class the screens used before DS1b; docs/plans/design-system-scales.md has the count and the
+// rounding table. Tailwind finds classes by reading the sources, so every class below is written out in full (no class is built from pieces).
+import { useId } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "./cn.ts";
+import { CardContent, CardHeader, CardTitle } from "./components.tsx";
+
+/** A step of the spacing scale: the gap between parts, from the tightest (`xs`) to the widest (`xl`). */
+export type Gap = "xs" | "sm" | "md" | "lg" | "xl";
+
+/** A breakpoint: a layout that changes with the width of the screen changes at `sm` (a large phone and up), `md` (a tablet and up) or `lg` (a desktop and up). */
+export type Breakpoint = "sm" | "md" | "lg";
+
+/** A value that may change with the width of the screen: one value for every width, or a value from no width up (`base`) and from each breakpoint up. */
+export type Responsive<T> = T | { readonly base?: T; readonly sm?: T; readonly md?: T; readonly lg?: T };
+
+/** A text size, from small print (`sm`) to a title (`xl`). */
+export type TextSize = "sm" | "base" | "lg" | "xl";
+
+/** A text weight. */
+export type TextWeight = "normal" | "medium" | "semibold";
+
+/** The tone of a text: `default` (the text colour), `muted` (secondary text: a hint, a date, a count), `destructive` (an error). */
+export type TextTone = "default" | "muted" | "destructive";
+
+type Width = "base" | Breakpoint;
+
+/** The same props, each of which may also be given as `undefined` (what a destructured optional prop is). */
+type Loose<T> = { readonly [K in keyof T]?: T[K] | undefined };
+
+const widths: readonly Width[] = ["base", "sm", "md", "lg"];
+
+function responsiveClasses<T extends string | number>(
+  value: T | Loose<{ base: T; sm: T; md: T; lg: T }> | undefined,
+  table: Readonly<Record<Width, Readonly<Record<T, string>>>>,
+): string[] {
+  if (value === undefined) {
+    return [];
+  }
+  if (typeof value !== "object") {
+    return [table.base[value]];
+  }
+  return widths.flatMap((width) => {
+    const step = value[width];
+    return step === undefined ? [] : [table[width][step]];
+  });
+}
+
+// The default kit's scale: xs 0.25rem, sm 0.5rem, md 0.75rem, lg 1rem, xl 1.5rem (Tailwind's 1, 2, 3, 4 and 6), the gaps the screens used.
+const gapClasses: Readonly<Record<Width, Readonly<Record<Gap, string>>>> = {
+  base: { xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },
+  sm: { xs: "sm:gap-1", sm: "sm:gap-2", md: "sm:gap-3", lg: "sm:gap-4", xl: "sm:gap-6" },
+  md: { xs: "md:gap-1", sm: "md:gap-2", md: "md:gap-3", lg: "md:gap-4", xl: "md:gap-6" },
+  lg: { xs: "lg:gap-1", sm: "lg:gap-2", md: "lg:gap-3", lg: "lg:gap-4", xl: "lg:gap-6" },
+};
+
+const columnGapClasses: Readonly<Record<Width, Readonly<Record<Gap, string>>>> = {
+  base: { xs: "gap-x-1", sm: "gap-x-2", md: "gap-x-3", lg: "gap-x-4", xl: "gap-x-6" },
+  sm: { xs: "sm:gap-x-1", sm: "sm:gap-x-2", md: "sm:gap-x-3", lg: "sm:gap-x-4", xl: "sm:gap-x-6" },
+  md: { xs: "md:gap-x-1", sm: "md:gap-x-2", md: "md:gap-x-3", lg: "md:gap-x-4", xl: "md:gap-x-6" },
+  lg: { xs: "lg:gap-x-1", sm: "lg:gap-x-2", md: "lg:gap-x-3", lg: "lg:gap-x-4", xl: "lg:gap-x-6" },
+};
+
+const rowGapClasses: Readonly<Record<Gap, string>> = {
+  xs: "gap-y-1",
+  sm: "gap-y-2",
+  md: "gap-y-3",
+  lg: "gap-y-4",
+  xl: "gap-y-6",
+};
+
+type Direction = "vertical" | "horizontal";
+
+const directionClasses: Readonly<Record<Width, Readonly<Record<Direction, string>>>> = {
+  base: { vertical: "flex-col", horizontal: "flex-row" },
+  sm: { vertical: "sm:flex-col", horizontal: "sm:flex-row" },
+  md: { vertical: "md:flex-col", horizontal: "md:flex-row" },
+  lg: { vertical: "lg:flex-col", horizontal: "lg:flex-row" },
+};
+
+type Align = "start" | "center" | "end" | "stretch" | "baseline";
+
+const alignClasses: Readonly<Record<Width, Readonly<Record<Align, string>>>> = {
+  base: {
+    start: "items-start",
+    center: "items-center",
+    end: "items-end",
+    stretch: "items-stretch",
+    baseline: "items-baseline",
+  },
+  sm: {
+    start: "sm:items-start",
+    center: "sm:items-center",
+    end: "sm:items-end",
+    stretch: "sm:items-stretch",
+    baseline: "sm:items-baseline",
+  },
+  md: {
+    start: "md:items-start",
+    center: "md:items-center",
+    end: "md:items-end",
+    stretch: "md:items-stretch",
+    baseline: "md:items-baseline",
+  },
+  lg: {
+    start: "lg:items-start",
+    center: "lg:items-center",
+    end: "lg:items-end",
+    stretch: "lg:items-stretch",
+    baseline: "lg:items-baseline",
+  },
+};
+
+type Justify = "start" | "center" | "end" | "between";
+
+const justifyClasses: Readonly<Record<Width, Readonly<Record<Justify, string>>>> = {
+  base: { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" },
+  sm: {
+    start: "sm:justify-start",
+    center: "sm:justify-center",
+    end: "sm:justify-end",
+    between: "sm:justify-between",
+  },
+  md: {
+    start: "md:justify-start",
+    center: "md:justify-center",
+    end: "md:justify-end",
+    between: "md:justify-between",
+  },
+  lg: {
+    start: "lg:justify-start",
+    center: "lg:justify-center",
+    end: "lg:justify-end",
+    between: "lg:justify-between",
+  },
+};
+
+interface FlowProps {
+  /** The gap between the children; `rowGap` sets the gap between wrapped rows apart from it. */
+  readonly gap?: Responsive<Gap>;
+  readonly rowGap?: Gap;
+  readonly align?: Responsive<Align>;
+  readonly justify?: Responsive<Justify>;
+  /** Whether the children wrap onto a new row when they do not fit. */
+  readonly wrap?: boolean;
+}
+
+function flowClasses({ gap, rowGap, align, justify, wrap }: Loose<FlowProps>, defaultGap: Gap): string[] {
+  const gapValue = gap ?? defaultGap;
+  const withBase = typeof gapValue === "object" ? { base: defaultGap, ...gapValue } : gapValue;
+  return [
+    // A row gap of its own: the gap given is then the gap between the children of a row only, at every width.
+    ...(rowGap === undefined
+      ? responsiveClasses(withBase, gapClasses)
+      : [...responsiveClasses(withBase, columnGapClasses), rowGapClasses[rowGap]]),
+    ...responsiveClasses(align, alignClasses),
+    ...responsiveClasses(justify, justifyClasses),
+    wrap === true ? "flex-wrap" : "",
+  ];
+}
+
+export type StackProps = ComponentProps<"div"> &
+  FlowProps & {
+    /** `vertical` (the default) puts the children under each other, `horizontal` beside each other; it may change with the width (`{ base: "vertical", sm: "horizontal" }`). */
+    readonly direction?: Responsive<Direction>;
+  };
+
+/** Children under each other (or beside each other) with a gap of the scale between them (`<div>`). */
+export function Stack({
+  direction = "vertical",
+  gap,
+  rowGap,
+  align,
+  justify,
+  wrap,
+  className,
+  ...props
+}: StackProps): ReactNode {
+  return (
+    <div
+      className={cn(
+        "flex",
+        // A direction given only from a breakpoint up is vertical below it (a plain flex container would be a row).
+        ...responsiveClasses(
+          typeof direction === "object" ? { base: "vertical", ...direction } : direction,
+          directionClasses,
+        ),
+        ...flowClasses({ gap, rowGap, align, justify, wrap }, "lg"),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export type InlineProps = ComponentProps<"span"> & FlowProps;
+
+/** Short content in a line, such as a badge beside a name or a count beside a label (`<span>`, so it may sit inside a paragraph or a cell). The children are centred on the line. */
+export function Inline({
+  gap,
+  rowGap,
+  align = "center",
+  justify,
+  wrap,
+  className,
+  ...props
+}: InlineProps): ReactNode {
+  return (
+    <span
+      className={cn("inline-flex", ...flowClasses({ gap, rowGap, align, justify, wrap }, "sm"), className)}
+      {...props}
+    />
+  );
+}
+
+/** A row of controls above a list, such as its search box and filters, or the buttons of a form: they wrap onto a new row on a narrow screen and line up at their bottom edge (`<div>`). */
+export function Toolbar({ className, ...props }: ComponentProps<"div">): ReactNode {
+  return <div className={cn("flex flex-wrap items-end gap-3", className)} {...props} />;
+}
+
+type ColumnCount = 1 | 2 | 3 | 4 | 5 | 6;
+
+const columnClasses: Readonly<Record<Width, Readonly<Record<ColumnCount, string>>>> = {
+  base: {
+    1: "grid-cols-1",
+    2: "grid-cols-2",
+    3: "grid-cols-3",
+    4: "grid-cols-4",
+    5: "grid-cols-5",
+    6: "grid-cols-6",
+  },
+  sm: {
+    1: "sm:grid-cols-1",
+    2: "sm:grid-cols-2",
+    3: "sm:grid-cols-3",
+    4: "sm:grid-cols-4",
+    5: "sm:grid-cols-5",
+    6: "sm:grid-cols-6",
+  },
+  md: {
+    1: "md:grid-cols-1",
+    2: "md:grid-cols-2",
+    3: "md:grid-cols-3",
+    4: "md:grid-cols-4",
+    5: "md:grid-cols-5",
+    6: "md:grid-cols-6",
+  },
+  lg: {
+    1: "lg:grid-cols-1",
+    2: "lg:grid-cols-2",
+    3: "lg:grid-cols-3",
+    4: "lg:grid-cols-4",
+    5: "lg:grid-cols-5",
+    6: "lg:grid-cols-6",
+  },
+};
+
+const asideClasses: Readonly<Record<Breakpoint, string>> = {
+  sm: "sm:grid-cols-[minmax(0,1fr)_17rem]",
+  md: "md:grid-cols-[minmax(0,1fr)_17rem]",
+  lg: "lg:grid-cols-[minmax(0,1fr)_17rem]",
+};
+
+export type ColumnsProps = ComponentProps<"div"> & {
+  /** The gap between the columns and the rows. */
+  readonly gap?: Responsive<Gap>;
+  /** The gap between the rows, when it differs from `gap`. */
+  readonly rowGap?: Gap;
+} & (
+    | {
+        /** How many columns of equal width, by width of the screen (1 to 6); one column below the first breakpoint given. `{ sm: 2 }` is the long form of a record. */
+        readonly columns?: Responsive<ColumnCount>;
+        readonly aside?: never;
+      }
+    | {
+        readonly columns?: never;
+        /** From this breakpoint up, two columns: the content and a narrow side column (a summary beside a record). Below it, one column. Not given with `columns` (a type error). */
+        readonly aside: Breakpoint;
+      }
+  );
+
+/** Children in columns that change with the width of the screen (`<div>`), filled row by row. Each child is one cell. */
+export function Columns({ columns, aside, gap, rowGap, className, ...props }: ColumnsProps): ReactNode {
+  return (
+    <div
+      className={cn(
+        "grid",
+        ...responsiveClasses(columns, columnClasses),
+        aside === undefined ? "" : asideClasses[aside],
+        ...flowClasses({ gap, rowGap }, "lg"),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+// The default kit's text sizes: sm 0.75rem, base 0.875rem, lg 1rem, xl 1.125rem (Tailwind's xs, sm, base and lg), the sizes the screens used; base is the text of a page.
+const sizeClasses: Readonly<Record<TextSize, string>> = {
+  sm: "text-xs",
+  base: "text-sm",
+  lg: "text-base",
+  xl: "text-lg",
+};
+
+const weightClasses: Readonly<Record<TextWeight, string>> = {
+  normal: "font-normal",
+  medium: "font-medium",
+  semibold: "font-semibold",
+};
+
+const toneClasses: Readonly<Record<TextTone, string>> = {
+  default: "",
+  muted: "text-muted-foreground",
+  destructive: "text-destructive",
+};
+
+interface TextStyle {
+  /** The size; left out, the text has the size of what surrounds it. */
+  readonly size?: TextSize;
+  /** The weight; left out, the weight of what surrounds it. */
+  readonly weight?: TextWeight;
+  /** The tone; left out, the colour of what surrounds it. */
+  readonly tone?: TextTone;
+  /** A fixed-width font, for an identifier or a code. */
+  readonly mono?: boolean;
+  /** One line, cut with an ellipsis when it does not fit. */
+  readonly truncate?: boolean;
+}
+
+function textClasses({ size, weight, tone, mono, truncate }: Loose<TextStyle>): string[] {
+  return [
+    size === undefined ? "" : sizeClasses[size],
+    weight === undefined ? "" : weightClasses[weight],
+    tone === undefined ? "" : toneClasses[tone],
+    mono === true ? "font-mono" : "",
+    truncate === true ? "truncate" : "",
+  ];
+}
+
+export type TextProps = ComponentProps<"p"> &
+  TextStyle & {
+    /** The element: `p` (a paragraph, the default), `span` (text inside a line) or `div`. */
+    readonly as?: "p" | "span" | "div";
+  };
+
+/** Text in a size, a weight and a tone of the contract (`<p>` unless `as` says otherwise). */
+export function Text({
+  as: Element = "p",
+  size,
+  weight,
+  tone,
+  mono,
+  truncate,
+  className,
+  ...props
+}: TextProps): ReactNode {
+  return (
+    <Element className={cn(...textClasses({ size, weight, tone, mono, truncate }), className)} {...props} />
+  );
+}
+
+export type HeadingProps = ComponentProps<"h2"> &
+  Omit<TextStyle, "size" | "weight"> & {
+    /** The level of the heading (`h1` to `h6`): the place in the outline of the page, not its size. A page has one `h1`, its `Page` title. */
+    readonly level: 1 | 2 | 3 | 4 | 5 | 6;
+    /** The size; `base` unless given. */
+    readonly size?: TextSize;
+    /** The weight; `medium` unless given. */
+    readonly weight?: TextWeight;
+  };
+
+/** A heading of a part of a page (`<h1>` to `<h6>` by `level`); its size and weight are separate from its level, so a small heading deep in a form can still be `h3`. */
+export function Heading({
+  level,
+  size = "base",
+  weight = "medium",
+  tone,
+  mono,
+  truncate,
+  className,
+  ...props
+}: HeadingProps): ReactNode {
+  const Element = `h${String(level)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+  return (
+    <Element className={cn(...textClasses({ size, weight, tone, mono, truncate }), className)} {...props} />
+  );
+}
+
+export type PageProps = Omit<ComponentProps<"div">, "title"> & {
+  /** The title of the page, its one `h1`. */
+  readonly title: ReactNode;
+  /** The page's own actions, beside the title (the button that creates a record). */
+  readonly actions?: ReactNode;
+  /** What opens under the page's main area, usually the `Section` of the open record. */
+  readonly detail?: ReactNode;
+  /** The body of the page: its toolbar, list or form. */
+  readonly children?: ReactNode;
+};
+
+/** A page of a module: the title as the page's one `h1`, the page's actions beside it, the body, and what opens under it (`detail`). */
+export function Page({ title, actions, detail, children, className, ...props }: PageProps): ReactNode {
+  return (
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
+        <CardHeader className="flex-row items-center justify-between">
+          <CardTitle as="h1">{title}</CardTitle>
+          {actions}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+      </div>
+      {detail}
+    </div>
+  );
+}
+
+export type SectionProps = Omit<ComponentProps<"section">, "title"> & {
+  /** The title of the section, a heading that also names the section. */
+  readonly title: ReactNode;
+  /** The level of its heading: 2 (the default, a section of a page, such as the open record) or 3 (a section inside one). */
+  readonly level?: 2 | 3;
+  /** The section's own actions, beside the title. */
+  readonly actions?: ReactNode;
+  readonly children?: ReactNode;
+};
+
+/** A framed part of a page with its own title (`<section>`, named by its heading), such as the record that opens under a list. */
+export function Section({
+  title,
+  level = 2,
+  actions,
+  children,
+  className,
+  ...props
+}: SectionProps): ReactNode {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={cn("rounded-lg border border-border bg-card text-card-foreground shadow-sm", className)}
+      {...props}
+    >
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle as={level === 2 ? "h2" : "h3"} id={headingId}>
+          {title}
+        </CardTitle>
+        {actions}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+    </section>
+  );
+}
