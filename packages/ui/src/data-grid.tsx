@@ -124,7 +124,7 @@ function TextFilter({
     commit.current = onCommit;
   });
   useEffect(() => {
-    if (draft === value || draft === committed) {
+    if (draft === committed) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -134,7 +134,7 @@ function TextFilter({
     return () => {
       clearTimeout(timer);
     };
-  }, [draft, value, committed, delay]);
+  }, [draft, committed, delay]);
   return (
     <Input
       type="search"

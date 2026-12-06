@@ -248,6 +248,35 @@ describe("DataGrid", () => {
     }
   });
 
+  it("reports clearing a text filter even when the caller does not feed the filters back", () => {
+    vi.useFakeTimers();
+    try {
+      const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+      render(
+        <DataGrid
+          columns={columns}
+          rows={rows}
+          getRowId={(p) => p.id}
+          labels={labels}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+      const box = screen.getByLabelText("Filter Name");
+      fireEvent.change(box, { target: { value: "ad" } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      fireEvent.change(box, { target: { value: "" } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(onFiltersChange).toHaveBeenCalledTimes(2);
+      expect(onFiltersChange).toHaveBeenLastCalledWith({ name: "" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides a column from the columns menu, but not one that is not hideable", () => {
     render(<DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} />);
     const menu = screen.getByText("Columns").closest("details");
