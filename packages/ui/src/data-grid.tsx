@@ -110,30 +110,31 @@ function TextFilter({
 }): ReactNode {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
+  // The text last reported to the caller, so a caller that does not pass the filters back gets one call per burst.
+  const [committed, setCommitted] = useState(value);
   if (value !== seen) {
-    // The filter changed outside (cleared, a link): the box follows it.
+    // The filter changed outside (cleared, a link): the box follows it, and so does what counts as reported.
     setSeen(value);
     setDraft(value);
+    setCommitted(value);
   }
-  // The caller's callback is a new function on every render: kept in a ref, so a render of the grid neither restarts the delay nor
-  // commits again. The last committed text is remembered too, so a caller that does not pass the filters back gets one call per burst.
+  // The caller's callback is a new function on every render: kept in a ref, so a render of the grid does not restart the delay.
   const commit = useRef(onCommit);
-  const committed = useRef(value);
   useEffect(() => {
     commit.current = onCommit;
   });
   useEffect(() => {
-    if (draft === value || draft === committed.current) {
+    if (draft === value || draft === committed) {
       return undefined;
     }
     const timer = setTimeout(() => {
-      committed.current = draft;
+      setCommitted(draft);
       commit.current(draft);
     }, delay);
     return () => {
       clearTimeout(timer);
     };
-  }, [draft, value, delay]);
+  }, [draft, value, committed, delay]);
   return (
     <Input
       type="search"
