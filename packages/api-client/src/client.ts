@@ -1,4 +1,5 @@
 import type { FilterableProperties } from "./generated/filterable.ts";
+import type { SortableProperties } from "./generated/sortable.ts";
 import type { components, paths } from "./generated/schema.ts";
 
 /** The error format of the API (spec/error-format.md): what every non-success response says. */
@@ -61,15 +62,19 @@ type Optional_<K extends string, V> = [V] extends [never] ? unknown : Partial<Re
 
 /**
  * The options of a call, as far as the operation needs them: `path` when it has path parameters, `body` when it takes one, `query` for its query parameters, and `filter` for the
- * `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound).
+ * `filter[property]` parameters of a list (spec/api-conventions.md section 5; a list means "any of"; a key such as `"occurredAt[gte]"` is a range bound), and `sort`
+ * for the ordered property names of a list (`["-createdAt", "name"]`: a leading `-` means descending, the first name sorts first).
  */
-export type RequestOptions<O, P extends string = string, F = FilterableProperties> = Required_<
-  "path",
-  PathParameters<O>
-> &
+export type RequestOptions<
+  O,
+  P extends string = string,
+  F = FilterableProperties,
+  S = SortableProperties,
+> = Required_<"path", PathParameters<O>> &
   Optional_<"query", QueryParameters<O>> &
   Required_<"body", BodyContent<O>> &
   FilterOption<P, F> &
+  SortOption<P, S> &
   HeaderOption<O> & {
     signal?: AbortSignal;
   };
@@ -87,6 +92,16 @@ type HeaderOption<O> = [HeaderParameters<O>] extends [never]
 type FilterOption<P extends string, F> = P extends keyof F
   ? F[P] extends string
     ? { filter?: Partial<Record<FilterKey<F[P]>, FilterValue>> }
+    : unknown
+  : unknown;
+
+/** A sort key of a list: a sortable property, or `-` and the property for the descending order (spec/api-conventions.md section 5). */
+export type SortKey<S extends string> = S | `-${S}`;
+
+// The sort option exists for the lists that declare sortable properties (x-eolent-sortable). It is sent as the `sort` query parameter, comma-separated, and takes the place of `query.sort`.
+type SortOption<P extends string, S> = P extends keyof S
+  ? S[P] extends string
+    ? { sort?: readonly SortKey<S[P]>[] }
     : unknown
   : unknown;
 
@@ -119,40 +134,40 @@ export interface ClientOptions {
   }) => Problem | undefined;
 }
 
-type Args<Ps, F, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
-  object extends RequestOptions<OperationOf<Ps, P, M>, P, F>
-    ? [options?: RequestOptions<OperationOf<Ps, P, M>, P, F>]
-    : [options: RequestOptions<OperationOf<Ps, P, M>, P, F>];
+type Args<Ps, F, S, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & string> =
+  object extends RequestOptions<OperationOf<Ps, P, M>, P, F, S>
+    ? [options?: RequestOptions<OperationOf<Ps, P, M>, P, F, S>]
+    : [options: RequestOptions<OperationOf<Ps, P, M>, P, F, S>];
 
 /**
- * The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`). {@link Client} is the one of the default
+ * The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`), `S` the sortable ones (`generated/sortable.ts`; none by default, so a client typed with two parameters has no typed `sort`). {@link Client} is the one of the default
  * description; a backend with other modules has its own (`ErpClient` in `@eolent/api-client/erp`).
  */
-export interface ClientOf<Ps, F> {
+export interface ClientOf<Ps, F, S = unknown> {
   get: <P extends PathsOf<Ps, "get"> & keyof Ps & string>(
     path: P,
-    ...args: Args<Ps, F, "get", P>
+    ...args: Args<Ps, F, S, "get", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "get">>>;
   post: <P extends PathsOf<Ps, "post"> & keyof Ps & string>(
     path: P,
-    ...args: Args<Ps, F, "post", P>
+    ...args: Args<Ps, F, S, "post", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "post">>>;
   put: <P extends PathsOf<Ps, "put"> & keyof Ps & string>(
     path: P,
-    ...args: Args<Ps, F, "put", P>
+    ...args: Args<Ps, F, S, "put", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "put">>>;
   patch: <P extends PathsOf<Ps, "patch"> & keyof Ps & string>(
     path: P,
-    ...args: Args<Ps, F, "patch", P>
+    ...args: Args<Ps, F, S, "patch", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "patch">>>;
   delete: <P extends PathsOf<Ps, "delete"> & keyof Ps & string>(
     path: P,
-    ...args: Args<Ps, F, "delete", P>
+    ...args: Args<Ps, F, S, "delete", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "delete">>>;
 }
 
 /** The client of the default description (the sample's golden file, `openapi/v1.json`). */
-export type Client = ClientOf<paths, FilterableProperties>;
+export type Client = ClientOf<paths, FilterableProperties, SortableProperties>;
 
 type Scalar = string | number | boolean;
 
@@ -161,6 +176,7 @@ interface Untyped {
   query?: Record<string, Scalar | readonly Scalar[] | null | undefined>;
   body?: unknown;
   filter?: Record<string, Scalar | readonly Scalar[]>;
+  sort?: readonly string[];
   headers?: Record<string, string>;
   signal?: AbortSignal;
 }
@@ -175,7 +191,7 @@ function fill(template: string, parameters: Untyped["path"]): string {
   });
 }
 
-function queryString(query: Untyped["query"], filter: Untyped["filter"]): string {
+function queryString(query: Untyped["query"], filter: Untyped["filter"], sort: Untyped["sort"]): string {
   const pairs: string[] = [];
   const add = (name: string, value: Scalar | readonly Scalar[] | null | undefined): void => {
     if (value === undefined || value === null) {
@@ -187,7 +203,13 @@ function queryString(query: Untyped["query"], filter: Untyped["filter"]): string
     );
   };
   for (const [name, value] of Object.entries(query ?? {})) {
-    add(name, value);
+    // The sort option replaces a hand-written query.sort, so that the one order is sent once.
+    if (name !== "sort" || sort === undefined) {
+      add(name, value);
+    }
+  }
+  if (sort !== undefined && sort.length > 0) {
+    add("sort", sort);
   }
   for (const [property, value] of Object.entries(filter ?? {})) {
     // filter[occurredAt][gte] is written "occurredAt[gte]": the property name and the operator.
@@ -233,7 +255,7 @@ export function ifMatch(resource: { readonly version: string }): string {
  * Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that
  * does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an {@link ApiError}; a `204` returns `undefined`.
  */
-export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> {
+export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): ClientOf<Ps, F, S> {
   const base = options.baseUrl.replace(/\/+$/, "");
 
   const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
@@ -263,7 +285,7 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
       init.signal = given.signal;
     }
     const response = await (options.fetch ?? fetch)(
-      `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter)}`,
+      `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter, given?.sort)}`,
       init,
     );
 
@@ -313,10 +335,10 @@ export function createClientFor<Ps, F>(options: ClientOptions): ClientOf<Ps, F> 
     put: on("put"),
     patch: on("patch"),
     delete: on("delete"),
-  } as unknown as ClientOf<Ps, F>;
+  } as unknown as ClientOf<Ps, F, S>;
 }
 
 /** Creates the client of the default description (the sample's golden file); a backend with other modules has its own, for example `createErpClient` of `@eolent/api-client/erp`. */
 export function createClient(options: ClientOptions): Client {
-  return createClientFor<paths, FilterableProperties>(options);
+  return createClientFor<paths, FilterableProperties, SortableProperties>(options);
 }

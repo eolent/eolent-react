@@ -14,6 +14,8 @@ export {
 export type { NavigateOptions } from "./router.tsx";
 export { useIsoSuggestions } from "./iso.ts";
 export type { Suggestion } from "./iso.ts";
+export { useGridQuery } from "./grid.ts";
+export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { Shell } from "./shell.tsx";
 export { useUnsavedChanges } from "./unsaved.tsx";
 export { ToastProvider, toastActionDuration, toastDuration, useToast } from "./toast.tsx";
