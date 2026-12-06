@@ -55,12 +55,11 @@ const gapClasses: Readonly<Record<Width, Readonly<Record<Gap, string>>>> = {
   lg: { xs: "lg:gap-1", sm: "lg:gap-2", md: "lg:gap-3", lg: "lg:gap-4", xl: "lg:gap-6" },
 };
 
-const columnGapClasses: Readonly<Record<Gap, string>> = {
-  xs: "gap-x-1",
-  sm: "gap-x-2",
-  md: "gap-x-3",
-  lg: "gap-x-4",
-  xl: "gap-x-6",
+const columnGapClasses: Readonly<Record<Width, Readonly<Record<Gap, string>>>> = {
+  base: { xs: "gap-x-1", sm: "gap-x-2", md: "gap-x-3", lg: "gap-x-4", xl: "gap-x-6" },
+  sm: { xs: "sm:gap-x-1", sm: "sm:gap-x-2", md: "sm:gap-x-3", lg: "sm:gap-x-4", xl: "sm:gap-x-6" },
+  md: { xs: "md:gap-x-1", sm: "md:gap-x-2", md: "md:gap-x-3", lg: "md:gap-x-4", xl: "md:gap-x-6" },
+  lg: { xs: "lg:gap-x-1", sm: "lg:gap-x-2", md: "lg:gap-x-3", lg: "lg:gap-x-4", xl: "lg:gap-x-6" },
 };
 
 const rowGapClasses: Readonly<Record<Gap, string>> = {
@@ -149,14 +148,12 @@ interface FlowProps {
 
 function flowClasses({ gap, rowGap, align, justify, wrap }: Loose<FlowProps>, defaultGap: Gap): string[] {
   const gapValue = gap ?? defaultGap;
-  const baseGap = typeof gapValue === "object" ? (gapValue.base ?? defaultGap) : gapValue;
-  const breakpointGaps = typeof gapValue === "object" ? { ...gapValue, base: undefined } : undefined;
+  const withBase = typeof gapValue === "object" ? { base: defaultGap, ...gapValue } : gapValue;
   return [
-    // A row gap of its own: the base gap is then the gap between the children of a row only. A gap given for a breakpoint sets both from there up.
+    // A row gap of its own: the gap given is then the gap between the children of a row only, at every width.
     ...(rowGap === undefined
-      ? [gapClasses.base[baseGap]]
-      : [columnGapClasses[baseGap], rowGapClasses[rowGap]]),
-    ...responsiveClasses(breakpointGaps, gapClasses),
+      ? responsiveClasses(withBase, gapClasses)
+      : [...responsiveClasses(withBase, columnGapClasses), rowGapClasses[rowGap]]),
     ...responsiveClasses(align, alignClasses),
     ...responsiveClasses(justify, justifyClasses),
     wrap === true ? "flex-wrap" : "",
@@ -266,15 +263,22 @@ const asideClasses: Readonly<Record<Breakpoint, string>> = {
 };
 
 export type ColumnsProps = ComponentProps<"div"> & {
-  /** How many columns of equal width, by width of the screen (1 to 6); one column below the first breakpoint given. `{ sm: 2 }` is the long form of a record. */
-  readonly columns?: Responsive<ColumnCount>;
-  /** From this breakpoint up, two columns: the content and a narrow side column (a summary beside a record). Below it, one column. Not given with `columns`. */
-  readonly aside?: Breakpoint;
   /** The gap between the columns and the rows. */
   readonly gap?: Responsive<Gap>;
   /** The gap between the rows, when it differs from `gap`. */
   readonly rowGap?: Gap;
-};
+} & (
+    | {
+        /** How many columns of equal width, by width of the screen (1 to 6); one column below the first breakpoint given. `{ sm: 2 }` is the long form of a record. */
+        readonly columns?: Responsive<ColumnCount>;
+        readonly aside?: never;
+      }
+    | {
+        readonly columns?: never;
+        /** From this breakpoint up, two columns: the content and a narrow side column (a summary beside a record). Below it, one column. Not given with `columns` (a type error). */
+        readonly aside: Breakpoint;
+      }
+  );
 
 /** Children in columns that change with the width of the screen (`<div>`), filled row by row. Each child is one cell. */
 export function Columns({ columns, aside, gap, rowGap, className, ...props }: ColumnsProps): ReactNode {

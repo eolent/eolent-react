@@ -31,13 +31,13 @@ The five most used values are the five steps. What each step is meant for is in 
 
 ## Text sizes
 
-| Class (Tailwind) | Size     |                              Uses | Step          |
-| ---------------- | -------- | --------------------------------: | ------------- |
-| `text-[10px]`    | 0.625rem |                                 2 | moved, row T1 |
-| `text-xs`        | 0.75rem  |                                16 | `sm`          |
-| `text-sm`        | 0.875rem |                                52 | `base`        |
-| `text-base`      | 1rem     |                                 1 | `lg`          |
-| `text-lg`        | 1.125rem | 0 (the `CardTitle` of every page) | `xl`          |
+| Class (Tailwind) | Size     |                                                                                             Uses | Step          |
+| ---------------- | -------- | -----------------------------------------------------------------------------------------------: | ------------- |
+| `text-[10px]`    | 0.625rem |                                                                                                2 | moved, row T1 |
+| `text-xs`        | 0.75rem  |                                                                                               16 | `sm`          |
+| `text-sm`        | 0.875rem |                                                                                               52 | `base`        |
+| `text-base`      | 1rem     |                                                                                                1 | `lg`          |
+| `text-lg`        | 1.125rem | 0 in the screens; it is the `CardTitle` of every page, which is in `packages/ui` and not counted | `xl`          |
 
 The text of a page is `text-sm`, so that is the `base` step: the steps are names of the contract, not Tailwind's, and the default kit maps each to the class the screens wrote. Weights used: `font-medium` 16, `font-semibold` 2, `font-normal` 1 (the three `TextWeight` values); `font-mono` 2 (`Text mono`); tones `text-muted-foreground` 43 and `text-destructive` 3 (`muted`, `destructive`).
 

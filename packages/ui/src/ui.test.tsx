@@ -130,6 +130,14 @@ describe("the default kit's scales", () => {
     expect(classesOf("toolbar")).toEqual(expect.arrayContaining(["flex", "flex-wrap", "items-end", "gap-3"]));
   });
 
+  it("keeps a row gap of its own at every width when the gap changes with the width", () => {
+    render(
+      <Stack data-testid="rows" wrap direction="horizontal" gap={{ base: "sm", md: "xl" }} rowGap="xs" />,
+    );
+    expect(classesOf("rows")).toEqual(expect.arrayContaining(["gap-x-2", "md:gap-x-6", "gap-y-1"]));
+    expect(classesOf("rows")).not.toContain("md:gap-6");
+  });
+
   it("maps the text sizes to Tailwind's xs, sm, base and lg, and leaves the size out when none is given", () => {
     render(
       <>
