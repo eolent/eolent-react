@@ -256,7 +256,11 @@ export function ifMatch(resource: { readonly version: string }): string {
  * does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an {@link ApiError}; a `204` returns `undefined`.
  */
 export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): ClientOf<Ps, F, S> {
-  const base = options.baseUrl.replace(/\/+$/, "");
+  // Trailing slashes are cut by a loop, not by a regular expression that backtracks on a long run of them.
+  let base = options.baseUrl;
+  while (base.endsWith("/")) {
+    base = base.slice(0, -1);
+  }
 
   const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
     const headers: Record<string, string> = {
