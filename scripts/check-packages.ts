@@ -91,14 +91,14 @@ for (const tarball of tarballs) {
 
   for (const [tool, args] of [
     ["publint", [path]],
-    // A stylesheet entry point has no JavaScript or types to resolve: leave it out of the types check.
+    // A stylesheet entry point (theme.css, styles.css) has no JavaScript or types to resolve: leave it out of the types check.
     [
       "attw",
       [
         path,
         "--profile",
         "esm-only",
-        ...(name === "@eolent/ui" ? ["--exclude-entrypoints", "./theme.css"] : []),
+        ...(name === "@eolent/ui" ? ["--exclude-entrypoints", "./theme.css", "./styles.css"] : []),
       ],
     ],
   ] as const) {

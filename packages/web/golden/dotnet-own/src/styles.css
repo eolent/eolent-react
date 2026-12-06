@@ -1,6 +1,4 @@
-@import "tailwindcss";
-@import "@eolent/ui/theme.css";
-@source "../node_modules/@eolent/ui/dist";
+@import "@eolent/ui/styles.css";
 @source "../node_modules/@eolent/shell/dist";
 @source "../node_modules/@eolent/audit/dist";
 @source "../node_modules/@eolent/tenants/dist";

@@ -1,10 +1,7 @@
 /*
  * The Eolent theme: design tokens as CSS variables, light by default and dark under a `.dark` class on an ancestor (usually <html>), mapped to Tailwind colours.
- * Use it in an application's stylesheet after Tailwind:
- *
- *   @import "tailwindcss";
- *   @import "@eolent/ui/theme.css";
- *   @source "../node_modules/@eolent/ui/src";
+ * An application imports styles.css (`@import "@eolent/ui/styles.css";`), which brings Tailwind, this file and the kit's sources. This file stays exported for applications that
+ * import it themselves after Tailwind (`@import "tailwindcss"; @import "@eolent/ui/theme.css";` and an `@source` line for the kit's package).
  *
  * The values are neutral greys with one accent; change the variables, not the components, to rebrand.
  */
