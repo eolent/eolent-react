@@ -619,6 +619,202 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
       });
     });
 
+    describe("layout parts", () => {
+      it("Page shows its title as the page's one h1, its actions and its body, and what opens under it", () => {
+        render(
+          <ui.Page
+            title="Invoices"
+            actions={<ui.Button>New invoice</ui.Button>}
+            detail={<ui.Section title="Invoice 7">record</ui.Section>}
+          >
+            <p>the list</p>
+          </ui.Page>,
+        );
+        const h1 = screen.getAllByRole("heading", { level: 1 });
+        expect(h1.map((heading) => heading.textContent)).toEqual(["Invoices"]);
+        expect(screen.getByRole("button", { name: "New invoice" })).toBeTruthy();
+        expect(screen.getByText("the list")).toBeTruthy();
+        expect(screen.getByRole("heading", { level: 2, name: "Invoice 7" })).toBeTruthy();
+      });
+
+      it("Section is a region named by its heading, level 2 unless it says 3, with its actions", () => {
+        render(
+          <>
+            <ui.Section title="Addresses" actions={<ui.Button>Add address</ui.Button>}>
+              body
+            </ui.Section>
+            <ui.Section title="Lines" level={3}>
+              lines
+            </ui.Section>
+          </>,
+        );
+        const region = screen.getByRole("region", { name: "Addresses" });
+        expect(region.tagName).toBe("SECTION");
+        expect(screen.getByRole("heading", { level: 2, name: "Addresses" })).toBeTruthy();
+        expect(region.contains(screen.getByRole("button", { name: "Add address" }))).toBe(true);
+        expect(region.textContent).toContain("body");
+        expect(screen.getByRole("heading", { level: 3, name: "Lines" })).toBeTruthy();
+        expect(screen.getByRole("region", { name: "Lines" }).textContent).toContain("lines");
+      });
+
+      it("Stack, Columns and Toolbar are a <div>, Inline a <span>, and they keep their children in order", () => {
+        render(
+          <>
+            <ui.Stack data-testid="stack" gap="sm" direction={{ base: "vertical", sm: "horizontal" }}>
+              <span>one</span>
+              <span>two</span>
+            </ui.Stack>
+            <ui.Columns data-testid="columns" columns={{ sm: 2 }} gap="xl" rowGap="xs">
+              <span>a</span>
+              <span>b</span>
+            </ui.Columns>
+            <ui.Columns data-testid="aside" aside="lg">
+              <span>main</span>
+              <span>side</span>
+            </ui.Columns>
+            <ui.Toolbar data-testid="toolbar" aria-label="Filters">
+              <ui.Input aria-label="Search" />
+            </ui.Toolbar>
+            <p>
+              <ui.Inline data-testid="inline" gap="xs" wrap>
+                <span>name</span>
+                <ui.Badge>new</ui.Badge>
+              </ui.Inline>
+            </p>
+          </>,
+        );
+        for (const id of ["stack", "columns", "aside", "toolbar"]) {
+          expect(screen.getByTestId(id).tagName).toBe("DIV");
+        }
+        expect(screen.getByTestId("inline").tagName).toBe("SPAN");
+        expect(screen.getByTestId("stack").textContent).toBe("onetwo");
+        expect(screen.getByTestId("columns").textContent).toBe("ab");
+        expect(screen.getByTestId("inline").textContent).toBe("namenew");
+        expect(screen.getByTestId("toolbar").getAttribute("aria-label")).toBe("Filters");
+        expect(screen.getByLabelText("Search")).toBeTruthy();
+      });
+
+      it("every layout and text part puts a className and the props of its element on its element", () => {
+        render(
+          <>
+            <ui.Page title="t" className="contract-page" data-part="page">
+              body
+            </ui.Page>
+            <ui.Section title="s" className="contract-section" data-part="section" />
+            <ui.Stack className="contract-stack" data-part="stack" />
+            <ui.Columns className="contract-columns" data-part="columns" />
+            <ui.Toolbar className="contract-toolbar" data-part="toolbar" />
+            <ui.Inline className="contract-inline" data-part="inline" />
+            <ui.Text className="contract-text" data-part="text" />
+            <ui.Heading level={4} className="contract-heading" data-part="heading" />
+            <ui.Icon name="add" className="contract-icon" data-part="icon" />
+          </>,
+        );
+        for (const part of [
+          "page",
+          "section",
+          "stack",
+          "columns",
+          "toolbar",
+          "inline",
+          "text",
+          "heading",
+          "icon",
+        ]) {
+          const element = document.querySelector(`[data-part="${part}"]`);
+          expect(element?.classList.contains(`contract-${part}`), part).toBe(true);
+        }
+      });
+    });
+
+    describe("text parts", () => {
+      it("Text is a paragraph unless it says span or div, in every size, weight and tone", () => {
+        render(
+          <>
+            <ui.Text>paragraph</ui.Text>
+            <ui.Text as="span">inline</ui.Text>
+            <ui.Text as="div">block</ui.Text>
+            {(["sm", "base", "lg", "xl"] as const).map((size) =>
+              (["normal", "medium", "semibold"] as const).map((weight) =>
+                (["default", "muted", "destructive"] as const).map((tone) => (
+                  <ui.Text
+                    key={`${size}-${weight}-${tone}`}
+                    size={size}
+                    weight={weight}
+                    tone={tone}
+                    mono
+                    truncate
+                  >
+                    {`${size}-${weight}-${tone}`}
+                  </ui.Text>
+                )),
+              ),
+            )}
+          </>,
+        );
+        expect(screen.getByText("paragraph").tagName).toBe("P");
+        expect(screen.getByText("inline").tagName).toBe("SPAN");
+        expect(screen.getByText("block").tagName).toBe("DIV");
+        expect(screen.getByText("xl-semibold-destructive").tagName).toBe("P");
+      });
+
+      it("Heading renders the level it is given, whatever its size", () => {
+        render(
+          <>
+            {([1, 2, 3, 4, 5, 6] as const).map((level) => (
+              <ui.Heading key={level} level={level} size="sm">
+                {`level ${String(level)}`}
+              </ui.Heading>
+            ))}
+            <ui.Heading level={3} size="xl" weight="semibold">
+              big three
+            </ui.Heading>
+          </>,
+        );
+        for (const level of [1, 2, 3, 4, 5, 6]) {
+          expect(screen.getByRole("heading", { level, name: `level ${String(level)}` }).tagName).toBe(
+            `H${String(level)}`,
+          );
+        }
+        expect(screen.getByRole("heading", { level: 3, name: "big three" })).toBeTruthy();
+      });
+    });
+
+    describe("Icon", () => {
+      it("draws every name of the contract, hidden from assistive technology unless it has a label", () => {
+        expect(ui.iconNames.length).toBeGreaterThan(0);
+        const { container } = render(
+          <>
+            {ui.iconNames.map((name) => (
+              <ui.Icon key={name} name={name} />
+            ))}
+          </>,
+        );
+        const drawn = Array.from(container.children);
+        expect(drawn).toHaveLength(ui.iconNames.length);
+        for (const icon of drawn) {
+          expect(icon.getAttribute("aria-hidden")).toBe("true");
+          expect(icon.hasAttribute("aria-label")).toBe(false);
+          expect(icon.getAttribute("focusable")).toBe("false");
+        }
+        expect(screen.queryAllByRole("img")).toHaveLength(0);
+      });
+
+      it("is an image named by its label when it has one, and names an icon-only button", () => {
+        render(
+          <>
+            <ui.Icon name="warning" label="Warning" />
+            <ui.Button aria-label="Close">
+              <ui.Icon name="close" />
+            </ui.Button>
+          </>,
+        );
+        const image = screen.getByRole("img", { name: "Warning" });
+        expect(image.hasAttribute("aria-hidden")).toBe(false);
+        expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+      });
+    });
+
     describe("DataGrid", () => {
       it("shows sort buttons only on sortable columns, with aria-sort", () => {
         render(

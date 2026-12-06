@@ -43,3 +43,21 @@ export type {
   GridFilters,
   GridSort,
 } from "./data-grid.tsx";
+export { Columns, Heading, Inline, Page, Section, Stack, Text, Toolbar } from "./layout.tsx";
+export type {
+  Breakpoint,
+  ColumnsProps,
+  Gap,
+  HeadingProps,
+  InlineProps,
+  PageProps,
+  Responsive,
+  SectionProps,
+  StackProps,
+  TextProps,
+  TextSize,
+  TextTone,
+  TextWeight,
+} from "./layout.tsx";
+export { Icon, iconNames } from "./icon.tsx";
+export type { IconName, IconProps } from "./icon.tsx";

@@ -1,0 +1,65 @@
+# The scales of the contract and the rounding table (DS1b)
+
+Part of plan DS1 (`design-system-seam.md`, decisions 2 and 6). This file is the **only source of moves** for the screen pull requests DS1c to DS1i: when a screen is converted to the parts of `@eolent/ui`, a value on a scale is written as its step, and a value that is not on a scale is moved to the step this table gives. A screen pull request cites the rows it applies and adds none of its own; a value the table missed is added here by its own small pull request first.
+
+## How it was counted
+
+On 2026-12-06, on `main` after DS1a: every string in the TypeScript sources of `packages/*/src` (except `packages/ui`), `packages/web/template/src` and `apps/*/src`, test files and test helpers excluded (96 files, 317 `className=` uses), split into classes. Classes in strings that are not on a `className` (a variable that is passed to one) are counted too. A class with a breakpoint prefix (`sm:gap-6`) counts for its value and for its breakpoint.
+
+## The spacing scale (gaps, padding, margins)
+
+| Value (Tailwind) | Size     | Uses | of which gap / padding / margin | Step                  |
+| ---------------- | -------- | ---: | ------------------------------- | --------------------- |
+| `1`              | 0.25rem  |   19 | 11 / 5 / 3                      | `xs`                  |
+| `1.5`            | 0.375rem |    4 | 3 / 1 / 0                       | moved, rows S1 and S2 |
+| `2`              | 0.5rem   |   48 | 30 / 12 / 6                     | `sm`                  |
+| `3`              | 0.75rem  |   48 | 30 / 15 / 3                     | `md`                  |
+| `4`              | 1rem     |   66 | 57 / 5 / 4                      | `lg`                  |
+| `6`              | 1.5rem   |   30 | 24 / 4 / 2                      | `xl`                  |
+| `8`              | 2rem     |    9 | 0 / 9 / 0                       | moved, row S3         |
+
+The five most used values are the five steps. What each step is meant for is in the `@eolent/ui` README (`Gap`). The two negative margins of the shell's sticky form footer (`-mx-6 -mb-6`) are the `xl` step pulled outwards and need no move. Positions (`top-4`, `right-4`, `inset-x-3`), widths and heights (`max-w-xl`, `h-5`) are not spacing and are not on the scale.
+
+## Breakpoints
+
+| Prefix | Uses | Step          |
+| ------ | ---: | ------------- |
+| `sm:`  |   25 | `sm`          |
+| `md:`  |   11 | `md`          |
+| `lg:`  |    4 | `lg`          |
+| `xl:`  |    2 | moved, row B1 |
+
+## Text sizes
+
+| Class (Tailwind) | Size     |                              Uses | Step          |
+| ---------------- | -------- | --------------------------------: | ------------- |
+| `text-[10px]`    | 0.625rem |                                 2 | moved, row T1 |
+| `text-xs`        | 0.75rem  |                                16 | `sm`          |
+| `text-sm`        | 0.875rem |                                52 | `base`        |
+| `text-base`      | 1rem     |                                 1 | `lg`          |
+| `text-lg`        | 1.125rem | 0 (the `CardTitle` of every page) | `xl`          |
+
+The text of a page is `text-sm`, so that is the `base` step: the steps are names of the contract, not Tailwind's, and the default kit maps each to the class the screens wrote. Weights used: `font-medium` 16, `font-semibold` 2, `font-normal` 1 (the three `TextWeight` values); `font-mono` 2 (`Text mono`); tones `text-muted-foreground` 43 and `text-destructive` 3 (`muted`, `destructive`).
+
+## Columns
+
+`grid-cols-2` (4), `sm:grid-cols-2` (2), `md:grid-cols-2` (1), `md:grid-cols-3` (1) are `Columns` counts. `lg:grid-cols-[minmax(0,1fr)_17rem]` (the invoice with its totals beside it) is `Columns aside="lg"`, no move. The one weighted template, the line editor's row, is moved by row C1.
+
+## Icons
+
+The screens draw **no** icon today: there is no `<svg>` in the folders above, and the only symbol is the `+` inside the text "+ Create" (a message). The sort arrows of `DataGrid` are inside `@eolent/ui` and stay its own. So `IconName` is the list decision 2 expected, one name for each control that has a text label today and may take an icon (the phone menu toggle, the toast's Close, the palette's search, the person's menu, Sign out, the theme switch of the samples, row actions, alerts); a screen pull request that adds an icon beside or instead of a label shows the change in its screenshots.
+
+## The rounding table
+
+A value not on a scale goes to the nearest step; a tie goes to the smaller step. Eighteen places in seventeen lines, six rows:
+
+| Row | Value                                                                                             | Step it moves to (default kit)                                                                                            | Change                                                | Where                                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | gap `1.5` (0.375rem)                                                                              | `xs` (`gap-1`, 0.25rem); a tie between 0.25 and 0.5rem, so the smaller                                                    | 2px less                                              | `apps/sample/src/modules.tsx:121`, `packages/invoicing/src/invoices.tsx:167`, `packages/invoicing/src/invoices.tsx:179`                                  |
+| S2  | padding `py-1.5` (0.375rem)                                                                       | `xs` (`py-1`)                                                                                                             | 2px less, top and bottom                              | `packages/shell/src/forms.tsx:490` (an option of the picker's list)                                                                                      |
+| S3  | padding `p-8` (2rem)                                                                              | `xl` (`p-6`, 1.5rem)                                                                                                      | 8px less on each side                                 | `apps/sample/src/App.tsx:95`, `:255`, `:271`; `apps/erp-sample/src/App.tsx:121`, `:306`, `:324`; `packages/web/template/src/App.tsx:110`, `:180`, `:364` |
+| T1  | `text-[10px]` (0.625rem)                                                                          | `sm` (`text-xs`, 0.75rem)                                                                                                 | 2px larger                                            | `packages/shell/src/shell.tsx:298` (the palette's shortcut), `packages/shell/src/user-menu.tsx:89` (the avatar's initial)                                |
+| B1  | breakpoint `xl:` (80rem)                                                                          | `lg` (64rem)                                                                                                              | the layout changes from 1024px wide instead of 1280px | `packages/invoicing/src/invoice-editor.tsx:589`, `:598`                                                                                                  |
+| C1  | `xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]` | `Columns columns={{ md: 2, lg: 6 }}`: six equal columns (the nearest a count of equal columns comes), from `lg` by row B1 | the fields of a new invoice line get equal widths     | `packages/invoicing/src/invoice-editor.tsx:589`                                                                                                          |
+
+Rows B1 and C1 apply to the same line and are the largest move: DS1h shows it in its screenshots, and if six equal columns from 1024px are too tight, DS1h changes this table in a pull request of its own first.

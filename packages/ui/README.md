@@ -54,6 +54,27 @@ Every colour variable has a value in light and in dark; `--radius` is defined on
 - No part shows text of its own: labels and messages are props or children, passed in already localized.
 - No part uses runtime CSS-in-JS or `!important`.
 
+### The scales
+
+Screens use no styling classes of their own: layout, spacing, text and icons go through the parts below (`Page`, `Section`, `Stack`, `Columns`, `Toolbar`, `Inline`, `Text`, `Heading`, `Icon`), which name **steps**, not sizes. An implementation maps each step to its own scale; the default kit maps each to the Tailwind class the screens used before the parts existed, so a converted screen looks the same.
+
+| Scale        | Step   | Meant for                                                                              | Default kit       |
+| ------------ | ------ | -------------------------------------------------------------------------------------- | ----------------- |
+| `Gap`        | `xs`   | Things that belong together: a label and its value, an icon and its text.              | `gap-1` (0.25rem) |
+|              | `sm`   | A few small items in a row: badges, the buttons of a row, a line of a definition list. | `gap-2` (0.5rem)  |
+|              | `md`   | The controls of a toolbar; the fields of a short group.                                | `gap-3` (0.75rem) |
+|              | `lg`   | The parts of a page body: a toolbar, the list, the fields of a form.                   | `gap-4` (1rem)    |
+|              | `xl`   | Sections of a page; the columns of a record's long form.                               | `gap-6` (1.5rem)  |
+| `Breakpoint` | `sm`   | From a large phone up (two columns of fields, a row instead of a stack).               | `sm:` (40rem)     |
+|              | `md`   | From a tablet up (the menu beside the page instead of a drawer).                       | `md:` (48rem)     |
+|              | `lg`   | From a desktop up (a side column beside a record).                                     | `lg:` (64rem)     |
+| `TextSize`   | `sm`   | Small print: a hint, a date, a count, a field's error.                                 | `text-xs`         |
+|              | `base` | The text of a page: tables, forms, sentences.                                          | `text-sm`         |
+|              | `lg`   | Emphasis inside the text: a total.                                                     | `text-base`       |
+|              | `xl`   | A title: a page's or a section's.                                                      | `text-lg`         |
+
+How the steps were taken from the screens, and the table of the few values that were not on a scale and moved to a step, is in the repository (`docs/plans/design-system-scales.md`).
+
 ### The contract tests
 
 `packages/ui/contract/ui-contract.tsx` in the repository holds the contract tests: `describeUiContract({ name, ui, stylesheet })` takes an implementation (`ui`, all exports of the package) and a function returning its compiled `styles.css`, renders each part and checks the roles, the labels, the keyboard and the focus, and fails when a token variable is missing in light or in dark. The default kit runs them in `src/contract.test.tsx`; an implementation runs them against its own exports. `ui` is typed as the default kit's exports, so a missing export or one with other props is a type error, while exports an implementation adds of its own are allowed.
@@ -106,5 +127,30 @@ Every colour variable has a value in light and in dark; `--radius` is defined on
 - `AlertProps` (type): The props of `Alert`: those of `<div>` and `variant`.
 - `BadgeProps` (type): The props of `Badge`: those of `<span>` and `variant`.
 - `ButtonProps` (type): The props of `Button`: those of `<button>`, `variant` and `size`.
+- `Page` (function): A page of a module: `title` as the page's one `h1` (a page has exactly one, so nothing else on it is an `h1`), the page's own `actions` beside it, the body (the children: its toolbar, list or form) and `detail`, what opens under the page's main area (the `Section` of the open record). Props: those of `<div>` (the root) except `title`, and `title`, `actions`, `detail`, `children`. The default kit draws the main area as a card.
+- `PageProps` (type): The props of `Page`.
+- `Section` (function): A framed part of a page with its own title (`<section>`, named by its heading through `aria-labelledby`, so it is a region), such as the record that opens under a list. Props: those of `<section>` except `title`, and `title`, `level` (the heading's level: 2, the default, or 3 for a section inside one), `actions` (beside the title) and `children`.
+- `SectionProps` (type): The props of `Section`.
+- `Stack` (function): Children under each other, or beside each other, with a gap of the scale between them (`<div>`). Props: those of `<div>`, `direction` (`vertical`, the default, or `horizontal`), `gap` (a `Gap`, `lg` unless given), `rowGap` (the gap between wrapped rows when it differs), `align` (`start`, `center`, `end`, `stretch`, `baseline`: across the direction), `justify` (`start`, `center`, `end`, `between`: along it) and `wrap`. `direction`, `gap`, `align` and `justify` are `Responsive`: `direction={{ base: "vertical", sm: "horizontal" }}` is a stack on a phone and a row from `sm` up.
+- `StackProps` (type): The props of `Stack`.
+- `Inline` (function): Short content in a line, such as a badge beside a name (`<span>`, so it may sit inside a paragraph or a cell); the children are centred on the line unless `align` says otherwise. Props: those of `<span>` and `gap` (`sm` unless given), `rowGap`, `align`, `justify`, `wrap`, as for `Stack`.
+- `InlineProps` (type): The props of `Inline`.
+- `Columns` (function): Children in columns that change with the width of the screen (`<div>`), filled row by row, each child one cell; one column below the first breakpoint given. Props: those of `<div>`, `columns` (1 to 6 columns of equal width, `Responsive`: `{ sm: 2 }` is the long form of a record), `aside` (a `Breakpoint` from which there are two columns, the content and a narrow side column such as a summary beside a record; not given with `columns`), `gap` (`lg` unless given) and `rowGap`. Not the data grid: a table of records is a `DataGrid` or a `Table`.
+- `ColumnsProps` (type): The props of `Columns`.
+- `Toolbar` (function): A row of controls above a list (its search box and filters) or under a form (its buttons): they wrap onto a new row on a narrow screen and line up at their bottom edge (`<div>`, the props of `<div>`). It is not an ARIA toolbar: Tab moves through its controls, the arrow keys do not; name it with `aria-label` when a page has more than one.
+- `Text` (function): Text in a size, a weight and a tone of the contract (`<p>`, or `<span>` or `<div>` with `as`). Props: those of `<p>`, `as`, `size` (a `TextSize`), `weight` (a `TextWeight`), `tone` (a `TextTone`), `mono` (a fixed-width font, for an identifier or a code) and `truncate` (one line, cut with an ellipsis). What is left out comes from the surrounding text.
+- `TextProps` (type): The props of `Text`.
+- `Heading` (function): A heading of a part of a page, `<h1>` to `<h6>` by `level` (required): the level is its place in the outline, separate from its size, so a small heading deep in a form is still an `h3` or `h4`. Props: those of a heading, `level`, `size` (`base` unless given), `weight` (`medium` unless given), `tone`, `mono`, `truncate`. A page's `h1` is its `Page` title, so screens use levels 2 and down.
+- `HeadingProps` (type): The props of `Heading`.
+- `Gap` (type): A step of the spacing scale: `"xs" | "sm" | "md" | "lg" | "xl"` (see the scales above).
+- `Breakpoint` (type): `"sm" | "md" | "lg"`: a large phone, a tablet and a desktop and up (see the scales above).
+- `Responsive` (type): `Responsive<T>` is a value for every width (`T`) or an object of a value from no width up (`base`) and from each `Breakpoint` up (`sm`, `md`, `lg`); a width not given keeps the value of the one below it.
+- `TextSize` (type): `"sm" | "base" | "lg" | "xl"`: small print, the text of a page, emphasis, a title (see the scales above).
+- `TextWeight` (type): `"normal" | "medium" | "semibold"`.
+- `TextTone` (type): `"default" | "muted" | "destructive"`: the text colour, secondary text (a hint, a date, a count), an error.
+- `Icon` (function): An icon named by `name` (an `IconName`), drawn in the current text colour at the size of a line of small text. Decorative by default: hidden from assistive technology (`aria-hidden="true"`) and never focusable, so a button that shows only an icon is named by its own `aria-label`. With `label` (already localized) it is an image named by it (`role="img"`, `aria-label`), for an icon that says something the text beside it does not. Props: those of `<svg>` except `children`, `name` and `label`. The default kit draws inline SVG; an implementation maps the names to its own icon set.
+- `IconProps` (type): The props of `Icon`.
+- `IconName` (type): The closed list of icon names: `add`, `edit`, `delete`, `search`, `close`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`, `check`, `warning`, `info`, `user`, `sign-out`, `sun`, `moon`. Adding a name is a change of the contract, released with a changeset, so every implementation learns of it.
+- `iconNames` (value): Every `IconName`, in the order above (for an implementation's tests and a page that shows them all).
 
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.
