@@ -55,7 +55,7 @@ Packages (ADR 0004, plan items R2 to R5): `@eolent/api-client` (R2, exists), `@e
 - `styles.css` is the one stylesheet an application imports (`@import "@eolent/ui/styles.css";`): it brings Tailwind, `theme.css` and the `@source` line for the kit's own sources, relative to the package. `theme.css` holds the design tokens as CSS variables (light in `:root`, dark under `.dark`) and maps them to Tailwind colours with `@theme inline`; it stays exported for applications that import it after Tailwind themselves. Rebrand by changing the variables. The contract's stylesheet test compiles `styles.css` with Tailwind itself and fails when a token variable is missing in light or in dark.
 - `applyTheme(element, mode, prefersDark)` sets the `dark` class; `resolveTheme` resolves `system`.
 - Components take the standard props of their element and a `className` that overrides the defaults (`cn()` = clsx + tailwind-merge). Variants use class-variance-authority. Text a component shows (a spinner's label) is passed in by the caller, already localized: the kit has no strings of its own.
-- Runtime dependencies are class-variance-authority, clsx and tailwind-merge only. Adding Radix UI or another component library for a dialog, a select or a menu needs its ADR 0005 row first.
+- Runtime dependencies are class-variance-authority, clsx, tailwind-merge and TanStack Table (for `DataGrid` only; no TanStack type is in the public interface). Adding Radix UI or another component library for a dialog, a select or a menu needs its ADR 0005 row first.
 
 ## The Parties screens (S3)
 

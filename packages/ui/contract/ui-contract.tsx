@@ -1,11 +1,12 @@
 // The contract tests of `@eolent/ui` (plan docs/plans/design-system-seam.md, decision 1): the behaviour that every implementation of the package must have, written against the exports and not
 // against the default kit's classes. An implementation runs them by calling `describeUiContract` from one of its test files with its own exports and its own compiled stylesheet; the default kit
 // does that in `src/contract.test.tsx`. They need a DOM (jsdom: `// @vitest-environment jsdom` in the calling file), Vitest and Testing Library.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as DefaultKit from "../src/index.ts";
+import type { DataGridLabels, GridColumn, GridSort } from "../src/index.ts";
 
 /** What an implementation provides: every export of `@eolent/ui`, with the same types. */
 export type UiImplementation = typeof DefaultKit;
@@ -104,6 +105,53 @@ function focused(): HTMLElement {
   }
   return document.activeElement;
 }
+
+// The rows, columns and texts of the DataGrid tests.
+interface Person {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+}
+
+const rows: readonly Person[] = [
+  { id: "1", name: "Ada", status: "active" },
+  { id: "2", name: "Bob", status: "inactive" },
+];
+
+const labels: DataGridLabels = {
+  filterBy: (header) => `Filter ${header}`,
+  from: (header) => `${header} from`,
+  to: (header) => `${header} to`,
+  any: "Any",
+  columns: "Columns",
+  loading: "Loading",
+};
+
+const columns: readonly GridColumn<Person>[] = [
+  {
+    id: "name",
+    header: "Name",
+    cell: (p) => p.name,
+    sortable: true,
+    filter: { kind: "text" },
+    hideable: false,
+  },
+  {
+    id: "status",
+    header: "Status",
+    cell: (p) => p.status,
+    sortable: true,
+    filter: {
+      kind: "select",
+      options: [
+        { value: "active", label: "Active" },
+        { value: "inactive", label: "Inactive" },
+      ],
+    },
+  },
+  { id: "createdAt", header: "Created", cell: () => "x", filter: { kind: "range", type: "date" } },
+  { id: "plain", header: "Plain", cell: () => "p" },
+];
 
 /** Declares the contract tests for one implementation of `@eolent/ui`. */
 export function describeUiContract({ name, ui, stylesheet }: ContractOptions): void {
@@ -568,6 +616,291 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.queryByRole("button")).toBeNull();
         expect(screen.getByRole("status").textContent).toBe("Loading");
         expect(calls).toEqual(["more"]);
+      });
+    });
+
+    describe("DataGrid", () => {
+      it("shows sort buttons only on sortable columns, with aria-sort", () => {
+        render(
+          <ui.DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            sort={[{ id: "name", desc: true }]}
+          />,
+        );
+        expect(screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort")).toBe(
+          "descending",
+        );
+        expect(screen.getByRole("columnheader", { name: "Status" }).getAttribute("aria-sort")).toBe("none");
+        expect(screen.getByRole("columnheader", { name: "Plain" }).getAttribute("aria-sort")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Plain" })).toBeNull();
+      });
+
+      it("cycles ascending, descending, none and adds a column with Shift", () => {
+        const onSortChange = vi.fn<(sort: readonly GridSort[]) => void>();
+        const { rerender } = render(
+          <ui.DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            sort={[]}
+            onSortChange={onSortChange}
+          />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Name" }));
+        expect(onSortChange).toHaveBeenLastCalledWith([{ id: "name", desc: false }]);
+        rerender(
+          <ui.DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            sort={[{ id: "name", desc: false }]}
+            onSortChange={onSortChange}
+          />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Name" }));
+        expect(onSortChange).toHaveBeenLastCalledWith([{ id: "name", desc: true }]);
+        rerender(
+          <ui.DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            sort={[{ id: "name", desc: true }]}
+            onSortChange={onSortChange}
+          />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Name" }));
+        expect(onSortChange).toHaveBeenLastCalledWith([]);
+        fireEvent.click(screen.getByRole("button", { name: "Status" }), { shiftKey: true });
+        expect(onSortChange).toHaveBeenLastCalledWith([
+          { id: "name", desc: true },
+          { id: "status", desc: false },
+        ]);
+      });
+
+      it("reports select and range filters as the changed keys", () => {
+        const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+        render(
+          <ui.DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            onFiltersChange={onFiltersChange}
+          />,
+        );
+        fireEvent.change(screen.getByLabelText("Filter Status"), { target: { value: "active" } });
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ status: "active" });
+        fireEvent.change(screen.getByLabelText("Created from"), { target: { value: "2026-01-01" } });
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[gte]": "2026-01-01" });
+        fireEvent.change(screen.getByLabelText("Created to"), { target: { value: "2026-02-01" } });
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[lte]": "2026-02-01" });
+      });
+
+      it("reports a text filter after the delay, once, and follows an outside change", () => {
+        vi.useFakeTimers();
+        try {
+          const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+          const { rerender } = render(
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              onFiltersChange={onFiltersChange}
+            />,
+          );
+          const box = screen.getByLabelText("Filter Name");
+          fireEvent.change(box, { target: { value: "a" } });
+          fireEvent.change(box, { target: { value: "ad" } });
+          expect(onFiltersChange).not.toHaveBeenCalled();
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          expect(onFiltersChange).toHaveBeenCalledTimes(1);
+          expect(onFiltersChange).toHaveBeenCalledWith({ name: "ad" });
+          rerender(
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              filters={{ name: "ad" }}
+              onFiltersChange={onFiltersChange}
+            />,
+          );
+          rerender(
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              filters={{}}
+              onFiltersChange={onFiltersChange}
+            />,
+          );
+          expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Filter Name" }).value).toBe("");
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("does not restart or repeat a text filter when the grid renders again", () => {
+        vi.useFakeTimers();
+        try {
+          const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+          const grid = (loading: boolean) => (
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              loading={loading}
+              onFiltersChange={onFiltersChange}
+            />
+          );
+          const { rerender } = render(grid(false));
+          fireEvent.change(screen.getByLabelText("Filter Name"), { target: { value: "ad" } });
+          act(() => {
+            vi.advanceTimersByTime(200);
+          });
+          rerender(grid(true));
+          act(() => {
+            vi.advanceTimersByTime(100);
+          });
+          expect(onFiltersChange).toHaveBeenCalledTimes(1);
+          expect(onFiltersChange).toHaveBeenCalledWith({ name: "ad" });
+          rerender(grid(false));
+          act(() => {
+            vi.advanceTimersByTime(1000);
+          });
+          expect(onFiltersChange).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("reports the same text again after the filter was cleared outside", () => {
+        vi.useFakeTimers();
+        try {
+          const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+          const grid = (filters: Readonly<Record<string, string>>) => (
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          );
+          const { rerender } = render(grid({}));
+          fireEvent.change(screen.getByLabelText("Filter Name"), { target: { value: "ad" } });
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          rerender(grid({ name: "ad" }));
+          rerender(grid({}));
+          fireEvent.change(screen.getByLabelText("Filter Name"), { target: { value: "ad" } });
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          expect(onFiltersChange).toHaveBeenCalledTimes(2);
+          expect(onFiltersChange).toHaveBeenLastCalledWith({ name: "ad" });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("reports clearing a text filter even when the caller does not feed the filters back", () => {
+        vi.useFakeTimers();
+        try {
+          const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+          render(
+            <ui.DataGrid
+              columns={columns}
+              rows={rows}
+              getRowId={(p) => p.id}
+              labels={labels}
+              onFiltersChange={onFiltersChange}
+            />,
+          );
+          const box = screen.getByLabelText("Filter Name");
+          fireEvent.change(box, { target: { value: "ad" } });
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          fireEvent.change(box, { target: { value: "" } });
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          expect(onFiltersChange).toHaveBeenCalledTimes(2);
+          expect(onFiltersChange).toHaveBeenLastCalledWith({ name: "" });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("hides a column from the columns menu, but not one that is not hideable", () => {
+        render(<ui.DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} />);
+        // The menu is named by its label; each column that may be hidden has a checkbox named by its header.
+        expect(screen.getByText("Columns")).toBeTruthy();
+        expect(screen.queryByLabelText("Name")).toBeNull();
+        fireEvent.click(screen.getByLabelText("Plain"));
+        expect(screen.queryByRole("columnheader", { name: "Plain" })).toBeNull();
+        expect(screen.queryByText("p")).toBeNull();
+      });
+
+      it("drops the filter and the sort of a column when it is hidden", () => {
+        const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+        const onSortChange = vi.fn<(sort: readonly GridSort[]) => void>();
+        const hideable: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
+          { id: "status", header: "Status", cell: (p) => p.status, sortable: true, filter: { kind: "text" } },
+          { id: "createdAt", header: "Created", cell: () => "x", filter: { kind: "range", type: "date" } },
+        ];
+        render(
+          <ui.DataGrid
+            columns={hideable}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            sort={[{ id: "status", desc: false }]}
+            filters={{ status: "ac", "createdAt[gte]": "2026-01-01" }}
+            onFiltersChange={onFiltersChange}
+            onSortChange={onSortChange}
+          />,
+        );
+        fireEvent.click(screen.getByLabelText("Status"));
+        expect(onFiltersChange).toHaveBeenCalledWith({ status: "" });
+        expect(onSortChange).toHaveBeenCalledWith([]);
+        fireEvent.click(screen.getByLabelText("Created"));
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[gte]": "" });
+      });
+
+      it("marks the open row, shows the empty state and the loading state", () => {
+        const { rerender } = render(
+          <ui.DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} selectedId="2" />,
+        );
+        expect(screen.getByText("Bob").closest("tr")?.getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Ada").closest("tr")?.getAttribute("aria-selected")).toBe("false");
+        rerender(
+          <ui.DataGrid
+            columns={columns}
+            rows={[]}
+            getRowId={(p) => p.id}
+            labels={labels}
+            empty={<p>Nothing here</p>}
+          />,
+        );
+        expect(screen.getByText("Nothing here")).toBeTruthy();
+        rerender(<ui.DataGrid columns={columns} rows={[]} getRowId={(p) => p.id} labels={labels} loading />);
+        expect(screen.getByRole("status").textContent).toBe("Loading");
       });
     });
   });
