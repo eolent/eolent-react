@@ -181,6 +181,41 @@ describe("DataGrid", () => {
     }
   });
 
+  it("does not restart or repeat a text filter when the grid renders again", () => {
+    vi.useFakeTimers();
+    try {
+      const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+      const grid = (loading: boolean) => (
+        <DataGrid
+          columns={columns}
+          rows={rows}
+          getRowId={(p) => p.id}
+          labels={labels}
+          loading={loading}
+          onFiltersChange={onFiltersChange}
+        />
+      );
+      const { rerender } = render(grid(false));
+      fireEvent.change(screen.getByLabelText("Filter Name"), { target: { value: "ad" } });
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      rerender(grid(true));
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(onFiltersChange).toHaveBeenCalledTimes(1);
+      expect(onFiltersChange).toHaveBeenCalledWith({ name: "ad" });
+      rerender(grid(false));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(onFiltersChange).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides a column from the columns menu, but not one that is not hideable", () => {
     render(<DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} />);
     const menu = screen.getByText("Columns").closest("details");

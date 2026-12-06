@@ -6,7 +6,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import {
   Input,
@@ -115,17 +115,25 @@ function TextFilter({
     setSeen(value);
     setDraft(value);
   }
+  // The caller's callback is a new function on every render: kept in a ref, so a render of the grid neither restarts the delay nor
+  // commits again. The last committed text is remembered too, so a caller that does not pass the filters back gets one call per burst.
+  const commit = useRef(onCommit);
+  const committed = useRef(value);
   useEffect(() => {
-    if (draft === value) {
+    commit.current = onCommit;
+  });
+  useEffect(() => {
+    if (draft === value || draft === committed.current) {
       return undefined;
     }
     const timer = setTimeout(() => {
-      onCommit(draft);
+      committed.current = draft;
+      commit.current(draft);
     }, delay);
     return () => {
       clearTimeout(timer);
     };
-  }, [draft, value, delay, onCommit]);
+  }, [draft, value, delay]);
   return (
     <Input
       type="search"
