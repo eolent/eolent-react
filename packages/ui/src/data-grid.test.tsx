@@ -258,6 +258,33 @@ describe("DataGrid", () => {
     expect(screen.queryByText("p")).toBeNull();
   });
 
+  it("drops the filter and the sort of a column when it is hidden", () => {
+    const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+    const onSortChange = vi.fn<(sort: readonly GridSort[]) => void>();
+    const hideable: readonly GridColumn<Person>[] = [
+      { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
+      { id: "status", header: "Status", cell: (p) => p.status, sortable: true, filter: { kind: "text" } },
+      { id: "createdAt", header: "Created", cell: () => "x", filter: { kind: "range", type: "date" } },
+    ];
+    render(
+      <DataGrid
+        columns={hideable}
+        rows={rows}
+        getRowId={(p) => p.id}
+        labels={labels}
+        sort={[{ id: "status", desc: false }]}
+        filters={{ status: "ac", "createdAt[gte]": "2026-01-01" }}
+        onFiltersChange={onFiltersChange}
+        onSortChange={onSortChange}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText("Status"));
+    expect(onFiltersChange).toHaveBeenCalledWith({ status: "" });
+    expect(onSortChange).toHaveBeenCalledWith([]);
+    fireEvent.click(screen.getByLabelText("Created"));
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[gte]": "" });
+  });
+
   it("marks the open row, shows the empty state and the loading state", () => {
     const { rerender } = render(
       <DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} selectedId="2" />,

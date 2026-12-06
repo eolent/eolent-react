@@ -271,6 +271,18 @@ export function DataGrid<T extends object>({
   const visible = table.getVisibleLeafColumns();
   const filterable = visible.some((column) => byId.get(column.id)?.filter !== undefined);
   const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide());
+  // A column that is hidden has no control left to undo its filter or its sort, so hiding it drops both: what the list shows must be what the visible controls say.
+  const hide = (id: string): void => {
+    const cleared = Object.fromEntries(
+      [id, `${id}[gte]`, `${id}[lte]`].filter((key) => (filters[key] ?? "") !== "").map((key) => [key, ""]),
+    );
+    if (Object.keys(cleared).length > 0) {
+      onFiltersChange?.(cleared);
+    }
+    if (sort.some((entry) => entry.id === id)) {
+      onSortChange?.(sort.filter((entry) => entry.id !== id));
+    }
+  };
   const change = (patch: Readonly<Record<string, string>>): void => {
     onFiltersChange?.(patch);
   };
@@ -290,6 +302,9 @@ export function DataGrid<T extends object>({
                     checked={column.getIsVisible()}
                     onChange={(event) => {
                       column.toggleVisibility(event.target.checked);
+                      if (!event.target.checked) {
+                        hide(column.id);
+                      }
                     }}
                   />
                   {byId.get(column.id)?.header}
