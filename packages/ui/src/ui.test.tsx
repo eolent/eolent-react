@@ -155,7 +155,12 @@ describe("the default kit's scales", () => {
     expect(screen.getByText("body").className).toContain("gap-4");
   });
 
-  it("draws an icon at the size of a line of small text, in the current colour", () => {
+  it("keeps a stack vertical below the first breakpoint of a direction given without base", () => {
+    render(<Stack data-testid="late-row" direction={{ md: "horizontal" }} />);
+    expect(classesOf("late-row")).toEqual(expect.arrayContaining(["flex-col", "md:flex-row"]));
+  });
+
+  it("draws an icon at 1rem, in the current colour", () => {
     const { container } = render(<Icon name="search" />);
     const svg = container.querySelector("svg");
     expect(svg?.getAttribute("class")).toContain("size-4");

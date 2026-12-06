@@ -63,7 +63,7 @@ export type IconProps = Omit<ComponentProps<"svg">, "children"> & {
   readonly label?: string;
 };
 
-/** An icon of the contract, drawn in the current text colour at the size of a line of small text. Decorative unless it has a `label`. */
+/** An icon of the contract, drawn in the current text colour, sized to sit in a line of text (1rem in the default kit). Decorative unless it has a `label`. */
 export function Icon({ name, label, className, ...props }: IconProps): ReactNode {
   const named = label !== undefined && label !== "";
   return (

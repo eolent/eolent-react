@@ -184,7 +184,11 @@ export function Stack({
     <div
       className={cn(
         "flex",
-        ...responsiveClasses(direction, directionClasses),
+        // A direction given only from a breakpoint up is vertical below it (a plain flex container would be a row).
+        ...responsiveClasses(
+          typeof direction === "object" ? { base: "vertical", ...direction } : direction,
+          directionClasses,
+        ),
         ...flowClasses({ gap, rowGap, align, justify, wrap }, "lg"),
         className,
       )}
