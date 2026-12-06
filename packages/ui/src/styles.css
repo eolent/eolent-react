@@ -1,0 +1,11 @@
+/*
+ * The stylesheet entry point of the UI kit's contract: an application's stylesheet imports this file and nothing else of the look.
+ *
+ *   @import "@eolent/ui/styles.css";
+ *
+ * This default kit brings Tailwind CSS, the theme (theme.css: the token variables, light and dark) and the kit's own sources for Tailwind to scan, all relative to the package,
+ * so the application names neither Tailwind nor the kit's folders. Another implementation of @eolent/ui ships its own styles.css with the same token variables defined.
+ */
+@import "tailwindcss";
+@import "./theme.css";
+@source "./";

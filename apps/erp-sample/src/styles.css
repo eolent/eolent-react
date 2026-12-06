@@ -1,6 +1,4 @@
-@import "tailwindcss";
-@import "@eolent/ui/theme.css";
-@source "../../../packages/ui/src";
+@import "@eolent/ui/styles.css";
 @source "../../../packages/shell/src";
 @source "../../../packages/parties/src";
 @source "../../../packages/invoicing/src";
