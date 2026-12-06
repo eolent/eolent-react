@@ -42,7 +42,7 @@ export interface ContractOptions {
   readonly stylesheet: () => Promise<string>;
 }
 
-/** The custom properties a stylesheet defines, by theme: light is what `:root` (or `html`) defines, dark what a rule under the `.dark` class (the one `applyTheme` sets) defines. */
+/** The custom properties a stylesheet defines, by theme: light is what `:root` (or `html`) defines, dark what a rule under the `.dark` class (the one `applyTheme` sets) defines. A value inside `@media`, `@supports` or `@container` does not count; one inside `@layer` does. */
 export function definedVariables(css: string): {
   readonly light: ReadonlySet<string>;
   readonly dark: ReadonlySet<string>;
@@ -58,7 +58,9 @@ export function definedVariables(css: string): {
     } else if (char === "}" || char === ";") {
       const declaration = /^(--[a-zA-Z0-9-]+)\s*:/.exec(text.trim());
       const selector = selectors.at(-1) ?? "";
-      if (declaration?.[1] !== undefined) {
+      // A value inside a condition (a media query, a supports or container query) does not always apply, so it does not count.
+      const conditional = selectors.some((enclosing) => /^@(media|supports|container)\b/.test(enclosing));
+      if (declaration?.[1] !== undefined && !conditional) {
         if (/\.dark\b/.test(selector)) {
           dark.add(declaration[1]);
         } else if (/(^|[\s,]):root\b|(^|[\s,])html\b/.test(selector)) {

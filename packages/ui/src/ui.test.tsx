@@ -2,7 +2,7 @@
 // The default kit's own tests: what is specific to its Tailwind classes. The behaviour every implementation must have is in the contract tests (contract.test.tsx).
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Badge, Button, cn } from "./index.ts";
+import { Badge, Button, Dialog, cn } from "./index.ts";
 
 afterEach(cleanup);
 
@@ -39,5 +39,21 @@ describe("the default kit's classes", () => {
   it("a success badge uses the success token", () => {
     render(<Badge variant="success">ok</Badge>);
     expect(screen.getByText("ok").className).toContain("bg-success");
+  });
+});
+
+describe("Dialog", () => {
+  it("does not report a close event that arrives when the dialog is open again (a close the caller caused, delivered late)", () => {
+    const closed: string[] = [];
+    render(
+      <Dialog open={false} onClose={() => closed.push("closed")} title="Reopened">
+        x
+      </Dialog>,
+    );
+    // The dialog is shown again (the attribute is what showModal sets) when the close event of an earlier close comes.
+    const dialog = screen.getByRole<HTMLDialogElement>("dialog", { hidden: true });
+    dialog.setAttribute("open", "");
+    dialog.dispatchEvent(new Event("close"));
+    expect(closed).toEqual([]);
   });
 });

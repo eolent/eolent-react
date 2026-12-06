@@ -397,9 +397,10 @@ export function Dialog({
         }
       }}
       onClose={() => {
+        // The native close event comes after the close, in a task of its own: one that arrives when the dialog is open again belongs to an earlier close and is not reported.
         if (closingForCaller.current) {
           closingForCaller.current = false;
-        } else {
+        } else if (ref.current?.open !== true) {
           onClose();
         }
       }}
