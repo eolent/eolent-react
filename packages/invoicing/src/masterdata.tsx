@@ -8,11 +8,10 @@ import { Fields, createBody, numberOrNull } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Heading,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -319,105 +318,101 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
   ];
   const money = new Intl.NumberFormat(culture, { minimumFractionDigits: 2 });
   return (
-    <Card>
+    <Section title={t("invoicing.prices.title", { name: props.list.name })} gap="xl">
       {asking}
-      <CardHeader>
-        <CardTitle as="h2">{t("invoicing.prices.title", { name: props.list.name })}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {prices.result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
-        {prices.result.state === "failed" ? (
-          <ProblemAlert problem={prices.result.problem} onRetry={prices.reload} />
-        ) : null}
-        {prices.result.state === "done" ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("invoicing.field.product")}</TableHead>
-                <TableHead>{t("invoicing.field.currency")}</TableHead>
-                <TableHead>{t("invoicing.field.unitPrice")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {prices.result.value.items.map((price) => (
-                <TableRow key={price.id}>
-                  <TableCell>
-                    {productOptions.find((option) => option.value === price.productId)?.label ??
-                      price.productId}
-                  </TableCell>
-                  <TableCell>{price.currency ?? ""}</TableCell>
-                  <TableCell>{money.format(price.unitPrice)}</TableCell>
-                  <TableCell>
-                    <Allowed permission={manage}>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={change.pending}
-                        onClick={() => {
-                          ask(
-                            {
-                              title: t("invoicing.prices.remove.title"),
-                              detail: t("invoicing.prices.remove.detail"),
-                              confirmLabel: t("invoicing.prices.remove"),
-                              cancelLabel: t("invoicing.cancel"),
-                              destructive: true,
-                            },
-                            () => {
-                              void change
-                                .run(async () => {
-                                  await client.delete("/api/v1/prices/{priceId}", {
-                                    path: { priceId: price.id },
-                                    headers: { "If-Match": ifMatch(price) },
-                                  });
-                                  return true;
-                                })
-                                .then((done) => {
-                                  if (done !== undefined) {
-                                    prices.reload();
-                                  }
+      {prices.result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
+      {prices.result.state === "failed" ? (
+        <ProblemAlert problem={prices.result.problem} onRetry={prices.reload} />
+      ) : null}
+      {prices.result.state === "done" ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("invoicing.field.product")}</TableHead>
+              <TableHead>{t("invoicing.field.currency")}</TableHead>
+              <TableHead>{t("invoicing.field.unitPrice")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {prices.result.value.items.map((price) => (
+              <TableRow key={price.id}>
+                <TableCell>
+                  {productOptions.find((option) => option.value === price.productId)?.label ??
+                    price.productId}
+                </TableCell>
+                <TableCell>{price.currency ?? ""}</TableCell>
+                <TableCell>{money.format(price.unitPrice)}</TableCell>
+                <TableCell>
+                  <Allowed permission={manage}>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={change.pending}
+                      onClick={() => {
+                        ask(
+                          {
+                            title: t("invoicing.prices.remove.title"),
+                            detail: t("invoicing.prices.remove.detail"),
+                            confirmLabel: t("invoicing.prices.remove"),
+                            cancelLabel: t("invoicing.cancel"),
+                            destructive: true,
+                          },
+                          () => {
+                            void change
+                              .run(async () => {
+                                await client.delete("/api/v1/prices/{priceId}", {
+                                  path: { priceId: price.id },
+                                  headers: { "If-Match": ifMatch(price) },
                                 });
-                            },
-                          );
-                        }}
-                      >
-                        {t("invoicing.prices.remove")}
-                      </Button>
-                    </Allowed>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
-        <Allowed permission={manage}>
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void change
-                .run(
-                  (key) =>
-                    client.post("/api/v1/price-lists/{priceListId}/prices", {
-                      path: { priceListId: props.list.id },
-                      body: asPriceBody({
-                        ...createBody(values, ["productId", "currency"]),
-                        unitPrice: numberOrNull(values.unitPrice),
-                      }),
-                      headers: { "Idempotency-Key": key },
+                                return true;
+                              })
+                              .then((done) => {
+                                if (done !== undefined) {
+                                  prices.reload();
+                                }
+                              });
+                          },
+                        );
+                      }}
+                    >
+                      {t("invoicing.prices.remove")}
+                    </Button>
+                  </Allowed>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      <Allowed permission={manage}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change
+              .run(
+                (key) =>
+                  client.post("/api/v1/price-lists/{priceListId}/prices", {
+                    path: { priceListId: props.list.id },
+                    body: asPriceBody({
+                      ...createBody(values, ["productId", "currency"]),
+                      unitPrice: numberOrNull(values.unitPrice),
                     }),
-                  { create: true },
-                )
-                .then((done) => {
-                  if (done !== undefined) {
-                    setValues({ currency: "CZK" });
-                    prices.reload();
-                  }
-                });
-            }}
-          >
-            <h3 className="text-sm font-medium">{t("invoicing.prices.add")}</h3>
+                    headers: { "Idempotency-Key": key },
+                  }),
+                { create: true },
+              )
+              .then((done) => {
+                if (done !== undefined) {
+                  setValues({ currency: "CZK" });
+                  prices.reload();
+                }
+              });
+          }}
+        >
+          <Stack>
+            <Heading level={3}>{t("invoicing.prices.add")}</Heading>
             <Fields
               prefix="price"
               specs={[
@@ -443,14 +438,14 @@ function Prices(props: { readonly list: PriceListResponse }): ReactNode {
               }}
             />
             {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-            <div className="flex justify-end">
+            <Stack direction="horizontal" justify="end">
               <Button type="submit" disabled={change.pending}>
                 {t("invoicing.prices.add")}
               </Button>
-            </div>
-          </form>
-        </Allowed>
-      </CardContent>
-    </Card>
+            </Stack>
+          </Stack>
+        </form>
+      </Allowed>
+    </Section>
   );
 }

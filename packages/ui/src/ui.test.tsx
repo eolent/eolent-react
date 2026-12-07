@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ActionRow,
+  Aside,
   Badge,
   Button,
   Choice,
@@ -13,16 +14,24 @@ import {
   Detail,
   DetailList,
   Dialog,
+  FieldAction,
   Fieldset,
   Heading,
   Icon,
   Inline,
   Input,
+  Link,
   Page,
+  Panel,
+  RowActions,
+  Section,
   Select,
   Stack,
   Standalone,
+  Table,
+  TableBody,
   TableCell,
+  TableRow,
   Text,
   Textarea,
   Toolbar,
@@ -137,7 +146,7 @@ describe("the default kit's scales", () => {
     );
     expect(classesOf("columns")).not.toContain("gap-6");
     expect(classesOf("aside")).toEqual(
-      expect.arrayContaining(["grid", "lg:grid-cols-[minmax(0,1fr)_17rem]", "gap-6"]),
+      expect.arrayContaining(["grid", "grid-cols-1", "lg:grid-cols-[minmax(0,1fr)_17rem]", "gap-6"]),
     );
     expect(classesOf("inline")).toEqual(expect.arrayContaining(["inline-flex", "items-center", "gap-2"]));
     expect(classesOf("toolbar")).toEqual(expect.arrayContaining(["flex", "flex-wrap", "items-end", "gap-3"]));
@@ -249,6 +258,115 @@ describe("the default kit's scales", () => {
     );
     expect(classesOf("caps")).toEqual(
       expect.arrayContaining(["text-xs", "uppercase", "tracking-wide", "text-muted-foreground"]),
+    );
+  });
+
+  it("draws the invoice's parts as the classes the invoicing screens wrote", () => {
+    render(
+      <>
+        <DetailList
+          data-testid="header"
+          columns={{ base: 2, md: 3 }}
+          gap="xl"
+          rowGap="xs"
+          size="base"
+          note="flag"
+        >
+          <Detail data-testid="plain" look="plain" label="Issue date">
+            2 Mar 2026
+          </Detail>
+        </DetailList>
+        <DetailList data-testid="totals" gap="xs" size="base">
+          <Detail data-testid="row" look="row" label="Lines">
+            100.00
+          </Detail>
+          <Detail data-testid="total" look="total" label="Total">
+            121.00
+          </Detail>
+        </DetailList>
+        <Columns data-testid="line" columns={{ md: 2, lg: 3 }} gap="md" align="start" />
+        <Aside data-testid="aside" sticky="lg" />
+        <Panel data-testid="panel" />
+        <FieldAction data-testid="action" inRowFrom="lg" />
+        <RowActions data-testid="row-actions" />
+        <Text data-testid="italic" as="span" italic tone="muted" />
+        <Link data-testid="link" href="/print" inline />
+      </>,
+    );
+    expect(classesOf("header")).toEqual(
+      expect.arrayContaining(["grid", "grid-cols-2", "md:grid-cols-3", "gap-x-6", "gap-y-1", "text-sm"]),
+    );
+    // The note follows the <dl> one row gap below it (gap-y-1 -> mt-1), in a wrapper with the list's text size.
+    expect(screen.getByText("flag").className).toBe("mt-1");
+    expect(screen.getByText("flag").parentElement?.className).toBe("text-sm");
+    expect(screen.getByTestId("plain").hasAttribute("class")).toBe(false);
+    expect(screen.getByText("Issue date").className).toBe("text-muted-foreground");
+    expect(screen.getByText("2 Mar 2026").hasAttribute("class")).toBe(false);
+    expect(classesOf("totals")).toEqual(expect.arrayContaining(["grid", "gap-1", "text-sm"]));
+    expect(classesOf("row")).toEqual(expect.arrayContaining(["flex", "justify-between", "gap-3"]));
+    expect(screen.getByText("Lines").className).toBe("text-muted-foreground");
+    expect(classesOf("total")).toEqual(
+      expect.arrayContaining(["mt-1", "border-t", "pt-2", "text-base", "font-semibold", "justify-between"]),
+    );
+    expect(screen.getByText("Total").hasAttribute("class")).toBe(false);
+    expect(classesOf("line")).toEqual(
+      expect.arrayContaining(["grid", "md:grid-cols-2", "lg:grid-cols-3", "gap-3", "items-start"]),
+    );
+    expect(classesOf("aside")).toEqual(expect.arrayContaining(["lg:sticky", "lg:top-4", "lg:self-start"]));
+    expect(classesOf("panel")).toEqual(
+      expect.arrayContaining(["flex", "flex-col", "gap-2", "rounded-md", "border", "bg-muted/30", "p-4"]),
+    );
+    expect(classesOf("action")).toEqual(expect.arrayContaining(["flex", "justify-end", "lg:pt-6"]));
+    // A margin after each button but the last, as the lines' Edit button had: the buttons stay inline, so they wrap in a narrow cell.
+    expect(classesOf("row-actions")).toEqual(["[&>*:not(:last-child)]:mr-2"]);
+    expect(classesOf("italic")).toEqual(expect.arrayContaining(["italic", "text-muted-foreground"]));
+    expect(classesOf("link")).toEqual(["underline"]);
+  });
+
+  it("draws a cell at the top, numeric or on one line as the classes the invoice's lines wrote", () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell data-testid="top" valign="top" />
+            <TableCell data-testid="numeric" numeric valign="top" />
+            <TableCell data-testid="nowrap" nowrap valign="top" />
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(classesOf("top")).toEqual(["p-3", "align-top"]);
+    expect(classesOf("numeric")).toEqual(["p-3", "text-right", "tabular-nums", "align-top"]);
+    expect(classesOf("nowrap")).toEqual(["p-3", "whitespace-nowrap", "align-top"]);
+  });
+
+  it("draws a page's and a section's body gap from the scale and a section's footer as the sticky bar the invoice wrote", () => {
+    render(
+      <>
+        <Page title="Settings" gap="xl">
+          <span data-testid="page-body">body</span>
+        </Page>
+        <Section title="Invoice" footer={<span data-testid="footer">actions</span>}>
+          <span data-testid="section-body">body</span>
+        </Section>
+      </>,
+    );
+    expect(screen.getByTestId("page-body").parentElement?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex", "flex-col", "gap-6"]),
+    );
+    expect(screen.getByTestId("section-body").parentElement?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex", "flex-col", "gap-4"]),
+    );
+    expect(screen.getByTestId("footer").parentElement?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        "sticky",
+        "bottom-0",
+        "flex-col",
+        "gap-3",
+        "rounded-b-lg",
+        "border-t",
+        "bg-card",
+      ]),
     );
   });
 

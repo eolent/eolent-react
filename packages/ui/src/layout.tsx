@@ -4,7 +4,7 @@
 import { cloneElement, isValidElement, useId } from "react";
 import type { ComponentProps, HTMLAttributes, ReactElement, ReactNode } from "react";
 import { cn } from "./cn.ts";
-import { CardContent, CardHeader, CardTitle } from "./components.tsx";
+import { CardContent, CardHeader, CardTitle, shows } from "./components.tsx";
 
 /** A step of the spacing scale: the gap between parts, from the tightest (`xs`) to the widest (`xl`). */
 export type Gap = "xs" | "sm" | "md" | "lg" | "xl";
@@ -275,6 +275,8 @@ export type ColumnsProps = ComponentProps<"div"> & {
   readonly gap?: Responsive<Gap>;
   /** The gap between the rows, when it differs from `gap`. */
   readonly rowGap?: Gap;
+  /** How the cells of a row line up when they differ in height: `stretch` (the default: each as tall as the row), `start` (each at the top, as tall as its content), `center`, `end` or `baseline`. */
+  readonly align?: Responsive<Align>;
 } & (
     | {
         /** How many columns of equal width, by width of the screen (1 to 6); one column below the first breakpoint given. `{ sm: 2 }` is the long form of a record. */
@@ -289,14 +291,79 @@ export type ColumnsProps = ComponentProps<"div"> & {
   );
 
 /** Children in columns that change with the width of the screen (`<div>`), filled row by row. Each child is one cell. */
-export function Columns({ columns, aside, gap, rowGap, className, ...props }: ColumnsProps): ReactNode {
+export function Columns({
+  columns,
+  aside,
+  gap,
+  rowGap,
+  align,
+  className,
+  ...props
+}: ColumnsProps): ReactNode {
   return (
     <div
       className={cn(
         "grid",
         ...responsiveClasses(columns, columnClasses),
-        aside === undefined ? "" : asideClasses[aside],
-        ...flowClasses({ gap, rowGap }, "lg"),
+        // Below the breakpoint, one column that a wide child (a table that scrolls in its own frame) cannot widen beyond the page.
+        aside === undefined ? "" : `grid-cols-1 ${asideClasses[aside]}`,
+        ...flowClasses({ gap, rowGap, align }, "lg"),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const stickyClasses: Readonly<Record<Breakpoint, string>> = {
+  sm: "sm:sticky sm:top-4 sm:self-start",
+  md: "md:sticky md:top-4 md:self-start",
+  lg: "lg:sticky lg:top-4 lg:self-start",
+};
+
+export type AsideProps = ComponentProps<"aside"> & {
+  /** From this breakpoint up (the one of its `Columns aside`), it stays in view at the top of the window while the content beside it scrolls; below it, it follows the content. */
+  readonly sticky?: Breakpoint;
+};
+
+/** The narrow side column of a `Columns aside`, such as the totals beside an invoice (`<aside>`, a `complementary` region). */
+export function Aside({ sticky, className, ...props }: AsideProps): ReactNode {
+  return <aside className={cn(sticky === undefined ? "" : stickyClasses[sticky], className)} {...props} />;
+}
+
+/** The buttons of a row of a table, such as Edit and Remove (`<span>`): beside each other with the `sm` gap in the flow of the cell's text, so in a narrow cell they wrap onto lines of their own. */
+export function RowActions({ className, ...props }: ComponentProps<"span">): ReactNode {
+  return <span className={cn("[&>*:not(:last-child)]:mr-2", className)} {...props} />;
+}
+
+/** A quiet framed box inside a section that sums something up, such as the totals of an invoice (`<section>`; name it with `aria-label` or a heading through `aria-labelledby`). Its children are under each other with the `sm` gap. */
+export function Panel({ className, ...props }: ComponentProps<"section">): ReactNode {
+  return (
+    <section
+      className={cn("flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-4", className)}
+      {...props}
+    />
+  );
+}
+
+const fieldActionClasses: Readonly<Record<Breakpoint, string>> = {
+  sm: "sm:pt-6",
+  md: "md:pt-6",
+  lg: "lg:pt-6",
+};
+
+export type FieldActionProps = ComponentProps<"div"> & {
+  /** The breakpoint from which the fields stand in one row with the button: from there up the button moves down to the line of their controls, under their labels. */
+  readonly inRowFrom?: Breakpoint;
+};
+
+/** The button of a form whose fields stand in columns, such as the entry row of a list (`<div>`, one cell of the `Columns`): at the end of its cell, and on the line of the fields' controls where they stand in one row (`inRowFrom`). */
+export function FieldAction({ inRowFrom, className, ...props }: FieldActionProps): ReactNode {
+  return (
+    <div
+      className={cn(
+        "flex justify-end",
+        inRowFrom === undefined ? "" : fieldActionClasses[inRowFrom],
         className,
       )}
       {...props}
@@ -311,36 +378,93 @@ export type DetailListProps = ComponentProps<"dl"> & {
   readonly gap?: Responsive<Gap>;
   /** The gap between the rows, when it differs from `gap`. */
   readonly rowGap?: Gap;
+  /** The text size of the whole list (a `TextSize`), for `Detail`s whose `look` takes the size of what surrounds them; left out, the size of what surrounds the list. */
+  readonly size?: TextSize;
+  /** A line under the fields, such as a badge for a flag of the record: it follows the list (a `<dl>` holds only terms and definitions), one row gap below it, and the list and the note are then wrapped in a `<div>`. */
+  readonly note?: ReactNode;
 };
 
 /** The read-only fields of a record, each a `Detail` (`<dl>`), in columns that change with the width of the screen, filled row by row. */
-export function DetailList({ columns, gap, rowGap, className, ...props }: DetailListProps): ReactNode {
-  return (
+// The space above a DetailList's note: the list's row gap, so the note sits where one more row of the grid would.
+const noteGapClasses: Readonly<Record<Gap, string>> = {
+  xs: "mt-1",
+  sm: "mt-2",
+  md: "mt-3",
+  lg: "mt-4",
+  xl: "mt-6",
+};
+
+export function DetailList({
+  columns,
+  gap,
+  rowGap,
+  size,
+  note,
+  className,
+  children,
+  ...props
+}: DetailListProps): ReactNode {
+  const list = (
     <dl
       className={cn(
         "grid",
         ...responsiveClasses(columns, columnClasses),
         ...flowClasses({ gap, rowGap }, "lg"),
+        size === undefined ? "" : sizeClasses[size],
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </dl>
+  );
+  if (!shows(note)) {
+    return list;
+  }
+  // A <dl> holds only its terms and definitions, so the note follows it, one row gap below, in the list's text size.
+  const noteGap = rowGap ?? (typeof gap === "object" ? (gap.base ?? "lg") : (gap ?? "lg"));
+  return (
+    <div className={size === undefined ? undefined : sizeClasses[size]}>
+      {list}
+      <div className={noteGapClasses[noteGap]}>{note}</div>
+    </div>
   );
 }
+
+/** How a `Detail` looks: `field` (a small label in capitals above the value), `plain` (a quiet label above the value, in the size of the list), `row` (the label at the start of a line and the value at its end, a line of a summary) or `total` (a `row` set apart by a line above it and in bold, the sum of a summary). */
+export type DetailLook = "field" | "plain" | "row" | "total";
 
 export type DetailProps = ComponentProps<"div"> & {
   /** The name of the field (its `<dt>`). */
   readonly label: ReactNode;
   /** The value (its `<dd>`). */
   readonly children?: ReactNode;
+  /** How it looks; `field` unless given. */
+  readonly look?: DetailLook;
 };
 
-/** One field of a `DetailList`: its name above its value (`<div>` holding `<dt>` and `<dd>`). A long value without spaces (an id) breaks anywhere rather than widen the page. */
-export function Detail({ label, children, className, ...props }: DetailProps): ReactNode {
+const detailClasses: Readonly<Record<DetailLook, { wrapper: string; label: string; value: string }>> = {
+  field: {
+    wrapper: "flex flex-col gap-1",
+    label: "text-xs uppercase tracking-wide text-muted-foreground",
+    value: "break-all text-sm",
+  },
+  plain: { wrapper: "", label: "text-muted-foreground", value: "" },
+  row: { wrapper: "flex justify-between gap-3", label: "text-muted-foreground", value: "" },
+  total: {
+    wrapper: "mt-1 flex justify-between gap-3 border-t border-border pt-2 text-base font-semibold",
+    label: "",
+    value: "",
+  },
+};
+
+/** One field of a `DetailList`: its name and its value (`<div>` holding `<dt>` and `<dd>`), as `look` says. A `field`'s long value without spaces (an id) breaks anywhere rather than widen the page. */
+export function Detail({ label, children, look = "field", className, ...props }: DetailProps): ReactNode {
+  const classes = detailClasses[look];
   return (
-    <div className={cn("flex flex-col gap-1", className)} {...props}>
-      <dt className={cn(...textClasses({ size: "sm", caps: true, tone: "muted" }))}>{label}</dt>
-      <dd className={cn("break-all", ...textClasses({ size: "base" }))}>{children}</dd>
+    <div className={cn(classes.wrapper, className) || undefined} {...props}>
+      <dt className={classes.label || undefined}>{label}</dt>
+      <dd className={classes.value || undefined}>{children}</dd>
     </div>
   );
 }
@@ -378,10 +502,13 @@ interface TextStyle {
   readonly truncate?: boolean;
   /** Capitals, spaced a little: a small label above or before a value (the name of a field, a kind). */
   readonly caps?: boolean;
+  /** Slanted: a stand-in for a value that is not there yet (a draft that has no number). */
+  readonly italic?: boolean;
 }
 
-function textClasses({ size, weight, tone, mono, truncate, caps }: Loose<TextStyle>): string[] {
+function textClasses({ size, weight, tone, mono, truncate, caps, italic }: Loose<TextStyle>): string[] {
   return [
+    italic === true ? "italic" : "",
     size === undefined ? "" : sizeClasses[size],
     caps === true ? "uppercase tracking-wide" : "",
     weight === undefined ? "" : weightClasses[weight],
@@ -406,12 +533,13 @@ export function Text({
   mono,
   truncate,
   caps,
+  italic,
   className,
   ...props
 }: TextProps): ReactNode {
   return (
     <Element
-      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps }), className)}
+      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps, italic }), className)}
       {...props}
     />
   );
@@ -436,13 +564,14 @@ export function Heading({
   mono,
   truncate,
   caps,
+  italic,
   className,
   ...props
 }: HeadingProps): ReactNode {
   const Element = `h${String(level)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
     <Element
-      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps }), className)}
+      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps, italic }), className)}
       {...props}
     />
   );
@@ -474,10 +603,20 @@ export type PageProps = Omit<ComponentProps<"div">, "title"> & {
   readonly detail?: ReactNode;
   /** The body of the page: its toolbar, list or form. */
   readonly children?: ReactNode;
+  /** The gap between the parts of the body; `lg` unless given. */
+  readonly gap?: Gap;
 };
 
 /** A page of a module: the title as the page's one `h1`, the page's actions beside it, the body, and what opens under it (`detail`). */
-export function Page({ title, actions, detail, children, className, ...props }: PageProps): ReactNode {
+export function Page({
+  title,
+  actions,
+  detail,
+  children,
+  gap = "lg",
+  className,
+  ...props
+}: PageProps): ReactNode {
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
@@ -485,7 +624,7 @@ export function Page({ title, actions, detail, children, className, ...props }: 
           <CardTitle as="h1">{title}</CardTitle>
           {actions}
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+        <CardContent className={cn("flex flex-col", gapClasses.base[gap])}>{children}</CardContent>
       </div>
       {detail}
     </div>
@@ -534,6 +673,10 @@ export type SectionProps = Omit<ComponentProps<"section">, "title"> & {
   /** The section's own actions, beside the title. */
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
+  /** The gap between the parts of the body; `lg` unless given. */
+  readonly gap?: Gap;
+  /** A row under the body, across the whole section and set apart by a line, that stays at the bottom of the window while a long section scrolls above it: the actions on the whole record (confirm, delete, print). */
+  readonly footer?: ReactNode;
 };
 
 /** A framed part of a page with its own title (`<section>`, named by its heading), such as the record that opens under a list. */
@@ -542,6 +685,8 @@ export function Section({
   level = 2,
   actions,
   children,
+  gap = "lg",
+  footer,
   className,
   ...props
 }: SectionProps): ReactNode {
@@ -558,7 +703,12 @@ export function Section({
         </CardTitle>
         {actions}
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+      <CardContent className={cn("flex flex-col", gapClasses.base[gap])}>{children}</CardContent>
+      {shows(footer) ? (
+        <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-lg border-t border-border bg-card px-6 pb-4 pt-3">
+          {footer}
+        </div>
+      ) : null}
     </section>
   );
 }

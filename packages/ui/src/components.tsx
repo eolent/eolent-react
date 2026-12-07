@@ -264,11 +264,34 @@ export function TableHead({ className, ...props }: ComponentProps<"th">): ReactN
 export type TableCellProps = ComponentProps<"td"> & {
   /** The cell of a row's buttons (rename, deactivate): they are beside each other with the `sm` gap. */
   readonly actions?: boolean;
+  /** `top` puts the content at the top of the cell instead of its middle: the cells of a row that holds fields, whose error texts make them taller. */
+  readonly valign?: "middle" | "top";
+  /** A number: aligned to the end, digits of equal width, so a column of amounts lines up. */
+  readonly numeric?: boolean;
+  /** The content stays on one line (a cell of buttons). */
+  readonly nowrap?: boolean;
 };
 
-export function TableCell({ actions, className, ...props }: TableCellProps): ReactNode {
+export function TableCell({
+  actions,
+  valign,
+  numeric,
+  nowrap,
+  className,
+  ...props
+}: TableCellProps): ReactNode {
   return (
-    <td className={cn("p-3 align-middle", actions === true ? "flex gap-2" : "", className)} {...props} />
+    <td
+      className={cn(
+        "p-3 align-middle",
+        actions === true && "flex gap-2",
+        numeric === true && "text-right tabular-nums",
+        nowrap === true && "whitespace-nowrap",
+        valign === "top" && "align-top",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -630,15 +653,25 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">): Re
   );
 }
 
-export type LinkProps = ComponentProps<"a"> & VariantProps<typeof buttonVariants>;
+export type LinkProps = ComponentProps<"a"> &
+  VariantProps<typeof buttonVariants> & {
+    /** A link inside a sentence or a message: underlined, in the colour of the text around it. Not given with `variant` or `size`. */
+    readonly inline?: boolean;
+  };
 
 /** A link (`<a>`, the props of `<a>`). With a `variant` or a `size` it looks like a `Button` of them (the name of a record in a list row: `variant="ghost" size="sm"`) and is still a link: Enter follows it, it can be opened in a new tab. */
-export function Link({ variant, size, className, ...props }: LinkProps): ReactNode {
+export function Link({ variant, size, inline, className, ...props }: LinkProps): ReactNode {
   const looksLikeButton =
     (variant !== undefined && variant !== null) || (size !== undefined && size !== null);
   return (
     <a
-      className={looksLikeButton ? cn(buttonVariants({ variant, size }), className) : className}
+      className={
+        looksLikeButton
+          ? cn(buttonVariants({ variant, size }), className)
+          : inline === true
+            ? cn("underline", className)
+            : className
+      }
       {...props}
     />
   );
