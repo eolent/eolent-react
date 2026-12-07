@@ -24,8 +24,11 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
       block: "nearest",
     });
   }, [problem]);
+  // The Clipboard API exists only in a secure context: on plain HTTP `navigator.clipboard` is undefined although the property is there, so the button is shown only when the API is.
+  const clipboard =
+    typeof navigator === "undefined" ? undefined : (navigator as { clipboard?: Clipboard }).clipboard;
   function copy(): void {
-    navigator.clipboard.writeText(problem.traceId).then(
+    clipboard?.writeText(problem.traceId).then(
       () => {
         setCopied(true);
       },
@@ -41,11 +44,11 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
       {problem.traceId === "" ? null : (
         <AlertDescription
           action={
-            typeof navigator !== "undefined" && "clipboard" in navigator ? (
+            clipboard === undefined ? undefined : (
               <Button variant="ghost" size="xs" onClick={copy}>
                 {copied ? t("shell.error.copied") : t("shell.error.copy")}
               </Button>
-            ) : undefined
+            )
           }
         >
           <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>

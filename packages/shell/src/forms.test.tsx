@@ -235,6 +235,13 @@ describe("ProblemAlert reference", () => {
     rerender(<ProblemAlert problem={{ ...problem, traceId: "def456" }} />);
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
+
+  it("shows no Copy button where the Clipboard API is missing (an insecure context)", () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    render(<ProblemAlert problem={problem} />);
+    expect(screen.getByText(/abc123/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy reference" })).toBeNull();
+  });
 });
 
 describe("Fields for numbers", () => {
