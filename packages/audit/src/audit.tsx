@@ -1,3 +1,4 @@
+import { useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
 import {
@@ -5,11 +6,12 @@ import {
   RecordLink,
   recordPath,
   useCulture,
-  useSearchState,
+  useGridQuery,
   useSelectedRecord,
   useT,
 } from "@eolent/shell";
 import { useList, useResource } from "@eolent/shell/data";
+import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import {
   Badge,
   Button,
@@ -18,10 +20,9 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  DataGrid,
   EmptyState,
-  Input,
   LoadMore,
-  Select,
   Spinner,
   Table,
   TableBody,
@@ -30,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asEntry } from "./types.ts";
 import type { AuditActor, AuditEntry } from "./types.ts";
@@ -37,18 +39,19 @@ import type { AuditActor, AuditEntry } from "./types.ts";
 const outcomes = ["succeeded", "denied"] as const;
 const kinds = ["create", "update", "delete", "restore", "action", "read", "tenantSwitch"] as const;
 
-/** The filters of the list, as they are kept in the address. */
-const empty = {
-  from: "",
-  to: "",
-  outcome: "",
-  kind: "",
-  operation: "",
-  resourceType: "",
-  resourceId: "",
-  actorId: "",
-  traceId: "",
-};
+type AuditPath = "/api/v1/audit-logs";
+// What the list declares (x-eolent-sortable and x-eolent-filterable): the grid offers a control for these and the address keeps only these.
+const sortable: readonly SortableProperties[AuditPath][] = ["occurredAt"];
+const filterable: readonly FilterableProperties[AuditPath][] = [
+  "occurredAt",
+  "actor.id",
+  "kind",
+  "outcome",
+  "operation",
+  "resource.type",
+  "resource.id",
+  "traceId",
+];
 
 /**
  * The instant of a `datetime-local` value (the person's own time zone) as the ISO text the API filters by, or undefined when it is not a date. The field has a precision of a minute, so `end` makes it the last
@@ -65,17 +68,20 @@ function isoOf(local: string, end = false): string | undefined {
 /** A moment as the person's language writes it, to the second; the text itself when it cannot be read as one. */
 function useMoment(): (iso: string) => string {
   const culture = useCulture();
-  return (iso) => {
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) {
-      return iso;
-    }
-    try {
-      return new Intl.DateTimeFormat(culture, { dateStyle: "medium", timeStyle: "medium" }).format(parsed);
-    } catch {
-      return iso;
-    }
-  };
+  return useMemo(
+    () => (iso: string) => {
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) {
+        return iso;
+      }
+      try {
+        return new Intl.DateTimeFormat(culture, { dateStyle: "medium", timeStyle: "medium" }).format(parsed);
+      } catch {
+        return iso;
+      }
+    },
+    [culture],
+  );
 }
 
 /** A value of a change set as text: a text as it is, anything else as JSON. */
@@ -131,48 +137,138 @@ function KindLabel(props: { readonly kind: string }): ReactNode {
   );
 }
 
-/** The audit log of the tenant, newest first, with its filters in the address, and one entry (`/audit-logs/<id>`) with its change set. Read-only. */
+/** The filters of the grid as the API takes them: the bounds of the time range as instants, a text trimmed, and nothing for an empty one. */
+function apiFilterOf(values: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  const filter: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(values)) {
+    const value = (raw ?? "").trim();
+    if (value === "") {
+      continue;
+    }
+    if (key === "occurredAt[gte]" || key === "occurredAt[lte]") {
+      const instant = isoOf(value, key === "occurredAt[lte]");
+      if (instant !== undefined) {
+        filter[key] = instant;
+      }
+    } else {
+      filter[key] = value;
+    }
+  }
+  return filter;
+}
+
+/** The audit log of the tenant, a grid sorted by time (newest first) with a filter in the header of each column kept in the address, and one entry (`/audit-logs/<id>`) with its change set. Read-only. */
 export function AuditPage(): ReactNode {
   const t = useT();
   const moment = useMoment();
   const client = useClient();
-  const [filters, setFilters] = useSearchState(empty);
+  const grid = useGridQuery<SortableProperties[AuditPath], FilterableProperties[AuditPath]>({
+    sortable,
+    filterable,
+    defaultSort: ["-occurredAt"],
+  });
   const [selected, setSelected] = useSelectedRecord("/audit-logs");
-  const filtered = Object.values(filters).some((value) => value.trim() !== "");
-  const from = filters.from === "" ? undefined : isoOf(filters.from);
-  const to = filters.to === "" ? undefined : isoOf(filters.to, true);
-  const filter: Record<string, string> = {
-    ...(from === undefined ? {} : { "occurredAt[gte]": from }),
-    ...(to === undefined ? {} : { "occurredAt[lte]": to }),
-    ...(filters.outcome === "" ? {} : { outcome: filters.outcome }),
-    ...(filters.kind === "" ? {} : { kind: filters.kind }),
-    ...(filters.operation.trim() === "" ? {} : { operation: filters.operation.trim() }),
-    ...(filters.resourceType.trim() === "" ? {} : { "resource.type": filters.resourceType.trim() }),
-    ...(filters.resourceId.trim() === "" ? {} : { "resource.id": filters.resourceId.trim() }),
-    ...(filters.actorId.trim() === "" ? {} : { "actor.id": filters.actorId.trim() }),
-    ...(filters.traceId.trim() === "" ? {} : { traceId: filters.traceId.trim() }),
-  };
+  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
+  const select = useRef(setSelected);
+  select.current = setSelected;
+  const filter = apiFilterOf(grid.apiFilter);
   const list = useList(
     (cursor, signal) =>
       client.get("/api/v1/audit-logs", {
         query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
         filter,
         signal,
       }),
-    // The filter object is new on every render; its content is what matters.
-    [client, JSON.stringify(filter)],
+    // A new sort or filter starts again from the first page: the key is their content.
+    [client, grid.key],
   );
-  const text = (name: keyof typeof empty, label: string): ReactNode => (
-    <Input
-      aria-label={label}
-      placeholder={label}
-      className="max-w-48"
-      value={filters[name]}
-      onChange={(event) => {
-        setFilters({ [name]: event.target.value });
-      }}
-    />
+  const columns = useMemo<readonly GridColumn<AuditEntry>[]>(
+    () => [
+      {
+        id: "occurredAt",
+        header: t("audit.field.occurredAt"),
+        sortable: true,
+        hideable: false,
+        filter: { kind: "range", type: "datetime" },
+        cell: (entry) => (
+          <RecordLink
+            base="/audit-logs"
+            id={entry.id}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            onSelect={() => {
+              select.current(entry.id);
+            }}
+          >
+            {moment(entry.occurredAt)}
+          </RecordLink>
+        ),
+      },
+      {
+        id: "actor.id",
+        header: t("audit.field.actor"),
+        filter: { kind: "text" },
+        cell: (entry) => <Actor actor={entry.actor} />,
+      },
+      {
+        id: "kind",
+        header: t("audit.field.kind"),
+        filter: {
+          kind: "select",
+          options: kinds.map((value) => ({ value, label: t(`audit.kind.${value}`) })),
+        },
+        cell: (entry) => <KindLabel kind={entry.kind} />,
+      },
+      {
+        id: "outcome",
+        header: t("audit.field.outcome"),
+        filter: {
+          kind: "select",
+          options: outcomes.map((value) => ({ value, label: t(`audit.outcome.${value}`) })),
+        },
+        cell: (entry) => <OutcomeBadge outcome={entry.outcome} />,
+      },
+      {
+        id: "operation",
+        header: t("audit.field.operation"),
+        filter: { kind: "text" },
+        cell: (entry) => entry.operation ?? entry.action ?? "",
+      },
+      {
+        id: "resource.type",
+        header: t("audit.field.resource"),
+        filter: { kind: "text" },
+        cell: (entry) => entry.resource?.type ?? "",
+      },
+      {
+        id: "resource.id",
+        header: t("audit.field.resourceId"),
+        filter: { kind: "text" },
+        initiallyHidden: true,
+        cell: (entry) => entry.resource?.id ?? "",
+      },
+      {
+        id: "traceId",
+        header: t("audit.field.traceId"),
+        filter: { kind: "text" },
+        initiallyHidden: true,
+        cell: (entry) => <code className="text-xs">{entry.traceId}</code>,
+      },
+    ],
+    [t, moment],
   );
+  const labels = useMemo(
+    () => ({
+      filterBy: (header: string) => t("audit.grid.filterBy", { header }),
+      from: (header: string) => t("audit.grid.from", { header }),
+      to: (header: string) => t("audit.grid.to", { header }),
+      any: t("audit.filter.any"),
+      columns: t("audit.grid.columns"),
+      loading: t("shell.loading"),
+    }),
+    [t],
+  );
+  const rows = useMemo(() => list.items.map((item) => asEntry(item)), [list.items]);
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -181,124 +277,31 @@ export function AuditPage(): ReactNode {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t("audit.help")}</p>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              {t("audit.filter.from")}
-              <Input
-                type="datetime-local"
-                className="max-w-56"
-                value={filters.from}
-                onChange={(event) => {
-                  setFilters({ from: event.target.value });
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              {t("audit.filter.to")}
-              <Input
-                type="datetime-local"
-                className="max-w-56"
-                value={filters.to}
-                onChange={(event) => {
-                  setFilters({ to: event.target.value });
-                }}
-              />
-            </label>
-            <Select
-              aria-label={t("audit.filter.outcome")}
-              className="max-w-40"
-              value={filters.outcome}
-              onChange={(event) => {
-                setFilters({ outcome: event.target.value });
-              }}
-            >
-              <option value="">{`${t("audit.filter.outcome")}: ${t("audit.filter.any")}`}</option>
-              {outcomes.map((value) => (
-                <option key={value} value={value}>
-                  {t(`audit.outcome.${value}`)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t("audit.filter.kind")}
-              className="max-w-40"
-              value={filters.kind}
-              onChange={(event) => {
-                setFilters({ kind: event.target.value });
-              }}
-            >
-              <option value="">{`${t("audit.filter.kind")}: ${t("audit.filter.any")}`}</option>
-              {kinds.map((value) => (
-                <option key={value} value={value}>
-                  {t(`audit.kind.${value}`)}
-                </option>
-              ))}
-            </Select>
-            {text("operation", t("audit.filter.operation"))}
-            {text("resourceType", t("audit.filter.resourceType"))}
-            {text("resourceId", t("audit.filter.resourceId"))}
-            {text("actorId", t("audit.filter.actorId"))}
-            {text("traceId", t("audit.filter.traceId"))}
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters(empty);
-                }}
-              >
+          {grid.filtered ? (
+            <div>
+              <Button variant="ghost" onClick={grid.clear}>
                 {t("audit.filter.clear")}
               </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("audit.field.occurredAt")}</TableHead>
-                <TableHead>{t("audit.field.actor")}</TableHead>
-                <TableHead>{t("audit.field.kind")}</TableHead>
-                <TableHead>{t("audit.field.outcome")}</TableHead>
-                <TableHead>{t("audit.field.operation")}</TableHead>
-                <TableHead>{t("audit.field.resource")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((item) => {
-                const entry = asEntry(item);
-                return (
-                  <TableRow key={entry.id} aria-selected={entry.id === selected}>
-                    <TableCell>
-                      <RecordLink
-                        base="/audit-logs"
-                        id={entry.id}
-                        className={buttonVariants({ variant: "ghost", size: "sm" })}
-                        onSelect={() => {
-                          setSelected(entry.id);
-                        }}
-                      >
-                        {moment(entry.occurredAt)}
-                      </RecordLink>
-                    </TableCell>
-                    <TableCell>
-                      <Actor actor={entry.actor} />
-                    </TableCell>
-                    <TableCell>
-                      <KindLabel kind={entry.kind} />
-                    </TableCell>
-                    <TableCell>
-                      <OutcomeBadge outcome={entry.outcome} />
-                    </TableCell>
-                    <TableCell>{entry.operation ?? entry.action ?? ""}</TableCell>
-                    <TableCell>{entry.resource?.type ?? ""}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "audit.empty" : "audit.none")}</EmptyState>
+            </div>
           ) : null}
+          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+          <DataGrid
+            columns={columns}
+            rows={rows}
+            getRowId={(entry) => entry.id}
+            labels={labels}
+            sort={grid.sort}
+            onSortChange={grid.onSortChange}
+            filters={grid.filters}
+            onFiltersChange={grid.onFiltersChange}
+            selectedId={selected}
+            loading={list.loading}
+            empty={
+              list.problem === undefined ? (
+                <EmptyState>{t(grid.filtered ? "audit.empty" : "audit.none")}</EmptyState>
+              ) : undefined
+            }
+          />
           <LoadMore
             hasMore={list.hasMore}
             loading={list.loading}

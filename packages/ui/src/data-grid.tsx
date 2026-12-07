@@ -26,14 +26,14 @@ import { cn } from "./cn.ts";
  * loaded and linked the way the screen decides. TanStack Table (ADR 0005) runs the column model, the sort cycle and the column visibility behind this interface; none of its types is exported.
  */
 
-/** What a column's filter control is: text (a search), a choice of fixed values, or a range of dates or numbers. */
+/** What a column's filter control is: text (a search), a choice of fixed values, or a range of dates (`datetime` also takes the time of day, to the minute) or numbers. */
 export type GridFilter =
   | { readonly kind: "text" }
   | {
       readonly kind: "select";
       readonly options: readonly { readonly value: string; readonly label: string }[];
     }
-  | { readonly kind: "range"; readonly type: "date" | "number" };
+  | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" };
 
 /** One column. `id` is the property the API names (`createdAt`, `actor.id`): it keys the sort and the filter. A column offers a sort control only with `sortable` and a filter control only with `filter`: the caller sets them from what the operation declares. */
 export interface GridColumn<T extends object> {
@@ -45,6 +45,8 @@ export interface GridColumn<T extends object> {
   readonly filter?: GridFilter;
   /** A column the user may switch off in the columns menu (default true); the one that names the record should be `false`. */
   readonly hideable?: boolean;
+  /** Starts hidden (the columns menu shows it), for a column that is useful to filter by but would crowd the table. A column whose filter is set when the grid first renders (a linked address) starts visible, so no filter is applied without its control. */
+  readonly initiallyHidden?: boolean;
   readonly className?: string;
 }
 
@@ -195,13 +197,14 @@ function FilterCell<T extends object>({
     );
   }
   return (
-    <div className="flex gap-1">
+    // A date and time takes the width of its own: the two bounds stack, so a column of them does not push the others out of the table.
+    <div className={cn("flex gap-1", filter.type === "datetime" && "flex-col")}>
       {(["gte", "lte"] as const).map((bound) => {
         const key = `${id}[${bound}]`;
         return (
           <Input
             key={bound}
-            type={filter.type}
+            type={filter.type === "datetime" ? "datetime-local" : filter.type}
             aria-label={bound === "gte" ? labels.from(header) : labels.to(header)}
             value={filters[key] ?? ""}
             onChange={(event) => {
@@ -233,7 +236,18 @@ export function DataGrid<T extends object>({
   filterDelay = 300,
   className,
 }: DataGridProps<T>): ReactNode {
-  const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>({});
+  const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>(() =>
+    Object.fromEntries(
+      columns
+        .filter(
+          (column) =>
+            column.initiallyHidden === true &&
+            column.hideable !== false &&
+            [column.id, `${column.id}[gte]`, `${column.id}[lte]`].every((key) => (filters[key] ?? "") === ""),
+        )
+        .map((column) => [column.id, false]),
+    ),
+  );
   const definitions = useMemo<ColumnDef<typeof features, T>[]>(
     () =>
       columns.map((column) => ({

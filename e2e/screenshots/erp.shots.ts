@@ -77,7 +77,7 @@ const screens: readonly Screen[] = [
   {
     name: "audit-logs",
     // Only the creates of the seeded companies: the rest of the log grows with every run (refused requests are audited too).
-    path: "/audit-logs?resourceType=Parties.Company&outcome=succeeded",
+    path: "/audit-logs?filter[resource.type]=Parties.Company&filter[outcome]=succeeded",
     open: async (page) => {
       await page.getByRole("main").getByRole("link").first().click();
       await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
