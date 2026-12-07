@@ -335,8 +335,8 @@ export type DetailProps = ComponentProps<"div"> & {
 export function Detail({ label, children, className, ...props }: DetailProps): ReactNode {
   return (
     <div className={cn("flex flex-col gap-1", className)} {...props}>
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="break-all text-sm">{children}</dd>
+      <dt className={cn(...textClasses({ size: "sm", caps: true, tone: "muted" }))}>{label}</dt>
+      <dd className={cn("break-all", ...textClasses({ size: "base" }))}>{children}</dd>
     </div>
   );
 }
