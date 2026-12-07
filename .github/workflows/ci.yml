@@ -314,3 +314,112 @@ jobs:
           path: |
             e2e/playwright-report
             e2e/playwright-report-erp
+
+  screenshots:
+    # Decision 7 of the design-system plan: every page of both samples compared with the committed images, rendered by the browser of the Playwright container image of the pinned version
+    # (scripts/e2e-screenshots.sh). Its own job on empty databases, so the pages show only the data the test seeds.
+    name: screenshots (both samples in the Playwright container)
+    runs-on: ubuntu-latest
+    env:
+      SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
+      ERP: eolent-dotnet/samples/erp/Eolent.Samples.Erp
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: eolent_sample
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Is the read token for eolent-dotnet available?
+        id: token
+        # The secret is read here and in the checkout of eolent-dotnet only, never by the steps that run this repository's code (install, tests).
+        env:
+          EOLENT_DOTNET_READ_TOKEN: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
+        run: |
+          if [ -n "$EOLENT_DOTNET_READ_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The secret EOLENT_DOTNET_READ_TOKEN is not set: the screenshots were NOT compared, so this check is not a gate."
+            echo "### Screenshots were not compared" >> "$GITHUB_STEP_SUMMARY"
+            echo "The secret \`EOLENT_DOTNET_READ_TOKEN\` is not set, so the sample backends were not built and no screenshot was taken. This check passes without being a gate." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.available == 'true'
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.available == 'true'
+        with:
+          repository: eolent/eolent-dotnet
+          token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
+          persist-credentials: false
+          path: eolent-dotnet
+      - uses: actions/setup-dotnet@v6
+        if: steps.token.outputs.available == 'true'
+        with:
+          global-json-file: eolent-dotnet/global.json
+      - name: Build the sample backends
+        if: steps.token.outputs.available == 'true'
+        working-directory: eolent-dotnet
+        run: |
+          dotnet restore --locked-mode
+          dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
+          dotnet build --no-restore -c Release samples/erp/Eolent.Samples.Erp
+      - name: Start the sample backends
+        if: steps.token.outputs.available == 'true'
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE eolent_erp"
+          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_sample" \
+          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
+          ASPNETCORE_URLS=http://localhost:18080 \
+          nohup dotnet run --no-build -c Release --project "$SAMPLE" > "$RUNNER_TEMP/sample.log" 2>&1 &
+          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
+          EOLENT_SAMPLE_CREATE_SCHEMA=1 \
+          Parties__TombstoneSecret="screenshots-secret-of-this-run-only" \
+          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/erp-tokens.env" \
+          ASPNETCORE_URLS=http://localhost:18081 \
+          nohup dotnet run --no-build -c Release --project "$ERP" > "$RUNNER_TEMP/erp.log" 2>&1 &
+          for port in 18080 18081; do
+            ok=false
+            for i in $(seq 1 90); do
+              if curl -fsS -o /dev/null "http://localhost:$port/openapi/v1.json"; then ok=true; break; fi
+              sleep 1
+            done
+            if [ "$ok" != true ]; then
+              echo "The backend on port $port did not answer within 90 seconds"
+              cat "$RUNNER_TEMP/sample.log" "$RUNNER_TEMP/erp.log"
+              exit 1
+            fi
+          done
+      - uses: pnpm/action-setup@v4
+        if: steps.token.outputs.available == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.token.outputs.available == 'true'
+      - name: The screenshots match the committed images
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
+        run: pnpm e2e:screenshots
+      - name: The backends' logs
+        if: failure() && steps.token.outputs.available == 'true'
+        run: cat "$RUNNER_TEMP/sample.log" "$RUNNER_TEMP/erp.log"
+      - name: The differences (expected, actual and diff images)
+        if: failure() && steps.token.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-differences
+          path: |
+            e2e/test-results-screenshots
+            e2e/playwright-report-screenshots
