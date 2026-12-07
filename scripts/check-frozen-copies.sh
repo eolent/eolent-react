@@ -29,7 +29,7 @@ check() {
       [[ -z "$other" ]] && continue
     fi
     refused+=("$file")
-  done < <(git diff --name-only "$base" "$head")
+  done < <(git diff --no-renames --name-only "$base" "$head")
 
   if ((${#refused[@]} > 0)); then
     echo "These files are frozen copies of add-on modules that live in their own repositories (eolent-parties-react, eolent-invoicing-react):"
@@ -73,9 +73,13 @@ self_test() {
     expect 1 "another package.json change is refused"
     echo "export const y = 2;" > packages/parties/src/index.ts && git commit -qam feature
     expect 1 "a source change is refused"
+    git mv packages/parties/src/index.ts packages/core/moved.ts && git commit -qm move
+    expect 1 "a move out of a frozen path is refused"
+    git rm -q packages/parties/src/index.ts && git commit -qm delete
+    expect 1 "a deletion of a frozen file is refused"
     mkdir -p apps/erp-sample && echo x > apps/erp-sample/a.ts && git add -A && git commit -qm sample
     expect 1 "a new file in the sample is refused"
-  )
+  ) || return 1
   echo "The frozen-copies check refuses what it should."
 }
 
