@@ -195,10 +195,10 @@ export type UserButtonProps = Omit<ButtonProps, "variant" | "size" | "children">
   readonly name: string;
 };
 
-/** The button of the signed-in person in the header: an avatar with initials and the name. Both are hidden from assistive technology, so the button is named by its `aria-label`. A `Button` with its props. */
-export function UserButton({ initials, name, ...props }: UserButtonProps): ReactNode {
+/** The button of the signed-in person in the header: an avatar with initials and the name. Both are hidden from assistive technology, so the button is named by its `aria-label`, or by `name` when none is given. A `Button` with its props. */
+export function UserButton({ initials, name, "aria-label": label, ...props }: UserButtonProps): ReactNode {
   return (
-    <Button variant="outline" size="sm" {...props}>
+    <Button variant="outline" size="sm" aria-label={label ?? name} {...props}>
       <span
         aria-hidden="true"
         className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-medium"
