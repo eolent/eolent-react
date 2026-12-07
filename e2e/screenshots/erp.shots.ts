@@ -167,6 +167,53 @@ test.describe("host operator", () => {
   }
 });
 
+// The parts of a company's and a person's record that the states above do not reach: the tabs of a company (its addresses, the reporting tree, the actions), the erase dialog, the namesake
+// question of a new person and the dialog that ends a membership. None of them changes a record: the dialogs are taken open and the refused create is refused.
+test("the tabs and dialogs of the parties", async ({ page }) => {
+  const tab = async (name: string): Promise<void> => {
+    await page.getByRole("tab", { name, exact: true }).click();
+    await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+  };
+  for (const theme of themes) {
+    for (const width of everyWidth) {
+      const at = `${theme}-${width}`;
+      await visit(page, "/companies", theme, width);
+      await link("Alder Example Ltd")(page);
+      await tab("Reporting");
+      await expect(page.getByRole("list", { name: "Reporting" })).toBeVisible();
+      await shot(page, `companies-hierarchy-${at}`);
+      await tab("Actions");
+      await shot(page, `companies-actions-${at}`);
+      await page.getByRole("button", { name: "Erase", exact: true }).click();
+      await expect(dialog(page)).toBeVisible();
+      await shot(page, `companies-erase-${at}`);
+
+      await visit(page, "/companies", theme, width);
+      await link("Cedar Example Works")(page);
+      await tab("Addresses");
+      await expect(page.getByRole("cell", { name: /1 Example Street/ })).toBeVisible();
+      await shot(page, `companies-addresses-${at}`);
+
+      await visit(page, "/people", theme, width);
+      await page.getByRole("button", { name: "New person", exact: true }).first().click();
+      await dialog(page).getByLabel("First name").fill("Ada");
+      await dialog(page).getByLabel("Last name").fill("Example");
+      await dialog(page).getByRole("button", { name: "Create", exact: true }).click();
+      await expect(dialog(page).getByRole("checkbox")).toBeVisible();
+      await shot(page, `people-namesake-${at}`);
+
+      await visit(page, "/memberships", theme, width);
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Example Ada" })
+        .getByRole("button", { name: "End" })
+        .click();
+      await expect(dialog(page)).toBeVisible();
+      await shot(page, `memberships-end-${at}`);
+    }
+  }
+});
+
 test("the invoice editor between 1024 and 1280 px", async ({ page }) => {
   for (const theme of themes) {
     await visit(page, "/invoices", theme, "mid");
