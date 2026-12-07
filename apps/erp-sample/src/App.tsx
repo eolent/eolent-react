@@ -97,6 +97,22 @@ function subjectOf(token: string): string {
   }
 }
 
+/**
+ * Whether the token is a host principal's: it names no tenant (spec/tenancy.md section 1). `GET /api/v1/me/access` is tenant-scoped, so a host principal reads its access within a tenant that it names in
+ * `X-Eolent-Tenant` (spec/permissions.md section 4), which needs the tenant-switching permission. Reading the claim only chooses what to ask; the backend decides what the token may do.
+ */
+function isHostToken(token: string): boolean {
+  try {
+    const payload = token.split(".")[1] ?? "";
+    const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as {
+      tenant_id?: string;
+    };
+    return claims.tenant_id === undefined;
+  } catch {
+    return false;
+  }
+}
+
 function problemOf(error: unknown): Problem {
   return error instanceof ApiError
     ? error.problem
@@ -243,18 +259,27 @@ export function App(): ReactNode {
   async function signIn(token: string, restoring = false): Promise<void> {
     setPhase({ kind: "loading" });
     const session = createStaticAuthSession(token, { subject: subjectOf(token) });
+    // The tenant a host operator acts within (X-Eolent-Tenant); none for a tenant user, whose token names its tenant.
+    let tenant: string | undefined;
     const client = createErpClient({
       baseUrl: "",
       getToken: session.getToken,
+      getTenant: () => tenant,
       getLanguage: () => cultureRef.current,
     });
     // The platform modules (identity, tenants, audit) are typed with the default client: their operations are the same in every host, this one included.
     const platform = createClient({
       baseUrl: "",
       getToken: session.getToken,
+      getTenant: () => tenant,
       getLanguage: () => cultureRef.current,
     });
     try {
+      if (isHostToken(token)) {
+        // A host operator acts within the newest tenant of the deployment (the order the list has); the tenants list itself is host-level and needs no tenant.
+        const first = await platform.get("/api/v1/tenants", { query: { limit: 1 } });
+        tenant = first.items[0]?.id;
+      }
       const access = await loadAccess(() => client.get("/api/v1/me/access", {}));
       writePreference(browserStore("session"), preferenceKeys.token, token);
       setPhase({ kind: "ready", access, session, client, platform });
