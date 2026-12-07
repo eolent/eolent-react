@@ -103,9 +103,9 @@ function Actor(props: { readonly actor: AuditActor }): ReactNode {
   const { actor } = props;
   if (actor.id === undefined) {
     return (
-      <span>
+      <Text as="span">
         {actor.type === "system" || actor.type === undefined ? t("audit.actor.system") : actor.type}
-      </span>
+      </Text>
     );
   }
   return (

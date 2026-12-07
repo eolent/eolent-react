@@ -217,6 +217,7 @@ describe("the default kit's scales", () => {
     );
     expect(classesOf("details")).toEqual(expect.arrayContaining(["grid", "sm:grid-cols-2", "gap-3"]));
     expect(classesOf("detail")).toEqual(expect.arrayContaining(["flex", "flex-col", "gap-1"]));
+    expect([...screen.getByTestId("detail").children].map((child) => child.tagName)).toEqual(["DT", "DD"]);
     expect(screen.getByText("Trace id").className.split(/\s+/)).toEqual(
       expect.arrayContaining(["text-xs", "uppercase", "tracking-wide", "text-muted-foreground"]),
     );
