@@ -2,7 +2,8 @@
 # The Parties and Invoicing screens and the sales-invoicing sample are frozen here: they live in their own repositories (eolent-parties-react, eolent-invoicing-react),
 # and the copies in this repository only wait to be deleted. A change to them would be lost, so this check refuses it.
 #
-# Allowed under the frozen paths: CHANGELOG.md files, and in package.json files only lines that set a version (the lockstep release, dependency updates).
+# Allowed under the frozen paths: CHANGELOG.md files, and a package.json whose only differences are its "version" and the version ranges of dependencies it already has
+# (the lockstep release, dependency updates). Any other difference in a package.json is refused, compared as JSON, not as lines.
 # A pull request that must change a frozen file anyway (a kernel change that breaks the copy's build) carries the label `frozen-copy-change`; the workflow then skips this check.
 #
 # Usage: scripts/check-frozen-copies.sh <base commit> <head commit>
@@ -11,8 +12,30 @@ set -euo pipefail
 
 frozen=(packages/parties/ packages/invoicing/ apps/erp-sample/)
 
-# A changed line of a package.json that only sets a version: "version": "...", or a dependency "name": "<range or workspace:*>".
-version_line='^[+-][[:space:]]*"(version|@?[a-z0-9._/-]+)":[[:space:]]*"(workspace:[^"]*|[~^<>=]*[0-9][^"]*)",?[[:space:]]*$'
+# Whether a package.json changed only in its version and in the ranges of existing dependencies. A range is a semver range or a workspace: specifier.
+versions_only() { # <base> <head> <file>
+  python3 -c '
+import json, re, sys
+before, after = (json.loads(t) if t.strip() else None for t in (sys.argv[1], sys.argv[2]))
+if before is None or after is None:
+    sys.exit(1)
+version = re.compile(r"^(workspace:.*|[~^<>= ]*\d[0-9A-Za-z.+-]*( *(\|\||[<>=]+) *[~^]?\d[0-9A-Za-z.+-]*)*)$")
+sections = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+def strip(doc):
+    doc = dict(doc)
+    doc.pop("version", None)
+    for name in sections:
+        if name in doc:
+            doc[name] = sorted(doc[name])
+    return doc
+if strip(before) != strip(after):
+    sys.exit(1)
+for name in sections:
+    for dep, value in after.get(name, {}).items():
+        if value != before[name][dep] and not (version.match(value) and version.match(before[name][dep])):
+            sys.exit(1)
+' "$(git show "$1:$3" 2>/dev/null || true)" "$(git show "$2:$3" 2>/dev/null || true)"
+}
 
 check() {
   local base=$1 head=$2 refused=()
@@ -24,9 +47,7 @@ check() {
     [[ $is_frozen == 1 ]] || continue
     [[ "$(basename "$file")" == "CHANGELOG.md" ]] && continue
     if [[ "$(basename "$file")" == "package.json" ]]; then
-      local other
-      other=$(git diff --unified=0 "$base" "$head" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' | grep -vE "$version_line" || true)
-      [[ -z "$other" ]] && continue
+      versions_only "$base" "$head" "$file" && continue
     fi
     refused+=("$file")
   done < <(git diff --no-renames --name-only "$base" "$head")
@@ -50,7 +71,7 @@ self_test() {
     git config user.email test@example.com
     git config user.name test
     mkdir -p packages/parties/src packages/core
-    printf '{\n  "name": "@eolent/parties",\n  "version": "0.2.0-alpha.5",\n  "main": "./src/index.ts",\n  "dependencies": {\n    "@eolent/core": "workspace:*",\n    "react": "^19.0.0"\n  }\n}\n' > packages/parties/package.json
+    printf '{\n  "name": "@eolent/parties",\n  "version": "0.2.0-alpha.5",\n  "description": "1 module",\n  "main": "./src/index.ts",\n  "dependencies": {\n    "@eolent/core": "workspace:*",\n    "react": "^19.0.0"\n  }\n}\n' > packages/parties/package.json
     echo "# Changelog" > packages/parties/CHANGELOG.md
     echo "export {};" > packages/parties/src/index.ts
     echo "export {};" > packages/core/index.ts
@@ -69,6 +90,12 @@ self_test() {
     sed -i.bak 's/0.2.0-alpha.5/0.2.0-alpha.6/; s/\^19.0.0/^19.1.0/' packages/parties/package.json && rm packages/parties/package.json.bak
     echo "## 0.2.0-alpha.6" >> packages/parties/CHANGELOG.md && git commit -qam release
     expect 0 "a release and a dependency update pass"
+    echo "## 0.2.0-alpha.6" >> packages/parties/CHANGELOG.md && git commit -qam changelog
+    expect 0 "a CHANGELOG.md change alone passes"
+    sed -i.bak 's/"1 module"/"2 modules"/' packages/parties/package.json && rm packages/parties/package.json.bak && git commit -qam description
+    expect 1 "a description that starts with a digit is refused"
+    printf '{\n  "name": "@eolent/parties",\n  "version": "0.2.0-alpha.5",\n  "description": "1 module",\n  "main": "./src/index.ts",\n  "dependencies": {\n    "@eolent/core": "workspace:*",\n    "left-pad": "1.3.0",\n    "react": "^19.0.0"\n  }\n}\n' > packages/parties/package.json && git commit -qam newdep
+    expect 1 "a new dependency is refused"
     sed -i.bak 's#./src/index.ts#./src/main.ts#' packages/parties/package.json && rm packages/parties/package.json.bak && git commit -qam entry
     expect 1 "another package.json change is refused"
     echo "export const y = 2;" > packages/parties/src/index.ts && git commit -qam feature
