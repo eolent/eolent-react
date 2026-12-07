@@ -1,6 +1,7 @@
 // Generates the types of the typed client from the host's OpenAPI description (openapi/v1.json, written by `eolent web sync`):
 //   src/generated/schema.d.ts   the paths and schemas
 //   src/generated/filterable.ts the properties a list can be filtered by (x-eolent-filterable), which openapi-typescript does not carry over
+//   src/generated/sortable.ts   the properties a list can be sorted by (x-eolent-sortable), likewise
 // Do not edit the generated files: change the host, run `eolent web sync`, commit both the description and the generated files.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
@@ -12,12 +13,16 @@ const schema = astToString(await openapiTS(specUrl, { alphabetize: false, defaul
 writeFileSync(new URL("../src/generated/schema.d.ts", import.meta.url), header + schema);
 
 const description = JSON.parse(readFileSync(specUrl, "utf8"));
-const properties = Object.entries(description.paths)
-  .map(([path, item]) => [path, item.get?.["x-eolent-filterable"]])
-  .filter(([, names]) => (names?.length ?? 0) > 0);
-const body = properties.map(([path, names]) => `  "${path}": ${names.map((name) => JSON.stringify(name)).join(" | ")};`).join("\n");
-writeFileSync(
-  new URL("../src/generated/filterable.ts", import.meta.url),
-  `${header}// The properties a list operation can be filtered by (x-eolent-filterable), by path.\nexport interface FilterableProperties {\n${body}\n}\n`,
-);
-console.log(`Generated src/generated for ${properties.length} filterable list(s).`);
+// One interface of the lists that declare a property list under `extension`, by path.
+function listing(extension, name, comment) {
+  const entries = Object.entries(description.paths)
+    .map(([path, item]) => [path, item.get?.[extension]])
+    .filter(([, names]) => (names?.length ?? 0) > 0);
+  const body = entries.map(([path, names]) => `  "${path}": ${names.map((property) => JSON.stringify(property)).join(" | ")};`).join("\n");
+  return [entries.length, `${header}// ${comment}, by path.\nexport interface ${name} {\n${body}\n}\n`];
+}
+const [filterable, filterableText] = listing("x-eolent-filterable", "FilterableProperties", "The properties a list operation can be filtered by (x-eolent-filterable)");
+const [, sortableText] = listing("x-eolent-sortable", "SortableProperties", "The properties a list operation can be sorted by (x-eolent-sortable)");
+writeFileSync(new URL("../src/generated/filterable.ts", import.meta.url), filterableText);
+writeFileSync(new URL("../src/generated/sortable.ts", import.meta.url), sortableText);
+console.log(`Generated src/generated for ${filterable} filterable list(s).`);
