@@ -37,6 +37,8 @@ function devTokens(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), devTokens()],
+  // The proxy-mode dev server of the end-to-end tests runs next to the other one: its own cache, so the two do not optimise the dependencies into the same folder.
+  cacheDir: process.env.VITE_EOLENT_AUTH === "proxy" ? "node_modules/.vite-proxy" : "node_modules/.vite",
   server: { port: 5173, proxy: { "/api": api, "/openapi": api } },
   preview: { port: 5173, proxy: { "/api": api, "/openapi": api } },
 });

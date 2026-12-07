@@ -4,6 +4,7 @@ import { ApiError, createClient } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { createStaticAuthSession, loadAccess } from "@eolent/core";
 import type { Access, AuthSession } from "@eolent/core";
+import { createProxySession } from "@eolent/core/proxy";
 import { AccessProvider, AuthProvider } from "@eolent/core/react";
 import {
   I18nProvider,
@@ -31,6 +32,12 @@ import type { ThemeMode } from "@eolent/ui";
 import { createSampleRegistry, sampleMessages, sampleMessagesCs, setClient } from "./modules.tsx";
 
 const registry = createSampleRegistry();
+
+// Behind a same-origin proxy that signs people in and adds the bearer token (`VITE_EOLENT_AUTH=proxy`), the sample has no sign-in page of its own: the proxy's login page and logout page do it, and a 401 sends the browser back
+// to the login page. The end-to-end tests run it so behind e2e/test-proxy.ts.
+const proxyMode = import.meta.env.VITE_EOLENT_AUTH === "proxy";
+const proxyLoginUrl = (import.meta.env.VITE_EOLENT_LOGIN_URL as string | undefined) ?? "/login";
+const proxyLogoutUrl = (import.meta.env.VITE_EOLENT_LOGOUT_URL as string | undefined) ?? "/logout";
 
 function usePath(): [string, (path: string) => void] {
   const [path, setPath] = useState(window.location.pathname);
@@ -71,6 +78,29 @@ function problemOf(error: unknown): Problem {
         code: "Eolent.Unexpected",
         traceId: "",
       };
+}
+
+/** The sign-in page behind a proxy: the proxy's login page signs in, so this page only sends the browser there (after a refusal right after a sign-in, when the session did not do it itself). */
+function ProxySignIn(props: {
+  readonly onSignIn: () => void;
+  readonly problem: Problem | undefined;
+}): ReactNode {
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>Eolent sample</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            The proxy in front of this application signs you in.
+          </p>
+          <Button onClick={props.onSignIn}>Sign in</Button>
+          {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 function SignIn(props: {
@@ -209,6 +239,42 @@ export function App(): ReactNode {
     }
   }
 
+  // Behind a proxy the person is signed in or not before the page loads: the access is loaded at once, and a 401 ends the session, which sends the browser to the proxy's login page.
+  const proxySession = useRef(
+    proxyMode ? createProxySession({ loginUrl: proxyLoginUrl, logoutUrl: proxyLogoutUrl }) : undefined,
+  );
+  useEffect(() => {
+    const session = proxySession.current;
+    if (session === undefined) {
+      return;
+    }
+    let current = true;
+    setPhase({ kind: "loading" });
+    const client = createClient({
+      baseUrl: "",
+      credentials: "include",
+      getLanguage: () => cultureRef.current,
+      onUnauthorized: () => session.invalidate?.(),
+    });
+    setClient(client);
+    loadAccess(() => client.get("/api/v1/me/access")).then(
+      (access) => {
+        if (current) {
+          setPhase({ kind: "ready", access, session });
+        }
+      },
+      (error: unknown) => {
+        if (current) {
+          setClient(undefined);
+          setPhase({ kind: "signedOut", problem: problemOf(error) });
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+
   async function signOut(): Promise<void> {
     if (phase.kind === "ready") {
       await phase.session.signOut();
@@ -260,7 +326,14 @@ export function App(): ReactNode {
 
   return (
     <I18nProvider translator={translator}>
-      {phase.kind === "signedOut" ? (
+      {phase.kind === "signedOut" && proxySession.current !== undefined ? (
+        <ProxySignIn
+          problem={phase.problem?.status === 401 ? undefined : phase.problem}
+          onSignIn={() => {
+            void proxySession.current?.signIn();
+          }}
+        />
+      ) : phase.kind === "signedOut" ? (
         <SignIn
           problem={phase.problem}
           onToken={(token) => {
