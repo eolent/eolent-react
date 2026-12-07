@@ -15,21 +15,25 @@ import type { FilterableProperties, SortableProperties } from "@eolent/api-clien
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Code,
   DataGrid,
+  Detail,
+  DetailList,
   EmptyState,
+  Heading,
+  Link,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
 } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
@@ -99,23 +103,25 @@ function Actor(props: { readonly actor: AuditActor }): ReactNode {
   const { actor } = props;
   if (actor.id === undefined) {
     return (
-      <span>
+      <Text as="span">
         {actor.type === "system" || actor.type === undefined ? t("audit.actor.system") : actor.type}
-      </span>
+      </Text>
     );
   }
   return (
-    <span className="flex flex-wrap items-center gap-1">
-      <span className="text-xs uppercase tracking-wide text-muted-foreground">{actor.type}</span>
+    <Stack direction="horizontal" gap="xs" align="center" wrap>
+      <Text as="span" size="sm" caps tone="muted">
+        {actor.type}
+      </Text>
       {actor.type === "user" && mayReadUsers ? (
         // A plain link to the user's page (the address of a record is `/users/<id>`): the audit page's own filters do not belong in it.
-        <a href={recordPath("/users", actor.id)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+        <Link href={recordPath("/users", actor.id)} variant="ghost" size="sm">
           {actor.id}
-        </a>
+        </Link>
       ) : (
-        <code className="text-xs">{actor.id}</code>
+        <Code size="sm">{actor.id}</Code>
       )}
-    </span>
+    </Stack>
   );
 }
 
@@ -195,7 +201,8 @@ export function AuditPage(): ReactNode {
           <RecordLink
             base="/audit-logs"
             id={entry.id}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            variant="ghost"
+            size="sm"
             onSelect={() => {
               select.current(entry.id);
             }}
@@ -252,7 +259,7 @@ export function AuditPage(): ReactNode {
         header: t("audit.field.traceId"),
         filter: { kind: "text" },
         initiallyHidden: true,
-        cell: (entry) => <code className="text-xs">{entry.traceId}</code>,
+        cell: (entry) => <Code size="sm">{entry.traceId}</Code>,
       },
     ],
     [t, moment],
@@ -270,66 +277,56 @@ export function AuditPage(): ReactNode {
   );
   const rows = useMemo(() => list.items.map((item) => asEntry(item)), [list.items]);
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{t("audit.title")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">{t("audit.help")}</p>
-          {grid.filtered ? (
-            <div>
-              <Button variant="ghost" onClick={grid.clear}>
-                {t("audit.filter.clear")}
-              </Button>
-            </div>
-          ) : null}
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <DataGrid
-            columns={columns}
-            rows={rows}
-            getRowId={(entry) => entry.id}
-            labels={labels}
-            sort={grid.sort}
-            onSortChange={grid.onSortChange}
-            filters={grid.filters}
-            onFiltersChange={grid.onFiltersChange}
-            selectedId={selected}
-            loading={list.loading}
-            empty={
-              list.problem === undefined ? (
-                <EmptyState>{t(grid.filtered ? "audit.empty" : "audit.none")}</EmptyState>
-              ) : undefined
-            }
+    <Page
+      title={t("audit.title")}
+      detail={
+        selected === undefined ? null : (
+          <AuditDetail
+            key={selected}
+            id={selected}
+            onClose={() => {
+              setSelected(undefined);
+            }}
           />
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("audit.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <AuditDetail
-          key={selected}
-          id={selected}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function Field(props: { readonly label: string; readonly children: ReactNode }): ReactNode {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">{props.label}</dt>
-      <dd className="break-all text-sm">{props.children}</dd>
-    </div>
+        )
+      }
+    >
+      <Text size="base" tone="muted">
+        {t("audit.help")}
+      </Text>
+      {grid.filtered ? (
+        <div>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("audit.filter.clear")}
+          </Button>
+        </div>
+      ) : null}
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <DataGrid
+        columns={columns}
+        rows={rows}
+        getRowId={(entry) => entry.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState>{t(grid.filtered ? "audit.empty" : "audit.none")}</EmptyState>
+          ) : undefined
+        }
+      />
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("audit.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -350,85 +347,94 @@ function AuditDetail(props: { readonly id: string; readonly onClose: () => void 
   const entry: AuditEntry = asEntry(result.value);
   const changes = entry.changes ?? [];
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {t("audit.detail.title")} <OutcomeBadge outcome={entry.outcome} />
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("audit.close")}
         </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("audit.field.occurredAt")}>{moment(entry.occurredAt)}</Field>
-          <Field label={t("audit.field.actor")}>
-            <Actor actor={entry.actor} />
-          </Field>
-          {entry.onBehalfOf === undefined ? null : (
-            <Field label={t("audit.field.onBehalfOf")}>
-              <Actor actor={entry.onBehalfOf} />
-            </Field>
-          )}
-          <Field label={t("audit.field.kind")}>
-            <KindLabel kind={entry.kind} />
-          </Field>
-          <Field label={t("audit.field.operation")}>{entry.operation ?? entry.action ?? ""}</Field>
-          <Field label={t("audit.field.resource")}>
-            {entry.resource === undefined
-              ? ""
-              : `${entry.resource.type ?? ""} ${entry.resource.id ?? ""}`.trim()}
-          </Field>
-          <Field label={t("audit.field.traceId")}>
-            <code>{entry.traceId}</code>
-          </Field>
-          <Field label={t("audit.field.tenantId")}>{entry.tenantId ?? ""}</Field>
-          <Field label={t("audit.field.entryId")}>{entry.id}</Field>
-        </dl>
-        {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
-          <p className="text-sm text-muted-foreground">
-            {t("audit.suppressed", { count: entry.suppressed })}
-          </p>
+      }
+    >
+      <DetailList columns={{ sm: 2 }} gap="md">
+        <Detail label={t("audit.field.occurredAt")}>{moment(entry.occurredAt)}</Detail>
+        <Detail label={t("audit.field.actor")}>
+          <Actor actor={entry.actor} />
+        </Detail>
+        {entry.onBehalfOf === undefined ? null : (
+          <Detail label={t("audit.field.onBehalfOf")}>
+            <Actor actor={entry.onBehalfOf} />
+          </Detail>
         )}
-        <h3 className="text-sm font-semibold">{t("audit.changes.title")}</h3>
-        {changes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("audit.changes.none")}</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("audit.changes.path")}</TableHead>
-                <TableHead>{t("audit.changes.old")}</TableHead>
-                <TableHead>{t("audit.changes.new")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {changes.map((change) => (
-                <TableRow key={change.path}>
-                  <TableCell>
-                    <code>{change.path}</code>
-                  </TableCell>
-                  {change.redacted === true ? (
-                    <TableCell colSpan={2} className="text-muted-foreground">
+        <Detail label={t("audit.field.kind")}>
+          <KindLabel kind={entry.kind} />
+        </Detail>
+        <Detail label={t("audit.field.operation")}>{entry.operation ?? entry.action ?? ""}</Detail>
+        <Detail label={t("audit.field.resource")}>
+          {entry.resource === undefined
+            ? ""
+            : `${entry.resource.type ?? ""} ${entry.resource.id ?? ""}`.trim()}
+        </Detail>
+        <Detail label={t("audit.field.traceId")}>
+          <Code>{entry.traceId}</Code>
+        </Detail>
+        <Detail label={t("audit.field.tenantId")}>{entry.tenantId ?? ""}</Detail>
+        <Detail label={t("audit.field.entryId")}>{entry.id}</Detail>
+      </DetailList>
+      {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
+        <Text size="base" tone="muted">
+          {t("audit.suppressed", { count: entry.suppressed })}
+        </Text>
+      )}
+      <Heading level={3} size="base" weight="semibold">
+        {t("audit.changes.title")}
+      </Heading>
+      {changes.length === 0 ? (
+        <Text size="base" tone="muted">
+          {t("audit.changes.none")}
+        </Text>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("audit.changes.path")}</TableHead>
+              <TableHead>{t("audit.changes.old")}</TableHead>
+              <TableHead>{t("audit.changes.new")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {changes.map((change) => (
+              <TableRow key={change.path}>
+                <TableCell>
+                  <Code>{change.path}</Code>
+                </TableCell>
+                {change.redacted === true ? (
+                  <TableCell colSpan={2}>
+                    <Text as="span" tone="muted">
                       {t("audit.changes.redacted")}
+                    </Text>
+                  </TableCell>
+                ) : (
+                  <>
+                    <TableCell>{change.old === undefined ? "" : show(change.old)}</TableCell>
+                    <TableCell>
+                      {change.new === undefined ? t("audit.changes.empty") : show(change.new)}
                     </TableCell>
-                  ) : (
-                    <>
-                      <TableCell>{change.old === undefined ? "" : show(change.old)}</TableCell>
-                      <TableCell>
-                        {change.new === undefined ? t("audit.changes.empty") : show(change.new)}
-                      </TableCell>
-                    </>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {entry.changesTruncated === true ? (
-          <p className="text-sm text-muted-foreground">{t("audit.changes.truncated")}</p>
-        ) : null}
-      </CardContent>
-    </Card>
+                  </>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {entry.changesTruncated === true ? (
+        <Text size="base" tone="muted">
+          {t("audit.changes.truncated")}
+        </Text>
+      ) : null}
+    </Section>
   );
 }
