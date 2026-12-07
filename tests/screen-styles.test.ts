@@ -1,16 +1,28 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { ESLint, Linter } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 
-// Decision 3 of docs/plans/design-system-seam.md: the folders whose screens take their look from the @eolent/ui contract only. Each screen pull request of DS1c to DS1i adds its folder here and to
-// `contractOnlyFolders` of eslint.config.js (the first test fails when the two lists differ). In these folders the lint rule forbids class attributes and styling imports, and this test forbids a
-// stylesheet that brings its own look: the one allowed reference is `@import "@eolent/ui/styles.css"`.
-const folders = ["packages/shell/src", "packages/identity/src", "packages/tenants/src"];
-
+// Decision 3 of docs/plans/design-system-seam.md: every screen outside @eolent/ui takes its look from the parts of its contract only. The folders are found, not listed, so a new package or application
+// is held to it from its first file: the sources of every package but packages/ui, the web template of @eolent/web and every application. In them the lint rule of eslint.config.js forbids class
+// attributes and styling imports (the template is not linted, so the text checks below hold it and the generator's output to the same rule), and this test forbids a stylesheet that brings its own
+// look: the one allowed reference is `@import "@eolent/ui/styles.css"`.
 const root = join(import.meta.dirname, "..");
+
+const subfolders = (parent: string): string[] =>
+  readdirSync(join(root, parent), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(root, parent, entry.name, "src")))
+    .map((entry) => `${parent}/${entry.name}/src`);
+
+/** The linted folders the rule covers: every package's sources but the kit's own, and every application's. */
+const linted = [
+  ...subfolders("packages").filter((folder) => folder !== "packages/ui/src"),
+  ...subfolders("apps"),
+];
+/** The web template, which is a project of its own and not linted, and the generator's output it is held to (the golden files of @eolent/web: the web project and the screens of four entities). */
+const template = ["packages/web/template/src", "packages/web/golden"];
+const folders = [...linted, ...template];
 
 function files(folder: string, extensions: readonly string[]): string[] {
   return readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
@@ -49,20 +61,46 @@ function stylesheetProblems(css: string): string[] {
   return problems;
 }
 
+/** What a source of the template must not hold (the lint rule's checks, as text, for files that ESLint does not read). */
+function sourceProblems(source: string): string[] {
+  const problems: string[] = [];
+  for (const match of source.matchAll(/\s(className|class|style)=[{"']/g)) {
+    problems.push(`${match[1] ?? ""}=`);
+  }
+  for (const match of source.matchAll(
+    /(?:from|import)\s+["'](tailwindcss|tailwind-merge|class-variance-authority)(?:\/[^"']*)?["']/g,
+  )) {
+    problems.push(`import of "${match[1] ?? ""}"`);
+  }
+  return problems;
+}
+
 describe("screens that use only the contract (DS1, decision 3)", () => {
-  it("the lint rule covers the same folders as this test", async () => {
-    const { contractOnlyFolders } = (await import(pathToFileURL(join(root, "eslint.config.js")).href)) as {
-      contractOnlyFolders: string[];
-    };
-    expect([...contractOnlyFolders].sort()).toEqual([...folders].sort());
+  it("finds the packages and the applications, and leaves the kit itself out", () => {
+    expect(linted).toEqual(
+      expect.arrayContaining([
+        "packages/shell/src",
+        "packages/web/src",
+        "apps/sample/src",
+        "apps/erp-sample/src",
+      ]),
+    );
+    expect(linted).not.toContain("packages/ui/src");
   });
 
-  it.each(folders)(
+  it("the lint rule does not apply to the kit itself", async () => {
+    const eslint = new ESLint({ cwd: root });
+    const config = (await eslint.calculateConfigForFile(join(root, "packages/ui/src/layout.tsx"))) as
+      { readonly rules?: Linter.RulesRecord } | undefined;
+    expect(config?.rules?.["no-restricted-syntax"]).toBeUndefined();
+  });
+
+  it.each(linted)(
     "%s: the lint rule refuses a class or style attribute and a styling import, and leaves tests alone",
     async (folder) => {
       const eslint = new ESLint({ cwd: root });
-      const source = files(folder, [".tsx"])[0];
-      expect(source, `a .tsx file in ${folder}`).toBeDefined();
+      const source = files(folder, [".tsx"])[0] ?? files(folder, [".ts"])[0];
+      expect(source, `a source file in ${folder}`).toBeDefined();
       const config = (await eslint.calculateConfigForFile(join(root, source ?? ""))) as
         { readonly rules?: Linter.RulesRecord } | undefined;
       const rules = {
@@ -112,6 +150,28 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
         relative(root, join(root, sheet)),
       ).toEqual([]);
     }
+  });
+
+  it.each(template)(
+    "%s: no class or style attribute and no styling import, in the template and in what the generator writes",
+    (folder) => {
+      const sources = files(folder, [".tsx", ".ts"]);
+      expect(sources.length, `source files in ${folder}`).toBeGreaterThan(0);
+      for (const source of sources) {
+        expect(sourceProblems(readFileSync(join(root, source), "utf8")), source).toEqual([]);
+      }
+    },
+  );
+
+  it("the text check of the template finds a class, a style and a styling import", () => {
+    expect(
+      sourceProblems('const a = <div className="p-4" />;\nconst b = <span style={{ color: "red" }} />;'),
+    ).toEqual(["className=", "style="]);
+    expect(sourceProblems('import { cva } from "class-variance-authority";\nimport "tailwindcss";')).toEqual([
+      'import of "class-variance-authority"',
+      'import of "tailwindcss"',
+    ]);
+    expect(sourceProblems('import { Stack } from "@eolent/ui";\nconst a = <Stack gap="sm" />;')).toEqual([]);
   });
 
   it("the stylesheet check allows the contract's entry point and refuses Tailwind and !important", () => {

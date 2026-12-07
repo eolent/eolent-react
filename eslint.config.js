@@ -4,10 +4,12 @@ import { defineConfig } from "eslint/config";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
-// Decision 3 of docs/plans/design-system-seam.md: the screens of a converted package take their look from the parts of the @eolent/ui contract only, so a company's implementation of the contract
-// restyles them. In these folders a className, class or style attribute and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests are exempt. One folder is added by each
-// screen pull request of DS1c to DS1i; tests/screen-styles.test.ts holds the same list and also checks the stylesheets of the folders.
-export const contractOnlyFolders = ["packages/shell/src", "packages/identity/src", "packages/tenants/src"];
+// Decision 3 of docs/plans/design-system-seam.md: every screen outside @eolent/ui takes its look from the parts of its contract only, so a company's implementation of the contract restyles them all.
+// In the sources of every package but packages/ui and of every application, a className, class or style attribute and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests
+// are exempt. The web template (packages/web/template, which is not linted: its template conditions are lines of its own) and what the generator writes are held to the same rule by
+// tests/screen-styles.test.ts, which also checks the stylesheets of all these folders.
+export const contractOnlyFiles = ["packages/*/src/**/*.{ts,tsx}", "apps/*/src/**/*.{ts,tsx}"];
+export const contractOnlyIgnores = ["packages/ui/**", "**/*.test.{ts,tsx}"];
 
 export default defineConfig(
   // Generated files (the API types) are the generator's output: they are checked by regenerating them (pnpm api:check), not by lint rules.
@@ -57,8 +59,8 @@ export default defineConfig(
   { files: ["**/*.js"], rules: { "no-undef": "off" } },
   { rules: { "@typescript-eslint/consistent-type-imports": "error" } },
   {
-    files: contractOnlyFolders.map((folder) => `${folder}/**/*.{ts,tsx}`),
-    ignores: ["**/*.test.{ts,tsx}"],
+    files: contractOnlyFiles,
+    ignores: contractOnlyIgnores,
     rules: {
       "no-restricted-syntax": [
         "error",
