@@ -200,7 +200,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
 
       it("the variant helpers give a class string for every variant", () => {
         for (const variant of ["default", "secondary", "destructive", "outline", "ghost"] as const) {
-          for (const size of ["default", "sm", "lg"] as const) {
+          for (const size of ["default", "sm", "xs", "lg"] as const) {
             expect(typeof ui.buttonVariants({ variant, size })).toBe("string");
           }
         }
@@ -812,6 +812,288 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         const image = screen.getByRole("img", { name: "Warning" });
         expect(image.hasAttribute("aria-hidden")).toBe(false);
         expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+      });
+    });
+
+    describe("the frame of an application", () => {
+      it("has a skip link, a banner with the title, a subtitle and actions, a navigation of groups and links, and the main area", () => {
+        const toggled = vi.fn();
+        render(
+          <ui.AppFrame>
+            <ui.SkipLink href="#main">Skip to content</ui.SkipLink>
+            <ui.AppHeader
+              menuButton={
+                <ui.AppNavToggle aria-expanded={false} aria-controls="menu" onClick={toggled}>
+                  Menu
+                </ui.AppNavToggle>
+              }
+              title="Example ERP"
+              subtitle="Example Tenant"
+              actions={<ui.Button>Go to</ui.Button>}
+            />
+            <ui.AppBody>
+              <ui.AppNav id="menu" aria-label="Main menu" open={false}>
+                <ui.AppNavNote>Signed in as Ada</ui.AppNavNote>
+                <ui.AppNavGroup>
+                  <ui.AppNavLink href="/widgets" current>
+                    Widgets
+                  </ui.AppNavLink>
+                </ui.AppNavGroup>
+                <ui.AppNavGroup label="Administration">
+                  <ui.AppNavLink href="/users">Users</ui.AppNavLink>
+                </ui.AppNavGroup>
+              </ui.AppNav>
+              <ui.AppMain id="main" tabIndex={-1}>
+                page
+              </ui.AppMain>
+            </ui.AppBody>
+          </ui.AppFrame>,
+        );
+        expect(screen.getByRole("link", { name: "Skip to content" }).getAttribute("href")).toBe("#main");
+        const banner = screen.getByRole("banner");
+        expect(banner.textContent).toContain("Example ERP");
+        expect(screen.getByTitle("Example Tenant").textContent).toBe("Example Tenant");
+        expect(banner.contains(screen.getByRole("button", { name: "Go to" }))).toBe(true);
+        fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+        expect(toggled).toHaveBeenCalledTimes(1);
+        const nav = screen.getByRole("navigation", { name: "Main menu" });
+        expect(nav.id).toBe("menu");
+        expect(nav.textContent).toContain("Signed in as Ada");
+        const group = screen.getByRole("group", { name: "Administration" });
+        expect(group.contains(screen.getByRole("link", { name: "Users" }))).toBe(true);
+        expect(screen.getAllByRole("group")).toHaveLength(1);
+        expect(screen.getByRole("link", { name: "Widgets" }).getAttribute("aria-current")).toBe("page");
+        expect(screen.getByRole("link", { name: "Users" }).hasAttribute("aria-current")).toBe(false);
+        expect(screen.getAllByRole("listitem")).toHaveLength(2);
+        expect(screen.getByRole("main").textContent).toBe("page");
+      });
+
+      it("covers the page with a backdrop while the menu is an open drawer, and a click on it closes", () => {
+        const closed = vi.fn();
+        const { rerender, container } = render(
+          <ui.AppNav aria-label="Main menu" open={false} onClose={closed} />,
+        );
+        expect(container.children).toHaveLength(1);
+        rerender(<ui.AppNav aria-label="Main menu" open onClose={closed} />);
+        const backdrop = Array.from(container.children).find((child) => child.tagName !== "NAV");
+        expect(backdrop?.getAttribute("aria-hidden")).toBe("true");
+        if (backdrop !== undefined) {
+          fireEvent.click(backdrop);
+        }
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole("navigation", { name: "Main menu" })).toBeTruthy();
+      });
+
+      it("shows a shortcut as kbd, and the person's button is named by its label alone", () => {
+        render(
+          <>
+            <ui.Button aria-keyshortcuts="Control+K">
+              Go to <ui.Kbd>Ctrl K</ui.Kbd>
+            </ui.Button>
+            <ui.UserButton
+              initials="AL"
+              name="Ada Lovelace"
+              aria-label="Menu of Ada Lovelace"
+              aria-expanded={false}
+            />
+          </>,
+        );
+        expect(screen.getByText("Ctrl K").tagName).toBe("KBD");
+        const person = screen.getByRole("button", { name: "Menu of Ada Lovelace" });
+        expect(person.textContent).toBe("ALAda Lovelace");
+        for (const child of Array.from(person.children)) {
+          expect(child.getAttribute("aria-hidden")).toBe("true");
+        }
+      });
+
+      it("a popover panel holds ordinary controls, with a section set apart", () => {
+        render(
+          <ui.Popover data-testid="anchor">
+            <ui.Button>Open</ui.Button>
+            <ui.PopoverPanel role="group" aria-label="Account">
+              <ui.Text>Ada</ui.Text>
+              <ui.PopoverSection>
+                <ui.Button>Dark</ui.Button>
+              </ui.PopoverSection>
+            </ui.PopoverPanel>
+          </ui.Popover>,
+        );
+        expect(screen.getByTestId("anchor").tagName).toBe("DIV");
+        const panel = screen.getByRole("group", { name: "Account" });
+        expect(panel.tagName).toBe("DIV");
+        expect(panel.contains(screen.getByRole("button", { name: "Dark" }))).toBe(true);
+      });
+
+      it("a listbox has options with their selection, detail and meta, in the flow or floating", () => {
+        render(
+          <>
+            <ui.Listbox aria-label="Pages">
+              <ui.ListboxOption id="o1" active selected detail="#7" meta="Sales">
+                Invoices
+              </ui.ListboxOption>
+              <ui.ListboxOption id="o2">Sellers</ui.ListboxOption>
+            </ui.Listbox>
+            <ui.Popover>
+              <ui.Listbox aria-label="Companies" floating>
+                <ui.ListboxOption active>Example Ltd</ui.ListboxOption>
+                <ui.ListboxOption selected>Sample Inc</ui.ListboxOption>
+              </ui.Listbox>
+            </ui.Popover>
+          </>,
+        );
+        const pages = screen.getByRole("listbox", { name: "Pages" });
+        expect(pages.tagName).toBe("UL");
+        const options = screen.getAllByRole("option");
+        expect(options.map((option) => option.getAttribute("aria-selected"))).toEqual([
+          "true",
+          "false",
+          "false",
+          "true",
+        ]);
+        expect(options[0]?.textContent).toContain("Invoices");
+        expect(options[0]?.textContent).toContain("#7");
+        expect(options[0]?.textContent).toContain("Sales");
+        expect(options[0]?.id).toBe("o1");
+        const companies = screen.getByRole("listbox", { name: "Companies" });
+        expect(companies.textContent).toBe("Example LtdSample Inc");
+      });
+
+      it("a toast shows its message and its buttons in its region", () => {
+        render(
+          <ui.ToastRegion aria-live="polite" data-testid="region">
+            <ui.Toast>
+              <span>Saved</span>
+              <ui.Button size="xs">Close</ui.Button>
+            </ui.Toast>
+            <ui.Toast tone="info">
+              <span>Removed</span>
+            </ui.Toast>
+          </ui.ToastRegion>,
+        );
+        const region = screen.getByTestId("region");
+        expect(region.getAttribute("aria-live")).toBe("polite");
+        expect(region.textContent).toBe("SavedCloseRemoved");
+        expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+      });
+    });
+
+    describe("form and alert parts", () => {
+      it("a checkbox is a native checkbox; a numeric input is still a text box; a wide field keeps its label", () => {
+        const changed = vi.fn();
+        render(
+          <>
+            <ui.Label htmlFor="active">Active</ui.Label>
+            <ui.Checkbox id="active" checked={false} onChange={changed} />
+            <ui.FormField htmlFor="price" label="Price" wide>
+              <ui.Input id="price" numeric inputMode="decimal" />
+            </ui.FormField>
+          </>,
+        );
+        const box = screen.getByRole("checkbox", { name: "Active" });
+        expect(box.getAttribute("type")).toBe("checkbox");
+        fireEvent.click(box);
+        expect(changed).toHaveBeenCalledTimes(1);
+        const price = screen.getByRole("textbox", { name: "Price" });
+        expect(price.getAttribute("inputmode")).toBe("decimal");
+      });
+
+      it("a dialog's footer holds its buttons, and a link that looks like a button is still a link", () => {
+        render(
+          <>
+            <ui.DialogFooter data-testid="footer">
+              <ui.Button>Cancel</ui.Button>
+              <ui.Button type="submit">Create</ui.Button>
+            </ui.DialogFooter>
+            <ui.Link href="/companies/1" variant="ghost" size="sm">
+              Example Ltd
+            </ui.Link>
+            <ui.Link href="/help">Help</ui.Link>
+          </>,
+        );
+        expect(screen.getByTestId("footer").textContent).toBe("CancelCreate");
+        expect(screen.getByRole("link", { name: "Example Ltd" }).getAttribute("href")).toBe("/companies/1");
+        expect(screen.getByRole("link", { name: "Help" }).tagName).toBe("A");
+      });
+
+      it("an alert's description holds an action after its text, and its actions come under it", () => {
+        render(
+          <ui.Alert variant="destructive">
+            <ui.AlertTitle>Refused</ui.AlertTitle>
+            <ui.AlertDescription action={<ui.Button size="xs">Copy</ui.Button>} actionGap="md">
+              Reference 42
+            </ui.AlertDescription>
+            <ui.AlertActions>
+              <ui.Button>Try again</ui.Button>
+            </ui.AlertActions>
+          </ui.Alert>,
+        );
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toBe("RefusedReference 42CopyTry again");
+        expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+      });
+
+      it("every frame, form and alert part puts a className and the props of its element on its element", () => {
+        render(
+          <>
+            <ui.SkipLink href="#m" className="contract-skip" data-part="skip" />
+            <ui.AppFrame className="contract-frame" data-part="frame" />
+            <ui.AppHeader title="t" className="contract-header" data-part="header" />
+            <ui.AppNavToggle className="contract-toggle" data-part="toggle" />
+            <ui.AppBody className="contract-body" data-part="body" />
+            <ui.AppNav open={false} className="contract-nav" data-part="nav" />
+            <ui.AppNavNote className="contract-note" data-part="note" />
+            <ui.AppNavGroup className="contract-group" data-part="group" />
+            <ul>
+              <ui.AppNavLink href="/" className="contract-link" data-part="link" />
+            </ul>
+            <ui.AppMain className="contract-main" data-part="main" />
+            <ui.Kbd className="contract-kbd" data-part="kbd" />
+            <ui.UserButton initials="A" name="A" className="contract-user" data-part="user" />
+            <ui.Popover className="contract-popover" data-part="popover" />
+            <ui.PopoverPanel className="contract-panel" data-part="panel" />
+            <ui.PopoverSection className="contract-section" data-part="section" />
+            <ui.Listbox className="contract-listbox" data-part="listbox">
+              <ui.ListboxOption className="contract-option" data-part="option" />
+            </ui.Listbox>
+            <ui.ToastRegion className="contract-region" data-part="region" />
+            <ui.Toast className="contract-toast" data-part="toast" />
+            <ui.Checkbox aria-label="c" className="contract-checkbox" data-part="checkbox" />
+            <ui.DialogFooter className="contract-footer" data-part="footer" />
+            <ui.Link href="/" className="contract-a" data-part="a" />
+            <ui.AlertDescription className="contract-description" data-part="description" />
+            <ui.AlertActions className="contract-actions" data-part="actions" />
+          </>,
+        );
+        for (const part of [
+          "skip",
+          "frame",
+          "header",
+          "toggle",
+          "body",
+          "nav",
+          "note",
+          "group",
+          "link",
+          "main",
+          "kbd",
+          "user",
+          "popover",
+          "panel",
+          "section",
+          "listbox",
+          "option",
+          "region",
+          "toast",
+          "checkbox",
+          "footer",
+          "a",
+          "description",
+          "actions",
+        ]) {
+          const element = document.querySelector(`[data-part="${part}"]`);
+          expect(element?.classList.contains(`contract-${part}`), part).toBe(true);
+        }
       });
     });
 

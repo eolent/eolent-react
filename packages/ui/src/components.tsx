@@ -18,7 +18,7 @@ export const buttonVariants = cva(
         outline: "border border-input bg-background text-foreground hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
       },
-      size: { default: "h-9 px-4 py-2", sm: "h-8 px-3 text-xs", lg: "h-10 px-6" },
+      size: { default: "h-9 px-4 py-2", sm: "h-8 px-3 text-xs", xs: "h-6 px-2 text-xs", lg: "h-10 px-6" },
     },
     defaultVariants: { variant: "default", size: "default" },
   },
@@ -30,11 +30,17 @@ export function Button({ className, variant, size, type = "button", ...props }: 
   return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
-export function Input({ className, ...props }: ComponentProps<"input">): ReactNode {
+export type InputProps = ComponentProps<"input"> & {
+  /** A box for a number (an amount, a quantity): the default kit aligns the digits to the end and gives them equal widths, so the numbers of a column line up. */
+  readonly numeric?: boolean | undefined;
+};
+
+export function Input({ numeric = false, className, ...props }: InputProps): ReactNode {
   return (
     <input
       className={cn(
         `flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
+        numeric && "text-right tabular-nums",
         className,
       )}
       {...props}
@@ -121,8 +127,36 @@ export function AlertTitle({ className, ...props }: ComponentProps<"h5">): React
   return <h5 className={cn("mb-1 font-medium leading-none", className)} {...props} />;
 }
 
-export function AlertDescription({ className, ...props }: ComponentProps<"div">): ReactNode {
-  return <div className={cn("text-sm opacity-90", className)} {...props} />;
+// The space before the action of an AlertDescription, by step of the spacing scale (Tailwind's 1, 2, 3, 4 and 6, as the gaps of layout.tsx).
+const actionGapClasses = { xs: "ml-1", sm: "ml-2", md: "ml-3", lg: "ml-4", xl: "ml-6" } as const;
+
+export type AlertDescriptionProps = ComponentProps<"div"> & {
+  /** A control after the text, on the same line while it fits (a "Copy" button after a reference, "Load the current version" after the sentence). */
+  readonly action?: ReactNode;
+  /** The space between the text and the action, a step of the spacing scale; `sm` unless given. */
+  readonly actionGap?: "xs" | "sm" | "md" | "lg" | "xl";
+};
+
+export function AlertDescription({
+  action,
+  actionGap = "sm",
+  className,
+  children,
+  ...props
+}: AlertDescriptionProps): ReactNode {
+  return (
+    <div className={cn("text-sm opacity-90", className)} {...props}>
+      {children}
+      {action === undefined || action === null ? null : (
+        <span className={actionGapClasses[actionGap]}>{action}</span>
+      )}
+    </div>
+  );
+}
+
+/** The buttons of an `Alert` under its text, such as "Try again" (`<div>`). */
+export function AlertActions({ className, ...props }: ComponentProps<"div">): ReactNode {
+  return <div className={cn("pt-3", className)} {...props} />;
 }
 
 export function Skeleton({ className, ...props }: ComponentProps<"div">): ReactNode {
@@ -239,6 +273,7 @@ export function FormField({
   help,
   error,
   required,
+  wide,
   className,
   children,
 }: {
@@ -248,11 +283,13 @@ export function FormField({
   readonly error?: string | undefined;
   /** Marks the label with an asterisk drawn by CSS, so the label's text stays the name alone; the control itself carries `required` for assistive technology. */
   readonly required?: boolean | undefined;
+  /** Inside a `Columns`, the field takes a whole row (a long text in a form of two columns). */
+  readonly wide?: boolean | undefined;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex flex-col gap-1.5", wide === true && "col-span-full", className)}>
       <Label
         htmlFor={htmlFor}
         className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
@@ -477,5 +514,37 @@ export function LoadMore({
     <Button variant="outline" onClick={onMore}>
       {label}
     </Button>
+  );
+}
+
+/** A checkbox (`<input type="checkbox">`) in the kit's style; it takes the props of `<input>` except `type`. Label it with a `Label` or a `FormField`. */
+export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">): ReactNode {
+  return <input type="checkbox" className={cn("size-4 accent-primary", className)} {...props} />;
+}
+
+/** The buttons at the foot of a form in a `Dialog` (`<div>`): they stay at the bottom of the dialog while a long form scrolls above them, across the dialog's whole width, the main action last. */
+export function DialogFooter({ className, ...props }: ComponentProps<"div">): ReactNode {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-card px-6 py-3",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export type LinkProps = ComponentProps<"a"> & VariantProps<typeof buttonVariants>;
+
+/** A link (`<a>`, the props of `<a>`). With a `variant` or a `size` it looks like a `Button` of them (the name of a record in a list row: `variant="ghost" size="sm"`) and is still a link: Enter follows it, it can be opened in a new tab. */
+export function Link({ variant, size, className, ...props }: LinkProps): ReactNode {
+  const looksLikeButton =
+    (variant !== undefined && variant !== null) || (size !== undefined && size !== null);
+  return (
+    <a
+      className={looksLikeButton ? cn(buttonVariants({ variant, size }), className) : className}
+      {...props}
+    />
   );
 }
