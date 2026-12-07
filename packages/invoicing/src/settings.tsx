@@ -6,7 +6,7 @@ import { ProblemAlert, useT } from "@eolent/shell";
 import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, StaleNotice } from "@eolent/shell/forms";
 import type { Values } from "@eolent/shell/forms";
-import { Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@eolent/ui";
+import { Button, Page, Spinner, Stack } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { CompanyPicker } from "./picker.tsx";
 
@@ -17,20 +17,15 @@ export function CustomerSettingsPage(): ReactNode {
   const t = useT();
   const [company, setCompany] = useState("");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("invoicing.settings.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <CompanyPicker
-          id="settings-company"
-          label={t("invoicing.field.customer")}
-          value={company}
-          onChange={setCompany}
-        />
-        {company === "" ? null : <Settings key={company} companyId={company} />}
-      </CardContent>
-    </Card>
+    <Page title={t("invoicing.settings.title")} gap="xl">
+      <CompanyPicker
+        id="settings-company"
+        label={t("invoicing.field.customer")}
+        value={company}
+        onChange={setCompany}
+      />
+      {company === "" ? null : <Settings key={company} companyId={company} />}
+    </Page>
   );
 }
 
@@ -78,7 +73,6 @@ function Settings(props: { readonly companyId: string }): ReactNode {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -105,38 +99,40 @@ function Settings(props: { readonly companyId: string }): ReactNode {
           });
       }}
     >
-      <Fields
-        prefix="settings"
-        columns={2}
-        specs={[
-          { name: "customerGroupId", label: t("invoicing.field.group"), type: "select", options },
-          { name: "invoicingEmail", label: t("invoicing.field.invoicingEmail"), type: "email" },
-        ]}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          reload();
-        }}
-        title={t("invoicing.stale.title")}
-        detail={t("invoicing.stale.detail")}
-        reloadLabel={t("invoicing.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission={manage}>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || Object.keys(edits).length === 0}>
-            {t("invoicing.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="settings"
+          columns={2}
+          specs={[
+            { name: "customerGroupId", label: t("invoicing.field.group"), type: "select", options },
+            { name: "invoicingEmail", label: t("invoicing.field.invoicingEmail"), type: "email" },
+          ]}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            reload();
+          }}
+          title={t("invoicing.stale.title")}
+          detail={t("invoicing.stale.detail")}
+          reloadLabel={t("invoicing.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission={manage}>
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || Object.keys(edits).length === 0}>
+              {t("invoicing.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }

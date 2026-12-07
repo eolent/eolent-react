@@ -410,6 +410,28 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["w1", "w2"]);
         expect(screen.getByRole("row", { selected: true }).textContent).toBe("w1");
       });
+
+      it("a cell at the top, numeric or on one line is still a cell and leaks no prop", () => {
+        render(
+          <ui.Table>
+            <ui.TableBody>
+              <ui.TableRow>
+                <ui.TableCell valign="top">field</ui.TableCell>
+                <ui.TableCell numeric>121.00</ui.TableCell>
+                <ui.TableCell nowrap>buttons</ui.TableCell>
+              </ui.TableRow>
+            </ui.TableBody>
+          </ui.Table>,
+        );
+        const cells = screen.getAllByRole("cell");
+        expect(cells.map((cell) => cell.textContent)).toEqual(["field", "121.00", "buttons"]);
+        for (const cell of cells) {
+          expect(cell.tagName).toBe("TD");
+          for (const prop of ["valign", "numeric", "nowrap"]) {
+            expect(cell.getAttribute(prop)).toBeNull();
+          }
+        }
+      });
     });
 
     describe("Tabs", () => {
@@ -709,6 +731,13 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Heading level={4} className="contract-heading" data-part="heading" />
             <ui.Code className="contract-code" data-part="code" />
             <ui.Icon name="add" className="contract-icon" data-part="icon" />
+            <ui.DetailList className="contract-detail-list" data-part="detail-list">
+              <ui.Detail label="l" className="contract-detail" data-part="detail" />
+            </ui.DetailList>
+            <ui.Aside className="contract-aside" data-part="aside" />
+            <ui.Panel className="contract-panel" data-part="panel" />
+            <ui.FieldAction className="contract-field-action" data-part="field-action" />
+            <ui.RowActions className="contract-row-actions" data-part="row-actions" />
           </>,
         );
         for (const part of [
@@ -722,10 +751,147 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "heading",
           "code",
           "icon",
+          "detail-list",
+          "detail",
+          "aside",
+          "panel",
+          "field-action",
+          "row-actions",
         ]) {
           const element = document.querySelector(`[data-part="${part}"]`);
           expect(element?.classList.contains(`contract-${part}`), part).toBe(true);
         }
+      });
+
+      it("DetailList is a description list whose Details are a term (the label) and its definition (the value), in columns or not", () => {
+        render(
+          <>
+            <ui.DetailList data-testid="details" columns={{ sm: 2 }} gap="md" rowGap="xs">
+              <ui.Detail label="Trace id">
+                <ui.Code>4bf92f3577b34da6</ui.Code>
+              </ui.Detail>
+              <ui.Detail label="Outcome">succeeded</ui.Detail>
+            </ui.DetailList>
+            <ui.DetailList data-testid="plain">
+              <ui.Detail label="Kind">create</ui.Detail>
+            </ui.DetailList>
+          </>,
+        );
+        const list = screen.getByTestId("details");
+        expect(list.tagName).toBe("DL");
+        expect(screen.getByTestId("plain").tagName).toBe("DL");
+        // How the columns look is the implementation's own (the default kit's classes are checked in its ui.test.tsx); the contract only asks that the prop is not left on the element.
+        expect(list.getAttribute("columns")).toBeNull();
+        const terms = screen.getAllByRole("term");
+        const values = screen.getAllByRole("definition");
+        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Kind"]);
+        expect(values.map((value) => value.textContent)).toEqual(["4bf92f3577b34da6", "succeeded", "create"]);
+        expect(terms.every((term) => term.tagName === "DT")).toBe(true);
+        expect(values.every((value) => value.tagName === "DD")).toBe(true);
+        expect(screen.getByText("4bf92f3577b34da6").tagName).toBe("CODE");
+      });
+
+      it("a Detail keeps its term and definition in every look, and a DetailList's note comes after the fields", () => {
+        render(
+          <ui.DetailList
+            data-testid="summary"
+            gap="xs"
+            size="base"
+            note={<ui.Badge variant="secondary">Reverse charge</ui.Badge>}
+          >
+            <ui.Detail look="plain" label="Issue date">
+              2 Mar 2026
+            </ui.Detail>
+            <ui.Detail look="row" label="Lines">
+              100.00
+            </ui.Detail>
+            <ui.Detail look="total" label="Total">
+              121.00
+            </ui.Detail>
+          </ui.DetailList>,
+        );
+        const list = screen.getByTestId("summary");
+        expect(list.getAttribute("size")).toBeNull();
+        expect(list.getAttribute("note")).toBeNull();
+        expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
+          "Issue date",
+          "Lines",
+          "Total",
+        ]);
+        expect(screen.getAllByRole("definition").map((value) => value.textContent)).toEqual([
+          "2 Mar 2026",
+          "100.00",
+          "121.00",
+        ]);
+        // A <dl> holds only its terms and definitions: the note follows it.
+        expect(list.textContent).not.toContain("Reverse charge");
+        expect(list.nextElementSibling?.textContent).toBe("Reverse charge");
+        for (const child of Array.from(list.children)) {
+          expect(child.tagName === "DIV" && child.querySelector(":scope > dt") !== null).toBe(true);
+        }
+        for (const term of screen.getAllByRole("term")) {
+          expect(term.closest("[look]")).toBeNull();
+        }
+      });
+
+      it("a Section's footer comes after its body inside the region; Columns, Aside, Panel and FieldAction keep their content and leak no prop", () => {
+        render(
+          <ui.Section title="Invoice" gap="xl" footer={<ui.Button>Confirm</ui.Button>}>
+            <ui.Columns aside="lg" gap="xl" align="start" data-testid="columns">
+              <span>lines</span>
+              <ui.Aside sticky="lg" data-testid="aside">
+                <ui.Panel aria-label="Totals">
+                  <ui.Heading level={3}>Totals</ui.Heading>
+                </ui.Panel>
+              </ui.Aside>
+            </ui.Columns>
+            <ui.FieldAction inRowFrom="lg" data-testid="action">
+              <ui.Button type="submit">Add line</ui.Button>
+            </ui.FieldAction>
+          </ui.Section>,
+        );
+        const region = screen.getByRole("region", { name: "Invoice" });
+        const confirm = screen.getByRole("button", { name: "Confirm" });
+        expect(region.contains(confirm)).toBe(true);
+        expect(region.getAttribute("footer")).toBeNull();
+        // The footer follows the body: the last button of the region in document order.
+        const buttons = Array.from(region.querySelectorAll("button"));
+        expect(buttons.at(-1)).toBe(confirm);
+        expect(screen.getByTestId("columns").getAttribute("align")).toBeNull();
+        const aside = screen.getByRole("complementary");
+        expect(aside).toBe(screen.getByTestId("aside"));
+        expect(aside.getAttribute("sticky")).toBeNull();
+        const panel = screen.getByRole("region", { name: "Totals" });
+        expect(panel.tagName).toBe("SECTION");
+        expect(aside.contains(panel)).toBe(true);
+        expect(screen.getByTestId("action").tagName).toBe("DIV");
+        expect(screen.getByTestId("action").getAttribute("inRowFrom")).toBeNull();
+        expect(screen.getByRole("button", { name: "Add line" }).getAttribute("type")).toBe("submit");
+      });
+
+      it("RowActions is a span that keeps its buttons in order", () => {
+        render(
+          <ui.RowActions data-testid="row-actions">
+            <ui.Button size="sm">Edit</ui.Button>
+            <ui.Button size="sm">Remove</ui.Button>
+          </ui.RowActions>,
+        );
+        const actions = screen.getByTestId("row-actions");
+        expect(actions.tagName).toBe("SPAN");
+        expect(Array.from(actions.querySelectorAll("button")).map((button) => button.textContent)).toEqual([
+          "Edit",
+          "Remove",
+        ]);
+      });
+
+      it("a Page with a gap keeps its title and body and leaks no prop", () => {
+        render(
+          <ui.Page title="Settings" gap="xl" data-testid="page">
+            <span>body</span>
+          </ui.Page>,
+        );
+        expect(screen.getByTestId("page").getAttribute("gap")).toBeNull();
+        expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
       });
     });
 
@@ -775,6 +941,23 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("id-base").tagName).toBe("CODE");
         expect(screen.getByText("id-base").getAttribute("boxed")).toBeNull();
         expect(screen.getByText("id-base").getAttribute("size")).toBeNull();
+      });
+
+      it("Text and Heading in capitals keep their text and element, and the prop does not reach the DOM", () => {
+        render(
+          <>
+            <ui.Text as="span" size="sm" tone="muted" caps>
+              user
+            </ui.Text>
+            <ui.Heading level={3} caps>
+              Changes
+            </ui.Heading>
+          </>,
+        );
+        const label = screen.getByText("user");
+        expect(label.tagName).toBe("SPAN");
+        expect(label.getAttribute("caps")).toBeNull();
+        expect(screen.getByRole("heading", { level: 3, name: "Changes" }).getAttribute("caps")).toBeNull();
       });
 
       it("Heading renders the level it is given, whatever its size", () => {
@@ -1114,8 +1297,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
               Example Ltd
             </ui.Link>
             <ui.Link href="/help">Help</ui.Link>
+            <ui.Link href="/print" inline>
+              Open the print page
+            </ui.Link>
+            <ui.Text as="span" italic tone="muted">
+              Draft
+            </ui.Text>
           </>,
         );
+        const inline = screen.getByRole("link", { name: "Open the print page" });
+        expect(inline.getAttribute("href")).toBe("/print");
+        expect(inline.getAttribute("inline")).toBeNull();
+        expect(screen.getByText("Draft").tagName).toBe("SPAN");
+        expect(screen.getByText("Draft").getAttribute("italic")).toBeNull();
         expect(screen.getByTestId("footer").textContent).toBe("CancelCreate");
         expect(screen.getByRole("link", { name: "Example Ltd" }).getAttribute("href")).toBe("/companies/1");
         expect(screen.getByRole("link", { name: "Help" }).tagName).toBe("A");

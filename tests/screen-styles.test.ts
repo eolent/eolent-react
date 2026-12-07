@@ -13,6 +13,8 @@ const folders = [
   "packages/identity/src",
   "packages/tenants/src",
   "packages/parties/src",
+  "packages/audit/src",
+  "packages/invoicing/src",
 ];
 
 const root = join(import.meta.dirname, "..");

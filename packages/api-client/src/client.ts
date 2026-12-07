@@ -117,6 +117,11 @@ export interface ClientOptions {
   /** The `fetch` to use; the global one by default. */
   fetch?: typeof fetch;
   /**
+   * Whether the browser sends its cookies with each request (`fetch`'s `credentials`); `fetch`'s own default (`same-origin`) when left out. An application behind a proxy that signs people in and adds the bearer
+   * token (`@eolent/core/proxy`) passes `include`, so the proxy's session cookie goes with each request. The API is expected on the same origin; one on another origin must also answer CORS with `Access-Control-Allow-Credentials: true` and the exact origin, or the browser withholds its answers.
+   */
+  credentials?: RequestCredentials;
+  /**
    * Called when the backend answers `401`, before the error is thrown: the application learns that the token it sent was refused (it was revoked, or the session ended) and can end the session instead of showing an error on every page.
    * Whether the call carried a token is told in `sentToken`: a `401` for a call without one only says that nobody is signed in. A failure of this callback does not change the error that is thrown.
    */
@@ -280,6 +285,9 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
       headers["accept-language"] = language;
     }
     const init: RequestInit = { method: method.toUpperCase(), headers };
+    if (options.credentials !== undefined) {
+      init.credentials = options.credentials;
+    }
     if (given?.body !== undefined) {
       init.body = JSON.stringify(given.body);
       // A change by JSON Merge Patch says so (spec/api-conventions.md section 3); every other body is JSON.
