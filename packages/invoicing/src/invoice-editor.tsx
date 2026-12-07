@@ -10,22 +10,31 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  Aside,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Choice,
+  Columns,
   ConfirmDialog,
+  Detail,
+  DetailList,
+  FieldAction,
+  Heading,
   Input,
+  Link,
+  Panel,
+  RowActions,
+  Section,
   Select,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { useMoney, useNumber } from "./money.ts";
@@ -91,39 +100,47 @@ function Loaded(props: {
   const draft = invoice.status === "draft";
   const customer = useCompanyNames([invoice.customerCompanyId])(invoice.customerCompanyId);
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {invoice.documentNumber ?? t("invoicing.invoices.draftNumber")}{" "}
           <Badge variant={draft ? "secondary" : "default"}>{t(`invoicing.status.${invoice.status}`)}</Badge>
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("invoicing.close")}
         </Button>
-      </CardHeader>
-      <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <p className="text-sm text-muted-foreground">{customer}</p>
+      }
+      footer={
+        // The actions on the whole invoice stay at the bottom of the window while the lines above them scroll.
+        <Actions
+          invoice={invoice}
+          customer={customer}
+          onChanged={props.onChanged}
+          onOpen={props.onOpen}
+          onClose={props.onClose}
+        />
+      }
+    >
+      <Columns aside="lg" gap="xl">
+        <Stack gap="xl">
+          <Text size="base" tone="muted">
+            {customer}
+          </Text>
           {draft ? (
             <Header invoice={invoice} onSaved={props.onChanged} onReload={props.onReload} />
           ) : (
             <ReadOnlyHeader invoice={invoice} />
           )}
           <Lines invoice={invoice} draft={draft} onChanged={props.onChanged} onReload={props.onReload} />
-        </div>
+        </Stack>
         {/* The summary stays in view beside the lines on a wide window, and follows them on a narrow one. */}
-        <aside className="lg:sticky lg:top-4 lg:self-start">
+        <Aside sticky="lg">
           <Totals invoice={invoice} draft={draft} money={money} />
-        </aside>
-      </CardContent>
-      <Actions
-        invoice={invoice}
-        customer={customer}
-        onChanged={props.onChanged}
-        onOpen={props.onOpen}
-        onClose={props.onClose}
-      />
-    </Card>
+        </Aside>
+      </Columns>
+    </Section>
   );
 }
 
@@ -146,19 +163,23 @@ function ReadOnlyHeader(props: { readonly invoice: InvoiceResponse }): ReactNode
       value !== "" || !["invoicing.field.printLanguage", "invoicing.field.note"].includes(label),
   );
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-3">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-muted-foreground">{t(label)}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-      {invoice.isReverseCharge ? (
-        <div className="col-span-full">
+    <DetailList
+      columns={{ base: 2, md: 3 }}
+      gap="xl"
+      rowGap="xs"
+      size="base"
+      note={
+        invoice.isReverseCharge ? (
           <Badge variant="secondary">{t("invoicing.field.reverseCharge")}</Badge>
-        </div>
-      ) : null}
-    </dl>
+        ) : null
+      }
+    >
+      {rows.map(([label, value]) => (
+        <Detail key={label} look="plain" label={t(label)}>
+          {value}
+        </Detail>
+      ))}
+    </DetailList>
   );
 }
 
@@ -228,7 +249,6 @@ function Header(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -261,49 +281,48 @@ function Header(props: {
           });
       }}
     >
-      <Fields
-        prefix="invoice"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <div className="flex items-center gap-2">
-        <input
-          id="invoice-reverse"
-          type="checkbox"
-          checked={reverseCharge}
+      <Stack>
+        <Fields
+          prefix="invoice"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={change.fields}
           disabled={change.pending || !allowed}
-          onChange={(event) => {
-            setReverse(event.target.checked);
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
           }}
         />
-        <label htmlFor="invoice-reverse" className="text-sm">
-          {t("invoicing.field.reverseCharge")}
-        </label>
-      </div>
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("invoicing.stale.title")}
-        detail={t("invoicing.stale.detail")}
-        reloadLabel={t("invoicing.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Invoicing.Invoices.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || !hasChanges}>
-            {t("invoicing.save")}
-          </Button>
-        </div>
-      </Allowed>
+        <Text as="div" size="base">
+          <Choice
+            id="invoice-reverse"
+            label={t("invoicing.field.reverseCharge")}
+            checked={reverseCharge}
+            disabled={change.pending || !allowed}
+            onChange={(event) => {
+              setReverse(event.target.checked);
+            }}
+          />
+        </Text>
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("invoicing.stale.title")}
+          detail={t("invoicing.stale.detail")}
+          reloadLabel={t("invoicing.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Invoicing.Invoices.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || !hasChanges}>
+              {t("invoicing.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -479,8 +498,8 @@ function Lines(props: {
     { name: "taxRateId", label: t("invoicing.field.taxRate"), type: "select", options: rateOptions },
   ];
   return (
-    <div className="flex flex-col gap-4">
-      <h3 className="text-sm font-medium">{t("invoicing.lines.title")}</h3>
+    <Stack>
+      <Heading level={3}>{t("invoicing.lines.title")}</Heading>
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <Table>
         <TableHeader>
@@ -518,31 +537,32 @@ function Lines(props: {
                 <TableCell>{number(line.taxRatePercent)} %</TableCell>
                 <TableCell>{money(line.lineTotal, invoice.currency)}</TableCell>
                 <TableCell>
-                  {props.draft && allowed ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mr-2"
-                      disabled={change.pending || editing !== undefined}
-                      onClick={() => {
-                        setEditingId(line.id);
-                      }}
-                    >
-                      {t("invoicing.lines.edit")}
-                    </Button>
-                  ) : null}
-                  {props.draft && allowed ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={change.pending}
-                      onClick={() => {
-                        remove(line);
-                      }}
-                    >
-                      {t("invoicing.lines.remove")}
-                    </Button>
-                  ) : null}
+                  <RowActions>
+                    {props.draft && allowed ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={change.pending || editing !== undefined}
+                        onClick={() => {
+                          setEditingId(line.id);
+                        }}
+                      >
+                        {t("invoicing.lines.edit")}
+                      </Button>
+                    ) : null}
+                    {props.draft && allowed ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={change.pending}
+                        onClick={() => {
+                          remove(line);
+                        }}
+                      >
+                        {t("invoicing.lines.remove")}
+                      </Button>
+                    ) : null}
+                  </RowActions>
                 </TableCell>
               </TableRow>
             ),
@@ -553,7 +573,6 @@ function Lines(props: {
         <Allowed permission="Invoicing.Invoices.Update">
           <form
             noValidate
-            className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               void change
@@ -584,27 +603,29 @@ function Lines(props: {
                 });
             }}
           >
-            <h4 className="text-sm font-medium">{t("invoicing.lines.add")}</h4>
-            {/* One row on a wide window, like the entry row of a grid; the labels stay, so the fields keep their names and their error messages. */}
-            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
-              <Fields
-                prefix="line"
-                specs={specs}
-                values={values}
-                errors={change.fields}
-                disabled={change.pending || !allowed}
-                onChange={choose}
-              />
-              <div className="flex justify-end xl:pt-6">
-                <Button type="submit" disabled={change.pending}>
-                  {t("invoicing.lines.add")}
-                </Button>
-              </div>
-            </div>
+            <Stack>
+              <Heading level={4}>{t("invoicing.lines.add")}</Heading>
+              {/* One row on a wide window, like the entry row of a grid; the labels stay, so the fields keep their names and their error messages. */}
+              <Columns columns={{ md: 2, lg: 3 }} gap="md" align="start">
+                <Fields
+                  prefix="line"
+                  specs={specs}
+                  values={values}
+                  errors={change.fields}
+                  disabled={change.pending || !allowed}
+                  onChange={choose}
+                />
+                <FieldAction inRowFrom="lg">
+                  <Button type="submit" disabled={change.pending}>
+                    {t("invoicing.lines.add")}
+                  </Button>
+                </FieldAction>
+              </Columns>
+            </Stack>
           </form>
         </Allowed>
       ) : null}
-    </div>
+    </Stack>
   );
 }
 
@@ -670,27 +691,29 @@ function EditLineRow(props: {
       onChange: set(name),
     } as const;
     return (
-      <TableCell className="align-top">
-        {name === "taxRateId" ? (
-          <Select {...common}>
-            {props.rateOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <Input
-            {...common}
-            ref={name === "narration" ? first : undefined}
-            {...(numeric ? { inputMode: "decimal" as const, className: "text-right tabular-nums" } : {})}
-          />
-        )}
-        {error === undefined ? null : (
-          <p id={`${id}-error`} className="mt-1 text-xs text-destructive">
-            {error}
-          </p>
-        )}
+      <TableCell valign="top">
+        <Stack gap="xs">
+          {name === "taxRateId" ? (
+            <Select {...common}>
+              {props.rateOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input
+              {...common}
+              ref={name === "narration" ? first : undefined}
+              {...(numeric ? { inputMode: "decimal" as const, numeric: true } : {})}
+            />
+          )}
+          {error === undefined ? null : (
+            <Text id={`${id}-error`} size="sm" tone="destructive">
+              {error}
+            </Text>
+          )}
+        </Stack>
       </TableCell>
     );
   };
@@ -717,10 +740,10 @@ function EditLineRow(props: {
         {cell("quantity", t("invoicing.field.quantity"), true)}
         {cell("unitPrice", t("invoicing.field.unitPrice"), true)}
         {cell("taxRateId", t("invoicing.field.taxRate"), false)}
-        <TableCell className="text-right tabular-nums align-top">
+        <TableCell numeric valign="top">
           {line === undefined ? null : money(line.lineTotal, invoice.currency)}
         </TableCell>
-        <TableCell className="whitespace-nowrap align-top">
+        <TableCell nowrap valign="top">
           <form
             ref={form}
             id={formId}
@@ -753,40 +776,41 @@ function EditLineRow(props: {
                 });
             }}
           >
-            <Button
-              type="submit"
-              size="sm"
-              className="mr-2"
-              disabled={disabled || Object.keys(changed).length === 0}
-            >
-              {t("invoicing.save")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={change.pending}
-              onClick={props.onCancel}
-            >
-              {t("invoicing.cancel")}
-            </Button>
+            <RowActions>
+              <Button type="submit" size="sm" disabled={disabled || Object.keys(changed).length === 0}>
+                {t("invoicing.save")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={change.pending}
+                onClick={props.onCancel}
+              >
+                {t("invoicing.cancel")}
+              </Button>
+            </RowActions>
           </form>
         </TableCell>
       </TableRow>
       {change.stale || change.problem !== undefined ? (
         <TableRow>
-          <TableCell colSpan={6} className="flex flex-col gap-2">
-            <StaleNotice
-              stale={change.stale}
-              onReload={() => {
-                change.clear();
-                props.onReload();
-              }}
-              title={t("invoicing.stale.title")}
-              detail={t("invoicing.stale.detail")}
-              reloadLabel={t("invoicing.stale.reload")}
-            />
-            {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+          <TableCell colSpan={6}>
+            <Stack gap="sm">
+              <StaleNotice
+                stale={change.stale}
+                onReload={() => {
+                  change.clear();
+                  props.onReload();
+                }}
+                title={t("invoicing.stale.title")}
+                detail={t("invoicing.stale.detail")}
+                reloadLabel={t("invoicing.stale.reload")}
+              />
+              {change.problem === undefined || change.stale ? null : (
+                <ProblemAlert problem={change.problem} />
+              )}
+            </Stack>
           </TableCell>
         </TableRow>
       ) : null}
@@ -823,40 +847,34 @@ function Totals(props: {
     return <Spinner label={t("shell.loading")} />;
   }
   return (
-    <section
-      className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-4"
-      data-testid="totals"
-      aria-label={t("invoicing.totals.title")}
-    >
-      <h3 className="text-sm font-medium">{t("invoicing.totals.title")}</h3>
-      <dl className="flex flex-col gap-1 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">{t("invoicing.field.totalLines")}</dt>
-          <dd>{money(totals.totalLines, invoice.currency)}</dd>
-        </div>
+    <Panel data-testid="totals" aria-label={t("invoicing.totals.title")}>
+      <Heading level={3}>{t("invoicing.totals.title")}</Heading>
+      <DetailList gap="xs" size="base">
+        <Detail look="row" label={t("invoicing.field.totalLines")}>
+          {money(totals.totalLines, invoice.currency)}
+        </Detail>
         {totals.vatRows.map((row) => (
-          <div key={row.ratePercent} className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">
-              {t("invoicing.totals.vatRow", {
-                rate: row.ratePercent,
-                base: money(row.base, invoice.currency),
-              })}
-            </dt>
-            <dd>{money(row.vat, invoice.currency)}</dd>
-          </div>
+          <Detail
+            key={row.ratePercent}
+            look="row"
+            label={t("invoicing.totals.vatRow", {
+              rate: row.ratePercent,
+              base: money(row.base, invoice.currency),
+            })}
+          >
+            {money(row.vat, invoice.currency)}
+          </Detail>
         ))}
-        <div className="mt-1 flex justify-between gap-3 border-t border-border pt-2 text-base font-semibold">
-          <dt>{t("invoicing.field.grandTotal")}</dt>
-          <dd>{money(totals.grandTotal, invoice.currency)}</dd>
-        </div>
+        <Detail look="total" label={t("invoicing.field.grandTotal")}>
+          {money(totals.grandTotal, invoice.currency)}
+        </Detail>
         {invoice.dueDate === "" ? null : (
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{t("invoicing.field.dueDate")}</dt>
-            <dd>{date(invoice.dueDate)}</dd>
-          </div>
+          <Detail look="row" label={t("invoicing.field.dueDate")}>
+            {date(invoice.dueDate)}
+          </Detail>
         )}
-      </dl>
-    </section>
+      </DetailList>
+    </Panel>
   );
 }
 
@@ -913,8 +931,7 @@ function Actions(props: {
       });
   };
   return (
-    // A direct child of the card (not of its padded content), so it can stay at the bottom of the window while the lines above it scroll.
-    <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-lg border-t border-border bg-card px-6 pb-4 pt-3">
+    <>
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {printed === undefined ? null : (
         <Alert>
@@ -922,14 +939,14 @@ function Actions(props: {
           <AlertDescription>{t("invoicing.print.detail")}</AlertDescription>
           {blocked === undefined ? null : (
             <AlertDescription>
-              <a className="underline" href={blocked} target="_blank" rel="noopener noreferrer">
+              <Link inline href={blocked} target="_blank" rel="noopener noreferrer">
                 {t("invoicing.print.open")}
-              </a>
+              </Link>
             </AlertDescription>
           )}
         </Alert>
       )}
-      <div className="flex flex-wrap gap-3">
+      <Stack direction="horizontal" gap="md" align="center" wrap>
         {draft ? (
           <>
             <Allowed permission="Invoicing.Invoices.Confirm">
@@ -954,9 +971,9 @@ function Actions(props: {
               </Button>
             </Allowed>
             {invoice.lines.length === 0 ? (
-              <p className="self-center text-sm text-muted-foreground">
+              <Text size="base" tone="muted">
                 {t("invoicing.actions.confirmHint")}
-              </p>
+              </Text>
             ) : null}
           </>
         ) : (
@@ -1022,7 +1039,7 @@ function Actions(props: {
             {t("invoicing.actions.duplicate")}
           </Button>
         </Allowed>
-      </div>
+      </Stack>
       <ConfirmDialog
         open={asking === "confirm"}
         title={t("invoicing.confirm.title")}
@@ -1050,6 +1067,6 @@ function Actions(props: {
       >
         {t("invoicing.delete.detail", { customer: props.customer })}
       </ConfirmDialog>
-    </div>
+    </>
   );
 }

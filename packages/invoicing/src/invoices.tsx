@@ -16,24 +16,23 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   Input,
   Label,
   LoadMore,
   Select,
+  Page,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { useMoney } from "./money.ts";
@@ -110,208 +109,210 @@ export function InvoicesPage(): ReactNode {
   const manySellers = sellers.result.state === "done" && sellers.result.value.items.length > 1;
   const filtered = q.trim() !== "" || status !== "" || seller !== "" || from !== "" || to !== "";
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("invoicing.invoices.title")}</CardTitle>
-          <Allowed permission="Invoicing.Invoices.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              {t("invoicing.invoices.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              aria-label={t("invoicing.invoices.search")}
-              placeholder={t("invoicing.invoices.search")}
-              className="max-w-48"
-              value={q}
-              onChange={(event) => {
-                setQ(event.target.value);
+    <Page
+      title={t("invoicing.invoices.title")}
+      actions={
+        <Allowed permission="Invoicing.Invoices.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("invoicing.invoices.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <InvoiceEditor
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onOpen={setSelected}
+              onClose={() => {
+                setSelected(undefined);
+                list.reload();
               }}
             />
-            <Select
-              aria-label={t("invoicing.field.status")}
-              className="max-w-40"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-              }}
-            >
-              <option value="">{t("invoicing.invoices.anyStatus")}</option>
-              <option value="draft">{t("invoicing.status.draft")}</option>
-              <option value="confirmed">{t("invoicing.status.confirmed")}</option>
-            </Select>
-            <Select
-              aria-label={t("invoicing.invoices.seller")}
-              className="max-w-56"
-              value={seller}
-              onChange={(event) => {
-                setSeller(event.target.value);
-              }}
-            >
-              <option value="">{t("invoicing.invoices.anySeller")}</option>
-              {sellers.result.state === "done"
-                ? sellers.result.value.items.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {sellerLabel(item.id)}
-                    </option>
-                  ))
-                : null}
-            </Select>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="invoices-from">{t("invoicing.invoices.issuedFrom")}</Label>
-              <Input
-                id="invoices-from"
-                type="date"
-                className="max-w-40"
-                value={from}
-                onChange={(event) => {
-                  setFrom(event.target.value);
-                }}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="invoices-to">{t("invoicing.invoices.issuedTo")}</Label>
-              <Input
-                id="invoices-to"
-                type="date"
-                className="max-w-40"
-                value={to}
-                onChange={(event) => {
-                  setTo(event.target.value);
-                }}
-              />
-            </div>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ q: "", status: "", seller: "", from: "", to: "" });
-                }}
-              >
-                {t("invoicing.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("invoicing.field.number")}</TableHead>
-                <TableHead>{t("invoicing.field.customer")}</TableHead>
-                {manySellers ? <TableHead>{t("invoicing.invoices.seller")}</TableHead> : null}
-                <TableHead>{t("invoicing.field.issueDate")}</TableHead>
-                <TableHead>{t("invoicing.field.dueDate")}</TableHead>
-                <TableHead>{t("invoicing.field.status")}</TableHead>
-                <TableHead>{t("invoicing.field.grandTotal")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((invoice) => (
-                <TableRow key={invoice.id}>
-                  <TableCell>
-                    <RecordLink
-                      base="/invoices"
-                      id={invoice.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(invoice.id);
-                      }}
-                    >
-                      {invoice.documentNumber ?? (
-                        <span className="italic text-muted-foreground">
-                          {t("invoicing.invoices.draftNumber")}
-                        </span>
-                      )}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{customerName(invoice.customerCompanyId)}</TableCell>
-                  {manySellers ? <TableCell>{sellerLabel(invoice.sellerId)}</TableCell> : null}
-                  <TableCell>{date(invoice.issueDate)}</TableCell>
-                  <TableCell>{date(invoice.dueDate)}</TableCell>
-                  <TableCell>
-                    <Badge variant={invoice.status === "confirmed" ? "default" : "secondary"}>
-                      {t(`invoicing.status.${invoice.status}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{money(invoice.grandTotal, invoice.currency)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                filtered ? undefined : (
-                  <Allowed permission="Invoicing.Invoices.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("invoicing.invoices.new")}
-                    </Button>
-                  </Allowed>
-                )
+          )}
+          <Dialog
+            open={creating}
+            title={t("invoicing.invoices.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewInvoice
+              sellers={
+                sellers.result.state === "done"
+                  ? sellers.result.value.items
+                      .filter((item) => item.status === "active")
+                      .map((item) => ({ value: item.id, label: sellerLabel(item.id) }))
+                  : []
               }
-            >
-              {t(filtered ? "invoicing.empty" : "invoicing.invoices.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("invoicing.more")}
-            loadingLabel={t("shell.loading")}
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <Input
+          aria-label={t("invoicing.invoices.search")}
+          placeholder={t("invoicing.invoices.search")}
+          maxWidth="sm"
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
+          }}
+        />
+        <Select
+          aria-label={t("invoicing.field.status")}
+          maxWidth="xs"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+          }}
+        >
+          <option value="">{t("invoicing.invoices.anyStatus")}</option>
+          <option value="draft">{t("invoicing.status.draft")}</option>
+          <option value="confirmed">{t("invoicing.status.confirmed")}</option>
+        </Select>
+        <Select
+          aria-label={t("invoicing.invoices.seller")}
+          maxWidth="md"
+          value={seller}
+          onChange={(event) => {
+            setSeller(event.target.value);
+          }}
+        >
+          <option value="">{t("invoicing.invoices.anySeller")}</option>
+          {sellers.result.state === "done"
+            ? sellers.result.value.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {sellerLabel(item.id)}
+                </option>
+              ))
+            : null}
+        </Select>
+        <Stack gap="xs">
+          <Label htmlFor="invoices-from">{t("invoicing.invoices.issuedFrom")}</Label>
+          <Input
+            id="invoices-from"
+            type="date"
+            maxWidth="xs"
+            value={from}
+            onChange={(event) => {
+              setFrom(event.target.value);
+            }}
           />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <InvoiceEditor
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onOpen={setSelected}
-          onClose={() => {
-            setSelected(undefined);
-            list.reload();
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        title={t("invoicing.invoices.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewInvoice
-          sellers={
-            sellers.result.state === "done"
-              ? sellers.result.value.items
-                  .filter((item) => item.status === "active")
-                  .map((item) => ({ value: item.id, label: sellerLabel(item.id) }))
-              : []
+        </Stack>
+        <Stack gap="xs">
+          <Label htmlFor="invoices-to">{t("invoicing.invoices.issuedTo")}</Label>
+          <Input
+            id="invoices-to"
+            type="date"
+            maxWidth="xs"
+            value={to}
+            onChange={(event) => {
+              setTo(event.target.value);
+            }}
+          />
+        </Stack>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ q: "", status: "", seller: "", from: "", to: "" });
+            }}
+          >
+            {t("invoicing.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("invoicing.field.number")}</TableHead>
+            <TableHead>{t("invoicing.field.customer")}</TableHead>
+            {manySellers ? <TableHead>{t("invoicing.invoices.seller")}</TableHead> : null}
+            <TableHead>{t("invoicing.field.issueDate")}</TableHead>
+            <TableHead>{t("invoicing.field.dueDate")}</TableHead>
+            <TableHead>{t("invoicing.field.status")}</TableHead>
+            <TableHead>{t("invoicing.field.grandTotal")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((invoice) => (
+            <TableRow key={invoice.id}>
+              <TableCell>
+                <RecordLink
+                  base="/invoices"
+                  id={invoice.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(invoice.id);
+                  }}
+                >
+                  {invoice.documentNumber ?? (
+                    <Text as="span" italic tone="muted">
+                      {t("invoicing.invoices.draftNumber")}
+                    </Text>
+                  )}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{customerName(invoice.customerCompanyId)}</TableCell>
+              {manySellers ? <TableCell>{sellerLabel(invoice.sellerId)}</TableCell> : null}
+              <TableCell>{date(invoice.issueDate)}</TableCell>
+              <TableCell>{date(invoice.dueDate)}</TableCell>
+              <TableCell>
+                <Badge variant={invoice.status === "confirmed" ? "default" : "secondary"}>
+                  {t(`invoicing.status.${invoice.status}`)}
+                </Badge>
+              </TableCell>
+              <TableCell>{money(invoice.grandTotal, invoice.currency)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            filtered ? undefined : (
+              <Allowed permission="Invoicing.Invoices.Create">
+                <Button
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  {t("invoicing.invoices.new")}
+                </Button>
+              </Allowed>
+            )
           }
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+        >
+          {t(filtered ? "invoicing.empty" : "invoicing.invoices.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("invoicing.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -348,7 +349,6 @@ function NewInvoice(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void change
@@ -373,39 +373,41 @@ function NewInvoice(props: {
           });
       }}
     >
-      <Fields
-        prefix="new-invoice"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <CompanyPicker
-        id="new-invoice-customer"
-        label={t("invoicing.field.customer")}
-        value={values.customerCompanyId ?? ""}
-        disabled={change.pending}
-        onChange={(id) => {
-          setValues((previous) => ({ ...previous, customerCompanyId: id }));
-        }}
-      />
-      {change.fields.customerCompanyId === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {change.fields.customerCompanyId}
-        </p>
-      )}
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("invoicing.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("invoicing.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-invoice"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <CompanyPicker
+          id="new-invoice-customer"
+          label={t("invoicing.field.customer")}
+          value={values.customerCompanyId ?? ""}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, customerCompanyId: id }));
+          }}
+        />
+        {change.fields.customerCompanyId === undefined ? null : (
+          <Text role="alert" size="sm" tone="destructive">
+            {change.fields.customerCompanyId}
+          </Text>
+        )}
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("invoicing.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("invoicing.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }

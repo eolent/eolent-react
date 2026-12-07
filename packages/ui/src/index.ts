@@ -50,6 +50,7 @@ export type {
   InputProps,
   LinkProps,
   SelectProps,
+  TableCellProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {
@@ -61,24 +62,31 @@ export type {
   GridSort,
 } from "./data-grid.tsx";
 export {
+  Aside,
   Code,
   Columns,
   Detail,
   DetailList,
+  FieldAction,
   Heading,
   Inline,
   Page,
+  Panel,
+  RowActions,
   Section,
   Stack,
   Text,
   Toolbar,
 } from "./layout.tsx";
 export type {
+  AsideProps,
   Breakpoint,
   CodeProps,
   ColumnsProps,
   DetailListProps,
+  DetailLook,
   DetailProps,
+  FieldActionProps,
   Gap,
   HeadingProps,
   InlineProps,
