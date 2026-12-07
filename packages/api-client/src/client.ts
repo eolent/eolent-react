@@ -118,7 +118,7 @@ export interface ClientOptions {
   fetch?: typeof fetch;
   /**
    * Whether the browser sends its cookies with each request (`fetch`'s `credentials`); `fetch`'s own default (`same-origin`) when left out. An application behind a proxy that signs people in and adds the bearer
-   * token (`@eolent/core/proxy`) passes `include`, so the proxy's session cookie goes with each request, also to an API on another origin of the same site.
+   * token (`@eolent/core/proxy`) passes `include`, so the proxy's session cookie goes with each request. The API is expected on the same origin; one on another origin must also answer CORS with `Access-Control-Allow-Credentials: true` and the exact origin, or the browser withholds its answers.
    */
   credentials?: RequestCredentials;
   /**
