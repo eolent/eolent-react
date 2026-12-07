@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
+import type { ErpFilterableProperties, ErpSortableProperties } from "@eolent/api-client/erp";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
   useAsk,
   ProblemAlert,
   RecordLink,
   useCulture,
+  useDate,
+  useGridQuery,
   useSearchState,
   useIsoSuggestions,
   useSelectedRecord,
@@ -23,11 +26,11 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  DataGrid,
   Dialog,
   EmptyState,
   Input,
   LoadMore,
-  Select,
   Spinner,
   Table,
   TableBody,
@@ -37,7 +40,9 @@ import {
   TableRow,
   Tabs,
 } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
 import { ActionRow } from "./action-row.tsx";
+import { statusFilter, useGridLabels } from "./grid.ts";
 import { useClient } from "./client.tsx";
 import { Hierarchy } from "./hierarchy.tsx";
 import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
@@ -115,20 +120,26 @@ function useAddressSpecs(): readonly FieldSpec[] {
   ];
 }
 
+type CompaniesPath = "/api/v1/companies";
+// What the list declares (x-eolent-sortable and x-eolent-filterable); the search `q` is the list's own parameter and stays in the toolbar.
+const sortable: readonly ErpSortableProperties[CompaniesPath][] = ["createdAt"];
+const filterable: readonly ErpFilterableProperties[CompaniesPath][] = ["status"];
+
 /** The companies of the tenant: a searchable list with a state filter, the form of a new company, and the detail of the selected one. */
 export function CompaniesPage(): ReactNode {
   const t = useT();
   const culture = useCulture();
   const client = useClient();
-  // The filters are in the address (`?q=acme&status=deactivated`), so a filtered list can be linked and reloaded.
-  const [{ q, status }, setFilters] = useSearchState({ q: "", status: "active" });
-  const setQ = (value: string): void => {
-    setFilters({ q: value });
-  };
-  const setStatus = (value: string): void => {
-    setFilters({ status: value });
-  };
-  const filtered = q.trim() !== "" || status !== "active";
+  // The search is in the address (`?q=acme`); the sort and the state filter are too (`?sort=-createdAt&filter[status]=deactivated`), so a filtered list can be linked and reloaded.
+  const [{ q }, setSearch] = useSearchState({ q: "" });
+  const grid = useGridQuery<ErpSortableProperties[CompaniesPath], ErpFilterableProperties[CompaniesPath]>({
+    sortable,
+    filterable,
+  });
+  // Nothing chosen is the active ones: the status is always sent.
+  const status = grid.apiFilter.status ?? "active";
+  const filtered = q.trim() !== "" || grid.filtered;
+  const date = useDate();
   // The open company is in the address (`/companies/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/companies");
   const [creating, setCreating] = useState(false);
@@ -143,11 +154,56 @@ export function CompaniesPage(): ReactNode {
           ...(cursor === undefined ? {} : { cursor }),
           ...(q.trim() === "" ? {} : { q: q.trim() }),
         },
+        sort: grid.apiSort,
         filter: { status },
         signal,
       }),
-    [client, q, status],
+    [client, q, grid.key],
   );
+  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
+  const select = useRef(setSelected);
+  select.current = setSelected;
+  const columns = useMemo<readonly GridColumn<CompanyResponse>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("parties.field.name"),
+        hideable: false,
+        cell: (company) => (
+          <RecordLink
+            base="/companies"
+            id={company.id}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            onSelect={() => {
+              select.current(company.id);
+            }}
+          >
+            {company.name}
+          </RecordLink>
+        ),
+      },
+      {
+        id: "registrationNumber",
+        header: t("parties.field.registrationNumber"),
+        cell: (company) => company.registrationNumber ?? "",
+      },
+      { id: "country", header: t("parties.field.country"), cell: (company) => company.country ?? "" },
+      {
+        id: "status",
+        header: t("parties.field.status"),
+        filter: statusFilter(t),
+        cell: (company) => <StatusBadge status={company.status} erased={company.isErased} />,
+      },
+      {
+        id: "createdAt",
+        header: t("parties.field.createdAt"),
+        sortable: true,
+        cell: (company) => date(company.createdAt),
+      },
+    ],
+    [t, date],
+  );
+  const labels = useGridLabels("active");
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -171,26 +227,15 @@ export function CompaniesPage(): ReactNode {
               className="max-w-xs"
               value={q}
               onChange={(event) => {
-                setQ(event.target.value);
+                setSearch({ q: event.target.value });
               }}
             />
-            <Select
-              aria-label={t("parties.filter.status")}
-              className="max-w-48"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-              }}
-            >
-              <option value="active">{t("parties.status.active")}</option>
-              <option value="deactivated">{t("parties.status.deactivated")}</option>
-              <option value="active,deactivated">{t("parties.status.all")}</option>
-            </Select>
             {filtered ? (
               <Button
                 variant="ghost"
                 onClick={() => {
-                  setFilters({ q: "", status: "active" });
+                  setSearch({ q: "" });
+                  grid.clear();
                 }}
               >
                 {t("parties.filter.clear")}
@@ -198,59 +243,39 @@ export function CompaniesPage(): ReactNode {
             ) : null}
           </div>
           {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("parties.field.name")}</TableHead>
-                <TableHead>{t("parties.field.registrationNumber")}</TableHead>
-                <TableHead>{t("parties.field.country")}</TableHead>
-                <TableHead>{t("parties.field.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((company) => (
-                <TableRow key={company.id} aria-selected={company.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/companies"
-                      id={company.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(company.id);
-                      }}
-                    >
-                      {company.name}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{company.registrationNumber ?? ""}</TableCell>
-                  <TableCell>{company.country ?? ""}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={company.status} erased={company.isErased} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                filtered ? undefined : (
-                  <Allowed permission="Parties.Companies.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("parties.companies.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
-            >
-              {t(filtered ? "parties.empty" : "parties.companies.none")}
-            </EmptyState>
-          ) : null}
+          <DataGrid
+            columns={columns}
+            rows={list.items}
+            getRowId={(company) => company.id}
+            labels={labels}
+            sort={grid.sort}
+            onSortChange={grid.onSortChange}
+            filters={grid.filters}
+            onFiltersChange={grid.onFiltersChange}
+            selectedId={selected}
+            loading={list.loading}
+            empty={
+              list.problem === undefined ? (
+                <EmptyState
+                  action={
+                    filtered ? undefined : (
+                      <Allowed permission="Parties.Companies.Create">
+                        <Button
+                          onClick={() => {
+                            setCreating(true);
+                          }}
+                        >
+                          {t("parties.companies.new")}
+                        </Button>
+                      </Allowed>
+                    )
+                  }
+                >
+                  {t(filtered ? "parties.empty" : "parties.companies.none")}
+                </EmptyState>
+              ) : undefined
+            }
+          />
           <LoadMore
             hasMore={list.hasMore}
             loading={list.loading}
