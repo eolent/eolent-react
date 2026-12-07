@@ -11,3 +11,7 @@ playwright-report-erp/
 test-results-erp/
 playwright-report-screenshots/
 test-results-screenshots/
+playwright-report-plain-ui/
+test-results-plain-ui/
+playwright-report-plain-ui-erp/
+test-results-plain-ui-erp/

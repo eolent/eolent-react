@@ -81,7 +81,18 @@ How the steps were taken from the screens, and the table of the few values that 
 
 ### The contract tests
 
-`packages/ui/contract/ui-contract.tsx` in the repository holds the contract tests: `describeUiContract({ name, ui, stylesheet })` takes an implementation (`ui`, all exports of the package) and a function returning its compiled `styles.css`, renders each part and checks the roles, the labels, the keyboard and the focus, and fails when a token variable is missing in light or in dark. The default kit runs them in `src/contract.test.tsx`; an implementation runs them against its own exports. `ui` is typed as the default kit's exports, so a missing export or one with other props is a type error, while exports an implementation adds of its own are allowed.
+The contract tests ship with the package as the entry point `@eolent/ui/contract`: `describeUiContract({ name, ui, stylesheet })` takes an implementation (`ui`, all exports of the package) and a function returning its `styles.css` as the browser gets it, renders each part and checks the roles, the labels, the keyboard and the focus, and fails when a token variable is missing in light or in dark. The default kit runs them in `src/contract.test.tsx`; an implementation runs them from a test file of its own against its own exports, with Vitest, Testing Library and jsdom (optional peer dependencies of this package: only that test file needs them):
+
+```tsx
+// @vitest-environment jsdom
+import { readFile } from "node:fs/promises";
+import { describeUiContract } from "@eolent/ui/contract";
+import * as ui from "../src/index.ts";
+
+describeUiContract({ name: "@example/eolent-ui", ui, stylesheet: () => readFile("dist/styles.css", "utf8") });
+```
+
+`ui` is typed as the default kit's exports, so a missing export or one with other props is a type error, while exports an implementation adds of its own are allowed. The implementation therefore has this package as a development dependency, at the version whose contract it implements. The guide "Bring your own design system" in the repository (`docs/design-system.md`) walks through the rest.
 
 ## API
 
@@ -203,5 +214,16 @@ How the steps were taken from the screens, and the table of the few values that 
 - `IconProps` (type): The props of `Icon`.
 - `IconName` (type): The closed list of icon names: `add`, `edit`, `delete`, `search`, `close`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`, `check`, `warning`, `info`, `user`, `sign-out`, `sun`, `moon`. Adding a name is a change of the contract, released with a changeset, so every implementation learns of it.
 - `iconNames` (value): Every `IconName`, in the order above (for an implementation's tests and a page that shows them all).
+
+### `@eolent/ui/contract`
+
+The contract tests, for an implementation's own test file (see "The contract tests" above). They need Vitest, `@testing-library/react` and a DOM (jsdom).
+
+- `describeUiContract` (function): `describeUiContract({ name, ui, stylesheet })` declares the contract tests of one implementation in the calling test file: `name` goes into the test titles, `ui` is every export of the implementation (`import * as ui from ...`), `stylesheet` returns its `styles.css` as the browser gets it (compiled by its own styling tool). The calling file needs a DOM (`// @vitest-environment jsdom`).
+- `ContractOptions` (type): The options of `describeUiContract`.
+- `UiImplementation` (type): What an implementation provides: every export of `@eolent/ui`, with the same types.
+- `definedVariables` (function): `definedVariables(css)` returns the custom properties a stylesheet defines, `{ light, dark }`: light what `:root` or `html` defines, dark what a rule under the `.dark` class defines; a value inside `@media`, `@supports` or `@container` does not count, one inside `@layer` does.
+- `colourTokens` (value): The colour token variables of the contract, each defined in light and in dark.
+- `tokenVariables` (value): Every token variable of the contract: the colours and `--radius`.
 
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.

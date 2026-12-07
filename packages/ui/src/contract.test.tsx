@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The contract tests of @eolent/ui (packages/ui/contract) run against this package, the default kit.
 import { describe, expect, it } from "vitest";
-import { definedVariables, describeUiContract } from "../contract/ui-contract.tsx";
+import { definedVariables, describeUiContract } from "./contract/ui-contract.tsx";
 import { join } from "node:path";
-import { compileWithTailwind } from "../contract/tailwind.ts";
+import { compileWithTailwind } from "../test/tailwind.ts";
 import * as ui from "./index.ts";
 
 describeUiContract({

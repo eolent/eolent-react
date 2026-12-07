@@ -24,6 +24,7 @@ import {
   TreeItem,
   cn,
 } from "./index.ts";
+import type { Gap, Responsive } from "./index.ts";
 
 afterEach(cleanup);
 
@@ -202,6 +203,25 @@ describe("the default kit's scales", () => {
   it("keeps a stack vertical below the first breakpoint of a direction given without base", () => {
     render(<Stack data-testid="late-row" direction={{ md: "horizontal" }} />);
     expect(classesOf("late-row")).toEqual(expect.arrayContaining(["flex-col", "md:flex-row"]));
+  });
+
+  it("keeps the default of a responsive value whose base is given as undefined", () => {
+    // An application compiled without exactOptionalPropertyTypes may pass an optional prop on as `base`; it must not remove the default.
+    const loose = <T,>(value: Record<string, T | undefined>) => value as Responsive<T>;
+    render(
+      <>
+        <Stack
+          data-testid="undefined-base"
+          direction={loose<"vertical" | "horizontal">({ base: undefined, md: "horizontal" })}
+          gap={loose<Gap>({ base: undefined, sm: "xl" })}
+        />
+        <Inline data-testid="undefined-inline" gap={loose<Gap>({ base: undefined, md: "xs" })} />
+      </>,
+    );
+    expect(classesOf("undefined-base")).toEqual(
+      expect.arrayContaining(["flex-col", "md:flex-row", "gap-4", "sm:gap-6"]),
+    );
+    expect(classesOf("undefined-inline")).toEqual(expect.arrayContaining(["gap-2", "md:gap-1"]));
   });
 
   it("draws a choice as the label row the screens wrote: the label is the row without a detail, a row holds label and detail with one", () => {

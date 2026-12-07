@@ -278,6 +278,12 @@ jobs:
         env:
           EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
         run: pnpm e2e
+      # Plan DS1j: the same behaviour tests with the plain proof kit of tests/plain-ui in place of @eolent/ui (a different look, no screenshots), so the swap is shown to work.
+      - name: End-to-end tests with the plain proof kit as @eolent/ui
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+        run: pnpm e2e:plain-ui
       - name: Start the erp backend (Parties and Invoicing)
         if: steps.token.outputs.available == 'true'
         run: |
@@ -301,6 +307,11 @@ jobs:
         env:
           EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
         run: pnpm e2e:erp
+      - name: End-to-end tests of the sales invoicing application with the plain proof kit as @eolent/ui
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
+        run: pnpm e2e:plain-ui:erp
       - name: The backend's log
         if: failure() && steps.token.outputs.available == 'true'
         run: |
@@ -314,6 +325,8 @@ jobs:
           path: |
             e2e/playwright-report
             e2e/playwright-report-erp
+            e2e/playwright-report-plain-ui
+            e2e/playwright-report-plain-ui-erp
 
   screenshots:
     # Decision 7 of the design-system plan: every page of both samples compared with the committed images, rendered by the browser of the Playwright container image of the pinned version
