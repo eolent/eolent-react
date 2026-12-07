@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ProblemAlert, useCulture, useT } from "@eolent/shell";
 import { useResource } from "@eolent/shell/data";
-import { FormField, Input, Select, Spinner } from "@eolent/ui";
+import { FormField, Input, Select, Spinner, Stack, Text, Toolbar, TreeItem } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { useRecordNames } from "./pickers.tsx";
 import type { MembershipResponse } from "./types.ts";
@@ -88,8 +88,8 @@ export function Hierarchy(props: { readonly companyId: string }): ReactNode {
     return name === undefined ? "" : (name.texts[language] ?? name.texts.en ?? name.code);
   };
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3">
+    <Stack>
+      <Toolbar>
         <FormField htmlFor="hierarchy-mode" label={t("parties.hierarchy.show")}>
           <Select
             id="hierarchy-mode"
@@ -115,33 +115,36 @@ export function Hierarchy(props: { readonly companyId: string }): ReactNode {
             />
           </FormField>
         ) : null}
-      </div>
+      </Toolbar>
       {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
       {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
-      {waiting ? <p className="text-sm text-muted-foreground">{t("parties.hierarchy.chooseDay")}</p> : null}
+      {waiting ? (
+        <Text size="base" tone="muted">
+          {t("parties.hierarchy.chooseDay")}
+        </Text>
+      ) : null}
       {result.state === "done" && !waiting && items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("parties.hierarchy.empty")}</p>
+        <Text size="base" tone="muted">
+          {t("parties.hierarchy.empty")}
+        </Text>
       ) : null}
       {result.state === "done" && !waiting && items.length > 0 ? (
-        <ul className="flex flex-col gap-1" aria-label={t("parties.tab.hierarchy")}>
+        <Stack as="ul" gap="xs" aria-label={t("parties.tab.hierarchy")}>
           {treeOf(items).map(({ membership, depth }) => (
-            <li
-              key={membership.id}
-              data-depth={depth}
-              style={{ paddingLeft: `${String(depth * 1.5)}rem` }}
-              className="text-sm"
-            >
-              <span className="font-medium">{person(membership.personId)}</span>
+            <TreeItem key={membership.id} data-depth={depth} level={depth}>
+              <Text as="span" weight="medium">
+                {person(membership.personId)}
+              </Text>
               {membership.position === null ? "" : `, ${membership.position}`}
-              <span className="text-muted-foreground">
+              <Text as="span" tone="muted">
                 {" "}
                 · {relationshipName(membership.relationshipNameId)} · {membership.validFrom} –{" "}
                 {membership.validTo ?? ""}
-              </span>
-            </li>
+              </Text>
+            </TreeItem>
           ))}
-        </ul>
+        </Stack>
       ) : null}
-    </div>
+    </Stack>
   );
 }

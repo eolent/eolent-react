@@ -11,6 +11,7 @@ export const contractOnlyFolders = [
   "packages/shell/src",
   "packages/identity/src",
   "packages/tenants/src",
+  "packages/parties/src",
   "packages/audit/src",
 ];
 

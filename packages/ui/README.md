@@ -56,7 +56,7 @@ Every colour variable has a value in light and in dark; `--radius` is defined on
 
 ### The scales
 
-Screens use no styling classes of their own: layout, spacing, text and icons go through the parts below (`Page`, `Section`, `Stack`, `Columns`, `Toolbar`, `Inline`, `Text`, `Heading`, `Code`, `Icon`), which name **steps**, not sizes (and `maxWidth` of `Input` and `Select`, a `ControlWidth`), and the frame of the application and what floats over a page go through the frame parts (`AppFrame`, `AppHeader`, `AppNav`, `AppMain`, `PopoverPanel`, `Listbox`, `ToastRegion` and their pieces), whose look is the implementation's own. An implementation maps each step to its own scale; the default kit maps each to the Tailwind class the screens used before the parts existed, so a converted screen looks the same.
+Screens use no styling classes of their own: layout, spacing, text and icons go through the parts below (`Page`, `Section`, `Stack`, `Columns`, `Toolbar`, `Inline`, `Text`, `Heading`, `Code`, `ActionRow`, `TreeItem`, `Icon`), which name **steps**, not sizes (and `maxWidth` of `Input` and `Select`, a `ControlWidth`), and the frame of the application and what floats over a page go through the frame parts (`AppFrame`, `AppHeader`, `AppNav`, `AppMain`, `PopoverPanel`, `Listbox`, `ToastRegion` and their pieces), whose look is the implementation's own. An implementation maps each step to its own scale; the default kit maps each to the Tailwind class the screens used before the parts existed, so a converted screen looks the same.
 
 | Scale          | Step   | Meant for                                                                              | Default kit        |
 | -------------- | ------ | -------------------------------------------------------------------------------------- | ------------------ |
@@ -131,7 +131,8 @@ How the steps were taken from the screens, and the table of the few values that 
 - `Spinner` (function): A spinner with an accessible label: `role="status"` whose only text is `label` (already localized, passed by the caller), with the moving part hidden from assistive technology. It takes the props of `<span>` except children: the label is its only content.
 - `Table` (function): A table (`<table>`, the props of `<table>`), which scrolls sideways inside its own frame when it is wider than the page; its parts are `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell`. Name it with `aria-label` or a caption when a page has more than one.
 - `TableBody` (function): The body of a `Table` (`<tbody>`, the props of `<tbody>`).
-- `TableCell` (function): A cell of a `TableRow` (`<td>`, the props of `<td>`).
+- `TableCell` (function): A cell of a `TableRow` (`<td>`, the props of `<td>`). `actions`: the cell of the row's buttons (rename, deactivate), which are beside each other with the `sm` gap.
+- `TableCellProps` (type): The props of `TableCell`: those of `<td>` and `actions`.
 - `TableHead` (function): A header cell of a `TableRow` (`<th>`, the props of `<th>`); a sorted column passes `aria-sort`.
 - `TableHeader` (function): The head of a `Table` (`<thead>`, the props of `<thead>`).
 - `TableRow` (function): A row of a `Table` (`<tr>`, the props of `<tr>`); `aria-selected="true"` marks the open record, and the default kit shows it.
@@ -164,6 +165,10 @@ How the steps were taken from the screens, and the table of the few values that 
 - `HeadingProps` (type): The props of `Heading`.
 - `Code` (function): An identifier, a code or a path in a fixed-width font (`<code>`). Props: those of `<code>`, `size` (a `TextSize`; left out, the size of what surrounds it) and `boxed` (set apart on a quiet background with a little room around it, for a value a person reads out or copies, such as a tenant id; left out, plain code in the line).
 - `CodeProps` (type): The props of `Code`.
+- `ActionRow` (function): An action with a sentence that says what it does, so that two actions under each other (deactivate, erase) are not mistaken for each other (`<div>`): the sentence (`help`, quiet text of the page's size) and the one control (the children) under each other on a phone, side by side from the `sm` breakpoint up with the control at the end, which a long sentence never squeezes. The control gets `aria-describedby` pointing to the sentence, so assistive technology reads the sentence with it. Props: those of `<div>` except `children`, `help` and `children` (one button or link).
+- `ActionRowProps` (type): The props of `ActionRow`.
+- `TreeItem` (function): An entry of a tree shown as an indented list, such as who reports to whom (`<li>`, a child of a `Stack as="ul"` that names the list with `aria-label`): `level` (0, the default, is the top level) indents it under the entry it belongs to. Its text is the text of a page (`base`); a name in it is `Text as="span" weight="medium"`, quiet detail `Text as="span" tone="muted"`. It is a plain list item, not an ARIA tree: it has no keyboard of its own. Props: those of `<li>` and `level`.
+- `TreeItemProps` (type): The props of `TreeItem`.
 - `AppFrame` (function): The frame of an application: the whole window, holding the skip link, the header, the body and what floats over them (`<div>`, the props of `<div>`).
 - `SkipLink` (function): A link that is invisible until it takes the focus, to jump over the header and the menu to the page (`<a>`, the props of `<a>`, usually `href="#main"`). It is the first thing Tab reaches.
 - `AppHeader` (function): The header bar of the application (`<header>`, so a `banner`). Props: those of `<header>` except `title` and `children`, and `menuButton` (an `AppNavToggle`, at the start), `title` (the product name), `subtitle` (a second name such as the tenant's: quiet, cut when it does not fit, its full text its tooltip, left out on a phone) and `actions` (the controls at the end: "Go to", "+ Create", the person's menu; they wrap onto a new row when the bar is narrow).

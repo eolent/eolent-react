@@ -15,27 +15,27 @@ import {
 } from "@eolent/shell";
 import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/data";
 import {
+  ActionRow,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   Input,
   Label,
   LoadMore,
+  Page,
+  Section,
   Select,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
-import { ActionRow } from "./action-row.tsx";
 import { useClient } from "./client.tsx";
 import { Fields, FormActions, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -96,144 +96,146 @@ export function PeoplePage(): ReactNode {
     [client, q, status],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("parties.people.title")}</CardTitle>
-          <Allowed permission="Parties.People.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              {t("parties.people.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              aria-label={t("parties.search")}
-              placeholder={t("parties.search")}
-              className="max-w-xs"
-              value={q}
-              onChange={(event) => {
-                setQ(event.target.value);
+    <Page
+      title={t("parties.people.title")}
+      actions={
+        <Allowed permission="Parties.People.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("parties.people.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <PersonDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
             />
-            <Select
-              aria-label={t("parties.filter.status")}
-              className="max-w-48"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
+          )}
+          <Dialog
+            open={creating}
+            title={t("parties.people.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewPerson
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
               }}
-            >
-              <option value="active">{t("parties.status.active")}</option>
-              <option value="deactivated">{t("parties.status.deactivated")}</option>
-              <option value="active,deactivated">{t("parties.status.all")}</option>
-            </Select>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ q: "", status: "active" });
-                }}
-              >
-                {t("parties.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("parties.field.name")}</TableHead>
-                <TableHead>{t("parties.field.email")}</TableHead>
-                <TableHead>{t("parties.field.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((person) => (
-                <TableRow key={person.id} aria-selected={person.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/people"
-                      id={person.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(person.id);
-                      }}
-                    >
-                      {person.lastName} {person.firstName}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{person.email ?? ""}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={person.status} erased={person.isErased} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                filtered ? undefined : (
-                  <Allowed permission="Parties.People.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("parties.people.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
-            >
-              {t(filtered ? "parties.empty" : "parties.people.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("parties.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <PersonDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <Input
+          aria-label={t("parties.search")}
+          placeholder={t("parties.search")}
+          maxWidth="lg"
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
           }}
         />
-      )}
-      <Dialog
-        open={creating}
-        title={t("parties.people.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewPerson
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
+        <Select
+          aria-label={t("parties.filter.status")}
+          maxWidth="sm"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
           }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+        >
+          <option value="active">{t("parties.status.active")}</option>
+          <option value="deactivated">{t("parties.status.deactivated")}</option>
+          <option value="active,deactivated">{t("parties.status.all")}</option>
+        </Select>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ q: "", status: "active" });
+            }}
+          >
+            {t("parties.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("parties.field.name")}</TableHead>
+            <TableHead>{t("parties.field.email")}</TableHead>
+            <TableHead>{t("parties.field.status")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((person) => (
+            <TableRow key={person.id} aria-selected={person.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/people"
+                  id={person.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(person.id);
+                  }}
+                >
+                  {person.lastName} {person.firstName}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{person.email ?? ""}</TableCell>
+              <TableCell>
+                <StatusBadge status={person.status} erased={person.isErased} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            filtered ? undefined : (
+              <Allowed permission="Parties.People.Create">
+                <Button
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  {t("parties.people.new")}
+                </Button>
+              </Allowed>
+            )
+          }
+        >
+          {t(filtered ? "parties.empty" : "parties.people.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("parties.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -246,7 +248,7 @@ function Namesake(props: {
   const t = useT();
   return props.shown ? (
     <Allowed permission="Parties.People.ConfirmDistinct">
-      <div className="flex items-center gap-2">
+      <Stack direction="horizontal" gap="sm" align="center">
         <input
           id="confirm-distinct"
           type="checkbox"
@@ -256,7 +258,7 @@ function Namesake(props: {
           }}
         />
         <Label htmlFor="confirm-distinct">{t("parties.person.confirmDistinct")}</Label>
-      </div>
+      </Stack>
     </Allowed>
   ) : null;
 }
@@ -275,7 +277,6 @@ function NewPerson(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void change
@@ -294,26 +295,28 @@ function NewPerson(props: {
           });
       }}
     >
-      <Fields
-        prefix="new-person"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("parties.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("parties.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-person"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("parties.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("parties.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -340,21 +343,24 @@ function PersonDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {result.value.firstName} {result.value.lastName}{" "}
           <StatusBadge status={result.value.status} erased={result.value.isErased} />
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("parties.close")}
         </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+      }
+    >
+      <Stack gap="xl">
         <PersonForm person={result.value} onSaved={done} onReload={reload} />
         <PersonActions person={result.value} onChanged={done} />
-      </CardContent>
-    </Card>
+      </Stack>
+    </Section>
   );
 }
 
@@ -379,7 +385,6 @@ function PersonForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -401,36 +406,38 @@ function PersonForm(props: {
           });
       }}
     >
-      <Fields
-        prefix="person"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending || !allowed || props.person.isErased}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
-      <Stale
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Parties.People.Update">
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            disabled={change.pending || Object.keys(body).length === 0 || props.person.isErased}
-          >
-            {t("parties.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="person"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending || !allowed || props.person.isErased}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <Namesake shown={namesake} checked={distinct} onChange={setDistinct} />
+        <Stale
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Parties.People.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button
+              type="submit"
+              disabled={change.pending || Object.keys(body).length === 0 || props.person.isErased}
+            >
+              {t("parties.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -454,10 +461,10 @@ function PersonActions(props: {
     }
   };
   return (
-    <div className="flex flex-col gap-3">
+    <Stack gap="md">
       {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex flex-col gap-4">
+      <Stack>
         <Allowed permission="Parties.People.Deactivate">
           <ActionRow
             help={t(
@@ -527,7 +534,7 @@ function PersonActions(props: {
             </Button>
           </ActionRow>
         </Allowed>
-      </div>
+      </Stack>
       <Dialog
         open={erasing}
         title={t("parties.erase.title", { name: label })}
@@ -537,7 +544,6 @@ function PersonActions(props: {
       >
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -552,29 +558,31 @@ function PersonActions(props: {
               .then(finish);
           }}
         >
-          <p className="text-sm">{t("parties.erase.warning", { name: label })}</p>
-          <Input
-            aria-label={t("parties.erase.confirmLabel")}
-            value={confirm}
-            onChange={(event) => {
-              setConfirm(event.target.value);
-            }}
-          />
-          <FormActions>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setErasing(false);
+          <Stack>
+            <Text size="base">{t("parties.erase.warning", { name: label })}</Text>
+            <Input
+              aria-label={t("parties.erase.confirmLabel")}
+              value={confirm}
+              onChange={(event) => {
+                setConfirm(event.target.value);
               }}
-            >
-              {t("parties.cancel")}
-            </Button>
-            <Button type="submit" variant="destructive" disabled={change.pending || confirm !== label}>
-              {t("parties.action.erase")}
-            </Button>
-          </FormActions>
+            />
+            <FormActions>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setErasing(false);
+                }}
+              >
+                {t("parties.cancel")}
+              </Button>
+              <Button type="submit" variant="destructive" disabled={change.pending || confirm !== label}>
+                {t("parties.action.erase")}
+              </Button>
+            </FormActions>
+          </Stack>
         </form>
       </Dialog>
-    </div>
+    </Stack>
   );
 }
