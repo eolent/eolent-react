@@ -240,9 +240,11 @@ export function App(): ReactNode {
   }
 
   // Behind a proxy the person is signed in or not before the page loads: the access is loaded at once, and a 401 ends the session, which sends the browser to the proxy's login page.
-  const proxySession = useRef(
+  // Created once: a ref's initial value would be computed again on every render.
+  const [proxySessionValue] = useState(() =>
     proxyMode ? createProxySession({ loginUrl: proxyLoginUrl, logoutUrl: proxyLogoutUrl }) : undefined,
   );
+  const proxySession = useRef(proxySessionValue);
   useEffect(() => {
     const session = proxySession.current;
     if (session === undefined) {

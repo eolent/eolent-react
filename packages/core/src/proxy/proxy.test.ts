@@ -67,33 +67,35 @@ describe("createProxySession", () => {
     expect(visited).toEqual(["https://sso.example.com/start?app=erp&returnTo=%2Fwidgets"]);
   });
 
-  it("ends on a refusal and goes to the login page, until the loop guard has seen three redirects within 30 seconds", async () => {
-    const { session: s, visited, advance } = session();
+  it("ends on a refusal and goes to the login page once, however many requests are refused", async () => {
+    const { session: s, visited } = session();
     let told = 0;
     s.subscribe(() => {
       told += 1;
     });
-    await s.invalidate?.();
+    await Promise.all([s.invalidate?.(), s.invalidate?.(), s.invalidate?.()]);
     expect(s.hasEnded?.()).toBe(true);
     expect(s.getUser()).toBeUndefined();
     expect(visited).toHaveLength(1);
     expect(told).toBe(1);
+  });
 
-    // A session that drops again soon after a sign-in is sent to the login page again; a proxy that keeps refusing is not, after the third time.
-    advance(5_000);
-    await s.invalidate?.();
-    advance(5_000);
-    await s.invalidate?.();
+  it("stops redirecting after three lost sessions within 30 seconds, and signIn still goes", async () => {
+    const { session: s, visited, advance } = session();
+    // A session is usable again after setUser (or a new page load); each loss is one refusal.
+    for (let loss = 0; loss < 4; loss++) {
+      s.setUser({ subject: "p-1" });
+      await s.invalidate?.();
+      advance(5_000);
+    }
     expect(visited).toHaveLength(3);
-    advance(5_000);
-    await s.invalidate?.();
-    expect(visited).toHaveLength(3);
+    expect(s.hasEnded?.()).toBe(true);
 
-    // signIn is the person's own choice and always goes.
     await s.signIn();
     expect(visited).toHaveLength(4);
 
     advance(30_000);
+    s.setUser({ subject: "p-1" });
     await s.invalidate?.();
     expect(visited).toHaveLength(5);
   });

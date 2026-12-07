@@ -139,6 +139,10 @@ export function createProxySession(options: ProxySessionOptions): ProxySession {
     },
     hasEnded: () => ended,
     invalidate: () => {
+      // One refusal per lost session: the parallel requests of a page all get 401 when the session goes, and only the first of them ends it and may send the browser to the login page.
+      if (ended) {
+        return Promise.resolve();
+      }
       ended = true;
       notify();
       if (recentRedirects().length < allowed) {
