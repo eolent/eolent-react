@@ -261,8 +261,15 @@ export function TableHead({ className, ...props }: ComponentProps<"th">): ReactN
   );
 }
 
-export function TableCell({ className, ...props }: ComponentProps<"td">): ReactNode {
-  return <td className={cn("p-3 align-middle", className)} {...props} />;
+export type TableCellProps = ComponentProps<"td"> & {
+  /** The cell of a row's buttons (rename, deactivate): they are beside each other with the `sm` gap. */
+  readonly actions?: boolean;
+};
+
+export function TableCell({ actions, className, ...props }: TableCellProps): ReactNode {
+  return (
+    <td className={cn("p-3 align-middle", actions === true ? "flex gap-2" : "", className)} {...props} />
+  );
 }
 
 export type TextareaProps = ComponentProps<"textarea"> & {

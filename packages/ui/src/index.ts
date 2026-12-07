@@ -51,6 +51,7 @@ export type {
   LinkProps,
   SelectProps,
   TextareaProps,
+  TableCellProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {
@@ -62,6 +63,7 @@ export type {
   GridSort,
 } from "./data-grid.tsx";
 export {
+  ActionRow,
   Code,
   Columns,
   Heading,
@@ -72,8 +74,10 @@ export {
   Standalone,
   Text,
   Toolbar,
+  TreeItem,
 } from "./layout.tsx";
 export type {
+  ActionRowProps,
   Breakpoint,
   CodeProps,
   ColumnsProps,
@@ -89,6 +93,7 @@ export type {
   TextSize,
   TextTone,
   TextWeight,
+  TreeItemProps,
 } from "./layout.tsx";
 export { Icon, iconNames } from "./icon.tsx";
 export type { IconName, IconProps } from "./icon.tsx";
