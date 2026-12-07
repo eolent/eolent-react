@@ -2,7 +2,7 @@ import { Component, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
-import { Alert, AlertDescription, AlertTitle, Button } from "@eolent/ui";
+import { Alert, AlertActions, AlertDescription, AlertTitle, Button } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
 /** Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display. */
@@ -39,19 +39,24 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
         <AlertDescription>{problem.detail}</AlertDescription>
       )}
       {problem.traceId === "" ? null : (
-        <AlertDescription>
+        <AlertDescription
+          action={
+            typeof navigator !== "undefined" && "clipboard" in navigator ? (
+              <Button variant="ghost" size="xs" onClick={copy}>
+                {copied ? t("shell.error.copied") : t("shell.error.copy")}
+              </Button>
+            ) : undefined
+          }
+        >
           <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>
-          {typeof navigator !== "undefined" && "clipboard" in navigator ? (
-            <Button variant="ghost" size="sm" className="ml-2 h-6 px-2 text-xs" onClick={copy}>
-              {copied ? t("shell.error.copied") : t("shell.error.copy")}
-            </Button>
-          ) : null}
         </AlertDescription>
       )}
       {props.onRetry === undefined ? null : (
-        <Button variant="outline" size="sm" className="mt-3" onClick={props.onRetry}>
-          {t("shell.error.retry")}
-        </Button>
+        <AlertActions>
+          <Button variant="outline" size="sm" onClick={props.onRetry}>
+            {t("shell.error.retry")}
+          </Button>
+        </AlertActions>
       )}
     </Alert>
   );
@@ -63,9 +68,11 @@ function UnexpectedError(props: { readonly onRetry: () => void }): ReactNode {
   return (
     <Alert variant="destructive">
       <AlertTitle>{t("shell.error.title")}</AlertTitle>
-      <Button variant="outline" size="sm" className="mt-3" onClick={props.onRetry}>
-        {t("shell.error.retry")}
-      </Button>
+      <AlertActions>
+        <Button variant="outline" size="sm" onClick={props.onRetry}>
+          {t("shell.error.retry")}
+        </Button>
+      </AlertActions>
     </Alert>
   );
 }

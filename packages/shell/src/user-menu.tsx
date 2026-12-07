@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { AuthUser } from "@eolent/core";
-import { Button, cn } from "@eolent/ui";
+import { Button, Popover, PopoverPanel, PopoverSection, Text, UserButton } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
 /** Up to two letters for the avatar: the first letters of the first two words of the name, or the first letter of the address or the subject. */
@@ -59,9 +59,8 @@ export function UserMenu(props: {
     };
   }, [open]);
   return (
-    <div
+    <Popover
       ref={rootRef}
-      className="relative"
       onBlur={(event) => {
         // Tabbing out of the panel closes it; a move inside it, or to the button, does not.
         if (
@@ -73,61 +72,44 @@ export function UserMenu(props: {
         }
       }}
     >
-      <Button
+      <UserButton
         ref={buttonRef}
-        variant="outline"
-        size="sm"
+        initials={initialsOf(display)}
+        name={display}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={t("shell.user.menu", { name: display })}
         onClick={() => {
           setOpen((value) => !value);
         }}
-      >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-medium"
-        >
-          {initialsOf(display)}
-        </span>
-        <span aria-hidden="true" className="hidden max-w-40 truncate sm:inline">
-          {display}
-        </span>
-      </Button>
+      />
       {open ? (
-        <div
-          id={panelId}
-          role="group"
-          aria-label={t("shell.user.menu", { name: display })}
-          className={cn(
-            "absolute right-0 z-40 mt-2 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-md border border-border bg-background p-3 text-sm shadow-lg",
-          )}
-        >
-          <div className="min-w-0">
-            <p className="truncate font-medium" title={display}>
+        <PopoverPanel id={panelId} role="group" aria-label={t("shell.user.menu", { name: display })}>
+          <div>
+            <Text weight="medium" truncate title={display}>
               {display}
-            </p>
+            </Text>
             {props.user.email === undefined || props.user.email === display ? null : (
-              <p className="truncate text-muted-foreground">{props.user.email}</p>
+              <Text tone="muted" truncate>
+                {props.user.email}
+              </Text>
             )}
             {props.tenantName === undefined ? null : (
-              <p className="truncate text-muted-foreground">
+              <Text tone="muted" truncate>
                 {t("shell.user.tenant", { name: props.tenantName })}
-              </p>
+              </Text>
             )}
           </div>
           {props.children === undefined || props.children === null ? null : (
-            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-              {props.children}
-            </div>
+            <PopoverSection>{props.children}</PopoverSection>
           )}
           {props.onSignOut === undefined ? null : (
             <Button variant="outline" size="sm" onClick={props.onSignOut}>
               {t("shell.signOut")}
             </Button>
           )}
-        </div>
+        </PopoverPanel>
       ) : null}
-    </div>
+    </Popover>
   );
 }

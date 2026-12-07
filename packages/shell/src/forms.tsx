@@ -5,11 +5,17 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  Checkbox,
+  Columns,
+  DialogFooter,
   FormField,
   Input,
+  Listbox,
+  ListboxOption,
+  Popover,
   Select,
+  Stack,
   Textarea,
-  cn,
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { useT } from "./i18n.tsx";
@@ -91,11 +97,7 @@ export function Fields(props: {
             help={spec.help}
             error={error}
             required={spec.required}
-            className={
-              props.columns === 2 && (spec.wide === true || spec.type === "textarea")
-                ? "sm:col-span-2"
-                : undefined
-            }
+            wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
           >
             {spec.type === "textarea" ? (
               <Textarea
@@ -105,10 +107,8 @@ export function Fields(props: {
                 }}
               />
             ) : spec.type === "checkbox" ? (
-              <input
+              <Checkbox
                 id={id}
-                type="checkbox"
-                className="size-4 accent-primary"
                 checked={value === "true"}
                 disabled={props.disabled === true}
                 aria-invalid={error === undefined ? undefined : true}
@@ -148,7 +148,7 @@ export function Fields(props: {
                 {...(spec.type === "decimal" || spec.type === "integer"
                   ? {
                       inputMode: spec.type === "decimal" ? ("decimal" as const) : ("numeric" as const),
-                      className: "text-right tabular-nums",
+                      numeric: true,
                     }
                   : {})}
                 onChange={(event) => {
@@ -173,7 +173,7 @@ export function Fields(props: {
 }
 
 function TwoColumns(props: { readonly children?: ReactNode }): ReactNode {
-  return <div className="grid gap-4 sm:grid-cols-2">{props.children}</div>;
+  return <Columns columns={{ sm: 2 }}>{props.children}</Columns>;
 }
 
 /**
@@ -181,11 +181,7 @@ function TwoColumns(props: { readonly children?: ReactNode }): ReactNode {
  * dialog to reach its edges).
  */
 export function FormActions(props: { readonly children?: ReactNode }): ReactNode {
-  return (
-    <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-card px-6 py-3">
-      {props.children}
-    </div>
-  );
+  return <DialogFooter>{props.children}</DialogFooter>;
 }
 
 type Translate = Translator["t"];
@@ -337,11 +333,15 @@ export function StaleNotice(props: {
   return props.stale ? (
     <Alert variant="destructive">
       <AlertTitle>{props.title}</AlertTitle>
-      <AlertDescription>
+      <AlertDescription
+        actionGap="md"
+        action={
+          <Button variant="outline" size="sm" onClick={props.onReload}>
+            {props.reloadLabel}
+          </Button>
+        }
+      >
         {props.detail}
-        <Button variant="outline" size="sm" className="ml-3" onClick={props.onReload}>
-          {props.reloadLabel}
-        </Button>
       </AlertDescription>
     </Alert>
   ) : null;
@@ -410,87 +410,79 @@ export function EntityPicker(props: {
   };
   const more = found.result.state === "done" && found.result.value.more;
   return (
-    <div className="relative flex flex-col gap-2">
-      <FormField
-        htmlFor={props.id}
-        label={props.label}
-        error={props.error}
-        help={more && open ? props.moreLabel : undefined}
-      >
-        <Input
-          id={props.id}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            open && choices[active] !== undefined ? `${props.id}-option-${String(active)}` : undefined
-          }
-          aria-invalid={props.error === undefined ? undefined : true}
-          aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
-          autoComplete="off"
-          placeholder={props.emptyLabel ?? props.searchLabel}
-          value={text ?? chosenName}
-          disabled={props.disabled === true}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-          onChange={(event) => {
-            setText(event.target.value);
-            setActive(0);
-            setOpen(true);
-          }}
-          onBlur={() => {
-            // What was typed and not chosen is dropped: the box shows the chosen name again.
-            setText(undefined);
-            setOpen(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
-              if (!open) {
-                setOpen(true);
-                return;
-              }
-              const step = event.key === "ArrowDown" ? 1 : -1;
-              setActive((current) => Math.max(0, Math.min(choices.length - 1, current + step)));
-            } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              // Enter never submits the form the box is in (the form is submitted with its button); with the list open it chooses.
-              event.preventDefault();
-              const choice = open ? choices[active] : undefined;
-              if (choice !== undefined) {
-                pick(choice.id);
-              }
-            } else if (event.key === "Escape" && open) {
-              event.preventDefault();
-              event.stopPropagation();
+    <Popover>
+      <Stack gap="sm">
+        <FormField
+          htmlFor={props.id}
+          label={props.label}
+          error={props.error}
+          help={more && open ? props.moreLabel : undefined}
+        >
+          <Input
+            id={props.id}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              open && choices[active] !== undefined ? `${props.id}-option-${String(active)}` : undefined
+            }
+            aria-invalid={props.error === undefined ? undefined : true}
+            aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
+            autoComplete="off"
+            placeholder={props.emptyLabel ?? props.searchLabel}
+            value={text ?? chosenName}
+            disabled={props.disabled === true}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+            onChange={(event) => {
+              setText(event.target.value);
+              setActive(0);
+              setOpen(true);
+            }}
+            onBlur={() => {
+              // What was typed and not chosen is dropped: the box shows the chosen name again.
               setText(undefined);
               setOpen(false);
-            }
-          }}
-        />
-      </FormField>
-      {found.result.state === "failed" ? (
-        <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
-      ) : null}
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (!open) {
+                  setOpen(true);
+                  return;
+                }
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActive((current) => Math.max(0, Math.min(choices.length - 1, current + step)));
+              } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                // Enter never submits the form the box is in (the form is submitted with its button); with the list open it chooses.
+                event.preventDefault();
+                const choice = open ? choices[active] : undefined;
+                if (choice !== undefined) {
+                  pick(choice.id);
+                }
+              } else if (event.key === "Escape" && open) {
+                event.preventDefault();
+                event.stopPropagation();
+                setText(undefined);
+                setOpen(false);
+              }
+            }}
+          />
+        </FormField>
+        {found.result.state === "failed" ? (
+          <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
+        ) : null}
+      </Stack>
       {open ? (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={props.searchLabel}
-          className="absolute left-0 top-full z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-card p-1 shadow-md"
-        >
+        <Listbox id={listId} aria-label={props.searchLabel} floating>
           {choices.map((choice, index) => (
-            <li
+            <ListboxOption
               key={choice.id === "" ? "(none)" : choice.id}
               id={`${props.id}-option-${String(index)}`}
-              role="option"
-              aria-selected={choice.id === props.value}
-              className={cn(
-                "cursor-pointer rounded px-2 py-1.5 text-sm",
-                index === active && "bg-muted",
-                choice.id === props.value && "font-medium",
-              )}
+              active={index === active}
+              selected={choice.id === props.value}
               // The mouse goes down before the box loses focus: keeping focus lets the click choose.
               onMouseDown={(event) => {
                 event.preventDefault();
@@ -503,11 +495,11 @@ export function EntityPicker(props: {
               }}
             >
               {choice.name === "" ? "\u00a0" : choice.name}
-            </li>
+            </ListboxOption>
           ))}
-        </ul>
+        </Listbox>
       ) : null}
-    </div>
+    </Popover>
   );
 }
 

@@ -321,9 +321,9 @@ describe("Fields in two columns", () => {
     );
     const cell = (label: string) => screen.getByLabelText(label).parentElement;
     expect(cell("Name")?.parentElement?.className).toContain("sm:grid-cols-2");
-    expect(cell("Name")?.className).not.toContain("col-span-2");
-    expect(cell("Note")?.className).toContain("sm:col-span-2");
-    expect(cell("Web")?.className).toContain("sm:col-span-2");
+    expect(cell("Name")?.className).not.toContain("col-span-full");
+    expect(cell("Note")?.className).toContain("col-span-full");
+    expect(cell("Web")?.className).toContain("col-span-full");
   });
 
   it("keeps one column unless asked", () => {

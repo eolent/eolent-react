@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, cn } from "@eolent/ui";
+import { Button, Toast, ToastRegion } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
 export type ToastTone = "success" | "info";
@@ -51,14 +51,11 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   return (
     <ToastContext value={value}>
       {props.children}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:items-end"
-      >
+      <ToastRegion aria-live="polite">
         {items.map((item) => (
           <ToastView key={item.id} item={item} label={t("shell.toast.dismiss")} onDismiss={dismiss} />
         ))}
-      </div>
+      </ToastRegion>
     </ToastContext>
   );
 }
@@ -82,18 +79,12 @@ function ToastView(props: {
     };
   }, [id, onDismiss, props.item.action]);
   return (
-    <div
-      className={cn(
-        "pointer-events-auto flex max-w-sm items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg",
-        props.item.tone === "success" && "border-l-4 border-l-primary",
-      )}
-    >
+    <Toast tone={props.item.tone}>
       <span>{props.item.message}</span>
       {props.item.action === undefined ? null : (
         <Button
           variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           onClick={() => {
             props.item.action?.run();
             onDismiss(id);
@@ -104,15 +95,14 @@ function ToastView(props: {
       )}
       <Button
         variant="ghost"
-        size="sm"
-        className="h-6 px-2 text-xs"
+        size="xs"
         onClick={() => {
           onDismiss(id);
         }}
       >
         {props.label}
       </Button>
-    </div>
+    </Toast>
   );
 }
 
