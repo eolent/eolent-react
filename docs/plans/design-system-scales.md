@@ -56,6 +56,10 @@ Added in DS1d (the identity screens), counted on 2026-12-07 over the same folder
 | `max-w-56`       | 14rem |    3 | `md` |
 | `max-w-xs`       | 20rem |    4 | `lg` |
 
+## Code
+
+Added in DS1e (the tenants screens): the one boxed identifier (`rounded bg-muted px-2 py-1 text-sm` on the tenant id) is `Code size="base" boxed`, and a plain `<code>` with or without a text size (the audit screens) is `Code` with or without `size`. The box is the default kit's own look of `boxed`, not a step of a scale, so nothing moves and no rounding row applies.
+
 ## Record details
 
 Added in DS1f (the audit screens): the fields of an audit entry are a `DetailList` (`grid gap-3 sm:grid-cols-2` = `columns={{ sm: 2 }} gap="md"`) of `Detail`s, whose label is the small capitals the screen wrote (`text-xs uppercase tracking-wide text-muted-foreground`) above a value that breaks anywhere (`break-all text-sm`). The capitals are `caps` of `Text` where they stand alone (the kind of an actor). Every value is a step the scales above already have, so nothing moves and no rounding row applies.
