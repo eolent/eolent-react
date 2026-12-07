@@ -203,6 +203,16 @@ describe("Fields", () => {
 });
 
 describe("ProblemAlert reference", () => {
+  // Each test sets the clipboard it needs; the property goes back to what jsdom had, so a later test does not inherit it.
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (original === undefined) {
+      Reflect.deleteProperty(navigator, "clipboard");
+    } else {
+      Object.defineProperty(navigator, "clipboard", original);
+    }
+  });
+
   const problem = {
     type: "t",
     title: "Request is not valid",
