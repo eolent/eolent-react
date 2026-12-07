@@ -1031,6 +1031,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(alert.textContent).toBe("RefusedReference 42CopyTry again");
         expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+        cleanup();
+        // A slot given what a condition leaves (false, an empty string) shows nothing, not an empty spaced frame.
+        const { container } = render(<ui.AlertDescription action={false}>Reference 42</ui.AlertDescription>);
+        expect(container.firstElementChild?.childNodes).toHaveLength(1);
+        cleanup();
+        render(
+          <ui.Listbox aria-label="Pages">
+            <ui.ListboxOption detail="" meta={false}>
+              Invoices
+            </ui.ListboxOption>
+          </ui.Listbox>,
+        );
+        expect(screen.getByRole("option").querySelectorAll("span")).toHaveLength(1);
       });
 
       it("every frame, form and alert part puts a className and the props of its element on its element", () => {

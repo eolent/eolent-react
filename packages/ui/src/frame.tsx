@@ -4,7 +4,7 @@
 import { createContext, use, useId } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
-import { Button } from "./components.tsx";
+import { Button, shows } from "./components.tsx";
 import type { ButtonProps } from "./components.tsx";
 
 /** A link that is invisible until it takes the focus, to jump over the header and the menu to the page (`<a>`, usually `href="#main"`). The first thing Tab reaches. */
@@ -301,12 +301,10 @@ export function ListboxOption({
         {...props}
       >
         {children}
-        {detail === undefined || detail === null ? null : (
+        {!shows(detail) ? null : (
           <span className="ml-2 text-xs font-normal text-muted-foreground">{detail}</span>
         )}
-        {meta === undefined || meta === null ? null : (
-          <span className="ml-2 text-xs text-muted-foreground">{meta}</span>
-        )}
+        {!shows(meta) ? null : <span className="ml-2 text-xs text-muted-foreground">{meta}</span>}
       </li>
     );
   }
@@ -324,13 +322,11 @@ export function ListboxOption({
     >
       <span>
         {children}
-        {detail === undefined || detail === null ? null : (
+        {!shows(detail) ? null : (
           <span className="ml-2 text-xs font-normal text-muted-foreground">{detail}</span>
         )}
       </span>
-      {meta === undefined || meta === null ? null : (
-        <span className="text-xs text-muted-foreground">{meta}</span>
-      )}
+      {!shows(meta) ? null : <span className="text-xs text-muted-foreground">{meta}</span>}
     </li>
   );
 }
