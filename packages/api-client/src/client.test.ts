@@ -181,6 +181,19 @@ describe("the typed client", () => {
     expect(calls).toEqual([true, false]);
   });
 
+  it("sends the browser's cookies only when asked to", async () => {
+    const credentials: (RequestCredentials | undefined)[] = [];
+    const fetchFake: typeof fetch = (_input, init) => {
+      credentials.push(init?.credentials);
+      return Promise.resolve(json({ items: [], nextCursor: null }, 200, "application/json"));
+    };
+    await createClient({ baseUrl: "https://api.example.com", fetch: fetchFake }).get("/api/v1/widgets");
+    await createClient({ baseUrl: "https://api.example.com", fetch: fetchFake, credentials: "include" }).get(
+      "/api/v1/widgets",
+    );
+    expect(credentials).toEqual([undefined, "include"]);
+  });
+
   it("lets the application read an error body that is not problem details, and falls back when it declines or fails", async () => {
     const { fetch } = fake(() => json({ errors: { title: ["can't be blank"] } }, 422, "application/json"));
     const read = (response: { readonly status: number; readonly text: string }) => {

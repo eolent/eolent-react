@@ -758,6 +758,9 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Heading level={4} className="contract-heading" data-part="heading" />
             <ui.Code className="contract-code" data-part="code" />
             <ui.Icon name="add" className="contract-icon" data-part="icon" />
+            <ui.DetailList className="contract-detail-list" data-part="detail-list">
+              <ui.Detail label="l" className="contract-detail" data-part="detail" />
+            </ui.DetailList>
           </>,
         );
         for (const part of [
@@ -772,10 +775,40 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "heading",
           "code",
           "icon",
+          "detail-list",
+          "detail",
         ]) {
           const element = document.querySelector(`[data-part="${part}"]`);
           expect(element?.classList.contains(`contract-${part}`), part).toBe(true);
         }
+      });
+
+      it("DetailList is a description list whose Details are a term (the label) and its definition (the value), in columns or not", () => {
+        render(
+          <>
+            <ui.DetailList data-testid="details" columns={{ sm: 2 }} gap="md" rowGap="xs">
+              <ui.Detail label="Trace id">
+                <ui.Code>4bf92f3577b34da6</ui.Code>
+              </ui.Detail>
+              <ui.Detail label="Outcome">succeeded</ui.Detail>
+            </ui.DetailList>
+            <ui.DetailList data-testid="plain">
+              <ui.Detail label="Kind">create</ui.Detail>
+            </ui.DetailList>
+          </>,
+        );
+        const list = screen.getByTestId("details");
+        expect(list.tagName).toBe("DL");
+        expect(screen.getByTestId("plain").tagName).toBe("DL");
+        // How the columns look is the implementation's own (the default kit's classes are checked in its ui.test.tsx); the contract only asks that the prop is not left on the element.
+        expect(list.getAttribute("columns")).toBeNull();
+        const terms = screen.getAllByRole("term");
+        const values = screen.getAllByRole("definition");
+        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Kind"]);
+        expect(values.map((value) => value.textContent)).toEqual(["4bf92f3577b34da6", "succeeded", "create"]);
+        expect(terms.every((term) => term.tagName === "DT")).toBe(true);
+        expect(values.every((value) => value.tagName === "DD")).toBe(true);
+        expect(screen.getByText("4bf92f3577b34da6").tagName).toBe("CODE");
       });
     });
 
@@ -825,6 +858,23 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("id-base").tagName).toBe("CODE");
         expect(screen.getByText("id-base").getAttribute("boxed")).toBeNull();
         expect(screen.getByText("id-base").getAttribute("size")).toBeNull();
+      });
+
+      it("Text and Heading in capitals keep their text and element, and the prop does not reach the DOM", () => {
+        render(
+          <>
+            <ui.Text as="span" size="sm" tone="muted" caps>
+              user
+            </ui.Text>
+            <ui.Heading level={3} caps>
+              Changes
+            </ui.Heading>
+          </>,
+        );
+        const label = screen.getByText("user");
+        expect(label.tagName).toBe("SPAN");
+        expect(label.getAttribute("caps")).toBeNull();
+        expect(screen.getByRole("heading", { level: 3, name: "Changes" }).getAttribute("caps")).toBeNull();
       });
 
       it("Heading renders the level it is given, whatever its size", () => {

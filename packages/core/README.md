@@ -15,7 +15,7 @@ import { useAccess } from "@eolent/core/react";
 
 ## Using it
 
-**The sign-in is an `AuthSession`** (`@eolent/core`), the only thing the rest of the kit knows about authentication: `getToken()` (what the API client's `getToken` option takes), `getUser()`, `signIn(returnTo?)`, `completeSignIn(url)`, `signOut()`, `subscribe(listener)` and, for a session that can end by itself, `hasEnded()` and `invalidate()`. Three implementations: `createOidcSession` of `@eolent/core/oidc` (authorization code with PKCE at an identity provider), `createPasswordSession` of `@eolent/core/password` (a host that issues its own tokens from a password form) and `createStaticAuthSession` (a token the application already has: tests and samples; it cannot sign in); an application with another way to sign in implements the interface itself. Wrap the application in `AuthProvider` of `@eolent/core/react`; pass `() => session.getToken()` to the API client.
+**The sign-in is an `AuthSession`** (`@eolent/core`), the only thing the rest of the kit knows about authentication: `getToken()` (what the API client's `getToken` option takes), `getUser()`, `signIn(returnTo?)`, `completeSignIn(url)`, `signOut()`, `subscribe(listener)` and, for a session that can end by itself, `hasEnded()` and `invalidate()`. Four implementations: `createOidcSession` of `@eolent/core/oidc` (authorization code with PKCE at an identity provider), `createPasswordSession` of `@eolent/core/password` (a host that issues its own tokens from a password form), `createProxySession` of `@eolent/core/proxy` (an application behind a same-origin proxy that signs people in and adds the token) and `createStaticAuthSession` (a token the application already has: tests and samples; it cannot sign in); an application with another way to sign in implements the interface itself. Wrap the application in `AuthProvider` of `@eolent/core/react`; pass `() => session.getToken()` to the API client.
 
 ```ts
 import { createModuleRegistry, loadAccess } from "@eolent/core";
@@ -111,5 +111,12 @@ The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with
 - `PasswordLogin` (interface): What the application's login call returns: `token`, `user` (an `AuthUser`) and optionally `expiresAt` (milliseconds since the epoch).
 - `PasswordSession` (interface): An `AuthSession` that also signs in: `logIn(credentials)`.
 - `PasswordSessionOptions` (interface): The options of `createPasswordSession`: `login` (the application's call to its host), `storage?` (default `sessionStorage`), `storageKey?` (default `eolent.password-session`) and `now?` (the clock, for tests).
+
+### `@eolent/core/proxy`
+
+- `createProxySession` (function): The sign-in of an application behind a same-origin proxy that signs people in and adds the bearer token to the requests it passes on (an auth gateway or a company's own proxy): `createProxySession({ loginUrl, logoutUrl?, returnParameter?, loopGuardMs?, loopGuardRedirects?, navigate?, storage?, now?, location? })`. It never has a token and never reads the proxy's cookie; create the API client with `credentials: "include"` and an `onUnauthorized` that calls `invalidate`, which ends the session and sends the browser to `loginUrl` with `returnTo` (a path of this origin), unless it has already done so `loopGuardRedirects` (3) times within `loopGuardMs` (30 s): then the application shows its own sign-in, whose `signIn` always goes. `signOut` goes to `logoutUrl` when given.
+- `ProxySession` (interface): A proxy session with `setUser(user)`, for what the application learnt about the person (it decides nothing).
+- `ProxySessionOptions` (interface): The options of `createProxySession` (see above).
+- `unknownProxyUser` (variable): The user of a proxy session until `setUser`: `{ subject: "" }`, signed in with no name known.
 
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.
