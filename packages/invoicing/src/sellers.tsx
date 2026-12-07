@@ -25,19 +25,19 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
+  Heading,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
   Tabs,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
@@ -101,90 +101,92 @@ export function SellersPage(): ReactNode {
     result.state === "done" ? result.value.items.map((seller) => seller.companyId) : [],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("invoicing.sellers.title")}</CardTitle>
-          <Allowed permission={manage}>
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("invoicing.sellers.title")}
+      actions={
+        <Allowed permission={manage}>
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("invoicing.sellers.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <SellerDetail
+              key={selected}
+              id={selected}
+              companyName={companyName}
+              onChanged={reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
-            >
-              {t("invoicing.sellers.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
-          {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
-          {result.state === "done" ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("invoicing.field.company")}</TableHead>
-                  <TableHead>{t("invoicing.field.defaultCurrency")}</TableHead>
-                  <TableHead>{t("invoicing.field.status")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {result.value.items.map((seller) => (
-                  <TableRow key={seller.id} aria-selected={seller.id === selected}>
-                    <TableCell>
-                      <RecordLink
-                        base="/sellers"
-                        id={seller.id}
-                        className={buttonVariants({ variant: "ghost", size: "sm" })}
-                        onSelect={() => {
-                          setSelected(seller.id);
-                        }}
-                      >
-                        {companyName(seller.companyId)}
-                      </RecordLink>
-                    </TableCell>
-                    <TableCell>{seller.defaultCurrency}</TableCell>
-                    <TableCell>
-                      <Badge variant={seller.status === "active" ? "default" : "secondary"}>
-                        {t(`invoicing.status.${seller.status}`)}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : null}
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <SellerDetail
-          key={selected}
-          id={selected}
-          companyName={companyName}
-          onChanged={reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        title={t("invoicing.sellers.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewSeller
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+            />
+          )}
+          <Dialog
+            open={creating}
+            title={t("invoicing.sellers.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewSeller
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
+      {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
+      {result.state === "done" ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("invoicing.field.company")}</TableHead>
+              <TableHead>{t("invoicing.field.defaultCurrency")}</TableHead>
+              <TableHead>{t("invoicing.field.status")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.value.items.map((seller) => (
+              <TableRow key={seller.id} aria-selected={seller.id === selected}>
+                <TableCell>
+                  <RecordLink
+                    base="/sellers"
+                    id={seller.id}
+                    variant="ghost"
+                    size="sm"
+                    onSelect={() => {
+                      setSelected(seller.id);
+                    }}
+                  >
+                    {companyName(seller.companyId)}
+                  </RecordLink>
+                </TableCell>
+                <TableCell>{seller.defaultCurrency}</TableCell>
+                <TableCell>
+                  <Badge variant={seller.status === "active" ? "default" : "secondary"}>
+                    {t(`invoicing.status.${seller.status}`)}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+    </Page>
   );
 }
 
@@ -204,7 +206,6 @@ function NewSeller(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void change
@@ -231,39 +232,41 @@ function NewSeller(props: {
           });
       }}
     >
-      <CompanyPicker
-        id="new-seller-companyId"
-        label={t("invoicing.field.company")}
-        value={values.companyId ?? ""}
-        disabled={change.pending}
-        onChange={(id) => {
-          setValues((previous) => ({ ...previous, companyId: id }));
-        }}
-      />
-      {change.fields.companyId === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {change.fields.companyId}
-        </p>
-      )}
-      <Fields
-        prefix="new-seller"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("invoicing.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("invoicing.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <CompanyPicker
+          id="new-seller-companyId"
+          label={t("invoicing.field.company")}
+          value={values.companyId ?? ""}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, companyId: id }));
+          }}
+        />
+        {change.fields.companyId === undefined ? null : (
+          <Text role="alert" size="sm" tone="destructive">
+            {change.fields.companyId}
+          </Text>
+        )}
+        <Fields
+          prefix="new-seller"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("invoicing.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("invoicing.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -293,32 +296,31 @@ function SellerDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{props.companyName(seller.companyId)}</CardTitle>
+    <Section
+      title={props.companyName(seller.companyId)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("invoicing.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
-        <Tabs
-          label={t("invoicing.seller.sections")}
-          value={tab}
-          onValueChange={setTab}
-          tabs={[
-            { id: "defaults", label: t("invoicing.tab.defaults") },
-            { id: "accounts", label: t("invoicing.tab.accounts") },
-            { id: "series", label: t("invoicing.tab.series") },
-            { id: "actions", label: t("invoicing.tab.actions") },
-          ]}
-        >
-          {tab === "defaults" ? <Defaults seller={seller} onSaved={done} onReload={reload} /> : null}
-          {tab === "accounts" ? <Accounts seller={seller} onChanged={done} /> : null}
-          {tab === "series" ? <Series seller={seller} onChanged={done} /> : null}
-          {tab === "actions" ? <SellerActions seller={seller} onChanged={done} /> : null}
-        </Tabs>
-      </CardContent>
-    </Card>
+      }
+    >
+      <Tabs
+        label={t("invoicing.seller.sections")}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "defaults", label: t("invoicing.tab.defaults") },
+          { id: "accounts", label: t("invoicing.tab.accounts") },
+          { id: "series", label: t("invoicing.tab.series") },
+          { id: "actions", label: t("invoicing.tab.actions") },
+        ]}
+      >
+        {tab === "defaults" ? <Defaults seller={seller} onSaved={done} onReload={reload} /> : null}
+        {tab === "accounts" ? <Accounts seller={seller} onChanged={done} /> : null}
+        {tab === "series" ? <Series seller={seller} onChanged={done} /> : null}
+        {tab === "actions" ? <SellerActions seller={seller} onChanged={done} /> : null}
+      </Tabs>
+    </Section>
   );
 }
 
@@ -343,7 +345,6 @@ function Defaults(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -372,35 +373,37 @@ function Defaults(props: {
           });
       }}
     >
-      <Fields
-        prefix="seller"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("invoicing.stale.title")}
-        detail={t("invoicing.stale.detail")}
-        reloadLabel={t("invoicing.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission={manage}>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || Object.keys(changed).length === 0}>
-            {t("invoicing.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="seller"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("invoicing.stale.title")}
+          detail={t("invoicing.stale.detail")}
+          reloadLabel={t("invoicing.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission={manage}>
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || Object.keys(changed).length === 0}>
+              {t("invoicing.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -418,7 +421,7 @@ function Accounts(props: { readonly seller: SellerResponse; readonly onChanged: 
     { name: "accountNumber", label: t("invoicing.field.accountNumber") },
   ];
   return (
-    <div className="flex flex-col gap-6">
+    <Stack gap="xl">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <Table>
         <TableHeader>
@@ -471,7 +474,6 @@ function Accounts(props: { readonly seller: SellerResponse; readonly onChanged: 
       <Allowed permission={manage}>
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -495,25 +497,27 @@ function Accounts(props: { readonly seller: SellerResponse; readonly onChanged: 
               });
           }}
         >
-          <h3 className="text-sm font-medium">{t("invoicing.accounts.add")}</h3>
-          <Fields
-            prefix="account"
-            specs={specs}
-            values={values}
-            errors={change.fields}
-            disabled={change.pending}
-            onChange={(name, value) => {
-              setValues((previous) => ({ ...previous, [name]: value }));
-            }}
-          />
-          <div className="flex justify-end">
-            <Button type="submit" disabled={change.pending}>
-              {t("invoicing.accounts.add")}
-            </Button>
-          </div>
+          <Stack>
+            <Heading level={3}>{t("invoicing.accounts.add")}</Heading>
+            <Fields
+              prefix="account"
+              specs={specs}
+              values={values}
+              errors={change.fields}
+              disabled={change.pending}
+              onChange={(name, value) => {
+                setValues((previous) => ({ ...previous, [name]: value }));
+              }}
+            />
+            <Stack direction="horizontal" justify="end">
+              <Button type="submit" disabled={change.pending}>
+                {t("invoicing.accounts.add")}
+              </Button>
+            </Stack>
+          </Stack>
         </form>
       </Allowed>
-    </div>
+    </Stack>
   );
 }
 
@@ -534,7 +538,7 @@ function Series(props: { readonly seller: SellerResponse; readonly onChanged: ()
     },
   ];
   return (
-    <div className="flex flex-col gap-6">
+    <Stack gap="xl">
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <Table>
         <TableHeader>
@@ -563,7 +567,6 @@ function Series(props: { readonly seller: SellerResponse; readonly onChanged: ()
       <Allowed permission={manage}>
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -586,34 +589,36 @@ function Series(props: { readonly seller: SellerResponse; readonly onChanged: ()
               });
           }}
         >
-          <h3 className="text-sm font-medium">{t("invoicing.series.add")}</h3>
-          <Fields
-            prefix="series"
-            specs={specs}
-            values={values}
-            errors={change.fields}
-            disabled={change.pending}
-            onChange={(name, value) => {
-              setValues((previous) => ({ ...previous, [name]: value }));
-            }}
-          />
-          <p className="text-sm text-muted-foreground" data-testid="series-example">
-            {t("invoicing.series.example", {
-              example: numberExample(
-                values.format ?? "",
-                Number.isFinite(first) && first > 0 ? first : 1,
-                year,
-              ),
-            })}
-          </p>
-          <div className="flex justify-end">
-            <Button type="submit" disabled={change.pending}>
-              {t("invoicing.series.add")}
-            </Button>
-          </div>
+          <Stack>
+            <Heading level={3}>{t("invoicing.series.add")}</Heading>
+            <Fields
+              prefix="series"
+              specs={specs}
+              values={values}
+              errors={change.fields}
+              disabled={change.pending}
+              onChange={(name, value) => {
+                setValues((previous) => ({ ...previous, [name]: value }));
+              }}
+            />
+            <Text size="base" tone="muted" data-testid="series-example">
+              {t("invoicing.series.example", {
+                example: numberExample(
+                  values.format ?? "",
+                  Number.isFinite(first) && first > 0 ? first : 1,
+                  year,
+                ),
+              })}
+            </Text>
+            <Stack direction="horizontal" justify="end">
+              <Button type="submit" disabled={change.pending}>
+                {t("invoicing.series.add")}
+              </Button>
+            </Stack>
+          </Stack>
         </form>
       </Allowed>
-    </div>
+    </Stack>
   );
 }
 
@@ -627,7 +632,7 @@ function SellerActions(props: {
   const [ask, asking] = useAsk();
   const { seller } = props;
   return (
-    <div className="flex flex-col gap-3">
+    <Stack gap="md">
       {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       <Allowed permission={manage}>
@@ -671,6 +676,6 @@ function SellerActions(props: {
           </Button>
         </div>
       </Allowed>
-    </div>
+    </Stack>
   );
 }

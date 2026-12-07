@@ -63,13 +63,17 @@ export type {
 } from "./data-grid.tsx";
 export {
   ActionRow,
+  Aside,
   Code,
   Columns,
   Detail,
   DetailList,
+  FieldAction,
   Heading,
   Inline,
   Page,
+  Panel,
+  RowActions,
   Section,
   Stack,
   Text,
@@ -78,11 +82,14 @@ export {
 } from "./layout.tsx";
 export type {
   ActionRowProps,
+  AsideProps,
   Breakpoint,
   CodeProps,
   ColumnsProps,
   DetailListProps,
+  DetailLook,
   DetailProps,
+  FieldActionProps,
   Gap,
   HeadingProps,
   InlineProps,
