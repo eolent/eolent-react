@@ -904,6 +904,9 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         for (const child of Array.from(person.children)) {
           expect(child.getAttribute("aria-hidden")).toBe("true");
         }
+        cleanup();
+        render(<ui.UserButton initials="GH" name="Grace Hopper" />);
+        expect(screen.getByRole("button", { name: "Grace Hopper" })).toBeTruthy();
       });
 
       it("a popover panel holds ordinary controls, with a section set apart", () => {

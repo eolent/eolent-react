@@ -58,7 +58,7 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
   });
 
   it.each(folders)(
-    "%s: the lint rule refuses a class attribute and a styling import, and leaves tests alone",
+    "%s: the lint rule refuses a class or style attribute and a styling import, and leaves tests alone",
     async (folder) => {
       const eslint = new ESLint({ cwd: root });
       const source = files(folder, [".tsx"])[0];
@@ -89,6 +89,7 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
           .map((message) => message.ruleId ?? message.message);
       expect(lint('export const a = <div className="p-4" />;')).toEqual(["no-restricted-syntax"]);
       expect(lint('export const a = <div class="p-4" />;')).toEqual(["no-restricted-syntax"]);
+      expect(lint("export const a = <div style={{ paddingLeft: 8 }} />;")).toEqual(["no-restricted-syntax"]);
       expect(lint('import { twMerge } from "tailwind-merge";\nexport const a = twMerge;')).toEqual([
         "no-restricted-imports",
       ]);

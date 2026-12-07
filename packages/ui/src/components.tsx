@@ -3,6 +3,7 @@ import type { VariantProps } from "class-variance-authority";
 import { useEffect, useId, useRef } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
+import type { Gap } from "./layout.tsx";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -150,13 +151,19 @@ export function shows(node: ReactNode): boolean {
 }
 
 // The space before the action of an AlertDescription, by step of the spacing scale (Tailwind's 1, 2, 3, 4 and 6, as the gaps of layout.tsx).
-const actionGapClasses = { xs: "ml-1", sm: "ml-2", md: "ml-3", lg: "ml-4", xl: "ml-6" } as const;
+const actionGapClasses: Readonly<Record<Gap, string>> = {
+  xs: "ml-1",
+  sm: "ml-2",
+  md: "ml-3",
+  lg: "ml-4",
+  xl: "ml-6",
+};
 
 export type AlertDescriptionProps = ComponentProps<"div"> & {
   /** A control after the text, on the same line while it fits (a "Copy" button after a reference, "Load the current version" after the sentence). */
   readonly action?: ReactNode;
   /** The space between the text and the action, a step of the spacing scale; `sm` unless given. */
-  readonly actionGap?: "xs" | "sm" | "md" | "lg" | "xl";
+  readonly actionGap?: Gap;
 };
 
 export function AlertDescription({
@@ -545,7 +552,8 @@ export function LoadMore({
 
 /** A checkbox (`<input type="checkbox">`) in the kit's style; it takes the props of `<input>` except `type`. Label it with a `Label` or a `FormField`. */
 export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">): ReactNode {
-  return <input type="checkbox" className={cn("size-4 accent-primary", className)} {...props} />;
+  // `type` comes last, so a caller cannot make it anything but a checkbox.
+  return <input className={cn("size-4 accent-primary", className)} {...props} type="checkbox" />;
 }
 
 export type ChoiceProps = Omit<ComponentProps<"input">, "type" | "children"> & {
@@ -566,7 +574,7 @@ export function Choice({ label, detail, level = 0, ...props }: ChoiceProps): Rea
   const indent = level === 0 ? undefined : { marginLeft: `${String(level * 1.5)}rem` };
   const choice = (
     <label className="flex items-center gap-2" style={detail === undefined ? indent : undefined}>
-      <input type="checkbox" {...props} />
+      <input {...props} type="checkbox" />
       <span>{label}</span>
     </label>
   );
