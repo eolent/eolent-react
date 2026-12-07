@@ -203,14 +203,19 @@ describe("the users screen", () => {
     );
     expect(await screen.findByText("Jana")).toBeTruthy();
     expect(screen.getByText("jana@example.test")).toBeTruthy();
-    expect(within(screen.getByRole("table")).getByText("Active")).toBeTruthy();
+    expect(within(screen.getByRole("row", { name: /jana@example.test/ })).getByText("Active")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search by name or e-mail"), { target: { value: "jan" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25, q: "jan" } });
     });
-    fireEvent.change(screen.getByLabelText("State"), { target: { value: "disabled" } });
+    fireEvent.change(screen.getByLabelText("Filter by State"), { target: { value: "disabled" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: { status: "disabled" } });
+    });
+    // The created column sorts the list: one click is ascending, the request carries it.
+    fireEvent.click(screen.getByRole("button", { name: /Created/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ sort: ["createdAt"] });
     });
   });
 
@@ -622,6 +627,8 @@ describe("the roles screen", () => {
     );
     expect(await screen.findByText("Ticket reader")).toBeTruthy();
     expect(screen.getByText("Administrator")).toBeTruthy();
+    // The roles declare no filter: the grid has no filter controls, and only the created column sorts.
+    expect(screen.queryByLabelText(/^Filter by/)).toBeNull();
     expect(screen.queryByRole("button", { name: "New role" })).toBeNull();
     view.unmount();
     render(
@@ -825,7 +832,9 @@ describe("the roles screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: "Tenant administrator" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
-    const boxes = await screen.findAllByRole<HTMLInputElement>("checkbox");
+    const boxes = await within(await screen.findByRole("tabpanel")).findAllByRole<HTMLInputElement>(
+      "checkbox",
+    );
     expect(boxes).toHaveLength(catalogue.items.length);
     expect(boxes.every((box) => box.checked && box.disabled)).toBe(true);
     cleanup();
