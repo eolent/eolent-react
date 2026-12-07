@@ -13,6 +13,7 @@ export const contractOnlyFolders = [
   "packages/tenants/src",
   "packages/parties/src",
   "packages/audit/src",
+  "packages/invoicing/src",
 ];
 
 export default defineConfig(
