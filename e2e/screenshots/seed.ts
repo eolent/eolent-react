@@ -108,11 +108,33 @@ export async function seedErp(baseURL: string, token: string): Promise<void> {
       country: "DE",
       email: "orders@birch.example",
     });
-    await ensure(api, "/api/v1/companies", named("Cedar Example Works"), {
+    const cedar = await ensure(api, "/api/v1/companies", named("Cedar Example Works"), {
       name: "Cedar Example Works",
       kind: "legalEntity",
       country: "AT",
     });
+    // An address for the company's Addresses tab (the list does not carry the addresses: the company itself does).
+    const cedarRecord = (await body(
+      await api.get(`/api/v1/companies/${cedar.id}`),
+      "GET the company",
+    )) as Row;
+    if (!Array.isArray(cedarRecord.addresses) || cedarRecord.addresses.length === 0) {
+      await create(
+        api,
+        `/api/v1/companies/${cedar.id}/addresses`,
+        {
+          type: "postal",
+          line1: "1 Example Street",
+          line2: null,
+          city: "Example City",
+          postalCode: "1010",
+          region: null,
+          country: "AT",
+          isPrimary: true,
+        },
+        cedarRecord.version,
+      );
+    }
     const ada = await ensure(
       api,
       "/api/v1/people",
