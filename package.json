@@ -30,7 +30,9 @@
     "e2e": "playwright test --config e2e/playwright.config.ts",
     "check:packages": "pnpm build && node scripts/check-packages.ts",
     "check:consumer": "node scripts/consumer-smoke.ts artifacts",
-    "e2e:erp": "playwright test --config e2e/erp.config.ts"
+    "e2e:erp": "playwright test --config e2e/erp.config.ts",
+    "e2e:screenshots": "bash scripts/e2e-screenshots.sh",
+    "e2e:screenshots:update": "bash scripts/e2e-screenshots.sh --update-snapshots"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

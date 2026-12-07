@@ -118,6 +118,21 @@ E2E_BROWSER_CHANNEL=chrome pnpm e2e        # use an installed Chrome instead of 
 
 In CI the job `e2e (sample app against the sample backend)` checks out eolent-dotnet (main), builds and starts the sample backend on PostgreSQL, checks that this repository's OpenAPI copy equals the backend's golden file, and runs the tests. eolent-dotnet is private, so the job needs the secret `EOLENT_DOTNET_READ_TOKEN` (a fine-grained token with read access to the contents of eolent/eolent-dotnet); without it the job says so and passes, so it is a gate only once the secret exists.
 
+### The screenshots (DS1b-2)
+
+`e2e/screenshots/` holds the screenshot test of the design-system plan (decision 7): every page of both samples in the states a sample reaches (the list, a record open, the create dialog, a validation error), light and dark, 1280 and 390 px wide, plus the invoice editor at 1152 px. The images in `e2e/screenshots/__screenshots__/` are what the screens look like today; a change that moves a pixel fails the test, and an intended move is accepted by updating the images in the same pull request, with the before and after images in its description.
+
+```bash
+pnpm e2e:screenshots            # compare with the committed images (both backends must be running)
+pnpm e2e:screenshots:update     # render them again; review every changed image before committing
+pnpm e2e:screenshots -g invoices   # further arguments go to playwright test
+```
+
+- The images are rendered in one place only: the browser of the Playwright container image of the pinned Playwright version (`mcr.microsoft.com/playwright:v<version>-noble`), which `scripts/e2e-screenshots.sh` starts with `docker run` as a browser server. The tests and the dev servers (ports 5183 and 5184) run on the machine, and the container's browser reaches them through the Playwright connection. The configuration refuses to run without the container, so an image is never rendered by a local browser.
+- The test signs in as tenant B (the end-to-end tests use tenant A) and seeds its data through the API: invented names, fixed dates, each record made only when it is missing. The browser's clock is fixed; what the backend makes differently on every run (today's date, times of day, record ids, trace ids) is written over with fixed values of the same format before each image, so it cannot move a column; animations and the caret are off. Use backends on empty databases for an update, as CI does; the backends are found with the variables of the end-to-end tests (`EOLENT_API_URL`, `EOLENT_SAMPLE_TOKENS_FILE`, `EOLENT_ERP_API_URL`, `EOLENT_ERP_TOKENS_FILE`).
+- In CI the job `screenshots (both samples in the Playwright container)` starts both backends on empty databases and runs `pnpm e2e:screenshots`; on a difference it fails and uploads the expected, actual and diff images as the artifact `screenshot-differences`. Like the end-to-end job it needs `EOLENT_DOTNET_READ_TOKEN` and passes without being a gate when the secret is missing.
+- Not in the images (component tests cover them): the tenants screens (no principal of either sample backend may open them), empty lists, a refused change (`412`), and the entries of `apps/sample`'s audit log (the page has no filter and the log grows with every run, so its image keeps one row with fixed text).
+
 ## Packages and releases (P0)
 
 The packages point at `src` inside the repository and at `dist` when packed (`publishConfig`). `pnpm build` compiles each package with `scripts/build-package.ts` (extensions rewritten to `.js` in the JavaScript and the declarations); a new package needs a `tsconfig.build.json`, the `build` script, `files`, `publishConfig` and a README like the others. `pnpm check:packages` and `pnpm check:consumer` check the tarballs and install them into an empty project; both run in CI. `@eolent/parties` and `@eolent/invoicing` are `private`: they are add-on modules that move to repositories of their own (`eolent-parties-react`, `eolent-invoicing-react`; hub ADR 0013). `0.1.0-alpha.1` was their last version published from here, so the package check skips them and the consumer test does not install them. They are still built, tested and used by `apps/erp-sample` here until they move. Releases are described in `docs/releasing.md`.

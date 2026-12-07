@@ -9,3 +9,5 @@ packages/*/LICENSE
 artifacts/
 playwright-report-erp/
 test-results-erp/
+playwright-report-screenshots/
+test-results-screenshots/

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { ApiError } from "@eolent/api-client";
-import type { Problem } from "@eolent/api-client";
+import { ApiError, createClient } from "@eolent/api-client";
+import type { Client, Problem } from "@eolent/api-client";
 import { createErpClient } from "@eolent/api-client/erp";
 import { createModuleRegistry, createStaticAuthSession, loadAccess } from "@eolent/core";
 import type { Access, AuthSession } from "@eolent/core";
 import { AccessProvider, AuthProvider } from "@eolent/core/react";
+import { AuditClientProvider, auditMessages, auditModule } from "@eolent/audit";
+import { IdentityClientProvider, identityMessages, identityModule } from "@eolent/identity";
 import { InvoicingClientProvider, invoicingMessages, invoicingModule } from "@eolent/invoicing";
 import { PartiesClientProvider, partiesMessages, partiesModule } from "@eolent/parties";
 import {
@@ -16,6 +18,7 @@ import {
   loadTranslator,
   shellMessages,
 } from "@eolent/shell";
+import { TenantsClientProvider, tenantsMessages, tenantsModule } from "@eolent/tenants";
 import type { NavigateOptions, Translator } from "@eolent/shell";
 import { createMessageCatalog } from "@eolent/shell/data";
 import {
@@ -45,9 +48,16 @@ import {
 const registry = createModuleRegistry<ComponentType>();
 registry.register(partiesModule());
 registry.register(invoicingModule());
+// The platform modules the backend serves too: the screens of the identity, tenants and audit modules.
+registry.register(identityModule());
+registry.register(tenantsModule());
+registry.register(auditModule());
 const catalog = createMessageCatalog();
 catalog.register("parties", partiesMessages);
 catalog.register("invoicing", invoicingMessages);
+catalog.register("identity", identityMessages);
+catalog.register("tenants", tenantsMessages);
+catalog.register("audit", auditMessages);
 
 /** The path and the query string of the address, and a move that may replace the history entry (the filters of a list are typed into it). */
 function usePath(): [string, string, (path: string, options?: NavigateOptions) => void] {
@@ -170,7 +180,13 @@ function SignIn(props: {
 type Phase =
   | { kind: "signedOut"; problem?: Problem | undefined }
   | { kind: "loading" }
-  | { kind: "ready"; access: Access; session: AuthSession; client: ReturnType<typeof createErpClient> };
+  | {
+      kind: "ready";
+      access: Access;
+      session: AuthSession;
+      client: ReturnType<typeof createErpClient>;
+      platform: Client;
+    };
 
 export function App(): ReactNode {
   // The token lives in sessionStorage (it ends with the tab, like the test token it is); the language and the theme in localStorage. sessionStorage is not a secure credential store: any script in the page can read it. That is acceptable for the test tokens of this sample only; a real application signs in with `@eolent/core/oidc` and a Content-Security-Policy, and does not copy this.
@@ -232,10 +248,16 @@ export function App(): ReactNode {
       getToken: session.getToken,
       getLanguage: () => cultureRef.current,
     });
+    // The platform modules (identity, tenants, audit) are typed with the default client: their operations are the same in every host, this one included.
+    const platform = createClient({
+      baseUrl: "",
+      getToken: session.getToken,
+      getLanguage: () => cultureRef.current,
+    });
     try {
       const access = await loadAccess(() => client.get("/api/v1/me/access", {}));
       writePreference(browserStore("session"), preferenceKeys.token, token);
-      setPhase({ kind: "ready", access, session, client });
+      setPhase({ kind: "ready", access, session, client, platform });
     } catch (error) {
       // Only a refusal of the token drops it: one kept from an earlier visit is expired or from another backend run (the sample issues new ones at every start), so the page asks again, quietly. A network failure or a 5xx keeps it, and the page shows the problem.
       const refused = error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -329,19 +351,25 @@ export function App(): ReactNode {
           <AccessProvider access={phase.access}>
             <PartiesClientProvider client={phase.client}>
               <InvoicingClientProvider client={phase.client}>
-                <Shell
-                  registry={registry}
-                  access={phase.access}
-                  path={path}
-                  search={search}
-                  onNavigate={navigate}
-                  title="Eolent sales invoicing"
-                  actions={preferences}
-                  user={phase.session.getUser()}
-                  onSignOut={() => {
-                    void signOut();
-                  }}
-                />
+                <IdentityClientProvider client={phase.platform}>
+                  <TenantsClientProvider client={phase.platform}>
+                    <AuditClientProvider client={phase.platform}>
+                      <Shell
+                        registry={registry}
+                        access={phase.access}
+                        path={path}
+                        search={search}
+                        onNavigate={navigate}
+                        title="Eolent sales invoicing"
+                        actions={preferences}
+                        user={phase.session.getUser()}
+                        onSignOut={() => {
+                          void signOut();
+                        }}
+                      />
+                    </AuditClientProvider>
+                  </TenantsClientProvider>
+                </IdentityClientProvider>
               </InvoicingClientProvider>
             </PartiesClientProvider>
           </AccessProvider>

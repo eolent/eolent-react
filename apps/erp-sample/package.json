@@ -1,7 +1,7 @@
 {
   "name": "@eolent/erp-sample-app",
   "version": "0.0.0",
-  "description": "The sales-invoicing application of the Eolent frontend kit: the shell with the Parties and Invoicing modules against the erp sample backend of eolent-dotnet. Private, never published.",
+  "description": "The sales-invoicing application of the Eolent frontend kit: the shell with the Parties and Invoicing modules and the platform modules (identity, tenants, audit) against the erp sample backend of eolent-dotnet. Private, never published.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,10 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@eolent/parties": "workspace:*",
-    "@eolent/invoicing": "workspace:*"
+    "@eolent/invoicing": "workspace:*",
+    "@eolent/identity": "workspace:*",
+    "@eolent/tenants": "workspace:*",
+    "@eolent/audit": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
