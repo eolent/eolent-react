@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   Badge,
   Button,
+  Choice,
   Columns,
   Dialog,
+  Fieldset,
   Heading,
   Icon,
   Inline,
@@ -166,6 +168,29 @@ describe("the default kit's scales", () => {
   it("keeps a stack vertical below the first breakpoint of a direction given without base", () => {
     render(<Stack data-testid="late-row" direction={{ md: "horizontal" }} />);
     expect(classesOf("late-row")).toEqual(expect.arrayContaining(["flex-col", "md:flex-row"]));
+  });
+
+  it("draws a choice as the label row the screens wrote: the label is the row without a detail, a row holds label and detail with one", () => {
+    const { container } = render(
+      <Fieldset legend="Parties">
+        <Choice label="Parties.Read" level={2} readOnly />
+        <Choice label="Parties.Write" detail={null} readOnly />
+      </Fieldset>,
+    );
+    const fieldset = container.querySelector("fieldset");
+    expect(fieldset?.className).toBe("flex flex-col gap-1 rounded-md border border-border p-3");
+    expect(container.querySelector("legend")?.className).toBe(
+      "px-1 text-xs uppercase tracking-wide text-muted-foreground",
+    );
+    const [plain, withDetail] = [...(fieldset?.children ?? [])].filter((child) => child.tagName !== "LEGEND");
+    expect(plain?.tagName).toBe("LABEL");
+    expect(plain?.className).toBe("flex items-center gap-2");
+    expect((plain as HTMLElement).style.marginLeft).toBe("3rem");
+    expect(plain?.querySelector("input")?.className).toBe("");
+    expect(withDetail?.tagName).toBe("DIV");
+    expect(withDetail?.className).toBe("flex items-center gap-2");
+    expect(withDetail?.firstElementChild?.tagName).toBe("LABEL");
+    expect(withDetail?.firstElementChild?.className).toBe("flex items-center gap-2");
   });
 
   it("draws an icon at 1rem, in the current colour", () => {
