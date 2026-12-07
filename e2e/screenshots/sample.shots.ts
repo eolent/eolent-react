@@ -23,20 +23,30 @@ test.beforeAll(async () => {
 });
 
 test("audit log", async ({ page }) => {
+  // The log grows with every run and this page has no filter: the backend's answer is cut to its newest entry with fixed values, so the image holds the page and the table, not the entries.
+  // The page renders that answer itself (nothing in the page is changed behind React's back).
+  await page.route("**/api/v1/audit-logs**", async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { items: Record<string, unknown>[] };
+    const newest = json.items[0];
+    json.items =
+      newest === undefined
+        ? []
+        : [
+            {
+              ...newest,
+              occurredAt: "2026-01-01T12:00:00Z",
+              kind: "create",
+              operation: "widgetsWidgetsCreate",
+              outcome: "succeeded",
+            },
+          ];
+    await route.fulfill({ response, json });
+  });
   for (const theme of themes) {
     for (const width of everyWidth) {
       await visit(page, "/audit", theme, width);
-      // The log grows with every run and this page has no filter: only its newest row is kept, with fixed text, so the image holds the page and the table, not the entries.
-      await expect(page.locator("tbody tr").first()).toBeVisible();
-      await page.evaluate(() => {
-        const rows = Array.from(document.querySelectorAll("tbody tr"));
-        for (const row of rows.slice(1)) {
-          row.remove();
-        }
-        for (const cell of Array.from(rows[0]?.querySelectorAll("td") ?? [])) {
-          cell.textContent = "…";
-        }
-      });
+      await expect(page.getByRole("cell", { name: "widgetsWidgetsCreate" })).toBeVisible();
       await shot(page, `audit-list-${theme}-${width}`);
     }
   }
