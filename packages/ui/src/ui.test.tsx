@@ -6,13 +6,16 @@ import {
   Badge,
   Button,
   Choice,
+  Code,
   Columns,
   Dialog,
   Fieldset,
   Heading,
   Icon,
   Inline,
+  Input,
   Page,
+  Select,
   Stack,
   Text,
   Toolbar,
@@ -157,6 +160,34 @@ describe("the default kit's scales", () => {
     expect(classesOf("xl")).toEqual(expect.arrayContaining(["text-lg", "font-semibold"]));
     expect(screen.getByTestId("plain").className).toBe("");
     expect(classesOf("heading")).toEqual(expect.arrayContaining(["text-sm", "font-medium"]));
+  });
+
+  it("draws a boxed code as the chip the tenants screen wrote, and plain code with no class of its own", () => {
+    render(
+      <>
+        <Code data-testid="boxed" size="base" boxed />
+        <Code data-testid="plain" />
+      </>,
+    );
+    expect(classesOf("boxed")).toEqual(
+      expect.arrayContaining(["rounded", "bg-muted", "px-2", "py-1", "text-sm"]),
+    );
+    expect(screen.getByTestId("plain").className).toBe("");
+  });
+
+  it("maps maxWidth of Input and Select to the max-width classes the filters wrote", () => {
+    render(
+      <>
+        <Input data-testid="w-xs" maxWidth="xs" />
+        <Input data-testid="w-sm" maxWidth="sm" />
+        <Select data-testid="w-md" maxWidth="md" />
+        <Select data-testid="w-lg" maxWidth="lg" />
+      </>,
+    );
+    expect(classesOf("w-xs")).toContain("max-w-40");
+    expect(classesOf("w-sm")).toContain("max-w-48");
+    expect(classesOf("w-md")).toContain("max-w-56");
+    expect(classesOf("w-lg")).toContain("max-w-xs");
   });
 
   it("draws a page as the main card the screens wrote, with the title as CardTitle h1", () => {

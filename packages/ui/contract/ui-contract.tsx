@@ -707,6 +707,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Inline className="contract-inline" data-part="inline" />
             <ui.Text className="contract-text" data-part="text" />
             <ui.Heading level={4} className="contract-heading" data-part="heading" />
+            <ui.Code className="contract-code" data-part="code" />
             <ui.Icon name="add" className="contract-icon" data-part="icon" />
           </>,
         );
@@ -719,6 +720,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "inline",
           "text",
           "heading",
+          "code",
           "icon",
         ]) {
           const element = document.querySelector(`[data-part="${part}"]`);
@@ -756,6 +758,23 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("inline").tagName).toBe("SPAN");
         expect(screen.getByText("block").tagName).toBe("DIV");
         expect(screen.getByText("xl-semibold-destructive").tagName).toBe("P");
+      });
+
+      it("Code is a code element, plain or boxed, in every size", () => {
+        render(
+          <>
+            <ui.Code>plain</ui.Code>
+            {(["sm", "base", "lg", "xl"] as const).map((size) => (
+              <ui.Code key={size} size={size} boxed>
+                {`id-${size}`}
+              </ui.Code>
+            ))}
+          </>,
+        );
+        expect(screen.getByText("plain").tagName).toBe("CODE");
+        expect(screen.getByText("id-base").tagName).toBe("CODE");
+        expect(screen.getByText("id-base").getAttribute("boxed")).toBeNull();
+        expect(screen.getByText("id-base").getAttribute("size")).toBeNull();
       });
 
       it("Heading renders the level it is given, whatever its size", () => {

@@ -20,17 +20,16 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Code,
   Dialog,
   EmptyState,
   Input,
   LoadMore,
+  Page,
+  Section,
   Select,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -38,6 +37,8 @@ import {
   TableHeader,
   TableRow,
   Tabs,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asCreateBody } from "./types.ts";
@@ -98,10 +99,14 @@ function TenantId(props: { readonly id: string }): ReactNode {
   const t = useT();
   const toasts = useToast();
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{t("tenants.field.id")}</span>
-        <code className="rounded bg-muted px-2 py-1 text-sm">{props.id}</code>
+    <Stack gap="xs">
+      <Stack direction="horizontal" gap="sm" align="center" wrap>
+        <Text as="span" size="base" weight="medium">
+          {t("tenants.field.id")}
+        </Text>
+        <Code size="base" boxed>
+          {props.id}
+        </Code>
         <Button
           size="sm"
           variant="outline"
@@ -121,9 +126,11 @@ function TenantId(props: { readonly id: string }): ReactNode {
         >
           {t("tenants.id.copy")}
         </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">{t("tenants.id.help")}</p>
-    </div>
+      </Stack>
+      <Text size="base" tone="muted">
+        {t("tenants.id.help")}
+      </Text>
+    </Stack>
   );
 }
 
@@ -155,133 +162,135 @@ export function TenantsPage(): ReactNode {
     [client, q, status],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("tenants.title")}</CardTitle>
-          <Allowed permission="Tenants.Tenants.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              {t("tenants.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              aria-label={t("tenants.search")}
-              placeholder={t("tenants.search")}
-              className="max-w-xs"
-              value={q}
-              onChange={(event) => {
-                setFilters({ q: event.target.value });
+    <Page
+      title={t("tenants.title")}
+      actions={
+        <Allowed permission="Tenants.Tenants.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tenants.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <TenantDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
             />
-            <Select
-              aria-label={t("tenants.filter.status")}
-              className="max-w-48"
-              value={status}
-              onChange={(event) => {
-                setFilters({ status: event.target.value });
+          )}
+          <Dialog
+            open={creating}
+            dismissible={!busy}
+            title={t("tenants.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewTenant
+              onPending={setBusy}
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
               }}
-            >
-              <option value="">{t("tenants.status.any")}</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>
-                  {t(`tenants.status.${value}`)}
-                </option>
-              ))}
-            </Select>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ q: "", status: "" });
-                }}
-              >
-                {t("tenants.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("tenants.field.name")}</TableHead>
-                <TableHead>{t("tenants.field.slug")}</TableHead>
-                <TableHead>{t("tenants.field.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((tenant) => (
-                <TableRow key={tenant.id} aria-selected={tenant.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/tenants"
-                      id={tenant.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(tenant.id);
-                      }}
-                    >
-                      {tenant.name}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{tenant.slug}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={tenant.status} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "tenants.empty" : "tenants.none")}</EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("tenants.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <TenantDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <Input
+          aria-label={t("tenants.search")}
+          placeholder={t("tenants.search")}
+          maxWidth="lg"
+          value={q}
+          onChange={(event) => {
+            setFilters({ q: event.target.value });
           }}
         />
-      )}
-      <Dialog
-        open={creating}
-        dismissible={!busy}
-        title={t("tenants.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewTenant
-          onPending={setBusy}
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
+        <Select
+          aria-label={t("tenants.filter.status")}
+          maxWidth="sm"
+          value={status}
+          onChange={(event) => {
+            setFilters({ status: event.target.value });
           }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+        >
+          <option value="">{t("tenants.status.any")}</option>
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {t(`tenants.status.${value}`)}
+            </option>
+          ))}
+        </Select>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ q: "", status: "" });
+            }}
+          >
+            {t("tenants.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("tenants.field.name")}</TableHead>
+            <TableHead>{t("tenants.field.slug")}</TableHead>
+            <TableHead>{t("tenants.field.status")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((tenant) => (
+            <TableRow key={tenant.id} aria-selected={tenant.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/tenants"
+                  id={tenant.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(tenant.id);
+                  }}
+                >
+                  {tenant.name}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{tenant.slug}</TableCell>
+              <TableCell>
+                <StatusBadge status={tenant.status} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState>{t(filtered ? "tenants.empty" : "tenants.none")}</EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("tenants.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -306,7 +315,6 @@ function NewTenant(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!validation.check(values)) {
@@ -333,27 +341,29 @@ function NewTenant(props: {
           });
       }}
     >
-      <Fields
-        prefix="new-tenant"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          const next = { ...values, [name]: value };
-          setValues(next);
-          validation.edit(name, next);
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
-          {t("tenants.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("tenants.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-tenant"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            const next = { ...values, [name]: value };
+            setValues(next);
+            validation.edit(name, next);
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
+            {t("tenants.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("tenants.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -383,33 +393,34 @@ function TenantDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {tenant.name} <StatusBadge status={tenant.status} />
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("tenants.close")}
         </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <TenantId id={tenant.id} />
-        <Tabs
-          label={t("tenants.sections")}
-          value={tab}
-          onValueChange={setTab}
-          tabs={[
-            { id: "details", label: t("tenants.tab.details") },
-            ...(mayInvite ? [{ id: "administrators", label: t("tenants.tab.administrators") }] : []),
-            { id: "actions", label: t("tenants.tab.actions") },
-          ]}
-        >
-          {tab === "details" ? <TenantForm tenant={tenant} onSaved={done} onReload={reload} /> : null}
-          {tab === "administrators" && mayInvite ? <Administrators tenant={tenant} /> : null}
-          {tab === "actions" ? <TenantActions tenant={tenant} onChanged={done} /> : null}
-        </Tabs>
-      </CardContent>
-    </Card>
+      }
+    >
+      <TenantId id={tenant.id} />
+      <Tabs
+        label={t("tenants.sections")}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "details", label: t("tenants.tab.details") },
+          ...(mayInvite ? [{ id: "administrators", label: t("tenants.tab.administrators") }] : []),
+          { id: "actions", label: t("tenants.tab.actions") },
+        ]}
+      >
+        {tab === "details" ? <TenantForm tenant={tenant} onSaved={done} onReload={reload} /> : null}
+        {tab === "administrators" && mayInvite ? <Administrators tenant={tenant} /> : null}
+        {tab === "actions" ? <TenantActions tenant={tenant} onChanged={done} /> : null}
+      </Tabs>
+    </Section>
   );
 }
 
@@ -435,7 +446,6 @@ function TenantForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed || !validation.check(values, Object.keys(body))) {
@@ -457,38 +467,40 @@ function TenantForm(props: {
           });
       }}
     >
-      <p className="text-sm text-muted-foreground">
-        {t("tenants.field.createdAt")}: {date(props.tenant.createdAt)}
-        {props.tenant.suspendedAt === null
-          ? ""
-          : ` · ${t("tenants.field.suspendedAt")}: ${date(props.tenant.suspendedAt)}`}
-      </p>
-      <Fields
-        prefix="tenant"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <Stale
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      {allowed ? (
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("tenants.save")}
-          </Button>
-        </div>
-      ) : null}
+      <Stack>
+        <Text size="base" tone="muted">
+          {t("tenants.field.createdAt")}: {date(props.tenant.createdAt)}
+          {props.tenant.suspendedAt === null
+            ? ""
+            : ` · ${t("tenants.field.suspendedAt")}: ${date(props.tenant.suspendedAt)}`}
+        </Text>
+        <Fields
+          prefix="tenant"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <Stale
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        {allowed ? (
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("tenants.save")}
+            </Button>
+          </Stack>
+        ) : null}
+      </Stack>
     </form>
   );
 }
@@ -505,7 +517,6 @@ function Administrators(props: { readonly tenant: TenantResponse }): ReactNode {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!validation.check(values)) {
@@ -530,25 +541,29 @@ function Administrators(props: { readonly tenant: TenantResponse }): ReactNode {
           });
       }}
     >
-      <p className="text-sm text-muted-foreground">{t("tenants.admins.help")}</p>
-      <Fields
-        prefix="tenant-admin"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          const next = { ...values, [name]: value };
-          setValues(next);
-          validation.edit(name, next);
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={change.pending}>
-          {t("tenants.admins.invite")}
-        </Button>
-      </div>
+      <Stack>
+        <Text size="base" tone="muted">
+          {t("tenants.admins.help")}
+        </Text>
+        <Fields
+          prefix="tenant-admin"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            const next = { ...values, [name]: value };
+            setValues(next);
+            validation.edit(name, next);
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <Stack direction="horizontal" justify="end">
+          <Button type="submit" disabled={change.pending}>
+            {t("tenants.admins.invite")}
+          </Button>
+        </Stack>
+      </Stack>
     </form>
   );
 }
@@ -581,12 +596,17 @@ function TenantActions(props: {
   return (
     <Allowed permission="Tenants.Tenants.Suspend">
       {asking}
-      <div className="flex flex-col gap-3">
+      <Stack gap="md">
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <p className="text-sm text-muted-foreground">
+        <Stack
+          direction={{ base: "vertical", sm: "horizontal" }}
+          gap={{ base: "sm", sm: "xl" }}
+          align={{ sm: "center" }}
+          justify={{ sm: "between" }}
+        >
+          <Text size="base" tone="muted">
             {t(suspended ? "tenants.action.reactivate.help" : "tenants.action.suspend.help")}
-          </p>
+          </Text>
           <Button
             variant={suspended ? "outline" : "destructive"}
             disabled={change.pending}
@@ -608,8 +628,8 @@ function TenantActions(props: {
           >
             {t(suspended ? "tenants.action.reactivate" : "tenants.action.suspend")}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </Allowed>
   );
 }
