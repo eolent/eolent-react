@@ -750,6 +750,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         const list = screen.getByTestId("details");
         expect(list.tagName).toBe("DL");
         expect(screen.getByTestId("plain").tagName).toBe("DL");
+        // How the columns look is the implementation's own (the default kit's classes are checked in its ui.test.tsx); the contract only asks that the prop is not left on the element.
         expect(list.getAttribute("columns")).toBeNull();
         const terms = screen.getAllByRole("term");
         const values = screen.getAllByRole("definition");
