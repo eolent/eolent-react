@@ -47,6 +47,8 @@ _Built here (G1d, identity):_ the users list (state filter in its column, a sort
 
 _Built here (G1d, tenants):_ the tenants list (state filter in its column, a sortable "Created" column, the search `q` stays in the toolbar) is on `DataGrid` and `useGridQuery`.
 
+_Built here (G1d, parties):_ the companies, people and memberships lists are on `DataGrid`. Companies and people keep "nothing chosen is the active ones" (the empty option of the state filter reads "Active"). In memberships the company and the person are chosen from a list, so they stay in the toolbar; the relationship is a column filter. The relationship names list declares no sort or filter and stays as it is.
+
 **G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
 
 ## Open points
