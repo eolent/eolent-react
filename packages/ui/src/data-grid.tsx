@@ -197,7 +197,8 @@ function FilterCell<T extends object>({
     );
   }
   return (
-    <div className="flex gap-1">
+    // A date and time takes the width of its own: the two bounds stack, so a column of them does not push the others out of the table.
+    <div className={cn("flex gap-1", filter.type === "datetime" && "flex-col")}>
       {(["gte", "lte"] as const).map((bound) => {
         const key = `${id}[${bound}]`;
         return (

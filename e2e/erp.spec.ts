@@ -205,9 +205,10 @@ test("the audit log keeps its sort and filter in the address, and a reload at th
   await expect.poll(() => decodeURIComponent(page.url())).toContain("filter[outcome]=succeeded");
   await expect.poll(() => decodeURIComponent(page.url())).toContain("sort=");
   const address = page.url();
-  // A full page load drops the session (it lives in memory): sign in again at the address.
+  // A full page load at the address: this application keeps its session for the tab, but sign in again if it asks.
   await page.goto(address);
-  await page.getByRole("button", { name: "tenant a", exact: true }).click();
+  const signIn = page.getByRole("button", { name: "tenant a", exact: true });
+  await signIn.click({ timeout: 3000 }).catch(() => undefined);
   await expect(page.getByLabel("Filter by Outcome")).toHaveValue("succeeded");
   await expect(page.getByRole("columnheader", { name: "When" })).toHaveAttribute("aria-sort", "none");
 });
