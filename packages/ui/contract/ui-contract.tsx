@@ -898,6 +898,21 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[lte]": "2026-02-01" });
       });
 
+      it("offers date and time to the minute for a datetime range", () => {
+        render(
+          <ui.DataGrid
+            columns={[
+              { id: "at", header: "At", cell: () => "x", filter: { kind: "range", type: "datetime" } },
+            ]}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+          />,
+        );
+        expect(screen.getByLabelText("At from").getAttribute("type")).toBe("datetime-local");
+        expect(screen.getByLabelText("At to").getAttribute("type")).toBe("datetime-local");
+      });
+
       it("reports a text filter after the delay, once, and follows an outside change", () => {
         vi.useFakeTimers();
         try {

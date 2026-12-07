@@ -11,6 +11,15 @@ import { AuditClientProvider, AuditPage, MissingClientError, auditMessages, audi
 
 afterEach(cleanup);
 
+/** The body of a table: the last of its row groups (the header is the first). */
+function bodyOf(table: HTMLElement): HTMLElement {
+  const body = within(table).getAllByRole("rowgroup").at(-1);
+  if (body === undefined) {
+    throw new Error("The table has no body.");
+  }
+  return body;
+}
+
 interface Call {
   readonly method: string;
   readonly path: string;
@@ -137,8 +146,10 @@ describe("the audit screen", () => {
     );
     const table = await screen.findByRole("table");
     expect(within(table).getAllByText("trackerTicketsCreate")).toHaveLength(2);
-    expect(within(table).getByText("Denied")).toBeTruthy();
-    expect(within(table).getAllByText("Succeeded")).toHaveLength(2);
+    // The filter row also offers "Denied" and "Succeeded" as options: the badges are the cells of the body.
+    const body = bodyOf(table);
+    expect(within(body).getByText("Denied")).toBeTruthy();
+    expect(within(body).getAllByText("Succeeded")).toHaveLength(2);
     expect(within(table).getByText("Tracker.Ticket")).toBeTruthy();
     expect(within(table).getByText("System")).toBeTruthy();
     // A person who may not read users sees the id as text, not as a link.
@@ -169,16 +180,19 @@ describe("the audit screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByText("No entries yet.")).toBeTruthy();
-    expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25 }, filter: {} });
-    fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "denied" } });
-    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "create" } });
-    fireEvent.change(screen.getByLabelText("Operation"), { target: { value: " trackerTicketsCreate " } });
-    fireEvent.change(screen.getByLabelText("Record type"), { target: { value: "Tracker.Ticket" } });
-    fireEvent.change(screen.getByLabelText("Record id"), { target: { value: "k1" } });
-    fireEvent.change(screen.getByLabelText("Person id"), { target: { value: "u2" } });
-    fireEvent.change(screen.getByLabelText("Trace id"), { target: { value: "abc" } });
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-27T09:00" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-27T11:00" } });
+    // Newest first is the default order, sent as the sort option.
+    expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25 }, sort: ["-occurredAt"], filter: {} });
+    fireEvent.change(screen.getByLabelText("Filter by Outcome"), { target: { value: "denied" } });
+    fireEvent.change(screen.getByLabelText("Filter by Kind"), { target: { value: "create" } });
+    fireEvent.change(screen.getByLabelText("Filter by Operation"), {
+      target: { value: " trackerTicketsCreate " },
+    });
+    fireEvent.change(screen.getByLabelText("Filter by Record"), { target: { value: "Tracker.Ticket" } });
+    fireEvent.change(screen.getByLabelText("Filter by Record id"), { target: { value: "k1" } });
+    fireEvent.change(screen.getByLabelText("Filter by Who"), { target: { value: "u2" } });
+    fireEvent.change(screen.getByLabelText("Filter by Trace id"), { target: { value: "abc" } });
+    fireEvent.change(screen.getByLabelText("When: from"), { target: { value: "2026-11-27T09:00" } });
+    fireEvent.change(screen.getByLabelText("When: to"), { target: { value: "2026-11-27T11:00" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({
         filter: {
@@ -204,6 +218,33 @@ describe("the audit screen", () => {
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: {} });
     });
+  });
+
+  it("sorts by time from the header: none, then oldest first, and starts again from the first page", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/audit-logs": () => ({ items: [created], nextCursor: "c1" }),
+    });
+    render(
+      <Wrapper client={client} permissions={reading}>
+        <AuditPage />
+      </Wrapper>,
+    );
+    await screen.findByRole("table");
+    const header = screen.getByRole("columnheader", { name: "When" });
+    expect(header.getAttribute("aria-sort")).toBe("descending");
+    // Only the time is sortable: the other headers have no sort button.
+    expect(screen.queryByRole("button", { name: "Who" })).toBeNull();
+    // The cycle goes ascending, descending, none: from the default descending order a click removes the sort, the next one sorts oldest first.
+    fireEvent.click(screen.getByRole("button", { name: "When" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ sort: [] });
+    });
+    expect(calls.at(-1)?.options).not.toHaveProperty("query.cursor");
+    fireEvent.click(screen.getByRole("button", { name: "When" }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ sort: ["occurredAt"] });
+    });
+    expect(screen.getByRole("columnheader", { name: "When" }).getAttribute("aria-sort")).toBe("ascending");
   });
 
   it("pages the log with load more", async () => {
@@ -282,7 +323,8 @@ describe("the audit screen", () => {
     expect(changes.getByText("The change set was cut off: not every property is listed.")).toBeTruthy();
     expect(screen.getByText("3 similar entries were left out.")).toBeTruthy();
     expect(screen.getByText("On behalf of")).toBeTruthy();
-    expect(screen.getByText("0123456789abcdef0123456789abcdef")).toBeTruthy();
+    // The trace id is a column of the list, too.
+    expect(screen.getAllByText("0123456789abcdef0123456789abcdef")).toHaveLength(2);
   });
 
   it("says that an entry has no change set when it has none", async () => {
@@ -309,7 +351,9 @@ describe("the audit screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByRole("heading", { name: "Auditní záznam" })).toBeTruthy();
-    expect(within(screen.getByRole("table")).getByText("Odepřeno")).toBeTruthy();
+    const body = bodyOf(screen.getByRole("table"));
+    expect(within(body).getByText("Odepřeno")).toBeTruthy();
+    expect(screen.getByLabelText("Filtrovat podle: Výsledek")).toBeTruthy();
   });
 
   it("fails loudly without a client provider", () => {

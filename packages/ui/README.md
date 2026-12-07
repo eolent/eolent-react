@@ -101,7 +101,7 @@ How the steps were taken from the screens, and the table of the few values that 
 - `DataGridLabels` (type): The localized texts of a `DataGrid` (`filterBy`, `from`, `to`, `any`, `columns`, `loading`).
 - `DataGridProps` (type): The props of `DataGrid`.
 - `GridColumn` (type): One column of a `DataGrid`: `id` (the API's property), `header`, `cell`, and optionally `sortable`, `filter`, `hideable` and `className`.
-- `GridFilter` (type): The filter control of a column: `text`, `select` with its options, or `range` of `date` or `number`.
+- `GridFilter` (type): The filter control of a column: `text`, `select` with its options, or `range` of `date`, `datetime` (date and time to the minute) or `number`.
 - `GridFilters` (type): The filter values of a `DataGrid` by key; a missing or empty key is no filter.
 - `GridSort` (type): One sorted column, `{ id, desc }`; the list is in priority order.
 - `Dialog` (function): A modal dialog on the native `<dialog>` element, opened with `showModal()`: focus handling, Escape and the backdrop are the browser's, and the dialog is named by its `title`, which it shows as a level 2 heading. Props: `open`, `onClose`, `title`, `dismissible` (default true; false while a request runs, and then Escape is ignored) and `children`, which are rendered only while it is open. `onClose` is called when the user closes it (Escape, or a form with `method="dialog"` inside it), and the caller **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog. A close that the caller causes by setting `open` to false (after its action is done) does not call `onClose`.

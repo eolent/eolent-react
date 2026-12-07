@@ -26,14 +26,14 @@ import { cn } from "./cn.ts";
  * loaded and linked the way the screen decides. TanStack Table (ADR 0005) runs the column model, the sort cycle and the column visibility behind this interface; none of its types is exported.
  */
 
-/** What a column's filter control is: text (a search), a choice of fixed values, or a range of dates or numbers. */
+/** What a column's filter control is: text (a search), a choice of fixed values, or a range of dates (`datetime` also takes the time of day, to the minute) or numbers. */
 export type GridFilter =
   | { readonly kind: "text" }
   | {
       readonly kind: "select";
       readonly options: readonly { readonly value: string; readonly label: string }[];
     }
-  | { readonly kind: "range"; readonly type: "date" | "number" };
+  | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" };
 
 /** One column. `id` is the property the API names (`createdAt`, `actor.id`): it keys the sort and the filter. A column offers a sort control only with `sortable` and a filter control only with `filter`: the caller sets them from what the operation declares. */
 export interface GridColumn<T extends object> {
@@ -201,7 +201,7 @@ function FilterCell<T extends object>({
         return (
           <Input
             key={bound}
-            type={filter.type}
+            type={filter.type === "datetime" ? "datetime-local" : filter.type}
             aria-label={bound === "gte" ? labels.from(header) : labels.to(header)}
             value={filters[key] ?? ""}
             onChange={(event) => {
