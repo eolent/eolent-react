@@ -5,10 +5,11 @@ import { dialog, everyWidth, look, refuse, shot, themes } from "./support.ts";
 import type { Theme, Width } from "./support.ts";
 
 // Every page of the sales-invoicing application (Parties, Invoicing and the platform modules identity and audit) in the states it has: the list, a record open, the create dialog and a validation error.
-// The tenants screens are for host operators, and no principal of the erp backend may open them, so they keep their component tests.
+// The tenants screens are for host operators: they are taken signed in as the host operator of the backend (EOLENT_TOKEN_HOST_SWITCH), which acts within the newest tenant.
 
 const tokens = process.env.EOLENT_ERP_TOKENS_FILE ?? "/tmp/eolent-erp-tokens.env";
 const token = (): string => tokenOf(tokens, "EOLENT_TOKEN_TENANT_B");
+const hostToken = (): string => tokenOf(tokens, "EOLENT_TOKEN_HOST_SWITCH");
 
 interface Screen {
   /** The name of the images. */
@@ -120,7 +121,12 @@ test("the sign-in page", async ({ page }) => {
   }
 });
 
-for (const screen of screens) {
+/** The screens of the host operator: the tenants of the backend (alpha and beta, made at its start), never changed by the test. */
+const hostScreens: readonly Screen[] = [
+  { name: "tenants", path: "/tenants", open: link("Alpha"), create: "New tenant" },
+];
+
+function shoot(screen: Screen): void {
   test(screen.name, async ({ page }) => {
     for (const theme of themes) {
       for (const width of everyWidth) {
@@ -143,6 +149,23 @@ for (const screen of screens) {
     }
   });
 }
+
+for (const screen of screens) {
+  shoot(screen);
+}
+
+test.describe("host operator", () => {
+  test.beforeEach(async ({ page }) => {
+    // Runs after the sign-in as tenant B above, so this token is the one the application finds.
+    const value = hostToken();
+    await page.addInitScript((t) => {
+      window.sessionStorage.setItem("eolent.erp.token", t);
+    }, value);
+  });
+  for (const screen of hostScreens) {
+    shoot(screen);
+  }
+});
 
 test("the invoice editor between 1024 and 1280 px", async ({ page }) => {
   for (const theme of themes) {
