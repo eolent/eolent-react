@@ -43,6 +43,8 @@ _Built here (G1c):_ the audit log list is a `DataGrid` on `useGridQuery` (sort b
 
 **G1d, the other lists, one pull request each:** identity (users, roles), tenants, then parties and invoicing (these two live in `apps/erp-sample` here until they move to their own repositories), then the catalog lists.
 
+_Built here (G1d, identity):_ the users list (state filter in its column, a sortable "Created" column, the search `q` stays in the toolbar) and the roles list (sort only, it declares no filter) are on `DataGrid` and `useGridQuery`. The older `?status=disabled` links no longer filter.
+
 **G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
 
 ## Open points
