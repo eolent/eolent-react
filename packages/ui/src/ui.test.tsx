@@ -7,6 +7,8 @@ import {
   Button,
   Choice,
   Columns,
+  Detail,
+  DetailList,
   Dialog,
   Fieldset,
   Heading,
@@ -157,6 +159,30 @@ describe("the default kit's scales", () => {
     expect(classesOf("xl")).toEqual(expect.arrayContaining(["text-lg", "font-semibold"]));
     expect(screen.getByTestId("plain").className).toBe("");
     expect(classesOf("heading")).toEqual(expect.arrayContaining(["text-sm", "font-medium"]));
+  });
+
+  it("draws a detail list as the grid the audit record wrote, a detail as its label over its value, and caps as uppercase spaced text", () => {
+    render(
+      <>
+        <DetailList data-testid="details" columns={{ sm: 2 }} gap="md">
+          <Detail data-testid="detail" label="Trace id">
+            id
+          </Detail>
+        </DetailList>
+        <Text data-testid="caps" as="span" size="sm" tone="muted" caps />
+      </>,
+    );
+    expect(classesOf("details")).toEqual(expect.arrayContaining(["grid", "sm:grid-cols-2", "gap-3"]));
+    expect(classesOf("detail")).toEqual(expect.arrayContaining(["flex", "flex-col", "gap-1"]));
+    expect(screen.getByText("Trace id").className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["text-xs", "uppercase", "tracking-wide", "text-muted-foreground"]),
+    );
+    expect(screen.getByText("id").className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["break-all", "text-sm"]),
+    );
+    expect(classesOf("caps")).toEqual(
+      expect.arrayContaining(["text-xs", "uppercase", "tracking-wide", "text-muted-foreground"]),
+    );
   });
 
   it("draws a page as the main card the screens wrote, with the title as CardTitle h1", () => {

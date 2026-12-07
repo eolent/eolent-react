@@ -60,10 +60,25 @@ export type {
   GridFilters,
   GridSort,
 } from "./data-grid.tsx";
-export { Columns, Heading, Inline, Page, Section, Stack, Text, Toolbar } from "./layout.tsx";
+export {
+  Code,
+  Columns,
+  Detail,
+  DetailList,
+  Heading,
+  Inline,
+  Page,
+  Section,
+  Stack,
+  Text,
+  Toolbar,
+} from "./layout.tsx";
 export type {
   Breakpoint,
+  CodeProps,
   ColumnsProps,
+  DetailListProps,
+  DetailProps,
   Gap,
   HeadingProps,
   InlineProps,

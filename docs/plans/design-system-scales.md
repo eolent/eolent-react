@@ -56,6 +56,10 @@ Added in DS1d (the identity screens), counted on 2026-12-07 over the same folder
 | `max-w-56`       | 14rem |    3 | `md` |
 | `max-w-xs`       | 20rem |    4 | `lg` |
 
+## Record details
+
+Added in DS1f (the audit screens): the fields of an audit entry are a `DetailList` (`grid gap-3 sm:grid-cols-2` = `columns={{ sm: 2 }} gap="md"`) of `Detail`s, whose label is the small capitals the screen wrote (`text-xs uppercase tracking-wide text-muted-foreground`) above a value that breaks anywhere (`break-all text-sm`). The capitals are `caps` of `Text` where they stand alone (the kind of an actor). Every value is a step the scales above already have, so nothing moves and no rounding row applies.
+
 ## Icons
 
 The screens draw **no** icon today: there is no `<svg>` in the folders above, and the only symbol is the `+` inside the text "+ Create" (a message). The sort arrows of `DataGrid` are inside `@eolent/ui` and stay its own. So `IconName` is the list decision 2 expected, one name for each control that has a text label today and may take an icon (the phone menu toggle, the toast's Close, the palette's search, the person's menu, Sign out, the theme switch of the samples, row actions, alerts); a screen pull request that adds an icon beside or instead of a label shows the change in its screenshots.
