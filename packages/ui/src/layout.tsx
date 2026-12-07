@@ -302,6 +302,47 @@ export function Columns({ columns, aside, gap, rowGap, className, ...props }: Co
   );
 }
 
+export type DetailListProps = ComponentProps<"dl"> & {
+  /** How many columns of equal width, by width of the screen (1 to 6), as for `Columns`; one column below the first breakpoint given. */
+  readonly columns?: Responsive<ColumnCount>;
+  /** The gap between the columns and the rows. */
+  readonly gap?: Responsive<Gap>;
+  /** The gap between the rows, when it differs from `gap`. */
+  readonly rowGap?: Gap;
+};
+
+/** The read-only fields of a record, each a `Detail` (`<dl>`), in columns that change with the width of the screen, filled row by row. */
+export function DetailList({ columns, gap, rowGap, className, ...props }: DetailListProps): ReactNode {
+  return (
+    <dl
+      className={cn(
+        "grid",
+        ...responsiveClasses(columns, columnClasses),
+        ...flowClasses({ gap, rowGap }, "lg"),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export type DetailProps = ComponentProps<"div"> & {
+  /** The name of the field (its `<dt>`). */
+  readonly label: ReactNode;
+  /** The value (its `<dd>`). */
+  readonly children?: ReactNode;
+};
+
+/** One field of a `DetailList`: its name above its value (`<div>` holding `<dt>` and `<dd>`). A long value without spaces (an id) breaks anywhere rather than widen the page. */
+export function Detail({ label, children, className, ...props }: DetailProps): ReactNode {
+  return (
+    <div className={cn("flex flex-col gap-1", className)} {...props}>
+      <dt className={cn(...textClasses({ size: "sm", caps: true, tone: "muted" }))}>{label}</dt>
+      <dd className={cn("break-all", ...textClasses({ size: "base" }))}>{children}</dd>
+    </div>
+  );
+}
+
 // The default kit's text sizes: sm 0.75rem, base 0.875rem, lg 1rem, xl 1.125rem (Tailwind's xs, sm, base and lg), the sizes the screens used; base is the text of a page.
 const sizeClasses: Readonly<Record<TextSize, string>> = {
   sm: "text-xs",
@@ -333,11 +374,14 @@ interface TextStyle {
   readonly mono?: boolean;
   /** One line, cut with an ellipsis when it does not fit. */
   readonly truncate?: boolean;
+  /** Capitals, spaced a little: a small label above or before a value (the name of a field, a kind). */
+  readonly caps?: boolean;
 }
 
-function textClasses({ size, weight, tone, mono, truncate }: Loose<TextStyle>): string[] {
+function textClasses({ size, weight, tone, mono, truncate, caps }: Loose<TextStyle>): string[] {
   return [
     size === undefined ? "" : sizeClasses[size],
+    caps === true ? "uppercase tracking-wide" : "",
     weight === undefined ? "" : weightClasses[weight],
     tone === undefined ? "" : toneClasses[tone],
     mono === true ? "font-mono" : "",
@@ -359,11 +403,15 @@ export function Text({
   tone,
   mono,
   truncate,
+  caps,
   className,
   ...props
 }: TextProps): ReactNode {
   return (
-    <Element className={cn(...textClasses({ size, weight, tone, mono, truncate }), className)} {...props} />
+    <Element
+      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps }), className)}
+      {...props}
+    />
   );
 }
 
@@ -385,12 +433,16 @@ export function Heading({
   tone,
   mono,
   truncate,
+  caps,
   className,
   ...props
 }: HeadingProps): ReactNode {
   const Element = `h${String(level)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
-    <Element className={cn(...textClasses({ size, weight, tone, mono, truncate }), className)} {...props} />
+    <Element
+      className={cn(...textClasses({ size, weight, tone, mono, truncate, caps }), className)}
+      {...props}
+    />
   );
 }
 

@@ -60,6 +60,10 @@ Added in DS1d (the identity screens), counted on 2026-12-07 over the same folder
 
 Added in DS1e (the tenants screens): the one boxed identifier (`rounded bg-muted px-2 py-1 text-sm` on the tenant id) is `Code size="base" boxed`, and a plain `<code>` with or without a text size (the audit screens) is `Code` with or without `size`. The box is the default kit's own look of `boxed`, not a step of a scale, so nothing moves and no rounding row applies.
 
+## Record details
+
+Added in DS1f (the audit screens): the fields of an audit entry are a `DetailList` (`grid gap-3 sm:grid-cols-2` = `columns={{ sm: 2 }} gap="md"`) of `Detail`s, whose label is the small capitals the screen wrote (`text-xs uppercase tracking-wide text-muted-foreground`) above a value that breaks anywhere (`break-all text-sm`). The capitals are `caps` of `Text` where they stand alone (the kind of an actor). Every value is a step the scales above already have, so nothing moves and no rounding row applies.
+
 ## Icons
 
 The screens draw **no** icon today: there is no `<svg>` in the folders above, and the only symbol is the `+` inside the text "+ Create" (a message). The sort arrows of `DataGrid` are inside `@eolent/ui` and stay its own. So `IconName` is the list decision 2 expected, one name for each control that has a text label today and may take an icon (the phone menu toggle, the toast's Close, the palette's search, the person's menu, Sign out, the theme switch of the samples, row actions, alerts); a screen pull request that adds an icon beside or instead of a label shows the change in its screenshots.
