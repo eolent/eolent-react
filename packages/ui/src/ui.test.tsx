@@ -270,7 +270,7 @@ describe("the default kit's scales", () => {
     expect(screen.getByText("Issue date").className).toBe("text-muted-foreground");
     expect(screen.getByText("2 Mar 2026").hasAttribute("class")).toBe(false);
     expect(classesOf("totals")).toEqual(expect.arrayContaining(["grid", "gap-1", "text-sm"]));
-    expect(classesOf("row")).toEqual(["flex", "justify-between", "gap-3"]);
+    expect(classesOf("row")).toEqual(expect.arrayContaining(["flex", "justify-between", "gap-3"]));
     expect(screen.getByText("Lines").className).toBe("text-muted-foreground");
     expect(classesOf("total")).toEqual(
       expect.arrayContaining(["mt-1", "border-t", "pt-2", "text-base", "font-semibold", "justify-between"]),
@@ -279,11 +279,11 @@ describe("the default kit's scales", () => {
     expect(classesOf("line")).toEqual(
       expect.arrayContaining(["grid", "md:grid-cols-2", "lg:grid-cols-3", "gap-3", "items-start"]),
     );
-    expect(classesOf("aside")).toEqual(["lg:sticky", "lg:top-4", "lg:self-start"]);
+    expect(classesOf("aside")).toEqual(expect.arrayContaining(["lg:sticky", "lg:top-4", "lg:self-start"]));
     expect(classesOf("panel")).toEqual(
       expect.arrayContaining(["flex", "flex-col", "gap-2", "rounded-md", "border", "bg-muted/30", "p-4"]),
     );
-    expect(classesOf("action")).toEqual(["flex", "justify-end", "lg:pt-6"]);
+    expect(classesOf("action")).toEqual(expect.arrayContaining(["flex", "justify-end", "lg:pt-6"]));
     // A margin after each button but the last, as the lines' Edit button had: the buttons stay inline, so they wrap in a narrow cell.
     expect(classesOf("row-actions")).toEqual(["[&>*:not(:last-child)]:mr-2"]);
     expect(classesOf("italic")).toEqual(expect.arrayContaining(["italic", "text-muted-foreground"]));

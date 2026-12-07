@@ -605,7 +605,7 @@ function Lines(props: {
           >
             <Stack>
               <Heading level={4}>{t("invoicing.lines.add")}</Heading>
-              {/* One row on a wide window, like the entry row of a grid; the labels stay, so the fields keep their names and their error messages. */}
+              {/* The fields of a new line in columns (two from md, three from lg; rounding row C1), the button on the line of their controls; the labels stay, so the fields keep their names and their error messages. */}
               <Columns columns={{ md: 2, lg: 3 }} gap="md" align="start">
                 <Fields
                   prefix="line"
