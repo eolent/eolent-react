@@ -3,6 +3,7 @@ export { applyTheme, resolveTheme } from "./theme.ts";
 export type { ThemeMode } from "./theme.ts";
 export {
   Alert,
+  AlertActions,
   AlertDescription,
   AlertTitle,
   Badge,
@@ -11,12 +12,15 @@ export {
   CardContent,
   CardHeader,
   CardTitle,
+  Checkbox,
   ConfirmDialog,
   Dialog,
+  DialogFooter,
   EmptyState,
   FormField,
   Input,
   Label,
+  Link,
   LoadMore,
   Select,
   Skeleton,
@@ -33,7 +37,14 @@ export {
   badgeVariants,
   buttonVariants,
 } from "./components.tsx";
-export type { AlertProps, BadgeProps, ButtonProps } from "./components.tsx";
+export type {
+  AlertDescriptionProps,
+  AlertProps,
+  BadgeProps,
+  ButtonProps,
+  InputProps,
+  LinkProps,
+} from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {
   DataGridLabels,
@@ -61,3 +72,34 @@ export type {
 } from "./layout.tsx";
 export { Icon, iconNames } from "./icon.tsx";
 export type { IconName, IconProps } from "./icon.tsx";
+export {
+  AppBody,
+  AppFrame,
+  AppHeader,
+  AppMain,
+  AppNav,
+  AppNavGroup,
+  AppNavLink,
+  AppNavNote,
+  AppNavToggle,
+  Kbd,
+  Listbox,
+  ListboxOption,
+  Popover,
+  PopoverPanel,
+  PopoverSection,
+  SkipLink,
+  Toast,
+  ToastRegion,
+  UserButton,
+} from "./frame.tsx";
+export type {
+  AppHeaderProps,
+  AppNavGroupProps,
+  AppNavLinkProps,
+  AppNavProps,
+  ListboxOptionProps,
+  ListboxProps,
+  ToastProps,
+  UserButtonProps,
+} from "./frame.tsx";
