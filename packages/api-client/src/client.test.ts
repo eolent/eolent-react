@@ -54,6 +54,24 @@ describe("the typed client", () => {
     expect(seen[0]?.headers.get("accept-language")).toBe("cs");
   });
 
+  it("sends the typed sort option as one comma-separated list, in order, and lets it replace query.sort", async () => {
+    const { fetch, seen } = fake(() => json({ items: [], nextCursor: null }));
+    const client = createClient({ baseUrl: "https://api.example.com", fetch });
+
+    await client.get("/api/v1/widgets", { sort: ["-name", "createdAt"], query: { limit: 5 } });
+    await client.get("/api/v1/widgets", { sort: [] });
+    await client.get("/api/v1/widgets", { sort: [], query: { sort: "name" } });
+    await client.get("/api/v1/widgets", { sort: ["name"], query: { sort: "createdAt" } });
+
+    expect(decodeURIComponent(seen[0]?.url ?? "")).toBe(
+      "https://api.example.com/api/v1/widgets?limit=5&sort=-name,createdAt",
+    );
+    expect(seen[1]?.url).toBe("https://api.example.com/api/v1/widgets");
+    // An empty sort option leaves a hand-written query.sort alone.
+    expect(seen[2]?.url).toBe("https://api.example.com/api/v1/widgets?sort=name");
+    expect(decodeURIComponent(seen[3]?.url ?? "")).toBe("https://api.example.com/api/v1/widgets?sort=name");
+  });
+
   it("serialises query parameters and filters as the API conventions say", async () => {
     const { fetch, seen } = fake(() => json({ items: [], nextCursor: null }));
     const client = createClient({ baseUrl: "https://api.example.com", fetch });
@@ -334,6 +352,11 @@ describe("the typed client", () => {
       void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { "If-Match": '"v1"' } });
       // @ts-expect-error widgets can be filtered by name only, as the description declares
       void client.get("/api/v1/widgets", { filter: { nonsense: "x" } });
+      void client.get("/api/v1/widgets", { sort: ["name", "-createdAt"] });
+      // @ts-expect-error widgets can be sorted by name and createdAt only, as the description declares
+      void client.get("/api/v1/widgets", { sort: ["-nonsense"] });
+      // @ts-expect-error a path that declares no sortable properties takes no sort
+      void client.get("/api/v1/me/access", { sort: ["name"] });
       // @ts-expect-error a path that declares no filterable properties takes no filter
       void client.get("/api/v1/me/access", { filter: { name: "x" } });
       // @ts-expect-error a widget cannot be deleted: the description has no such operation
