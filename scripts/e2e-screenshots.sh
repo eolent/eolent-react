@@ -3,7 +3,8 @@
 # design-system plan). The tests and the dev servers run on this machine; the browser in the container reaches them through the Playwright connection. The backends must be running (AGENTS.md).
 #   pnpm e2e:screenshots            compare with the committed images
 #   pnpm e2e:screenshots:update     write the images again (review the change before committing it)
-# Further arguments go to `playwright test` (e.g. `-g invoices`). E2E_SCREENSHOTS_PORT changes the port of the browser server (default 3123).
+# Further arguments go to `playwright test` (e.g. `-g invoices`). E2E_SCREENSHOTS_PORT changes the port of the browser server (default 3123); E2E_SCREENSHOTS_CONFIG another configuration (the web
+# project's screenshots: e2e/web-screenshots.config.ts, run by the browser proof of eolent-dotnet, see AGENTS.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(node -p 'require("./package.json").devDependencies["@playwright/test"]')
@@ -28,4 +29,4 @@ if ! docker logs "$name" 2>&1 | grep -q "Listening on"; then
   docker logs "$name" >&2
   exit 1
 fi
-E2E_SCREENSHOTS_WS="ws://127.0.0.1:${port}/" pnpm exec playwright test --config e2e/screenshots.config.ts "$@"
+E2E_SCREENSHOTS_WS="ws://127.0.0.1:${port}/" pnpm exec playwright test --config "${E2E_SCREENSHOTS_CONFIG:-e2e/screenshots.config.ts}" "$@"
