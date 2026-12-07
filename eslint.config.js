@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 // Decision 3 of docs/plans/design-system-seam.md: the screens of a converted package take their look from the parts of the @eolent/ui contract only, so a company's implementation of the contract
-// restyles them. In these folders a className (or class) attribute and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests are exempt. One folder is added by each
+// restyles them. In these folders a className, class or style attribute and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests are exempt. One folder is added by each
 // screen pull request of DS1c to DS1i; tests/screen-styles.test.ts holds the same list and also checks the stylesheets of the folders.
 export const contractOnlyFolders = ["packages/shell/src"];
 
@@ -63,9 +63,9 @@ export default defineConfig(
       "no-restricted-syntax": [
         "error",
         {
-          selector: "JSXAttribute[name.name=/^(className|class)$/]",
+          selector: "JSXAttribute[name.name=/^(className|class|style)$/]",
           message:
-            "Screens take their look from the parts of @eolent/ui (plan DS1, decision 3): use a part or a prop of one instead of a class.",
+            "Screens take their look from the parts of @eolent/ui (plan DS1, decision 3): use a part or a prop of one instead of a class or an inline style.",
         },
       ],
       "no-restricted-imports": [
