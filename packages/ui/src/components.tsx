@@ -127,6 +127,11 @@ export function AlertTitle({ className, ...props }: ComponentProps<"h5">): React
   return <h5 className={cn("mb-1 font-medium leading-none", className)} {...props} />;
 }
 
+/** Whether a slot holds something to show: `undefined`, `null`, a boolean (what `condition && <Button />` gives) and the empty string show nothing, so the part leaves out the slot's frame too. */
+export function shows(node: ReactNode): boolean {
+  return node !== undefined && node !== null && typeof node !== "boolean" && node !== "";
+}
+
 // The space before the action of an AlertDescription, by step of the spacing scale (Tailwind's 1, 2, 3, 4 and 6, as the gaps of layout.tsx).
 const actionGapClasses = { xs: "ml-1", sm: "ml-2", md: "ml-3", lg: "ml-4", xl: "ml-6" } as const;
 
@@ -147,9 +152,7 @@ export function AlertDescription({
   return (
     <div className={cn("text-sm opacity-90", className)} {...props}>
       {children}
-      {action === undefined || action === null ? null : (
-        <span className={actionGapClasses[actionGap]}>{action}</span>
-      )}
+      {!shows(action) ? null : <span className={actionGapClasses[actionGap]}>{action}</span>}
     </div>
   );
 }
