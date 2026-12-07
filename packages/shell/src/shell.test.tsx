@@ -361,8 +361,19 @@ describe("records in the address", () => {
 function Filtered(): React.ReactNode {
   const [{ q, status }, update] = useSearchState({ q: "", status: "active" });
   const [id, select] = useSelectedRecord("/filtered");
+  // A second set of filters on the same page, as a grid next to a search box.
+  const [, updateSort] = useSearchState({ sort: "" });
   return (
     <div>
+      <button
+        type="button"
+        onClick={() => {
+          update({ q: "" });
+          updateSort({ sort: "" });
+        }}
+      >
+        clear both sets
+      </button>
       <input
         aria-label="q"
         value={q}
@@ -429,6 +440,14 @@ describe("filters in the address", () => {
   it("reads the filters from the query string, with the default for what is missing", () => {
     filteredShell("/filtered", "?q=acme", () => undefined);
     expect(screen.getByText("q=acme status=active open=none")).toBeTruthy();
+  });
+
+  it("keeps one change of another set of filters on the same page when both change in one event", () => {
+    const moves: unknown[][] = [];
+    filteredShell("/filtered", "?q=acme&sort=name", (...args) => moves.push(args));
+    fireEvent.click(screen.getByRole("button", { name: "clear both sets" }));
+    // The second call starts from what the first left, not from the address both read: nothing of the first is put back.
+    expect(moves.at(-1)).toEqual(["/filtered", { replace: true }]);
   });
 
   it("changes several filters in one move, replacing the history entry, and leaves a default value out of the address", () => {
