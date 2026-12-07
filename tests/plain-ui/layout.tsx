@@ -7,6 +7,8 @@ import type {
   ActionRowProps,
   CodeProps,
   ColumnsProps,
+  DetailListProps,
+  DetailProps,
   Gap,
   HeadingProps,
   InlineProps,
@@ -141,15 +143,17 @@ interface Look {
   readonly tone?: TextTone | undefined;
   readonly mono?: boolean | undefined;
   readonly truncate?: boolean | undefined;
+  readonly caps?: boolean | undefined;
 }
 
-function look({ size, weight, tone, mono, truncate }: Look): string {
+function look({ size, weight, tone, mono, truncate, caps }: Look): string {
   return cn(
     size !== undefined && `plain-size-text-${size}`,
     weight !== undefined && `plain-weight-${weight}`,
     tone !== undefined && tone !== "default" && `plain-tone-${tone}`,
     mono === true && "plain-mono",
     truncate === true && "plain-truncate",
+    caps === true && "plain-caps",
   );
 }
 
@@ -160,10 +164,11 @@ export function Text({
   tone,
   mono,
   truncate,
+  caps,
   className,
   ...props
 }: TextProps): ReactNode {
-  return <Element className={cn(look({ size, weight, tone, mono, truncate }), className)} {...props} />;
+  return <Element className={cn(look({ size, weight, tone, mono, truncate, caps }), className)} {...props} />;
 }
 
 export function Heading({
@@ -173,13 +178,14 @@ export function Heading({
   tone,
   mono,
   truncate,
+  caps,
   className,
   ...props
 }: HeadingProps): ReactNode {
   const Element = `h${String(level)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
     <Element
-      className={cn("plain-heading", look({ size, weight, tone, mono, truncate }), className)}
+      className={cn("plain-heading", look({ size, weight, tone, mono, truncate, caps }), className)}
       {...props}
     />
   );
@@ -187,6 +193,25 @@ export function Heading({
 
 export function Code({ size, boxed, className, ...props }: CodeProps): ReactNode {
   return <code className={cn(boxed === true && "plain-boxed", look({ size }), className)} {...props} />;
+}
+
+export function DetailList({ columns, gap, rowGap, className, style, ...props }: DetailListProps): ReactNode {
+  return (
+    <dl
+      className={cn("plain-columns", "plain-details", className)}
+      style={{ ...responsive("cols", columns, String, 1), ...flowStyle({ gap, rowGap }, "lg"), ...style }}
+      {...props}
+    />
+  );
+}
+
+export function Detail({ label, children, className, ...props }: DetailProps): ReactNode {
+  return (
+    <div className={cn("plain-detail", className)} {...props}>
+      <dt className="plain-muted plain-small">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
 export function Page({ title, actions, detail, children, className, ...props }: PageProps): ReactNode {

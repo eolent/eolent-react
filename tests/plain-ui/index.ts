@@ -45,6 +45,8 @@ export {
   ActionRow,
   Code,
   Columns,
+  Detail,
+  DetailList,
   Heading,
   Inline,
   Page,

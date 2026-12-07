@@ -21,6 +21,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 }) => {
   // The names are made in the test, so a retry of a failed attempt starts with names of its own.
   const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
+  // The first number of the seller's series is the run's own too: the invoice is found by its number in "Go to", and a second run on the same database (a retry, the plain kit's run) must not find the first one's.
+  const first = 1000 + (Date.now() % 9000);
   await signInAs(page, "tenant a");
 
   // Two companies: the customer and the seller's own company.
@@ -94,12 +96,12 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await seller.getByRole("button", { name: "Create" }).click();
   await page.getByRole("tab", { name: "Number series" }).click();
   await page.getByLabel("Number format").fill("{yyyy}{counter:0000}");
-  await page.getByLabel("First counter").fill("1001");
-  await expect(page.getByTestId("series-example")).toContainText(`${year}1001`);
+  await page.getByLabel("First counter").fill(String(first));
+  await expect(page.getByTestId("series-example")).toContainText(`${year}${String(first)}`);
   await page.getByRole("button", { name: "Add a number series" }).last().click();
   // The panel of the seller that was just made: only its own series are in it.
   await expect(
-    page.getByRole("tabpanel").getByRole("cell", { name: `${year}1001`, exact: true }),
+    page.getByRole("tabpanel").getByRole("cell", { name: `${year}${String(first)}`, exact: true }),
   ).toHaveCount(1);
 
   // The open seller is in the address, and a reload shows it again.
@@ -152,21 +154,21 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
     .getByRole("dialog", { name: "Confirm this invoice?" })
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
-  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}${String(first)}`) })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expect(page.getByLabel("Description")).toHaveCount(0);
 
   // The confirmed invoice is in the address, so a reload opens it again (the session is kept too).
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}${String(first)}`) })).toBeVisible();
 
   // Print: the print link opens the printable page in a new tab, once.
   const popupPromise = context.waitForEvent("page");
   await page.getByRole("button", { name: "Print" }).click();
   const popup = await popupPromise;
   await popup.waitForURL(/\/api\/v1\/print\//);
-  await expect(popup.locator("body")).toContainText(`${year}1001`);
+  await expect(popup.locator("body")).toContainText(`${year}${String(first)}`);
   const again = await page.request.get(popup.url());
   expect(again.status()).toBe(410);
 
@@ -178,10 +180,10 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: `E2E Customer ${stamp}` })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await palette.getByRole("combobox").fill(`${year}1001`);
-  await palette.getByRole("option", { name: new RegExp(`${year}1001`) }).click();
+  await palette.getByRole("combobox").fill(`${year}${String(first)}`);
+  await palette.getByRole("option", { name: new RegExp(`${year}${String(first)}`) }).click();
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
-  await expect(page.getByRole("heading", { name: new RegExp(`${year}1001`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`${year}${String(first)}`) })).toBeVisible();
 
   // "+ Create" from any page: it goes to the list and opens the create dialog, and the request is not left in the address.
   await page.getByRole("button", { name: "+ Create" }).click();

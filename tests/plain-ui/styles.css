@@ -146,6 +146,20 @@ code {
   white-space: nowrap;
 }
 
+.plain-caps {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+.plain-details {
+  margin: 0;
+}
+
+.plain-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .plain-heading {
   font-size: 0.95rem;
 }
