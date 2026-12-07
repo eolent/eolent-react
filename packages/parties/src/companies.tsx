@@ -16,19 +16,19 @@ import {
 } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
+  ActionRow,
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
+  Heading,
   Input,
   LoadMore,
+  Page,
+  Section,
   Select,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -36,8 +36,9 @@ import {
   TableHeader,
   TableRow,
   Tabs,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
-import { ActionRow } from "./action-row.tsx";
 import { useClient } from "./client.tsx";
 import { Hierarchy } from "./hierarchy.tsx";
 import { Fields, FormActions, StaleNotice, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
@@ -149,147 +150,149 @@ export function CompaniesPage(): ReactNode {
     [client, q, status],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("parties.companies.title")}</CardTitle>
-          <Allowed permission="Parties.Companies.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              {t("parties.companies.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              aria-label={t("parties.search")}
-              placeholder={t("parties.search")}
-              className="max-w-xs"
-              value={q}
-              onChange={(event) => {
-                setQ(event.target.value);
+    <Page
+      title={t("parties.companies.title")}
+      actions={
+        <Allowed permission="Parties.Companies.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("parties.companies.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <CompanyDetail
+              key={selected}
+              id={selected}
+              culture={culture}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
             />
-            <Select
-              aria-label={t("parties.filter.status")}
-              className="max-w-48"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
+          )}
+          <Dialog
+            open={creating}
+            title={t("parties.companies.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewCompany
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
               }}
-            >
-              <option value="active">{t("parties.status.active")}</option>
-              <option value="deactivated">{t("parties.status.deactivated")}</option>
-              <option value="active,deactivated">{t("parties.status.all")}</option>
-            </Select>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ q: "", status: "active" });
-                }}
-              >
-                {t("parties.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("parties.field.name")}</TableHead>
-                <TableHead>{t("parties.field.registrationNumber")}</TableHead>
-                <TableHead>{t("parties.field.country")}</TableHead>
-                <TableHead>{t("parties.field.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((company) => (
-                <TableRow key={company.id} aria-selected={company.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/companies"
-                      id={company.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(company.id);
-                      }}
-                    >
-                      {company.name}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{company.registrationNumber ?? ""}</TableCell>
-                  <TableCell>{company.country ?? ""}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={company.status} erased={company.isErased} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                filtered ? undefined : (
-                  <Allowed permission="Parties.Companies.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("parties.companies.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
-            >
-              {t(filtered ? "parties.empty" : "parties.companies.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("parties.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <CompanyDetail
-          key={selected}
-          id={selected}
-          culture={culture}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <Input
+          aria-label={t("parties.search")}
+          placeholder={t("parties.search")}
+          maxWidth="lg"
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
           }}
         />
-      )}
-      <Dialog
-        open={creating}
-        title={t("parties.companies.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewCompany
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
+        <Select
+          aria-label={t("parties.filter.status")}
+          maxWidth="sm"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
           }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+        >
+          <option value="active">{t("parties.status.active")}</option>
+          <option value="deactivated">{t("parties.status.deactivated")}</option>
+          <option value="active,deactivated">{t("parties.status.all")}</option>
+        </Select>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ q: "", status: "active" });
+            }}
+          >
+            {t("parties.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("parties.field.name")}</TableHead>
+            <TableHead>{t("parties.field.registrationNumber")}</TableHead>
+            <TableHead>{t("parties.field.country")}</TableHead>
+            <TableHead>{t("parties.field.status")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((company) => (
+            <TableRow key={company.id} aria-selected={company.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/companies"
+                  id={company.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(company.id);
+                  }}
+                >
+                  {company.name}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{company.registrationNumber ?? ""}</TableCell>
+              <TableCell>{company.country ?? ""}</TableCell>
+              <TableCell>
+                <StatusBadge status={company.status} erased={company.isErased} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            filtered ? undefined : (
+              <Allowed permission="Parties.Companies.Create">
+                <Button
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  {t("parties.companies.new")}
+                </Button>
+              </Allowed>
+            )
+          }
+        >
+          {t(filtered ? "parties.empty" : "parties.companies.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("parties.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -317,7 +320,6 @@ function NewCompany(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void change
@@ -336,25 +338,27 @@ function NewCompany(props: {
           });
       }}
     >
-      <Fields
-        prefix="new-company"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("parties.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("parties.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-company"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("parties.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("parties.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -385,34 +389,35 @@ function CompanyDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {company.name} <StatusBadge status={company.status} erased={company.isErased} />
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("parties.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
-        <Tabs
-          label={t("parties.company.sections")}
-          value={tab}
-          onValueChange={setTab}
-          tabs={[
-            { id: "details", label: t("parties.tab.details") },
-            { id: "addresses", label: t("parties.tab.addresses") },
-            ...(mayReadMemberships ? [{ id: "hierarchy", label: t("parties.tab.hierarchy") }] : []),
-            { id: "actions", label: t("parties.tab.actions") },
-          ]}
-        >
-          {tab === "details" ? <CompanyForm company={company} onSaved={done} onReload={reload} /> : null}
-          {tab === "addresses" ? <Addresses company={company} onChanged={done} /> : null}
-          {tab === "hierarchy" && mayReadMemberships ? <Hierarchy companyId={company.id} /> : null}
-          {tab === "actions" ? <CompanyActions company={company} onChanged={done} /> : null}
-        </Tabs>
-      </CardContent>
-    </Card>
+      }
+    >
+      <Tabs
+        label={t("parties.company.sections")}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "details", label: t("parties.tab.details") },
+          { id: "addresses", label: t("parties.tab.addresses") },
+          ...(mayReadMemberships ? [{ id: "hierarchy", label: t("parties.tab.hierarchy") }] : []),
+          { id: "actions", label: t("parties.tab.actions") },
+        ]}
+      >
+        {tab === "details" ? <CompanyForm company={company} onSaved={done} onReload={reload} /> : null}
+        {tab === "addresses" ? <Addresses company={company} onChanged={done} /> : null}
+        {tab === "hierarchy" && mayReadMemberships ? <Hierarchy companyId={company.id} /> : null}
+        {tab === "actions" ? <CompanyActions company={company} onChanged={done} /> : null}
+      </Tabs>
+    </Section>
   );
 }
 
@@ -436,7 +441,6 @@ function CompanyForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -458,32 +462,34 @@ function CompanyForm(props: {
           });
       }}
     >
-      <Fields
-        prefix="company"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending || !allowed || props.company.isErased}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <Stale
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Parties.Companies.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged || props.company.isErased}>
-            {t("parties.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="company"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending || !allowed || props.company.isErased}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <Stale
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Parties.Companies.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged || props.company.isErased}>
+              {t("parties.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -518,7 +524,7 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
     });
   };
   return (
-    <div className="flex flex-col gap-6">
+    <Stack gap="xl">
       {asking}
       <Table>
         <TableHeader>
@@ -539,7 +545,7 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
                   .join(", ")}
               </TableCell>
               <TableCell>{address.isPrimary ? <Badge>{t("parties.field.primary")}</Badge> : null}</TableCell>
-              <TableCell className="flex gap-2">
+              <TableCell actions>
                 <Allowed permission="Parties.Companies.Update">
                   {address.isPrimary ? null : (
                     <Button
@@ -594,7 +600,6 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
       <Allowed permission="Parties.Companies.Update">
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -618,26 +623,28 @@ function Addresses(props: { readonly company: CompanyResponse; readonly onChange
               });
           }}
         >
-          <h3 className="text-sm font-medium">{t("parties.address.add")}</h3>
-          <Fields
-            prefix="address"
-            specs={specs}
-            values={values}
-            errors={change.fields}
-            disabled={change.pending || company.isErased}
-            onChange={(name, value) => {
-              setValues((previous) => ({ ...previous, [name]: value }));
-            }}
-          />
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={change.pending || company.isErased}>
-              {t("parties.address.add")}
-            </Button>
-          </div>
+          <Stack>
+            <Heading level={3}>{t("parties.address.add")}</Heading>
+            <Fields
+              prefix="address"
+              specs={specs}
+              values={values}
+              errors={change.fields}
+              disabled={change.pending || company.isErased}
+              onChange={(name, value) => {
+                setValues((previous) => ({ ...previous, [name]: value }));
+              }}
+            />
+            {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+            <Stack direction="horizontal" justify="end">
+              <Button type="submit" disabled={change.pending || company.isErased}>
+                {t("parties.address.add")}
+              </Button>
+            </Stack>
+          </Stack>
         </form>
       </Allowed>
-    </div>
+    </Stack>
   );
 }
 
@@ -659,10 +666,10 @@ function CompanyActions(props: {
     }
   };
   return (
-    <div className="flex flex-col gap-4">
+    <Stack>
       {asking}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <div className="flex flex-col gap-4">
+      <Stack>
         <Allowed permission="Parties.Companies.Deactivate">
           <ActionRow
             help={t(
@@ -732,7 +739,7 @@ function CompanyActions(props: {
             </Button>
           </ActionRow>
         </Allowed>
-      </div>
+      </Stack>
       <Dialog
         open={erasing}
         title={t("parties.erase.title", { name: company.name })}
@@ -742,7 +749,6 @@ function CompanyActions(props: {
       >
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -757,29 +763,35 @@ function CompanyActions(props: {
               .then(finish);
           }}
         >
-          <p className="text-sm">{t("parties.erase.warning", { name: company.name })}</p>
-          <Input
-            aria-label={t("parties.erase.confirmLabel")}
-            value={confirm}
-            onChange={(event) => {
-              setConfirm(event.target.value);
-            }}
-          />
-          <FormActions>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setErasing(false);
+          <Stack>
+            <Text size="base">{t("parties.erase.warning", { name: company.name })}</Text>
+            <Input
+              aria-label={t("parties.erase.confirmLabel")}
+              value={confirm}
+              onChange={(event) => {
+                setConfirm(event.target.value);
               }}
-            >
-              {t("parties.cancel")}
-            </Button>
-            <Button type="submit" variant="destructive" disabled={change.pending || confirm !== company.name}>
-              {t("parties.action.erase")}
-            </Button>
-          </FormActions>
+            />
+            <FormActions>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setErasing(false);
+                }}
+              >
+                {t("parties.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={change.pending || confirm !== company.name}
+              >
+                {t("parties.action.erase")}
+              </Button>
+            </FormActions>
+          </Stack>
         </form>
       </Dialog>
-    </div>
+    </Stack>
   );
 }

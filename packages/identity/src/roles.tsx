@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
+import type { SortableProperties } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
   ProblemAlert,
   RecordLink,
   useAsk,
   useCreateRequest,
+  useDate,
+  useGridQuery,
   useSelectedRecord,
   useT,
   useUnsavedChanges,
@@ -18,6 +21,7 @@ import {
   Badge,
   Button,
   Choice,
+  DataGrid,
   Dialog,
   EmptyState,
   Fieldset,
@@ -26,17 +30,16 @@ import {
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   Text,
 } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import type { PermissionItem, RoleResponse } from "./types.ts";
+
+type RolesPath = "/api/v1/roles";
+// What the list declares (x-eolent-sortable): the roles can be sorted by when they were created, and none of their properties is filterable.
+const sortable: readonly SortableProperties[RolesPath][] = ["createdAt"];
 
 function useRoleSpecs(): readonly FieldSpec[] {
   const t = useT();
@@ -68,7 +71,9 @@ function Stale(props: { readonly stale: boolean; readonly onReload: () => void }
 /** The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`) with the grid of its permissions. */
 export function RolesPage(): ReactNode {
   const t = useT();
+  const date = useDate();
   const client = useClient();
+  const grid = useGridQuery<SortableProperties[RolesPath], never>({ sortable, filterable: [] });
   const [selected, setSelected] = useSelectedRecord("/roles");
   const [creating, setCreating] = useState(false);
   // While the new role is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
@@ -80,9 +85,62 @@ export function RolesPage(): ReactNode {
     (cursor, signal) =>
       client.get("/api/v1/roles", {
         query: { limit: 50, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
         signal,
       }),
-    [client],
+    [client, grid.key],
+  );
+  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
+  const select = useRef(setSelected);
+  select.current = setSelected;
+  const columns = useMemo<readonly GridColumn<RoleResponse>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("identity.field.name"),
+        hideable: false,
+        cell: (role) => (
+          <>
+            <RecordLink
+              base="/roles"
+              id={role.id}
+              variant="ghost"
+              size="sm"
+              onSelect={() => {
+                select.current(role.id);
+              }}
+            >
+              {role.name}
+            </RecordLink>{" "}
+            {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
+          </>
+        ),
+      },
+      { id: "description", header: t("identity.field.description"), cell: (role) => role.description ?? "" },
+      {
+        id: "permissions",
+        header: t("identity.field.permissions"),
+        cell: (role) => role.permissions.length,
+      },
+      {
+        id: "createdAt",
+        header: t("identity.field.createdAt"),
+        sortable: true,
+        cell: (role) => date(role.createdAt),
+      },
+    ],
+    [t, date],
+  );
+  const labels = useMemo(
+    () => ({
+      filterBy: (header: string) => t("identity.grid.filterBy", { header }),
+      from: (header: string) => t("identity.grid.from", { header }),
+      to: (header: string) => t("identity.grid.to", { header }),
+      any: t("identity.status.any"),
+      columns: t("identity.grid.columns"),
+      loading: t("shell.loading"),
+    }),
+    [t],
   );
   return (
     <Page
@@ -136,41 +194,17 @@ export function RolesPage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("identity.field.name")}</TableHead>
-            <TableHead>{t("identity.field.description")}</TableHead>
-            <TableHead>{t("identity.field.permissions")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((role) => (
-            <TableRow key={role.id} aria-selected={role.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/roles"
-                  id={role.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(role.id);
-                  }}
-                >
-                  {role.name}
-                </RecordLink>{" "}
-                {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
-              </TableCell>
-              <TableCell>{role.description ?? ""}</TableCell>
-              <TableCell>{role.permissions.length}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState>{t("identity.roles.none")}</EmptyState>
-      ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(role) => role.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={list.problem === undefined ? <EmptyState>{t("identity.roles.none")}</EmptyState> : undefined}
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

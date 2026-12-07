@@ -10,7 +10,6 @@ import {
   Button,
   Dialog,
   EmptyState,
-  Inline,
   LoadMore,
   Page,
   Spinner,
@@ -160,62 +159,60 @@ export function CatalogScreen<T extends CatalogItem>(props: {
                   {t(`invoicing.status.${item.status}`)}
                 </Badge>
               </TableCell>
-              <TableCell>
-                <Inline gap="sm">
-                  {props.extra === undefined ? null : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setSelected(item.id === selected ? undefined : item.id);
-                      }}
-                    >
-                      {t("invoicing.open")}
-                    </Button>
-                  )}
-                  <Allowed permission={config.managePermission}>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditing(item);
-                      }}
-                    >
-                      {t("invoicing.edit")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={change.pending}
-                      onClick={() => {
-                        const run = (): void => {
-                          void change
-                            .run(() => config.setActive(item, item.status !== "active"))
-                            .then((done) => {
-                              if (done !== undefined) {
-                                list.reload();
-                              }
-                            });
-                        };
-                        if (item.status === "active") {
-                          ask(
-                            {
-                              title: t("invoicing.deactivate.title"),
-                              detail: t("invoicing.deactivate.detail"),
-                              confirmLabel: t("invoicing.deactivate"),
-                              cancelLabel: t("invoicing.cancel"),
-                            },
-                            run,
-                          );
-                        } else {
-                          run();
-                        }
-                      }}
-                    >
-                      {t(item.status === "active" ? "invoicing.deactivate" : "invoicing.reactivate")}
-                    </Button>
-                  </Allowed>
-                </Inline>
+              <TableCell actions>
+                {props.extra === undefined ? null : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setSelected(item.id === selected ? undefined : item.id);
+                    }}
+                  >
+                    {t("invoicing.open")}
+                  </Button>
+                )}
+                <Allowed permission={config.managePermission}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(item);
+                    }}
+                  >
+                    {t("invoicing.edit")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={change.pending}
+                    onClick={() => {
+                      const run = (): void => {
+                        void change
+                          .run(() => config.setActive(item, item.status !== "active"))
+                          .then((done) => {
+                            if (done !== undefined) {
+                              list.reload();
+                            }
+                          });
+                      };
+                      if (item.status === "active") {
+                        ask(
+                          {
+                            title: t("invoicing.deactivate.title"),
+                            detail: t("invoicing.deactivate.detail"),
+                            confirmLabel: t("invoicing.deactivate"),
+                            cancelLabel: t("invoicing.cancel"),
+                          },
+                          run,
+                        );
+                      } else {
+                        run();
+                      }
+                    }}
+                  >
+                    {t(item.status === "active" ? "invoicing.deactivate" : "invoicing.reactivate")}
+                  </Button>
+                </Allowed>
               </TableCell>
             </TableRow>
           ))}

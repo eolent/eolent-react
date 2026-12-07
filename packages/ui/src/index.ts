@@ -62,6 +62,7 @@ export type {
   GridSort,
 } from "./data-grid.tsx";
 export {
+  ActionRow,
   Aside,
   Code,
   Columns,
@@ -77,8 +78,10 @@ export {
   Stack,
   Text,
   Toolbar,
+  TreeItem,
 } from "./layout.tsx";
 export type {
+  ActionRowProps,
   AsideProps,
   Breakpoint,
   CodeProps,
@@ -98,6 +101,7 @@ export type {
   TextSize,
   TextTone,
   TextWeight,
+  TreeItemProps,
 } from "./layout.tsx";
 export { Icon, iconNames } from "./icon.tsx";
 export type { IconName, IconProps } from "./icon.tsx";

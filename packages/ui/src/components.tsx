@@ -262,6 +262,8 @@ export function TableHead({ className, ...props }: ComponentProps<"th">): ReactN
 }
 
 export type TableCellProps = ComponentProps<"td"> & {
+  /** The cell of a row's buttons (rename, deactivate): they are beside each other with the `sm` gap. */
+  readonly actions?: boolean;
   /** `top` puts the content at the top of the cell instead of its middle: the cells of a row that holds fields, whose error texts make them taller. */
   readonly valign?: "middle" | "top";
   /** A number: aligned to the end, digits of equal width, so a column of amounts lines up. */
@@ -270,11 +272,19 @@ export type TableCellProps = ComponentProps<"td"> & {
   readonly nowrap?: boolean;
 };
 
-export function TableCell({ valign, numeric, nowrap, className, ...props }: TableCellProps): ReactNode {
+export function TableCell({
+  actions,
+  valign,
+  numeric,
+  nowrap,
+  className,
+  ...props
+}: TableCellProps): ReactNode {
   return (
     <td
       className={cn(
         "p-3 align-middle",
+        actions === true && "flex gap-2",
         numeric === true && "text-right tabular-nums",
         nowrap === true && "whitespace-nowrap",
         valign === "top" && "align-top",

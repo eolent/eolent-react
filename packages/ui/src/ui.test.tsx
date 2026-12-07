@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  ActionRow,
   Aside,
   Badge,
   Button,
@@ -31,6 +32,7 @@ import {
   TableRow,
   Text,
   Toolbar,
+  TreeItem,
   cn,
 } from "./index.ts";
 
@@ -365,6 +367,39 @@ describe("the default kit's scales", () => {
     expect(withDetail?.className).toBe("flex items-center gap-2");
     expect(withDetail?.firstElementChild?.tagName).toBe("LABEL");
     expect(withDetail?.firstElementChild?.className).toBe("flex items-center gap-2");
+  });
+
+  it("draws an action row, a tree item and a cell of actions with the classes the parties screens wrote", () => {
+    const { container } = render(
+      <>
+        <ActionRow help="Erases the record.">
+          <Button>Erase</Button>
+        </ActionRow>
+        <ul>
+          <TreeItem data-testid="top">Ada</TreeItem>
+          <TreeItem data-testid="deep" level={2}>
+            Ben
+          </TreeItem>
+        </ul>
+        <table>
+          <tbody>
+            <tr>
+              <TableCell data-testid="cell" actions />
+            </tr>
+          </tbody>
+        </table>
+      </>,
+    );
+    const row = container.firstElementChild;
+    expect(row?.className).toBe(
+      "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+    );
+    expect(row?.firstElementChild?.className).toBe("text-sm text-muted-foreground");
+    expect(row?.lastElementChild?.className).toBe("shrink-0");
+    expect(screen.getByTestId("top").className).toBe("text-sm");
+    expect(screen.getByTestId("top").style.paddingLeft).toBe("");
+    expect(screen.getByTestId("deep").style.paddingLeft).toBe("3rem");
+    expect(screen.getByTestId("cell").className).toBe("p-3 align-middle flex gap-2");
   });
 
   it("draws an icon at 1rem, in the current colour", () => {

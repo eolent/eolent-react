@@ -155,15 +155,20 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     expect(await screen.findByText("Initech")).toBeTruthy();
-    expect(within(screen.getByRole("table")).getByText("Active")).toBeTruthy();
+    expect(within(screen.getByRole("row", { name: /initech/i })).getByText("Active")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New tenant" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Search by name or slug"), { target: { value: "init" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25, q: "init" } });
     });
-    fireEvent.change(screen.getByLabelText("State"), { target: { value: "suspended" } });
+    fireEvent.change(screen.getByLabelText("Filter by State"), { target: { value: "suspended" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: { status: "suspended" } });
+    });
+    // The created column sorts the list: one click is ascending, the request carries it.
+    fireEvent.click(screen.getByRole("button", { name: /Created/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ sort: ["createdAt"] });
     });
     view.unmount();
     render(

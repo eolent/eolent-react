@@ -1,7 +1,7 @@
 // The contract tests of `@eolent/ui` (plan docs/plans/design-system-seam.md, decision 1): the behaviour that every implementation of the package must have, written against the exports and not
 // against the default kit's classes. An implementation runs them by calling `describeUiContract` from one of its test files with its own exports and its own compiled stylesheet; the default kit
 // does that in `src/contract.test.tsx`. They need a DOM (jsdom: `// @vitest-environment jsdom` in the calling file), Vitest and Testing Library.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -1237,6 +1237,49 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Clerk", "Manager"]);
       });
 
+      it("an action row describes its control with its sentence, and a tree item is a list item at its level", () => {
+        render(
+          <>
+            <ui.ActionRow help="Hides the company from new documents.">
+              <ui.Button>Deactivate</ui.Button>
+            </ui.ActionRow>
+            <ui.Stack as="ul" gap="xs" aria-label="Reporting">
+              <ui.TreeItem>Ada</ui.TreeItem>
+              <ui.TreeItem level={1}>Ben</ui.TreeItem>
+            </ui.Stack>
+            <ui.Table aria-label="Names">
+              <ui.TableBody>
+                <ui.TableRow>
+                  <ui.TableCell>Owner</ui.TableCell>
+                  <ui.TableCell actions>
+                    <ui.Button>Rename</ui.Button>
+                    <ui.Button>Deactivate</ui.Button>
+                  </ui.TableCell>
+                </ui.TableRow>
+              </ui.TableBody>
+            </ui.Table>
+          </>,
+        );
+        const button = screen.getByRole("button", {
+          name: "Deactivate",
+          description: "Hides the company from new documents.",
+        });
+        expect(button.tagName).toBe("BUTTON");
+        const tree = screen.getByRole("list", { name: "Reporting" });
+        expect(
+          within(tree)
+            .getAllByRole("listitem")
+            .map((item) => item.textContent),
+        ).toEqual(["Ada", "Ben"]);
+        const cell = screen.getByRole("cell", { name: /Rename/ });
+        expect(cell.getAttribute("actions")).toBeNull();
+        expect(
+          within(cell)
+            .getAllByRole("button")
+            .map((b) => b.textContent),
+        ).toEqual(["Rename", "Deactivate"]);
+      });
+
       it("a dialog's footer holds its buttons, and a link that looks like a button is still a link", () => {
         render(
           <>
@@ -1329,6 +1372,12 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Link href="/" className="contract-a" data-part="a" />
             <ui.AlertDescription className="contract-description" data-part="description" />
             <ui.AlertActions className="contract-actions" data-part="actions" />
+            <ui.ActionRow help="h" className="contract-actionrow" data-part="actionrow">
+              <ui.Button>b</ui.Button>
+            </ui.ActionRow>
+            <ul>
+              <ui.TreeItem level={2} className="contract-treeitem" data-part="treeitem" />
+            </ul>
           </>,
         );
         for (const part of [
@@ -1358,6 +1407,8 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "a",
           "description",
           "actions",
+          "actionrow",
+          "treeitem",
         ]) {
           const element = document.querySelector(`[data-part="${part}"]`);
           expect(element?.classList.contains(`contract-${part}`), part).toBe(true);

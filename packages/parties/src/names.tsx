@@ -7,12 +7,10 @@ import { useChange, useResource } from "@eolent/shell/data";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
+  Page,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -53,11 +51,10 @@ export function RelationshipNamesPage(): ReactNode {
       ? undefined
       : (latest.current.find((item) => item.id === editing.id) ?? editing);
   return (
-    <Card>
-      {asking}
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h1">{t("parties.names.title")}</CardTitle>
-        <div className="flex gap-2">
+    <Page
+      title={t("parties.names.title")}
+      actions={
+        <Stack direction="horizontal" gap="sm">
           <Allowed permission="Parties.RelationshipNames.Manage">
             <Button
               variant="outline"
@@ -82,111 +79,115 @@ export function RelationshipNamesPage(): ReactNode {
               {t("parties.names.new")}
             </Button>
           </Allowed>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
-        {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
-        {result.state === "done" ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("parties.field.code")}</TableHead>
-                <TableHead>{t("parties.field.displayName")}</TableHead>
-                <TableHead>{t("parties.field.status")}</TableHead>
-                <TableHead />
+        </Stack>
+      }
+      detail={
+        <>
+          {asking}
+          <Dialog
+            open={editing !== undefined}
+            title={t(editing === "new" ? "parties.names.new" : "parties.names.rename")}
+            onClose={() => {
+              setEditing(undefined);
+            }}
+          >
+            {editing === undefined ? null : (
+              <NameForm
+                key={editing === "new" ? "new" : editing.id}
+                name={renaming}
+                onSaved={() => {
+                  setEditing(undefined);
+                  reload();
+                }}
+                onCancel={() => {
+                  setEditing(undefined);
+                }}
+                onReload={reload}
+              />
+            )}
+          </Dialog>
+        </>
+      }
+    >
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
+      {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
+      {result.state === "done" ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("parties.field.code")}</TableHead>
+              <TableHead>{t("parties.field.displayName")}</TableHead>
+              <TableHead>{t("parties.field.status")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.value.items.map((name) => (
+              <TableRow key={name.id}>
+                <TableCell>{name.code}</TableCell>
+                <TableCell>{name.texts[language] ?? name.texts.en ?? ""}</TableCell>
+                <TableCell>
+                  <Badge variant={name.isActive ? "default" : "secondary"}>
+                    {t(name.isActive ? "parties.status.active" : "parties.status.deactivated")}
+                  </Badge>
+                </TableCell>
+                <TableCell actions>
+                  <Allowed permission="Parties.RelationshipNames.Manage">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditing(name);
+                      }}
+                    >
+                      {t("parties.names.rename")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={change.pending}
+                      onClick={() => {
+                        const run = (): void => {
+                          const action = name.isActive ? "deactivate" : "reactivate";
+                          void change
+                            .run(() =>
+                              client.post(`/api/v1/relationship-names/{relationshipNameId}/${action}`, {
+                                path: { relationshipNameId: name.id },
+                                headers: { "If-Match": ifMatch(name) },
+                              }),
+                            )
+                            .then((done) => {
+                              if (done !== undefined) {
+                                reload();
+                              }
+                            });
+                        };
+                        if (name.isActive) {
+                          ask(
+                            {
+                              title: t("parties.deactivate.title", { name: name.code }),
+                              detail: t("parties.deactivate.detail"),
+                              confirmLabel: t("parties.action.deactivate"),
+                              cancelLabel: t("parties.cancel"),
+                            },
+                            run,
+                          );
+                        } else {
+                          run();
+                        }
+                      }}
+                    >
+                      {t(name.isActive ? "parties.action.deactivate" : "parties.action.reactivate")}
+                    </Button>
+                  </Allowed>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.value.items.map((name) => (
-                <TableRow key={name.id}>
-                  <TableCell>{name.code}</TableCell>
-                  <TableCell>{name.texts[language] ?? name.texts.en ?? ""}</TableCell>
-                  <TableCell>
-                    <Badge variant={name.isActive ? "default" : "secondary"}>
-                      {t(name.isActive ? "parties.status.active" : "parties.status.deactivated")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="flex gap-2">
-                    <Allowed permission="Parties.RelationshipNames.Manage">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditing(name);
-                        }}
-                      >
-                        {t("parties.names.rename")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={change.pending}
-                        onClick={() => {
-                          const run = (): void => {
-                            const action = name.isActive ? "deactivate" : "reactivate";
-                            void change
-                              .run(() =>
-                                client.post(`/api/v1/relationship-names/{relationshipNameId}/${action}`, {
-                                  path: { relationshipNameId: name.id },
-                                  headers: { "If-Match": ifMatch(name) },
-                                }),
-                              )
-                              .then((done) => {
-                                if (done !== undefined) {
-                                  reload();
-                                }
-                              });
-                          };
-                          if (name.isActive) {
-                            ask(
-                              {
-                                title: t("parties.deactivate.title", { name: name.code }),
-                                detail: t("parties.deactivate.detail"),
-                                confirmLabel: t("parties.action.deactivate"),
-                                cancelLabel: t("parties.cancel"),
-                              },
-                              run,
-                            );
-                          } else {
-                            run();
-                          }
-                        }}
-                      >
-                        {t(name.isActive ? "parties.action.deactivate" : "parties.action.reactivate")}
-                      </Button>
-                    </Allowed>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
-      </CardContent>
-      <Dialog
-        open={editing !== undefined}
-        title={t(editing === "new" ? "parties.names.new" : "parties.names.rename")}
-        onClose={() => {
-          setEditing(undefined);
-        }}
-      >
-        {editing === undefined ? null : (
-          <NameForm
-            key={editing === "new" ? "new" : editing.id}
-            name={renaming}
-            onSaved={() => {
-              setEditing(undefined);
-              reload();
-            }}
-            onCancel={() => {
-              setEditing(undefined);
-            }}
-            onReload={reload}
-          />
-        )}
-      </Dialog>
-    </Card>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+    </Page>
   );
 }
 
@@ -229,7 +230,6 @@ function NameForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         const name = props.name;
@@ -255,26 +255,28 @@ function NameForm(props: {
           });
       }}
     >
-      <Fields
-        prefix="name"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      <Stale stale={change.stale} onReload={props.onReload} />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("parties.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("parties.save")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="name"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        <Stale stale={change.stale} onReload={props.onReload} />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("parties.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("parties.save")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }

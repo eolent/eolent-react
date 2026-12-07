@@ -7,22 +7,23 @@ import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Choice,
   Dialog,
   EmptyState,
   FormField,
   Input,
   LoadMore,
+  Page,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { CompanyPicker, PersonPicker, useRecordNames } from "./pickers.tsx";
@@ -121,122 +122,122 @@ export function MembershipsPage(): ReactNode {
   const nameOf = (list: readonly Option[], id: string): string =>
     list.find((item) => item.id === id)?.name ?? id;
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("parties.memberships.title")}</CardTitle>
-          <Allowed permission="Parties.Memberships.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("parties.memberships.title")}
+      actions={
+        <Allowed permission="Parties.Memberships.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("parties.memberships.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          <Dialog
+            open={creating}
+            title={t("parties.memberships.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewMembership
+              options={options}
+              onCreated={() => {
+                setCreating(false);
+                list.reload();
               }}
-            >
-              {t("parties.memberships.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <CompanyPicker
-              id="filter-company"
-              label={t("parties.field.company")}
-              emptyLabel={t("parties.filter.anyCompany")}
-              value={company}
-              onChange={setCompany}
+              onCancel={() => {
+                setCreating(false);
+              }}
             />
-            <PersonPicker
-              id="filter-person"
-              label={t("parties.field.person")}
-              emptyLabel={t("parties.filter.anyPerson")}
-              value={person}
-              onChange={setPerson}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={history}
-                onChange={(event) => {
-                  setHistory(event.target.checked);
-                }}
-              />
-              {t("parties.filter.history")}
-            </label>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ company: "", person: "", history: "" });
-                }}
-              >
-                {t("parties.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {options.problem === undefined ? null : (
-            <ProblemAlert problem={options.problem} onRetry={options.reload} />
-          )}
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("parties.field.company")}</TableHead>
-                <TableHead>{t("parties.field.person")}</TableHead>
-                <TableHead>{t("parties.field.relationship")}</TableHead>
-                <TableHead>{t("parties.field.validFrom")}</TableHead>
-                <TableHead>{t("parties.field.validTo")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((membership) => (
-                <TableRow key={membership.id}>
-                  <TableCell>{rows.company(membership.companyId)}</TableCell>
-                  <TableCell>{rows.person(membership.personId)}</TableCell>
-                  <TableCell>
-                    {nameOf(options.relationshipNames, membership.relationshipNameId)}
-                    {membership.position === null ? "" : `, ${membership.position}`}
-                  </TableCell>
-                  <TableCell>{membership.validFrom}</TableCell>
-                  <TableCell>{membership.validTo ?? <Badge>{t("parties.membership.open")}</Badge>}</TableCell>
-                  <TableCell>
-                    <MembershipActions membership={membership} onChanged={list.reload} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState>{t("parties.empty")}</EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("parties.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      <Dialog
-        open={creating}
-        title={t("parties.memberships.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewMembership
-          options={options}
-          onCreated={() => {
-            setCreating(false);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <CompanyPicker
+          id="filter-company"
+          label={t("parties.field.company")}
+          emptyLabel={t("parties.filter.anyCompany")}
+          value={company}
+          onChange={setCompany}
         />
-      </Dialog>
-    </div>
+        <PersonPicker
+          id="filter-person"
+          label={t("parties.field.person")}
+          emptyLabel={t("parties.filter.anyPerson")}
+          value={person}
+          onChange={setPerson}
+        />
+        <Text as="div" size="base">
+          <Choice
+            label={t("parties.filter.history")}
+            checked={history}
+            onChange={(event) => {
+              setHistory(event.target.checked);
+            }}
+          />
+        </Text>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ company: "", person: "", history: "" });
+            }}
+          >
+            {t("parties.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {options.problem === undefined ? null : (
+        <ProblemAlert problem={options.problem} onRetry={options.reload} />
+      )}
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("parties.field.company")}</TableHead>
+            <TableHead>{t("parties.field.person")}</TableHead>
+            <TableHead>{t("parties.field.relationship")}</TableHead>
+            <TableHead>{t("parties.field.validFrom")}</TableHead>
+            <TableHead>{t("parties.field.validTo")}</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((membership) => (
+            <TableRow key={membership.id}>
+              <TableCell>{rows.company(membership.companyId)}</TableCell>
+              <TableCell>{rows.person(membership.personId)}</TableCell>
+              <TableCell>
+                {nameOf(options.relationshipNames, membership.relationshipNameId)}
+                {membership.position === null ? "" : `, ${membership.position}`}
+              </TableCell>
+              <TableCell>{membership.validFrom}</TableCell>
+              <TableCell>{membership.validTo ?? <Badge>{t("parties.membership.open")}</Badge>}</TableCell>
+              <TableCell>
+                <MembershipActions membership={membership} onChanged={list.reload} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState>{t("parties.empty")}</EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("parties.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -267,7 +268,6 @@ function NewMembership(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void change
@@ -286,45 +286,47 @@ function NewMembership(props: {
           });
       }}
     >
-      <CompanyPicker
-        id="membership-companyId"
-        label={t("parties.field.company")}
-        value={values.companyId ?? ""}
-        error={change.fields.companyId}
-        disabled={change.pending}
-        onChange={(id) => {
-          setValues((previous) => ({ ...previous, companyId: id }));
-        }}
-      />
-      <PersonPicker
-        id="membership-personId"
-        label={t("parties.field.person")}
-        value={values.personId ?? ""}
-        error={change.fields.personId}
-        disabled={change.pending}
-        onChange={(id) => {
-          setValues((previous) => ({ ...previous, personId: id }));
-        }}
-      />
-      <Fields
-        prefix="membership"
-        specs={specs}
-        values={values}
-        errors={change.fields}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("parties.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("parties.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <CompanyPicker
+          id="membership-companyId"
+          label={t("parties.field.company")}
+          value={values.companyId ?? ""}
+          error={change.fields.companyId}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, companyId: id }));
+          }}
+        />
+        <PersonPicker
+          id="membership-personId"
+          label={t("parties.field.person")}
+          value={values.personId ?? ""}
+          error={change.fields.personId}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, personId: id }));
+          }}
+        />
+        <Fields
+          prefix="membership"
+          specs={specs}
+          values={values}
+          errors={change.fields}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("parties.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("parties.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -355,7 +357,7 @@ function MembershipActions(props: {
     }
   };
   return (
-    <div className="flex items-center gap-2">
+    <Stack direction="horizontal" gap="sm" align="center">
       <Allowed permission="Parties.Memberships.End">
         {membership.validTo === null ? (
           <Button
@@ -400,7 +402,6 @@ function MembershipActions(props: {
       >
         <form
           noValidate
-          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void change
@@ -414,33 +415,35 @@ function MembershipActions(props: {
               .then(finish);
           }}
         >
-          <FormField htmlFor="end-day" label={t("parties.field.validTo")} error={change.fields.validTo}>
-            <Input
-              id="end-day"
-              type="date"
-              value={day}
-              onChange={(event) => {
-                setDay(event.target.value);
-              }}
-            />
-          </FormField>
-          <Stale stale={change.stale} onReload={reloadOne} />
-          {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-          <FormActions>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setEnding(false);
-              }}
-            >
-              {t("parties.cancel")}
-            </Button>
-            <Button type="submit" disabled={change.pending || day === ""}>
-              {t("parties.membership.end")}
-            </Button>
-          </FormActions>
+          <Stack>
+            <FormField htmlFor="end-day" label={t("parties.field.validTo")} error={change.fields.validTo}>
+              <Input
+                id="end-day"
+                type="date"
+                value={day}
+                onChange={(event) => {
+                  setDay(event.target.value);
+                }}
+              />
+            </FormField>
+            <Stale stale={change.stale} onReload={reloadOne} />
+            {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+            <FormActions>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEnding(false);
+                }}
+              >
+                {t("parties.cancel")}
+              </Button>
+              <Button type="submit" disabled={change.pending || day === ""}>
+                {t("parties.membership.end")}
+              </Button>
+            </FormActions>
+          </Stack>
         </form>
       </Dialog>
-    </div>
+    </Stack>
   );
 }
