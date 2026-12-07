@@ -2,7 +2,7 @@
 // implementation decides how it looks. The default kit maps each step to the Tailwind class the screens used before DS1b; docs/plans/design-system-scales.md has the count and the
 // rounding table. Tailwind finds classes by reading the sources, so every class below is written out in full (no class is built from pieces).
 import { useId } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { CardContent, CardHeader, CardTitle } from "./components.tsx";
 
@@ -160,14 +160,18 @@ function flowClasses({ gap, rowGap, align, justify, wrap }: Loose<FlowProps>, de
   ];
 }
 
-export type StackProps = ComponentProps<"div"> &
+// The props every element has (no `ref` and no props of one element type), because the element may also be a list.
+export type StackProps = HTMLAttributes<HTMLElement> &
   FlowProps & {
     /** `vertical` (the default) puts the children under each other, `horizontal` beside each other; it may change with the width (`{ base: "vertical", sm: "horizontal" }`). */
     readonly direction?: Responsive<Direction>;
+    /** The element: `div` (the default), or `ul` or `ol` for a list, whose children are `<li>`s. */
+    readonly as?: "div" | "ul" | "ol";
   };
 
 /** Children under each other (or beside each other) with a gap of the scale between them (`<div>`). */
 export function Stack({
+  as: Element = "div",
   direction = "vertical",
   gap,
   rowGap,
@@ -178,7 +182,7 @@ export function Stack({
   ...props
 }: StackProps): ReactNode {
   return (
-    <div
+    <Element
       className={cn(
         "flex",
         // A direction given only from a breakpoint up is vertical below it (a plain flex container would be a row).

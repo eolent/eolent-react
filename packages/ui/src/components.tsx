@@ -30,17 +30,34 @@ export function Button({ className, variant, size, type = "button", ...props }: 
   return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
+/**
+ * How wide a control may be at most, for a filter in a `Toolbar` that would otherwise take the whole row: `xs` (a date, a short code), `sm` (a choice of a few values, such as a status), `md` (a
+ * longer choice, a date and time) or `lg` (a search box). Left out, the control takes the width it is given.
+ */
+export type ControlWidth = "xs" | "sm" | "md" | "lg";
+
+// The default kit's widths are the ones the screens wrote: 10rem, 12rem, 14rem and 20rem (docs/plans/design-system-scales.md, "Control widths").
+const controlWidthClasses: Readonly<Record<ControlWidth, string>> = {
+  xs: "max-w-40",
+  sm: "max-w-48",
+  md: "max-w-56",
+  lg: "max-w-xs",
+};
+
 export type InputProps = ComponentProps<"input"> & {
   /** A box for a number (an amount, a quantity): the default kit aligns the digits to the end and gives them equal widths, so the numbers of a column line up. */
   readonly numeric?: boolean | undefined;
+  /** How wide the box may be at most (a `ControlWidth`). */
+  readonly maxWidth?: ControlWidth | undefined;
 };
 
-export function Input({ numeric = false, className, ...props }: InputProps): ReactNode {
+export function Input({ numeric = false, maxWidth, className, ...props }: InputProps): ReactNode {
   return (
     <input
       className={cn(
         `flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
         numeric && "text-right tabular-nums",
+        maxWidth === undefined ? "" : controlWidthClasses[maxWidth],
         className,
       )}
       {...props}
@@ -254,11 +271,17 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">): R
 }
 
 /** A native `<select>` in the style of the kit: the options are its children (`<option>`), so the browser's own keyboard and screen reader support stay. */
-export function Select({ className, ...props }: ComponentProps<"select">): ReactNode {
+export type SelectProps = ComponentProps<"select"> & {
+  /** How wide the box may be at most (a `ControlWidth`). */
+  readonly maxWidth?: ControlWidth | undefined;
+};
+
+export function Select({ maxWidth, className, ...props }: SelectProps): ReactNode {
   return (
     <select
       className={cn(
         `flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
+        maxWidth === undefined ? "" : controlWidthClasses[maxWidth],
         className,
       )}
       {...props}
@@ -523,6 +546,54 @@ export function LoadMore({
 /** A checkbox (`<input type="checkbox">`) in the kit's style; it takes the props of `<input>` except `type`. Label it with a `Label` or a `FormField`. */
 export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">): ReactNode {
   return <input type="checkbox" className={cn("size-4 accent-primary", className)} {...props} />;
+}
+
+export type ChoiceProps = Omit<ComponentProps<"input">, "type" | "children"> & {
+  /** What the box chooses: the label that names it (clicking it ticks the box). */
+  readonly label: ReactNode;
+  /** Quiet text beside the label, such as a description; it is not part of the box's name. */
+  readonly detail?: ReactNode;
+  /** How far the choice is indented under the one above it, in levels (0, the default, is not indented): a permission under the one it belongs to. */
+  readonly level?: number;
+};
+
+/**
+ * One choice of a list of choices: a native checkbox with its label beside it (`<label>` holding `<input type="checkbox">`; the props go to the input), `detail` after the label, and `level` to indent
+ * it under the choice it belongs to. It is the plain box of the browser, unlike `Checkbox`.
+ */
+export function Choice({ label, detail, level = 0, ...props }: ChoiceProps): ReactNode {
+  // An indent is a level of the tree, not a step of the spacing scale: 1.5rem per level in the default kit.
+  const indent = level === 0 ? undefined : { marginLeft: `${String(level * 1.5)}rem` };
+  const choice = (
+    <label className="flex items-center gap-2" style={detail === undefined ? indent : undefined}>
+      <input type="checkbox" {...props} />
+      <span>{label}</span>
+    </label>
+  );
+  // Without a detail the label is the whole row, so a click anywhere on it ticks the box.
+  return detail === undefined ? (
+    choice
+  ) : (
+    <div className="flex items-center gap-2" style={indent}>
+      {choice}
+      {detail}
+    </div>
+  );
+}
+
+export type FieldsetProps = ComponentProps<"fieldset"> & {
+  /** The caption of the group, which names it. */
+  readonly legend: ReactNode;
+};
+
+/** A framed group of controls with a caption that names it (`<fieldset>` with its `<legend>`), such as the permissions of one module; the controls are under each other with the `xs` gap. */
+export function Fieldset({ legend, className, children, ...props }: FieldsetProps): ReactNode {
+  return (
+    <fieldset className={cn("flex flex-col gap-1 rounded-md border border-border p-3", className)} {...props}>
+      <legend className="px-1 text-xs uppercase tracking-wide text-muted-foreground">{legend}</legend>
+      {children}
+    </fieldset>
+  );
 }
 
 /** The buttons at the foot of a form in a `Dialog` (`<div>`): they stay at the bottom of the dialog while a long form scrolls above them, across the dialog's whole width, the main action last. */

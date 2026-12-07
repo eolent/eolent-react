@@ -19,17 +19,16 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Choice,
   Dialog,
   EmptyState,
   Input,
   LoadMore,
+  Page,
+  Section,
   Select,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -37,6 +36,8 @@ import {
   TableHeader,
   TableRow,
   Tabs,
+  Text,
+  Toolbar,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asInviteBody } from "./types.ts";
@@ -131,137 +132,139 @@ export function UsersPage(): ReactNode {
     [client, q, status],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("identity.users.title")}</CardTitle>
-          <Allowed permission="Identity.Users.Invite">
-            <Button
-              onClick={() => {
-                setInviting(true);
-              }}
-            >
-              {t("identity.users.invite")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              aria-label={t("identity.search")}
-              placeholder={t("identity.search")}
-              className="max-w-xs"
-              value={q}
-              onChange={(event) => {
-                setFilters({ q: event.target.value });
+    <Page
+      title={t("identity.users.title")}
+      actions={
+        <Allowed permission="Identity.Users.Invite">
+          <Button
+            onClick={() => {
+              setInviting(true);
+            }}
+          >
+            {t("identity.users.invite")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <UserDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
             />
-            <Select
-              aria-label={t("identity.filter.status")}
-              className="max-w-48"
-              value={status}
-              onChange={(event) => {
-                setFilters({ status: event.target.value });
+          )}
+          <Dialog
+            open={inviting}
+            dismissible={!busy}
+            title={t("identity.users.invite")}
+            onClose={() => {
+              setInviting(false);
+            }}
+          >
+            <InviteUser
+              onPending={setBusy}
+              onInvited={(id) => {
+                setInviting(false);
+                setSelected(id);
+                list.reload();
               }}
-            >
-              <option value="">{t("identity.status.any")}</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>
-                  {t(`identity.status.${value}`)}
-                </option>
-              ))}
-            </Select>
-            {filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFilters({ q: "", status: "" });
-                }}
-              >
-                {t("identity.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("identity.field.displayName")}</TableHead>
-                <TableHead>{t("identity.field.email")}</TableHead>
-                <TableHead>{t("identity.field.status")}</TableHead>
-                <TableHead>{t("identity.field.roles")}</TableHead>
-                <TableHead>{t("identity.field.lastSeenAt")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((user) => (
-                <TableRow key={user.id} aria-selected={user.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/users"
-                      id={user.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(user.id);
-                      }}
-                    >
-                      {user.displayName ?? user.email}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={user.status} />
-                  </TableCell>
-                  <TableCell>{user.roleIds.length}</TableCell>
-                  <TableCell>{date(user.lastSeenAt)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "identity.empty" : "identity.users.none")}</EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("identity.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <UserDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
+              onCancel={() => {
+                setInviting(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      <Toolbar>
+        <Input
+          aria-label={t("identity.search")}
+          placeholder={t("identity.search")}
+          maxWidth="lg"
+          value={q}
+          onChange={(event) => {
+            setFilters({ q: event.target.value });
           }}
         />
-      )}
-      <Dialog
-        open={inviting}
-        dismissible={!busy}
-        title={t("identity.users.invite")}
-        onClose={() => {
-          setInviting(false);
-        }}
-      >
-        <InviteUser
-          onPending={setBusy}
-          onInvited={(id) => {
-            setInviting(false);
-            setSelected(id);
-            list.reload();
+        <Select
+          aria-label={t("identity.filter.status")}
+          maxWidth="sm"
+          value={status}
+          onChange={(event) => {
+            setFilters({ status: event.target.value });
           }}
-          onCancel={() => {
-            setInviting(false);
-          }}
-        />
-      </Dialog>
-    </div>
+        >
+          <option value="">{t("identity.status.any")}</option>
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {t(`identity.status.${value}`)}
+            </option>
+          ))}
+        </Select>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilters({ q: "", status: "" });
+            }}
+          >
+            {t("identity.filter.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("identity.field.displayName")}</TableHead>
+            <TableHead>{t("identity.field.email")}</TableHead>
+            <TableHead>{t("identity.field.status")}</TableHead>
+            <TableHead>{t("identity.field.roles")}</TableHead>
+            <TableHead>{t("identity.field.lastSeenAt")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((user) => (
+            <TableRow key={user.id} aria-selected={user.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/users"
+                  id={user.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(user.id);
+                  }}
+                >
+                  {user.displayName ?? user.email}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{user.email}</TableCell>
+              <TableCell>
+                <StatusBadge status={user.status} />
+              </TableCell>
+              <TableCell>{user.roleIds.length}</TableCell>
+              <TableCell>{date(user.lastSeenAt)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState>{t(filtered ? "identity.empty" : "identity.users.none")}</EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("identity.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -286,7 +289,6 @@ function InviteUser(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!validation.check(values)) {
@@ -312,27 +314,29 @@ function InviteUser(props: {
           });
       }}
     >
-      <Fields
-        prefix="invite-user"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          const next = { ...values, [name]: value };
-          setValues(next);
-          validation.edit(name, next);
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
-          {t("identity.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("identity.invite")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="invite-user"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            const next = { ...values, [name]: value };
+            setValues(next);
+            validation.edit(name, next);
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
+            {t("identity.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("identity.invite")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -363,40 +367,41 @@ function UserDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {user.displayName ?? user.email} <StatusBadge status={user.status} />
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("identity.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
-        <Tabs
-          label={t("identity.users.sections")}
-          value={tab}
-          onValueChange={setTab}
-          tabs={[
-            { id: "details", label: t("identity.tab.details") },
-            { id: "roles", label: t("identity.tab.roles") },
-            { id: "actions", label: t("identity.tab.actions") },
-          ]}
-        >
-          {tab === "details" ? <UserForm user={user} onSaved={done} onReload={reload} /> : null}
-          {tab === "roles" ? (
-            mayReadRoles ? (
-              <UserRoles user={user} mayAssign={mayAssign} onChanged={done} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("identity.userRoles.hidden", { count: user.roleIds.length })}
-              </p>
-            )
-          ) : null}
-          {tab === "actions" ? <UserActions user={user} onChanged={done} /> : null}
-        </Tabs>
-      </CardContent>
-    </Card>
+      }
+    >
+      <Tabs
+        label={t("identity.users.sections")}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "details", label: t("identity.tab.details") },
+          { id: "roles", label: t("identity.tab.roles") },
+          { id: "actions", label: t("identity.tab.actions") },
+        ]}
+      >
+        {tab === "details" ? <UserForm user={user} onSaved={done} onReload={reload} /> : null}
+        {tab === "roles" ? (
+          mayReadRoles ? (
+            <UserRoles user={user} mayAssign={mayAssign} onChanged={done} />
+          ) : (
+            <Text size="base" tone="muted">
+              {t("identity.userRoles.hidden", { count: user.roleIds.length })}
+            </Text>
+          )
+        ) : null}
+        {tab === "actions" ? <UserActions user={user} onChanged={done} /> : null}
+      </Tabs>
+    </Section>
   );
 }
 
@@ -422,7 +427,6 @@ function UserForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed || !validation.check(values, Object.keys(body))) {
@@ -444,33 +448,37 @@ function UserForm(props: {
           });
       }}
     >
-      <p className="text-sm text-muted-foreground">{props.user.email}</p>
-      <Fields
-        prefix="user"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <Stale
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Identity.Users.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("identity.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Text size="base" tone="muted">
+          {props.user.email}
+        </Text>
+        <Fields
+          prefix="user"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <Stale
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Identity.Users.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("identity.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -527,36 +535,37 @@ function UserRoles(props: {
       });
   };
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{t("identity.userRoles.help")}</p>
+    <Stack gap="md">
+      <Text size="base" tone="muted">
+        {t("identity.userRoles.help")}
+      </Text>
       {roles.problem === undefined ? null : <ProblemAlert problem={roles.problem} onRetry={roles.reload} />}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {roles.loading && roles.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
       {!roles.loading && roles.items.length === 0 && roles.problem === undefined ? (
         <EmptyState>{t("identity.userRoles.none")}</EmptyState>
       ) : null}
-      <ul className="flex flex-col gap-2">
+      <Stack as="ul" gap="sm">
         {roles.items.map((role) => (
           <li key={role.id}>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={shown[role.id] ?? assigned.has(role.id)}
-                  disabled={!props.mayAssign || change.pending}
-                  onChange={(event) => {
-                    toggle(role.id, event.target.checked);
-                  }}
-                />
-                <span>{role.name}</span>
-              </label>
-              {role.description === null || role.description === "" ? null : (
-                <span className="text-sm text-muted-foreground">{role.description}</span>
-              )}
-            </div>
+            <Choice
+              label={role.name}
+              detail={
+                role.description === null || role.description === "" ? null : (
+                  <Text as="span" size="base" tone="muted">
+                    {role.description}
+                  </Text>
+                )
+              }
+              checked={shown[role.id] ?? assigned.has(role.id)}
+              disabled={!props.mayAssign || change.pending}
+              onChange={(event) => {
+                toggle(role.id, event.target.checked);
+              }}
+            />
           </li>
         ))}
-      </ul>
+      </Stack>
       <LoadMore
         hasMore={roles.hasMore}
         loading={roles.loading}
@@ -564,7 +573,7 @@ function UserRoles(props: {
         label={t("identity.more")}
         loadingLabel={t("shell.loading")}
       />
-    </div>
+    </Stack>
   );
 }
 
@@ -593,12 +602,17 @@ function UserActions(props: { readonly user: UserResponse; readonly onChanged: (
   return (
     <Allowed permission="Identity.Users.Disable">
       {asking}
-      <div className="flex flex-col gap-3">
+      <Stack gap="md">
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <p className="text-sm text-muted-foreground">
+        <Stack
+          direction={{ base: "vertical", sm: "horizontal" }}
+          gap={{ base: "sm", sm: "xl" }}
+          align={{ sm: "center" }}
+          justify={{ sm: "between" }}
+        >
+          <Text size="base" tone="muted">
             {t(disabled ? "identity.action.enable.help" : "identity.action.disable.help")}
-          </p>
+          </Text>
           <Button
             variant={disabled ? "outline" : "destructive"}
             disabled={change.pending}
@@ -620,8 +634,8 @@ function UserActions(props: { readonly user: UserResponse; readonly onChanged: (
           >
             {t(disabled ? "identity.action.enable" : "identity.action.disable")}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </Allowed>
   );
 }

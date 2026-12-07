@@ -56,22 +56,26 @@ Every colour variable has a value in light and in dark; `--radius` is defined on
 
 ### The scales
 
-Screens use no styling classes of their own: layout, spacing, text and icons go through the parts below (`Page`, `Section`, `Stack`, `Columns`, `Toolbar`, `Inline`, `Text`, `Heading`, `Icon`), which name **steps**, not sizes, and the frame of the application and what floats over a page go through the frame parts (`AppFrame`, `AppHeader`, `AppNav`, `AppMain`, `PopoverPanel`, `Listbox`, `ToastRegion` and their pieces), whose look is the implementation's own. An implementation maps each step to its own scale; the default kit maps each to the Tailwind class the screens used before the parts existed, so a converted screen looks the same.
+Screens use no styling classes of their own: layout, spacing, text and icons go through the parts below (`Page`, `Section`, `Stack`, `Columns`, `Toolbar`, `Inline`, `Text`, `Heading`, `Icon`), which name **steps**, not sizes (and `maxWidth` of `Input` and `Select`, a `ControlWidth`), and the frame of the application and what floats over a page go through the frame parts (`AppFrame`, `AppHeader`, `AppNav`, `AppMain`, `PopoverPanel`, `Listbox`, `ToastRegion` and their pieces), whose look is the implementation's own. An implementation maps each step to its own scale; the default kit maps each to the Tailwind class the screens used before the parts existed, so a converted screen looks the same.
 
-| Scale        | Step   | Meant for                                                                              | Default kit       |
-| ------------ | ------ | -------------------------------------------------------------------------------------- | ----------------- |
-| `Gap`        | `xs`   | Things that belong together: a label and its value, an icon and its text.              | `gap-1` (0.25rem) |
-|              | `sm`   | A few small items in a row: badges, the buttons of a row, a line of a definition list. | `gap-2` (0.5rem)  |
-|              | `md`   | The controls of a toolbar; the fields of a short group.                                | `gap-3` (0.75rem) |
-|              | `lg`   | The parts of a page body: a toolbar, the list, the fields of a form.                   | `gap-4` (1rem)    |
-|              | `xl`   | Sections of a page; the columns of a record's long form.                               | `gap-6` (1.5rem)  |
-| `Breakpoint` | `sm`   | From a large phone up (two columns of fields, a row instead of a stack).               | `sm:` (40rem)     |
-|              | `md`   | From a tablet up (the menu beside the page instead of a drawer).                       | `md:` (48rem)     |
-|              | `lg`   | From a desktop up (a side column beside a record).                                     | `lg:` (64rem)     |
-| `TextSize`   | `sm`   | Small print: a hint, a date, a count, a field's error.                                 | `text-xs`         |
-|              | `base` | The text of a page: tables, forms, sentences.                                          | `text-sm`         |
-|              | `lg`   | Emphasis inside the text: a total.                                                     | `text-base`       |
-|              | `xl`   | A title: a page's or a section's.                                                      | `text-lg`         |
+| Scale          | Step   | Meant for                                                                              | Default kit        |
+| -------------- | ------ | -------------------------------------------------------------------------------------- | ------------------ |
+| `Gap`          | `xs`   | Things that belong together: a label and its value, an icon and its text.              | `gap-1` (0.25rem)  |
+|                | `sm`   | A few small items in a row: badges, the buttons of a row, a line of a definition list. | `gap-2` (0.5rem)   |
+|                | `md`   | The controls of a toolbar; the fields of a short group.                                | `gap-3` (0.75rem)  |
+|                | `lg`   | The parts of a page body: a toolbar, the list, the fields of a form.                   | `gap-4` (1rem)     |
+|                | `xl`   | Sections of a page; the columns of a record's long form.                               | `gap-6` (1.5rem)   |
+| `Breakpoint`   | `sm`   | From a large phone up (two columns of fields, a row instead of a stack).               | `sm:` (40rem)      |
+|                | `md`   | From a tablet up (the menu beside the page instead of a drawer).                       | `md:` (48rem)      |
+|                | `lg`   | From a desktop up (a side column beside a record).                                     | `lg:` (64rem)      |
+| `TextSize`     | `sm`   | Small print: a hint, a date, a count, a field's error.                                 | `text-xs`          |
+|                | `base` | The text of a page: tables, forms, sentences.                                          | `text-sm`          |
+|                | `lg`   | Emphasis inside the text: a total.                                                     | `text-base`        |
+|                | `xl`   | A title: a page's or a section's.                                                      | `text-lg`          |
+| `ControlWidth` | `xs`   | A filter control of a `Toolbar`, at most: a date, a short code.                        | `max-w-40` (10rem) |
+|                | `sm`   | A choice of a few values, such as a status.                                            | `max-w-48` (12rem) |
+|                | `md`   | A longer choice; a date and time.                                                      | `max-w-56` (14rem) |
+|                | `lg`   | A search box.                                                                          | `max-w-xs` (20rem) |
 
 How the steps were taken from the screens, and the table of the few values that were not on a scale and moved to a step, is in the repository (`docs/plans/design-system-scales.md`).
 
@@ -110,14 +114,19 @@ How the steps were taken from the screens, and the table of the few values that 
 - `Dialog` (function): A modal dialog on the native `<dialog>` element, opened with `showModal()`: focus handling, Escape and the backdrop are the browser's, and the dialog is named by its `title`, which it shows as a level 2 heading. Props: `open`, `onClose`, `title`, `dismissible` (default true; false while a request runs, and then Escape is ignored) and `children`, which are rendered only while it is open. `onClose` is called when the user closes it (Escape, or a form with `method="dialog"` inside it), and the caller **must set `open` to false in it**: the component does not keep a state of its own, so a caller that ignores `onClose` is left with `open` true on a closed dialog. A close that the caller causes by setting `open` to false (after its action is done) does not call `onClose`.
 - `EmptyState` (function): What a list shows when it has nothing: a sentence (the children) and, when the user may add the first record, the button for it (`action`). Props: `children`, `action`, `className`.
 - `FormField` (function): A labelled form field: the label, the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. Props: `htmlFor`, `label`, `help`, `error`, `required`, `wide` (inside a `Columns`, the field takes a whole row: a long text in a form of two columns), `className`, `children`. The help has the id `${htmlFor}-help` and the error the id `${htmlFor}-error`; the caller links them to the control with `aria-describedby` and marks the control `aria-invalid` and `required`. The error is announced (`role="alert"`). `required` marks the label with an asterisk drawn by CSS, so the label's text, the control's accessible name, stays the name alone. Texts are passed in already localized.
-- `Input` (function): A text input (`<input>`) in the kit's style; it takes the props of `<input>` and `numeric` (a box for a number: the digits are aligned to the end and of equal width, so a column of numbers lines up; give it `inputMode` too). `aria-invalid="true"` shows it as invalid.
+- `Input` (function): A text input (`<input>`) in the kit's style; it takes the props of `<input>` and `numeric` (a box for a number: the digits are aligned to the end and of equal width, so a column of numbers lines up; give it `inputMode` too) and `maxWidth` (a `ControlWidth`: how wide the box may be at most, for a filter in a `Toolbar`). `aria-invalid="true"` shows it as invalid.
 - `InputProps` (type): The props of `Input`.
 - `Checkbox` (function): A checkbox (`<input type="checkbox">`) in the kit's style; it takes the props of `<input>` except `type`, and is labelled by a `Label` or a `FormField`. The keyboard is the native one (Space toggles it).
+- `Choice` (function): One choice of a list of choices: the browser's plain checkbox with its label beside it (a `<label>` holding `<input type="checkbox">`, so the label names the box and a click on it ticks it). Props: those of `<input>` except `type` and `children` (they go to the input), `label` (what the box chooses), `detail` (quiet text after the label, such as a description; not part of the box's name) and `level` (how many levels it is indented under the choice it belongs to; 0, the default, is not indented). The keyboard is the native one (Space toggles it).
+- `ChoiceProps` (type): The props of `Choice`.
+- `Fieldset` (function): A framed group of controls named by a caption (`<fieldset>` with `legend` as its `<legend>`, so it is a `group` named by it), such as the permissions of one module; the controls are under each other with the `xs` gap. Props: those of `<fieldset>`, `legend` and `children`.
+- `FieldsetProps` (type): The props of `Fieldset`.
 - `Link` (function): A link (`<a>`, the props of `<a>`). With a `variant` or a `size` of `Button` it looks like that button (the name of a record in a list row: `variant="ghost" size="sm"`) and is still a link: Enter follows it and it can be opened in a new tab. Without them it is a plain link of the surrounding text.
 - `LinkProps` (type): The props of `Link`: those of `<a>`, `variant` and `size`.
 - `Label` (function): A form label (`<label>`, the props of `<label>`); `htmlFor` names the control.
 - `LoadMore` (function): The "more" of a keyset-paged list. Props: `hasMore`, `loading`, `onMore`, `label`, `loadingLabel`. Nothing is rendered when `hasMore` is false; while `loading` it is a `Spinner` with `loadingLabel` (a status, no button); otherwise a button named `label` that calls `onMore`. The labels are passed in already localized.
-- `Select` (function): A native `<select>` in the style of the kit: the options are its children (`<option>`), so the browser's own keyboard and screen reader support stay. It takes the props of `<select>`; `aria-invalid="true"` shows it as invalid.
+- `Select` (function): A native `<select>` in the style of the kit: the options are its children (`<option>`), so the browser's own keyboard and screen reader support stay. It takes the props of `<select>` and `maxWidth` (a `ControlWidth`, as for `Input`); `aria-invalid="true"` shows it as invalid.
+- `SelectProps` (type): The props of `Select`.
 - `Skeleton` (function): A placeholder block shown while content loads (`<div>`, the props of `<div>`). It is hidden from assistive technology (`aria-hidden`), so a page that loads also says so with a `Spinner`.
 - `Spinner` (function): A spinner with an accessible label: `role="status"` whose only text is `label` (already localized, passed by the caller), with the moving part hidden from assistive technology. It takes the props of `<span>` except children: the label is its only content.
 - `Table` (function): A table (`<table>`, the props of `<table>`), which scrolls sideways inside its own frame when it is wider than the page; its parts are `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell`. Name it with `aria-label` or a caption when a page has more than one.
@@ -138,7 +147,7 @@ How the steps were taken from the screens, and the table of the few values that 
 - `PageProps` (type): The props of `Page`.
 - `Section` (function): A framed part of a page with its own title (`<section>`, named by its heading through `aria-labelledby`, so it is a region), such as the record that opens under a list. Props: those of `<section>` except `title`, and `title`, `level` (the heading's level: 2, the default, or 3 for a section inside one), `actions` (beside the title) and `children`.
 - `SectionProps` (type): The props of `Section`.
-- `Stack` (function): Children under each other, or beside each other, with a gap of the scale between them (`<div>`). Props: those of `<div>`, `direction` (`vertical`, the default, or `horizontal`), `gap` (a `Gap`, `lg` unless given), `rowGap` (the gap between wrapped rows when it differs; it holds at every width, also where `gap` changes), `align` (`start`, `center`, `end`, `stretch`, `baseline`: across the direction), `justify` (`start`, `center`, `end`, `between`: along it) and `wrap`. `direction`, `gap`, `align` and `justify` are `Responsive`: `direction={{ base: "vertical", sm: "horizontal" }}` is a stack on a phone and a row from `sm` up; a `direction` without `base` is vertical below its first breakpoint.
+- `Stack` (function): Children under each other, or beside each other, with a gap of the scale between them (`<div>`, or a list with `as`: `ul` or `ol`, whose children are then `<li>`s). Props: those of `<div>`, `as`, `direction` (`vertical`, the default, or `horizontal`), `gap` (a `Gap`, `lg` unless given), `rowGap` (the gap between wrapped rows when it differs; it holds at every width, also where `gap` changes), `align` (`start`, `center`, `end`, `stretch`, `baseline`: across the direction), `justify` (`start`, `center`, `end`, `between`: along it) and `wrap`. `direction`, `gap`, `align` and `justify` are `Responsive`: `direction={{ base: "vertical", sm: "horizontal" }}` is a stack on a phone and a row from `sm` up; a `direction` without `base` is vertical below its first breakpoint.
 - `StackProps` (type): The props of `Stack`.
 - `Inline` (function): Short content in a line, such as a badge beside a name (`<span>`, so it may sit inside a paragraph or a cell); the children are centred on the line unless `align` says otherwise. Props: those of `<span>` and `gap` (`sm` unless given), `rowGap`, `align`, `justify`, `wrap`, as for `Stack`.
 - `InlineProps` (type): The props of `Inline`.
@@ -176,6 +185,7 @@ How the steps were taken from the screens, and the table of the few values that 
 - `ToastRegion` (function): Where the messages that confirm an action appear, over the page at the bottom of the window (`<div>`, the props of `<div>`; the caller makes it a live region with `aria-live="polite"`). The messages are `Toast`s, newest last.
 - `Toast` (function): A short message in a `ToastRegion`: its text and its buttons (an action such as "Undo", and Close, each a `Button size="xs"`) in a row (`<div>`, the props of `<div>`). `tone`: `success` (the default: something was done) or `info`.
 - `ToastProps` (type): The props of `Toast`.
+- `ControlWidth` (type): How wide a control may be at most: `"xs" | "sm" | "md" | "lg"` (see the scales above).
 - `Gap` (type): A step of the spacing scale: `"xs" | "sm" | "md" | "lg" | "xl"` (see the scales above).
 - `Breakpoint` (type): `"sm" | "md" | "lg"`: a large phone, a tablet and a desktop and up (see the scales above).
 - `Responsive` (type): `Responsive<T>` is a value for every width (`T`) or an object of a value from no width up (`base`) and from each `Breakpoint` up (`sm`, `md`, `lg`); a width not given keeps the value of the one below it.

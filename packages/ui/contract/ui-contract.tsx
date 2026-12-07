@@ -997,6 +997,47 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(price.getAttribute("inputmode")).toBe("decimal");
       });
 
+      it("a choice is a native checkbox named by its label alone, and a fieldset is a group named by its legend", () => {
+        const changed = vi.fn();
+        render(
+          <ui.Fieldset legend="Parties">
+            <ui.Choice label="Parties.Read" checked={false} onChange={changed} />
+            <ui.Choice label="Parties.Write" level={1} detail="Change companies" defaultChecked disabled />
+          </ui.Fieldset>,
+        );
+        const group = screen.getByRole("group", { name: "Parties" });
+        expect(group.tagName).toBe("FIELDSET");
+        const read = screen.getByRole("checkbox", { name: "Parties.Read" });
+        expect(read.getAttribute("type")).toBe("checkbox");
+        fireEvent.click(screen.getByText("Parties.Read"));
+        expect(changed).toHaveBeenCalledTimes(1);
+        const write = screen.getByRole("checkbox", { name: "Parties.Write" });
+        expect((write as HTMLInputElement).checked).toBe(true);
+        expect((write as HTMLInputElement).disabled).toBe(true);
+        expect(group.textContent).toContain("Change companies");
+        expect(write.getAttribute("level")).toBeNull();
+      });
+
+      it("a control with a maxWidth is still the same control, and a stack may be a list", () => {
+        render(
+          <>
+            <ui.Input aria-label="Search" maxWidth="lg" />
+            <ui.Select aria-label="Status" maxWidth="sm">
+              <option value="">Any</option>
+            </ui.Select>
+            <ui.Stack as="ul" gap="sm" aria-label="Roles">
+              <li>Clerk</li>
+              <li>Manager</li>
+            </ui.Stack>
+          </>,
+        );
+        expect(screen.getByRole("textbox", { name: "Search" }).getAttribute("maxwidth")).toBeNull();
+        expect(screen.getByRole("combobox", { name: "Status" }).getAttribute("maxwidth")).toBeNull();
+        const list = screen.getByRole("list", { name: "Roles" });
+        expect(list.tagName).toBe("UL");
+        expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Clerk", "Manager"]);
+      });
+
       it("a dialog's footer holds its buttons, and a link that looks like a button is still a link", () => {
         render(
           <>
@@ -1072,6 +1113,8 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.ToastRegion className="contract-region" data-part="region" />
             <ui.Toast className="contract-toast" data-part="toast" />
             <ui.Checkbox aria-label="c" className="contract-checkbox" data-part="checkbox" />
+            <ui.Choice label="c" className="contract-choice" data-part="choice" />
+            <ui.Fieldset legend="f" className="contract-fieldset" data-part="fieldset" />
             <ui.DialogFooter className="contract-footer" data-part="footer" />
             <ui.Link href="/" className="contract-a" data-part="a" />
             <ui.AlertDescription className="contract-description" data-part="description" />
@@ -1099,6 +1142,8 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "region",
           "toast",
           "checkbox",
+          "choice",
+          "fieldset",
           "footer",
           "a",
           "description",

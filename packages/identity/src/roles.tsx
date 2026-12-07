@@ -17,15 +17,15 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Choice,
   Dialog,
   EmptyState,
+  Fieldset,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -33,6 +33,7 @@ import {
   TableHeader,
   TableRow,
   Tabs,
+  Text,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import type { PermissionItem, RoleResponse } from "./types.ts";
@@ -84,98 +85,100 @@ export function RolesPage(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("identity.roles.title")}</CardTitle>
-          <Allowed permission="Identity.Roles.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("identity.roles.title")}
+      actions={
+        <Allowed permission="Identity.Roles.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("identity.roles.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <RoleDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
+                // A grant or a removal changed the permission count shown in the list: it is read again when the detail closes, not after every tick (which would empty the list and drop its pages).
+                list.reload();
               }}
-            >
-              {t("identity.roles.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("identity.field.name")}</TableHead>
-                <TableHead>{t("identity.field.description")}</TableHead>
-                <TableHead>{t("identity.field.permissions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((role) => (
-                <TableRow key={role.id} aria-selected={role.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/roles"
-                      id={role.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(role.id);
-                      }}
-                    >
-                      {role.name}
-                    </RecordLink>{" "}
-                    {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
-                  </TableCell>
-                  <TableCell>{role.description ?? ""}</TableCell>
-                  <TableCell>{role.permissions.length}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState>{t("identity.roles.none")}</EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("identity.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <RoleDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-            // A grant or a removal changed the permission count shown in the list: it is read again when the detail closes, not after every tick (which would empty the list and drop its pages).
-            list.reload();
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        dismissible={!busy}
-        title={t("identity.roles.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewRole
-          onPending={setBusy}
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+            />
+          )}
+          <Dialog
+            open={creating}
+            dismissible={!busy}
+            title={t("identity.roles.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewRole
+              onPending={setBusy}
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("identity.field.name")}</TableHead>
+            <TableHead>{t("identity.field.description")}</TableHead>
+            <TableHead>{t("identity.field.permissions")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((role) => (
+            <TableRow key={role.id} aria-selected={role.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/roles"
+                  id={role.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(role.id);
+                  }}
+                >
+                  {role.name}
+                </RecordLink>{" "}
+                {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
+              </TableCell>
+              <TableCell>{role.description ?? ""}</TableCell>
+              <TableCell>{role.permissions.length}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState>{t("identity.roles.none")}</EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("identity.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -200,7 +203,6 @@ function NewRole(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!validation.check(values)) {
@@ -226,27 +228,29 @@ function NewRole(props: {
           });
       }}
     >
-      <Fields
-        prefix="new-role"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          const next = { ...values, [name]: value };
-          setValues(next);
-          validation.edit(name, next);
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
-          {t("identity.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("identity.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-role"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            const next = { ...values, [name]: value };
+            setValues(next);
+            validation.edit(name, next);
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" disabled={change.pending} onClick={props.onCancel}>
+            {t("identity.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("identity.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -275,43 +279,46 @@ function RoleDetail(props: {
     props.onChanged();
   };
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">
+    <Section
+      title={
+        <>
           {role.name} {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
-        </CardTitle>
+        </>
+      }
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("identity.close")}
         </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {role.isAdministrator ? (
-          <p className="text-sm text-muted-foreground">{t("identity.role.admin.note")}</p>
+      }
+    >
+      {role.isAdministrator ? (
+        <Text size="base" tone="muted">
+          {t("identity.role.admin.note")}
+        </Text>
+      ) : null}
+      <Tabs
+        label={t("identity.roles.sections")}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "details", label: t("identity.tab.details") },
+          { id: "permissions", label: t("identity.tab.permissions") },
+          ...(role.isAdministrator ? [] : [{ id: "actions", label: t("identity.tab.actions") }]),
+        ]}
+      >
+        {tab === "details" ? <RoleForm role={role} onSaved={done} onReload={reload} /> : null}
+        {tab === "permissions" ? <PermissionGrid role={role} onChanged={reload} /> : null}
+        {tab === "actions" && !role.isAdministrator ? (
+          <RoleActions
+            role={role}
+            onDeleted={() => {
+              props.onChanged();
+              props.onClose();
+            }}
+          />
         ) : null}
-        <Tabs
-          label={t("identity.roles.sections")}
-          value={tab}
-          onValueChange={setTab}
-          tabs={[
-            { id: "details", label: t("identity.tab.details") },
-            { id: "permissions", label: t("identity.tab.permissions") },
-            ...(role.isAdministrator ? [] : [{ id: "actions", label: t("identity.tab.actions") }]),
-          ]}
-        >
-          {tab === "details" ? <RoleForm role={role} onSaved={done} onReload={reload} /> : null}
-          {tab === "permissions" ? <PermissionGrid role={role} onChanged={reload} /> : null}
-          {tab === "actions" && !role.isAdministrator ? (
-            <RoleActions
-              role={role}
-              onDeleted={() => {
-                props.onChanged();
-                props.onClose();
-              }}
-            />
-          ) : null}
-        </Tabs>
-      </CardContent>
-    </Card>
+      </Tabs>
+    </Section>
   );
 }
 
@@ -336,7 +343,6 @@ function RoleForm(props: {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed || !validation.check(values, Object.keys(body))) {
@@ -358,32 +364,34 @@ function RoleForm(props: {
           });
       }}
     >
-      <Fields
-        prefix="role"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <Stale
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      {allowed ? (
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("identity.save")}
-          </Button>
-        </div>
-      ) : null}
+      <Stack>
+        <Fields
+          prefix="role"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <Stale
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        {allowed ? (
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("identity.save")}
+            </Button>
+          </Stack>
+        ) : null}
+      </Stack>
     </form>
   );
 }
@@ -471,37 +479,37 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
       });
   };
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
+    <Stack>
+      <Text size="base" tone="muted">
         {t(props.role.isAdministrator ? "identity.permissions.admin" : "identity.permissions.help")}
-      </p>
+      </Text>
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {groups.length === 0 ? <EmptyState>{t("identity.permissions.none")}</EmptyState> : null}
       {groups.map((group) => (
-        <fieldset key={group.head.name} className="flex flex-col gap-1 rounded-md border border-border p-3">
-          <legend className="px-1 text-xs uppercase tracking-wide text-muted-foreground">
-            {group.module}
-          </legend>
+        <Fieldset key={group.head.name} legend={group.module}>
           {[{ item: group.head, depth: 0 }, ...group.members].map(({ item, depth }) => (
-            <label
+            <Choice
               key={item.name}
-              className={`flex items-center gap-2 ${depth === 0 ? "font-medium" : ""}`}
-              style={depth === 0 ? undefined : { marginLeft: `${String(depth * 1.5)}rem` }}
-            >
-              <input
-                type="checkbox"
-                checked={isHeld(item.name)}
-                disabled={locked}
-                onChange={(event) => {
-                  toggle(item.name, event.target.checked);
-                }}
-              />
-              <span>{item.name}</span>
-            </label>
+              label={
+                depth === 0 ? (
+                  <Text as="span" weight="medium">
+                    {item.name}
+                  </Text>
+                ) : (
+                  item.name
+                )
+              }
+              level={depth}
+              checked={isHeld(item.name)}
+              disabled={locked}
+              onChange={(event) => {
+                toggle(item.name, event.target.checked);
+              }}
+            />
           ))}
-        </fieldset>
+        </Fieldset>
       ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -513,10 +521,17 @@ function RoleActions(props: { readonly role: RoleResponse; readonly onDeleted: (
   return (
     <Allowed permission="Identity.Roles.Delete">
       {asking}
-      <div className="flex flex-col gap-3">
+      <Stack gap="md">
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <p className="text-sm text-muted-foreground">{t("identity.action.deleteRole.help")}</p>
+        <Stack
+          direction={{ base: "vertical", sm: "horizontal" }}
+          gap={{ base: "sm", sm: "xl" }}
+          align={{ sm: "center" }}
+          justify={{ sm: "between" }}
+        >
+          <Text size="base" tone="muted">
+            {t("identity.action.deleteRole.help")}
+          </Text>
           <Button
             variant="destructive"
             disabled={change.pending}
@@ -546,8 +561,8 @@ function RoleActions(props: { readonly role: RoleResponse; readonly onDeleted: (
           >
             {t("identity.action.deleteRole")}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </Allowed>
   );
 }
