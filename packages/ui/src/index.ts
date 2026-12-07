@@ -13,10 +13,12 @@ export {
   CardHeader,
   CardTitle,
   Checkbox,
+  Choice,
   ConfirmDialog,
   Dialog,
   DialogFooter,
   EmptyState,
+  Fieldset,
   FormField,
   Input,
   Label,
@@ -42,8 +44,12 @@ export type {
   AlertProps,
   BadgeProps,
   ButtonProps,
+  ChoiceProps,
+  ControlWidth,
+  FieldsetProps,
   InputProps,
   LinkProps,
+  SelectProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {

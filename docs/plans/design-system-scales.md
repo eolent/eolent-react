@@ -45,6 +45,17 @@ The text of a page is `text-sm`, so that is the `base` step: the steps are names
 
 `grid-cols-2` (4), `sm:grid-cols-2` (2), `md:grid-cols-2` (1), `md:grid-cols-3` (1) are `Columns` counts. `lg:grid-cols-[minmax(0,1fr)_17rem]` (the invoice with its totals beside it) is `Columns aside="lg"`, no move. The one weighted template, the line editor's row, is moved by row C1.
 
+## Control widths
+
+Added in DS1d (the identity screens), counted on 2026-12-07 over the same folders: a filter of a list's toolbar is capped so that it does not take the whole row, with one of four widths. They are the steps of `ControlWidth` (the `maxWidth` of `Input` and `Select`), so nothing moves. Other widths (`max-w-xl` of the samples' sign-in page, the widths inside the kit's own parts) are not controls of a toolbar and are not on this scale.
+
+| Class (Tailwind) | Size  | Uses | Step |
+| ---------------- | ----- | ---: | ---- |
+| `max-w-40`       | 10rem |    5 | `xs` |
+| `max-w-48`       | 12rem |    6 | `sm` |
+| `max-w-56`       | 14rem |    3 | `md` |
+| `max-w-xs`       | 20rem |    4 | `lg` |
+
 ## Icons
 
 The screens draw **no** icon today: there is no `<svg>` in the folders above, and the only symbol is the `+` inside the text "+ Create" (a message). The sort arrows of `DataGrid` are inside `@eolent/ui` and stay its own. So `IconName` is the list decision 2 expected, one name for each control that has a text label today and may take an icon (the phone menu toggle, the toast's Close, the palette's search, the person's menu, Sign out, the theme switch of the samples, row actions, alerts); a screen pull request that adds an icon beside or instead of a label shows the change in its screenshots.
