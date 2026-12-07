@@ -1,8 +1,8 @@
 // The layout and text parts of the contract (plan docs/plans/design-system-seam.md, decisions 2 and 6): a screen says what it means (a gap step, a breakpoint, a text size) and the
 // implementation decides how it looks. The default kit maps each step to the Tailwind class the screens used before DS1b; docs/plans/design-system-scales.md has the count and the
 // rounding table. Tailwind finds classes by reading the sources, so every class below is written out in full (no class is built from pieces).
-import { useId } from "react";
-import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
+import { cloneElement, isValidElement, useId } from "react";
+import type { ComponentProps, HTMLAttributes, ReactElement, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { CardContent, CardHeader, CardTitle } from "./components.tsx";
 
@@ -471,4 +471,51 @@ export function Section({
       <CardContent className="flex flex-col gap-4">{children}</CardContent>
     </section>
   );
+}
+
+export type ActionRowProps = Omit<ComponentProps<"div">, "children"> & {
+  /** The sentence that says what the action does; it also describes the control for assistive technology. */
+  readonly help: ReactNode;
+  /** The one control of the row (a button or a link), which gets `aria-describedby` pointing to the sentence. */
+  readonly children: ReactNode;
+};
+
+/**
+ * An action with a sentence that says what it does, so that two actions under each other are not mistaken for each other (deactivate, erase): the sentence and the control under each other on a
+ * phone, side by side from the `sm` breakpoint up, the control at the end and never squeezed by a long sentence (`<div>`).
+ */
+export function ActionRow({ help, children, className, ...props }: ActionRowProps): ReactNode {
+  const helpId = useId();
+  return (
+    <div
+      className={cn("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6", className)}
+      {...props}
+    >
+      <p id={helpId} className="text-sm text-muted-foreground">
+        {help}
+      </p>
+      <div className="shrink-0">
+        {isValidElement(children)
+          ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
+              "aria-describedby": helpId,
+            })
+          : children}
+      </div>
+    </div>
+  );
+}
+
+export type TreeItemProps = ComponentProps<"li"> & {
+  /** How deep the entry is in the tree: 0 (the default) is the top level, each level is indented under the one above. */
+  readonly level?: number;
+};
+
+/**
+ * An entry of a tree shown as an indented list, such as who reports to whom (`<li>`, a child of a `Stack as="ul"`): `level` indents it under the entry it belongs to. Its text is the text of a page
+ * (`base`). It is a plain list item, not an ARIA tree: it has no keyboard of its own.
+ */
+export function TreeItem({ level = 0, className, style, ...props }: TreeItemProps): ReactNode {
+  // An indent is a level of the tree, not a step of the spacing scale: 1.5rem per level in the default kit, as for a Choice.
+  const indent = level === 0 ? style : { ...style, paddingLeft: `${String(level * 1.5)}rem` };
+  return <li className={cn("text-sm", className)} style={indent} {...props} />;
 }
