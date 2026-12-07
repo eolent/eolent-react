@@ -167,9 +167,14 @@ describe("the companies screen", () => {
         filter: { status: "active" },
       });
     });
-    fireEvent.change(screen.getByLabelText("State"), { target: { value: "active,deactivated" } });
+    fireEvent.change(screen.getByLabelText("Filter by State"), { target: { value: "active,deactivated" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: { status: "active,deactivated" } });
+    });
+    // The created column sorts the list: one click is ascending, the request carries it.
+    fireEvent.click(screen.getByRole("button", { name: /Created/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ sort: ["createdAt"] });
     });
     view.unmount();
     render(
@@ -202,7 +207,7 @@ describe("the companies screen", () => {
     const name = await screen.findByLabelText("Name");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
     fireEvent.change(name, { target: { value: "Acme Ltd" } });
-    fireEvent.change(screen.getByLabelText("Registration number"), { target: { value: "" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Registration number" }), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === "PATCH")).toBe(true);
@@ -612,7 +617,7 @@ describe("a change that was refused because the record changed", () => {
     current = { ...jan, version: "v2", email: "jan@example.com" };
     fireEvent.click(await screen.findByRole("button", { name: "Load the current version" }));
     await waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("E-mail").value).toBe("jan@example.com");
+      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "E-mail" }).value).toBe("jan@example.com");
     });
     expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Dr.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
