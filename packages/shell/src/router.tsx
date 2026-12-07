@@ -21,6 +21,8 @@ interface RouteState {
   readonly createRequested?: boolean | undefined;
   /** Says the request was taken. */
   readonly clearCreate?: (() => void) | undefined;
+  /** The query string as the last change of any `useSearchState` of the page left it, until the host renders the new one: two changes in one event (a search box and a grid's filters, "Clear filters") each start from the other's result, not from the address they both read. */
+  readonly pending?: { current: string | undefined };
 }
 
 const RouteContext = createContext<RouteState | undefined>(undefined);
@@ -35,7 +37,9 @@ export function RouteProvider(props: {
   readonly clearCreate?: (() => void) | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
-  return <RouteContext value={props}>{props.children}</RouteContext>;
+  const pending = useRef<string | undefined>(props.search);
+  pending.current = props.search;
+  return <RouteContext value={{ ...props, pending }}>{props.children}</RouteContext>;
 }
 
 /** The values of the parameters of the current route (`{ id }` for `/invoices/:id`); empty outside a shell. */
@@ -117,8 +121,10 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
 ): readonly [T, (patch: Partial<T>) => void] {
   const route = use(RouteContext);
   const [local, setLocal] = useState<Partial<T>>({});
-  const latest = useRef(route?.search);
-  latest.current = route?.search;
+  const own = useRef(route?.search);
+  own.current = route?.search;
+  // The pages' hooks share one record of the address they last wrote (see `RouteState.pending`).
+  const latest = route?.pending ?? own;
   const defaultsRef = useRef(defaults);
   defaultsRef.current = defaults;
   const path = route?.path;
@@ -143,7 +149,7 @@ export function useSearchState<T extends Readonly<Record<string, string>>>(
       latest.current = search;
       navigate(`${path}${search}`, { replace: true });
     },
-    [hosted, navigate, path],
+    [hosted, latest, navigate, path],
   );
   const params = new URLSearchParams(route?.search ?? "");
   const values: Record<string, string> = {};

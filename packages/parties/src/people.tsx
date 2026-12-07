@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
+import type { ErpFilterableProperties, ErpSortableProperties } from "@eolent/api-client/erp";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
   useAsk,
   ProblemAlert,
   RecordLink,
   useIsoSuggestions,
+  useDate,
+  useGridQuery,
   useSearchState,
   useSelectedRecord,
   useT,
@@ -17,6 +20,7 @@ import { hasErrorCode, useChange, useList, useResource } from "@eolent/shell/dat
 import {
   ActionRow,
   Button,
+  DataGrid,
   Dialog,
   EmptyState,
   Input,
@@ -24,19 +28,14 @@ import {
   LoadMore,
   Page,
   Section,
-  Select,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Text,
   Toolbar,
 } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { statusFilter, useGridLabels } from "./grid.ts";
 import { Fields, FormActions, createBody, patchBody, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { Stale, StatusBadge } from "./companies.tsx";
@@ -64,19 +63,25 @@ function usePersonSpecs(): readonly FieldSpec[] {
   ];
 }
 
+type PeoplePath = "/api/v1/people";
+// What the list declares (x-eolent-sortable and x-eolent-filterable); the search `q` is the list's own parameter and stays in the toolbar.
+const sortable: readonly ErpSortableProperties[PeoplePath][] = ["createdAt"];
+const filterable: readonly ErpFilterableProperties[PeoplePath][] = ["status"];
+
 /** The people of the tenant: a searchable list, the form of a new person (a namesake needs a confirmation by someone who may give it), and the detail of the selected one. */
 export function PeoplePage(): ReactNode {
   const t = useT();
   const client = useClient();
-  // The filters are in the address (`?q=nowak&status=deactivated`), so a filtered list can be linked and reloaded.
-  const [{ q, status }, setFilters] = useSearchState({ q: "", status: "active" });
-  const setQ = (value: string): void => {
-    setFilters({ q: value });
-  };
-  const setStatus = (value: string): void => {
-    setFilters({ status: value });
-  };
-  const filtered = q.trim() !== "" || status !== "active";
+  // The search is in the address (`?q=acme`); the sort and the state filter are too (`?sort=-createdAt&filter[status]=deactivated`), so a filtered list can be linked and reloaded.
+  const [{ q }, setSearch] = useSearchState({ q: "" });
+  const grid = useGridQuery<ErpSortableProperties[PeoplePath], ErpFilterableProperties[PeoplePath]>({
+    sortable,
+    filterable,
+  });
+  // Nothing chosen is the active ones: the status is always sent.
+  const status = grid.apiFilter.status ?? "active";
+  const filtered = q.trim() !== "" || grid.filtered;
+  const date = useDate();
   const [selected, setSelected] = useSelectedRecord("/people");
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
@@ -90,11 +95,52 @@ export function PeoplePage(): ReactNode {
           ...(cursor === undefined ? {} : { cursor }),
           ...(q.trim() === "" ? {} : { q: q.trim() }),
         },
+        sort: grid.apiSort,
         filter: { status },
         signal,
       }),
-    [client, q, status],
+    [client, q, grid.key],
   );
+  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
+  const select = useRef(setSelected);
+  select.current = setSelected;
+  const columns = useMemo<readonly GridColumn<PersonResponse>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("parties.field.name"),
+        hideable: false,
+        cell: (person) => (
+          <RecordLink
+            base="/people"
+            id={person.id}
+            variant="ghost"
+            size="sm"
+            onSelect={() => {
+              select.current(person.id);
+            }}
+          >
+            {person.lastName} {person.firstName}
+          </RecordLink>
+        ),
+      },
+      { id: "email", header: t("parties.field.email"), cell: (person) => person.email ?? "" },
+      {
+        id: "status",
+        header: t("parties.field.status"),
+        filter: statusFilter(t),
+        cell: (person) => <StatusBadge status={person.status} erased={person.isErased} />,
+      },
+      {
+        id: "createdAt",
+        header: t("parties.field.createdAt"),
+        sortable: true,
+        cell: (person) => date(person.createdAt),
+      },
+    ],
+    [t, date],
+  );
+  const labels = useGridLabels("active");
   return (
     <Page
       title={t("parties.people.title")}
@@ -149,26 +195,15 @@ export function PeoplePage(): ReactNode {
           maxWidth="lg"
           value={q}
           onChange={(event) => {
-            setQ(event.target.value);
+            setSearch({ q: event.target.value });
           }}
         />
-        <Select
-          aria-label={t("parties.filter.status")}
-          maxWidth="sm"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value);
-          }}
-        >
-          <option value="active">{t("parties.status.active")}</option>
-          <option value="deactivated">{t("parties.status.deactivated")}</option>
-          <option value="active,deactivated">{t("parties.status.all")}</option>
-        </Select>
         {filtered ? (
           <Button
             variant="ghost"
             onClick={() => {
-              setFilters({ q: "", status: "active" });
+              setSearch({ q: "" });
+              grid.clear();
             }}
           >
             {t("parties.filter.clear")}
@@ -176,58 +211,39 @@ export function PeoplePage(): ReactNode {
         ) : null}
       </Toolbar>
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("parties.field.name")}</TableHead>
-            <TableHead>{t("parties.field.email")}</TableHead>
-            <TableHead>{t("parties.field.status")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((person) => (
-            <TableRow key={person.id} aria-selected={person.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/people"
-                  id={person.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(person.id);
-                  }}
-                >
-                  {person.lastName} {person.firstName}
-                </RecordLink>
-              </TableCell>
-              <TableCell>{person.email ?? ""}</TableCell>
-              <TableCell>
-                <StatusBadge status={person.status} erased={person.isErased} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-          action={
-            filtered ? undefined : (
-              <Allowed permission="Parties.People.Create">
-                <Button
-                  onClick={() => {
-                    setCreating(true);
-                  }}
-                >
-                  {t("parties.people.new")}
-                </Button>
-              </Allowed>
-            )
-          }
-        >
-          {t(filtered ? "parties.empty" : "parties.people.none")}
-        </EmptyState>
-      ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(person) => person.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+              action={
+                filtered ? undefined : (
+                  <Allowed permission="Parties.People.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("parties.people.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(filtered ? "parties.empty" : "parties.people.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

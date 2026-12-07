@@ -1,31 +1,28 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
+import type { ErpFilterableProperties, ErpSortableProperties } from "@eolent/api-client/erp";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, useCulture, useSearchState, useT } from "@eolent/shell";
+import { ProblemAlert, useCulture, useDate, useGridQuery, useSearchState, useT } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Badge,
   Button,
   Choice,
+  DataGrid,
   Dialog,
   EmptyState,
   FormField,
   Input,
   LoadMore,
   Page,
-  Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Text,
   Toolbar,
 } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
+import { useGridLabels } from "./grid.ts";
 import { CompanyPicker, PersonPicker, useRecordNames } from "./pickers.tsx";
 import { Fields, FormActions, createBody } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
@@ -33,6 +30,14 @@ import { asMembershipBody } from "./types.ts";
 import type { MembershipResponse } from "./types.ts";
 import type { Problem } from "@eolent/api-client";
 import { Stale } from "./companies.tsx";
+
+type MembershipsPath = "/api/v1/memberships";
+// What the list declares (x-eolent-sortable and x-eolent-filterable). The company, the person and the whole history are filters too, and they stay in the toolbar: a company and a person are chosen from a list, not typed.
+const sortable: readonly ErpSortableProperties[MembershipsPath][] = ["createdAt"];
+const filterable: readonly ErpFilterableProperties[MembershipsPath][] = ["relationshipNameId"];
+
+const nameOf = (list: readonly Option[], id: string): string =>
+  list.find((item) => item.id === id)?.name ?? id;
 
 const names = ["companyId", "personId", "relationshipNameId", "validFrom", "validTo", "position"] as const;
 
@@ -82,9 +87,17 @@ function useOptions(): Options {
 /** The memberships: who works where, in force today or in the whole history, with the form of a new one and the end and reopen of an existing one. */
 export function MembershipsPage(): ReactNode {
   const t = useT();
+  const date = useDate();
   const client = useClient();
   const options = useOptions();
-  // The filters are in the address (`?company=<id>&history=1`).
+  const grid = useGridQuery<ErpSortableProperties[MembershipsPath], ErpFilterableProperties[MembershipsPath]>(
+    {
+      sortable,
+      filterable,
+    },
+  );
+  const labels = useGridLabels();
+  // The pickers and the history are in the address (`?company=<id>&history=1`); the sort and the relationship are too, as the API names them (`sort=-createdAt&filter[relationshipNameId]=<id>`).
   const [{ company, person, history: historyText }, setFilters] = useSearchState({
     company: "",
     person: "",
@@ -100,27 +113,81 @@ export function MembershipsPage(): ReactNode {
   const setHistory = (value: boolean): void => {
     setFilters({ history: value ? "1" : "" });
   };
-  const filtered = company !== "" || person !== "" || history;
+  const filtered = company !== "" || person !== "" || history || grid.filtered;
   const [creating, setCreating] = useState(false);
   const list = useList(
     (cursor, signal) =>
       client.get("/api/v1/memberships", {
         query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
         filter: {
+          ...(grid.apiFilter.relationshipNameId === undefined
+            ? {}
+            : { relationshipNameId: grid.apiFilter.relationshipNameId }),
           ...(company === "" ? {} : { companyId: company }),
           ...(person === "" ? {} : { personId: person }),
           ...(history ? { asOf: "all" } : {}),
         },
         signal,
       }),
-    [client, company, person, history],
+    [client, company, person, history, grid.key],
   );
   const rows = useRecordNames(
     list.items.map((membership) => membership.companyId),
     list.items.map((membership) => membership.personId),
   );
-  const nameOf = (list: readonly Option[], id: string): string =>
-    list.find((item) => item.id === id)?.name ?? id;
+  // The columns are built once per language and the relationship names (a column whose cell is a new function would remount its cells, and a row action would lose its state); the cells read the names of the rows just loaded, and the reload of the list, through a ref.
+  const latest = useRef({ rows, reload: list.reload });
+  latest.current = { rows, reload: list.reload };
+  const relationshipNames = options.relationshipNames;
+  const columns = useMemo<readonly GridColumn<MembershipResponse>[]>(
+    () => [
+      {
+        id: "companyId",
+        header: t("parties.field.company"),
+        hideable: false,
+        cell: (m) => latest.current.rows.company(m.companyId),
+      },
+      {
+        id: "personId",
+        header: t("parties.field.person"),
+        cell: (m) => latest.current.rows.person(m.personId),
+      },
+      {
+        id: "relationshipNameId",
+        header: t("parties.field.relationship"),
+        filter: {
+          kind: "select",
+          options: relationshipNames.map((item) => ({ value: item.id, label: item.name })),
+        },
+        cell: (m) => (
+          <>
+            {nameOf(relationshipNames, m.relationshipNameId)}
+            {m.position === null ? "" : `, ${m.position}`}
+          </>
+        ),
+      },
+      { id: "validFrom", header: t("parties.field.validFrom"), cell: (m) => m.validFrom },
+      {
+        id: "validTo",
+        header: t("parties.field.validTo"),
+        cell: (m) => m.validTo ?? <Badge>{t("parties.membership.open")}</Badge>,
+      },
+      {
+        id: "createdAt",
+        header: t("parties.field.createdAt"),
+        sortable: true,
+        cell: (m) => date(m.createdAt),
+      },
+      {
+        id: "actions",
+        header: t("parties.grid.actions"),
+        hideable: false,
+        cell: (m) => <MembershipActions membership={m} onChanged={latest.current.reload} />,
+      },
+    ],
+    [t, date, relationshipNames],
+  );
   return (
     <Page
       title={t("parties.memberships.title")}
@@ -187,6 +254,7 @@ export function MembershipsPage(): ReactNode {
             variant="ghost"
             onClick={() => {
               setFilters({ company: "", person: "", history: "" });
+              grid.clear();
             }}
           >
             {t("parties.filter.clear")}
@@ -197,39 +265,18 @@ export function MembershipsPage(): ReactNode {
         <ProblemAlert problem={options.problem} onRetry={options.reload} />
       )}
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("parties.field.company")}</TableHead>
-            <TableHead>{t("parties.field.person")}</TableHead>
-            <TableHead>{t("parties.field.relationship")}</TableHead>
-            <TableHead>{t("parties.field.validFrom")}</TableHead>
-            <TableHead>{t("parties.field.validTo")}</TableHead>
-            <TableHead />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((membership) => (
-            <TableRow key={membership.id}>
-              <TableCell>{rows.company(membership.companyId)}</TableCell>
-              <TableCell>{rows.person(membership.personId)}</TableCell>
-              <TableCell>
-                {nameOf(options.relationshipNames, membership.relationshipNameId)}
-                {membership.position === null ? "" : `, ${membership.position}`}
-              </TableCell>
-              <TableCell>{membership.validFrom}</TableCell>
-              <TableCell>{membership.validTo ?? <Badge>{t("parties.membership.open")}</Badge>}</TableCell>
-              <TableCell>
-                <MembershipActions membership={membership} onChanged={list.reload} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState>{t("parties.empty")}</EmptyState>
-      ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(membership) => membership.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        loading={list.loading}
+        empty={list.problem === undefined ? <EmptyState>{t("parties.empty")}</EmptyState> : undefined}
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}
