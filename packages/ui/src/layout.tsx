@@ -392,6 +392,23 @@ export function Heading({
   );
 }
 
+export type CodeProps = ComponentProps<"code"> & {
+  /** The size; left out, the size of what surrounds it. */
+  readonly size?: TextSize;
+  /** Set apart on a quiet background, for a value a person reads out or copies (an id); left out, plain code in the line. */
+  readonly boxed?: boolean;
+};
+
+/** An identifier, a code or a path in a fixed-width font (`<code>`), plain in the line or `boxed`. */
+export function Code({ size, boxed, className, ...props }: CodeProps): ReactNode {
+  return (
+    <code
+      className={cn(boxed === true ? "rounded bg-muted px-2 py-1" : "", ...textClasses({ size }), className)}
+      {...props}
+    />
+  );
+}
+
 export type PageProps = Omit<ComponentProps<"div">, "title"> & {
   /** The title of the page, its one `h1`. */
   readonly title: ReactNode;
