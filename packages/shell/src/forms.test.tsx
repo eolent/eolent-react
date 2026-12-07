@@ -203,6 +203,16 @@ describe("Fields", () => {
 });
 
 describe("ProblemAlert reference", () => {
+  // Each test sets the clipboard it needs; the property goes back to what jsdom had, so a later test does not inherit it.
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (original === undefined) {
+      Reflect.deleteProperty(navigator, "clipboard");
+    } else {
+      Object.defineProperty(navigator, "clipboard", original);
+    }
+  });
+
   const problem = {
     type: "t",
     title: "Request is not valid",
@@ -234,6 +244,13 @@ describe("ProblemAlert reference", () => {
     });
     rerender(<ProblemAlert problem={{ ...problem, traceId: "def456" }} />);
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
+  });
+
+  it("shows no Copy button where the Clipboard API is missing (an insecure context)", () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    render(<ProblemAlert problem={problem} />);
+    expect(screen.getByText(/abc123/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy reference" })).toBeNull();
   });
 });
 
@@ -321,9 +338,9 @@ describe("Fields in two columns", () => {
     );
     const cell = (label: string) => screen.getByLabelText(label).parentElement;
     expect(cell("Name")?.parentElement?.className).toContain("sm:grid-cols-2");
-    expect(cell("Name")?.className).not.toContain("col-span-2");
-    expect(cell("Note")?.className).toContain("sm:col-span-2");
-    expect(cell("Web")?.className).toContain("sm:col-span-2");
+    expect(cell("Name")?.className).not.toContain("col-span-full");
+    expect(cell("Note")?.className).toContain("col-span-full");
+    expect(cell("Web")?.className).toContain("col-span-full");
   });
 
   it("keeps one column unless asked", () => {

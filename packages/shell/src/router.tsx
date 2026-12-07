@@ -1,5 +1,7 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "@eolent/ui";
+import type { LinkProps } from "@eolent/ui";
 
 /** How a move is made: `replace` changes the current entry of the history (filters being typed) instead of adding one. */
 export interface NavigateOptions {
@@ -71,19 +73,28 @@ export function useSelectedRecord(
   return [route === undefined ? local : route.params.id, select];
 }
 
-/** A link to a record: a plain click calls `onSelect` (which opens the record, see `useSelectedRecord`), anything else (open in a new tab, copy the address) is an ordinary link to the record's address. */
+/**
+ * A link to a record: a plain click calls `onSelect` (which opens the record, see `useSelectedRecord`), anything else (open in a new tab, copy the address) is an ordinary link to the record's address.
+ * `variant` and `size` make it look like a `Button` of them (the name in a list row: `variant="ghost" size="sm"`); `className` is for an application's own code, the kit's screens do not use it.
+ */
 export function RecordLink(props: {
   readonly base: string;
   readonly id: string;
   readonly onSelect: () => void;
+  readonly variant?: LinkProps["variant"];
+  readonly size?: LinkProps["size"];
   readonly className?: string | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
   const search = use(RouteContext)?.search ?? "";
+  // The application's own class goes through the props of the contract's Link, as it does for every part.
+  const own: LinkProps = props.className === undefined ? {} : { className: props.className };
   return (
-    <a
+    <Link
       href={`${recordPath(props.base, props.id)}${search}`}
-      className={props.className}
+      variant={props.variant}
+      size={props.size}
+      {...own}
       onClick={(event) => {
         if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
           event.preventDefault();
@@ -92,7 +103,7 @@ export function RecordLink(props: {
       }}
     >
       {props.children}
-    </a>
+    </Link>
   );
 }
 

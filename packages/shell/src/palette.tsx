@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import type { SearchDefinition, SearchResult } from "@eolent/core";
-import { Dialog, Input, cn } from "@eolent/ui";
+import { Dialog, Input, Listbox, ListboxOption, Stack, Text } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
 /** A page the palette can go to. */
@@ -155,7 +155,7 @@ export function CommandPalette(props: {
   const title = t(props.texts?.title ?? "shell.palette.title");
   return (
     <Dialog open={props.open} title={title} onClose={props.onClose}>
-      <div className="flex flex-col gap-3">
+      <Stack gap="md">
         {props.open
           ? searches.map((definition) => (
               <Searcher key={definition.id} definition={definition} query={wantedRecords} report={report} />
@@ -177,22 +177,15 @@ export function CommandPalette(props: {
           }}
           onKeyDown={onKeyDown}
         />
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={title}
-          className="flex max-h-72 flex-col gap-1 overflow-y-auto"
-        >
+        <Listbox id={listId} aria-label={title}>
           {matches.map((entry, index) => (
-            <li
+            <ListboxOption
               key={entry.id}
               id={`${listId}-${entry.id}`}
-              role="option"
-              aria-selected={index === active}
-              className={cn(
-                "flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-sm",
-                index === active ? "bg-muted font-medium" : "hover:bg-muted/60",
-              )}
+              active={index === active}
+              selected={index === active}
+              detail={entry.detail === undefined || entry.detail === "" ? undefined : entry.detail}
+              meta={entry.group}
               onMouseMove={() => {
                 setActive(index);
               }}
@@ -200,19 +193,11 @@ export function CommandPalette(props: {
                 choose(entry);
               }}
             >
-              <span>
-                {entry.label}
-                {entry.detail === undefined || entry.detail === "" ? null : (
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">{entry.detail}</span>
-                )}
-              </span>
-              {entry.group === undefined ? null : (
-                <span className="text-xs text-muted-foreground">{entry.group}</span>
-              )}
-            </li>
+              {entry.label}
+            </ListboxOption>
           ))}
-        </ul>
-        <div aria-live="polite" className="text-sm text-muted-foreground">
+        </Listbox>
+        <Text as="div" size="base" tone="muted" aria-live="polite">
           {searching ? <p>{t("shell.palette.searching")}</p> : null}
           {failed ? <p>{t("shell.palette.failed")}</p> : null}
           {matches.length === 0 && !searching ? (
@@ -223,8 +208,8 @@ export function CommandPalette(props: {
               )}
             </p>
           ) : null}
-        </div>
-      </div>
+        </Text>
+      </Stack>
     </Dialog>
   );
 }
