@@ -12,9 +12,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  FormField,
   Input,
-  Label,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -105,39 +106,38 @@ function WidgetsPage(): ReactNode {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <Stack gap="xl">
       <Allowed permission="Widgets.Widgets.Create">
         <Card>
           <CardHeader>
             <CardTitle as="h2">{t("sample.widgets.new")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <form
-              className="flex items-end gap-3"
-              onSubmit={(event) => {
-                void create(event);
-              }}
-            >
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="widget-name">{t("sample.widgets.name")}</Label>
-                <Input
-                  id="widget-name"
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                  }}
-                  aria-invalid={failure !== undefined}
-                />
-              </div>
-              <Button type="submit" disabled={pending}>
-                {t("sample.widgets.create")}
-              </Button>
-            </form>
-            {failure === undefined ? null : (
-              <div className="mt-4">
-                <ProblemAlert problem={failure} />
-              </div>
-            )}
+            {/* The field and its button on one line, lined up at their bottom edge; a refusal of the backend under them. */}
+            <Stack gap="lg">
+              <form
+                onSubmit={(event) => {
+                  void create(event);
+                }}
+              >
+                <Stack direction="horizontal" gap="md" align="end">
+                  <FormField htmlFor="widget-name" label={t("sample.widgets.name")}>
+                    <Input
+                      id="widget-name"
+                      value={name}
+                      onChange={(event) => {
+                        setName(event.target.value);
+                      }}
+                      aria-invalid={failure !== undefined}
+                    />
+                  </FormField>
+                  <Button type="submit" disabled={pending}>
+                    {t("sample.widgets.create")}
+                  </Button>
+                </Stack>
+              </form>
+              {failure === undefined ? null : <ProblemAlert problem={failure} />}
+            </Stack>
           </CardContent>
         </Card>
       </Allowed>
@@ -168,7 +168,7 @@ function WidgetsPage(): ReactNode {
           ) : null}
         </CardContent>
       </Card>
-    </div>
+    </Stack>
   );
 }
 

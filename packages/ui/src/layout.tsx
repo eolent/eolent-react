@@ -167,6 +167,8 @@ export type StackProps = HTMLAttributes<HTMLElement> &
     readonly direction?: Responsive<Direction>;
     /** The element: `div` (the default), or `ul` or `ol` for a list, whose children are `<li>`s. */
     readonly as?: "div" | "ul" | "ol";
+    /** Set apart from what is above it by a line, with the `lg` space between the line and the children (the part of a record that removes it, under its form). */
+    readonly separated?: boolean;
   };
 
 /** Children under each other (or beside each other) with a gap of the scale between them (`<div>`). */
@@ -178,6 +180,7 @@ export function Stack({
   align,
   justify,
   wrap,
+  separated,
   className,
   ...props
 }: StackProps): ReactNode {
@@ -185,6 +188,7 @@ export function Stack({
     <Element
       className={cn(
         "flex",
+        separated === true ? "border-t pt-4" : "",
         // A direction given only from a breakpoint up is vertical below it (a plain flex container would be a row).
         ...responsiveClasses(
           typeof direction === "object" ? { base: "vertical", ...direction } : direction,
@@ -433,6 +437,40 @@ export function Page({ title, actions, detail, children, className, ...props }: 
       </div>
       {detail}
     </div>
+  );
+}
+
+// The room around a `Standalone`: the steps of the gap scale (the default kit's padding of the same size) or none.
+const paddingClasses: Readonly<Record<Gap | "none", string>> = {
+  none: "",
+  xs: "p-1",
+  sm: "p-2",
+  md: "p-3",
+  lg: "p-4",
+  xl: "p-6",
+};
+
+export type StandaloneProps = ComponentProps<"div"> & {
+  /** As wide as a form at most and centred in the window, the children under each other with the `lg` gap (the sign-in page); left out, the whole width. */
+  readonly narrow?: boolean;
+  /** The room around it on every side: a `Gap` step, or `none`; `xl` unless given. */
+  readonly padding?: Gap | "none";
+};
+
+/**
+ * Content shown alone in the window, outside the `AppFrame` of the application: the sign-in page, the spinner while the application starts, the controls above them (`<div>`). `narrow` is the column of a
+ * form, centred; `padding` the room around it.
+ */
+export function Standalone({ narrow, padding = "xl", className, ...props }: StandaloneProps): ReactNode {
+  return (
+    <div
+      className={cn(
+        narrow === true ? "mx-auto flex w-full max-w-xl flex-col gap-4" : "",
+        paddingClasses[padding],
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

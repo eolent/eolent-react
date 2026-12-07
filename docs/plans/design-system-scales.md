@@ -80,3 +80,9 @@ A value not on a scale goes to the nearest step; a tie goes to the smaller step.
 Rows S2 and T1 are not applied (decided in DS1c-1): the three places became parts of the kit whose look is the implementation's own, not a step a screen names: the picker's list is `Listbox floating` (its options keep `py-1.5`), the palette's shortcut is `Kbd` and the avatar's initial is inside `UserButton` (both keep `text-[10px]`). Like `CardTitle` or `Badge`, such a part has sizes of its own that no scale holds, so nothing moves; a screen still names only steps.
 
 Rows B1 and C1 apply to the same line and are the largest move, and C1 is a design decision as much as a rounding: equal widths replace widths that were chosen for the fields, because `Columns` has equal columns only. Like every row, it changes nothing until a screen pull request (DS1h) applies it: DS1h shows it in its screenshots, and if six equal columns from 1024px are too tight, DS1h changes this table in a pull request of its own first.
+
+## The web template and the samples (DS1i)
+
+Row S3 is applied in all its places: the sign-in pages and the spinners of `apps/sample`, `apps/erp-sample` and the web template are a `Standalone`, whose padding is a step (`xl` unless given), so `p-8` became `p-6` and these pages move 8px inward on each side (the before and after images are in the pull request). The column of the sign-in page (`mx-auto max-w-xl`) is `Standalone narrow`, the kit's own width like the widths inside its parts, and the samples' preferences row (`p-3`) is `Standalone padding="md"`.
+
+The place of row S1 in `apps/sample/src/modules.tsx` (a label above its input, `flex flex-col gap-1.5`) became a `FormField`, which draws exactly that: the gap between a field's label and its control is the kit's own, as in every form, so it is not a step a screen names and nothing moves there.

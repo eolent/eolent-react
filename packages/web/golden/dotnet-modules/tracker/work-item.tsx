@@ -10,15 +10,13 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -101,111 +99,113 @@ export function WorkItemPage(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("tracker.workItem.title")}</CardTitle>
-          <Allowed permission="Tracker.WorkItems.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("tracker.workItem.title")}
+      actions={
+        <Allowed permission="Tracker.WorkItems.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.workItem.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <WorkItemDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
-            >
-              {t("tracker.workItem.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("tracker.workItem.field.title")}</TableHead>
-                <TableHead>{t("tracker.workItem.field.estimate")}</TableHead>
-                <TableHead>{t("tracker.workItem.field.cost")}</TableHead>
-                <TableHead>{t("tracker.workItem.field.done")}</TableHead>
-                <TableHead>{t("tracker.workItem.field.due")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((workItem) => (
-                <TableRow key={workItem.id} aria-selected={workItem.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/work-items"
-                      id={workItem.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(workItem.id);
-                      }}
-                    >
-                      {textOf(workItem.title)}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{textOf(workItem.estimate)}</TableCell>
-                  <TableCell>{textOf(workItem.cost)}</TableCell>
-                  <TableCell>{workItem.done === null ? "" : t(workItem.done ? "tracker.workItem.yes" : "tracker.workItem.no")}</TableCell>
-                  <TableCell>{textOf(workItem.due)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                <Allowed permission="Tracker.WorkItems.Create">
-                  <Button
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  >
-                    {t("tracker.workItem.new")}
-                  </Button>
-                </Allowed>
-              }
-            >
-              {t("tracker.workItem.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("tracker.workItem.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <WorkItemDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        title={t("tracker.workItem.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewWorkItem
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+            />
+          )}
+          <Dialog
+            open={creating}
+            title={t("tracker.workItem.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewWorkItem
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("tracker.workItem.field.title")}</TableHead>
+            <TableHead>{t("tracker.workItem.field.estimate")}</TableHead>
+            <TableHead>{t("tracker.workItem.field.cost")}</TableHead>
+            <TableHead>{t("tracker.workItem.field.done")}</TableHead>
+            <TableHead>{t("tracker.workItem.field.due")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((workItem) => (
+            <TableRow key={workItem.id} aria-selected={workItem.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/work-items"
+                  id={workItem.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(workItem.id);
+                  }}
+                >
+                  {textOf(workItem.title)}
+                </RecordLink>
+              </TableCell>
+              <TableCell>{textOf(workItem.estimate)}</TableCell>
+              <TableCell>{textOf(workItem.cost)}</TableCell>
+              <TableCell>{workItem.done === null ? "" : t(workItem.done ? "tracker.workItem.yes" : "tracker.workItem.no")}</TableCell>
+              <TableCell>{textOf(workItem.due)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            <Allowed permission="Tracker.WorkItems.Create">
+              <Button
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("tracker.workItem.new")}
+              </Button>
+            </Allowed>
+          }
+        >
+          {t("tracker.workItem.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("tracker.workItem.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -219,7 +219,6 @@ function NewWorkItem(props: { readonly onCreated: (id: string) => void; readonly
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         // The rules of the fields are checked first: nothing is sent while one is broken. The backend still has the last word.
@@ -243,40 +242,42 @@ function NewWorkItem(props: { readonly onCreated: (id: string) => void; readonly
           });
       }}
     >
-      <Fields
-        prefix="new-workItem"
-        specs={specs.filter((spec) => !referenceFields.has(spec.name))}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <TicketPicker
-        id="new-workItem-ticketId"
-        label={t("tracker.workItem.field.ticketId")}
-        searchLabel={t("tracker.workItem.find.ticketId")}
-        moreLabel={t("tracker.workItem.pickMore")}
-        emptyLabel={t("tracker.workItem.pickNone")}
-        value={values.ticketId ?? ""}
-        error={change.fields.ticketId ?? validation.errors.ticketId}
-        disabled={change.pending}
-        onChange={(id) => {
-          setValues((previous) => ({ ...previous, ticketId: id }));
-          validation.edit("ticketId", { ...values, ticketId: id });
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("tracker.workItem.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("tracker.workItem.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-workItem"
+          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <TicketPicker
+          id="new-workItem-ticketId"
+          label={t("tracker.workItem.field.ticketId")}
+          searchLabel={t("tracker.workItem.find.ticketId")}
+          moreLabel={t("tracker.workItem.pickMore")}
+          emptyLabel={t("tracker.workItem.pickNone")}
+          value={values.ticketId ?? ""}
+          error={change.fields.ticketId ?? validation.errors.ticketId}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, ticketId: id }));
+            validation.edit("ticketId", { ...values, ticketId: id });
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("tracker.workItem.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("tracker.workItem.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -296,14 +297,16 @@ function WorkItemDetail(props: { readonly id: string; readonly onChanged: () => 
   }
   const workItem = result.value;
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{textOf(workItem.title)}</CardTitle>
+    <Section
+      title={textOf(workItem.title)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("tracker.workItem.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
+      }
+    >
+      {/* One block: the part that removes the workItem follows the form directly, set apart by its own line. */}
+      <div>
         <WorkItemForm
           workItem={workItem}
           onSaved={() => {
@@ -320,8 +323,8 @@ function WorkItemDetail(props: { readonly id: string; readonly onChanged: () => 
           }}
           onReload={reload}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 
@@ -342,7 +345,6 @@ function WorkItemForm(props: { readonly workItem: WorkItemRecord; readonly onSav
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -369,50 +371,52 @@ function WorkItemForm(props: { readonly workItem: WorkItemRecord; readonly onSav
           });
       }}
     >
-      <Fields
-        prefix="workItem"
-        columns={2}
-        specs={specs.filter((spec) => !referenceFields.has(spec.name))}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <TicketPicker
-        id="workItem-ticketId"
-        label={t("tracker.workItem.field.ticketId")}
-        searchLabel={t("tracker.workItem.find.ticketId")}
-        moreLabel={t("tracker.workItem.pickMore")}
-        emptyLabel={t("tracker.workItem.pickNone")}
-        value={values.ticketId ?? ""}
-        error={change.fields.ticketId ?? validation.errors.ticketId}
-        disabled={change.pending || !allowed}
-        onChange={(id) => {
-          setEdits((previous) => ({ ...previous, ticketId: id }));
-          validation.edit("ticketId", { ...values, ticketId: id });
-        }}
-      />
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("tracker.workItem.stale.title")}
-        detail={t("tracker.workItem.stale.detail")}
-        reloadLabel={t("tracker.workItem.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Tracker.WorkItems.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("tracker.workItem.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="workItem"
+          columns={2}
+          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <TicketPicker
+          id="workItem-ticketId"
+          label={t("tracker.workItem.field.ticketId")}
+          searchLabel={t("tracker.workItem.find.ticketId")}
+          moreLabel={t("tracker.workItem.pickMore")}
+          emptyLabel={t("tracker.workItem.pickNone")}
+          value={values.ticketId ?? ""}
+          error={change.fields.ticketId ?? validation.errors.ticketId}
+          disabled={change.pending || !allowed}
+          onChange={(id) => {
+            setEdits((previous) => ({ ...previous, ticketId: id }));
+            validation.edit("ticketId", { ...values, ticketId: id });
+          }}
+        />
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("tracker.workItem.stale.title")}
+          detail={t("tracker.workItem.stale.detail")}
+          reloadLabel={t("tracker.workItem.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Tracker.WorkItems.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("tracker.workItem.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }
@@ -425,7 +429,7 @@ function WorkItemRemove(props: { readonly workItem: WorkItemRecord; readonly onR
   const [ask, asking] = useAsk();
   return (
     <Allowed permission={removePermission}>
-      <div className="flex flex-col gap-3 border-t pt-4">
+      <Stack separated gap="md">
         {asking}
         <StaleNotice
           stale={change.stale}
@@ -438,7 +442,7 @@ function WorkItemRemove(props: { readonly workItem: WorkItemRecord; readonly onR
           reloadLabel={t("tracker.workItem.stale.reload")}
         />
         {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <div className="flex justify-end">
+        <Stack direction="horizontal" justify="end">
           <Button
             variant="destructive"
             disabled={change.pending}
@@ -474,8 +478,8 @@ function WorkItemRemove(props: { readonly workItem: WorkItemRecord; readonly onR
           >
             {t("tracker.workItem.remove")}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </Allowed>
   );
 }

@@ -50,6 +50,7 @@ export type {
   InputProps,
   LinkProps,
   SelectProps,
+  TextareaProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {
@@ -60,7 +61,18 @@ export type {
   GridFilters,
   GridSort,
 } from "./data-grid.tsx";
-export { Code, Columns, Heading, Inline, Page, Section, Stack, Text, Toolbar } from "./layout.tsx";
+export {
+  Code,
+  Columns,
+  Heading,
+  Inline,
+  Page,
+  Section,
+  Stack,
+  Standalone,
+  Text,
+  Toolbar,
+} from "./layout.tsx";
 export type {
   Breakpoint,
   CodeProps,
@@ -72,6 +84,7 @@ export type {
   Responsive,
   SectionProps,
   StackProps,
+  StandaloneProps,
   TextProps,
   TextSize,
   TextTone,
@@ -89,6 +102,7 @@ export {
   AppNavLink,
   AppNavNote,
   AppNavToggle,
+  CornerActions,
   Kbd,
   Listbox,
   ListboxOption,

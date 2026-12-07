@@ -18,7 +18,7 @@ import {
   useT,
 } from "@eolent/shell";
 import type { NavigateOptions, Translator } from "@eolent/shell";
-import { Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardHeader, CardTitle, Spinner, applyTheme } from "@eolent/ui";
+import { Alert, AlertDescription, AlertTitle, Button, Page, Spinner, Standalone, applyTheme } from "@eolent/ui";
 import { createAppClient, createPlatformClient } from "./client.ts";
 import type { AppClient } from "./client.ts";
 import { IdentityClientProvider } from "@eolent/identity";
@@ -86,30 +86,25 @@ function problemOf(error: unknown): Problem {
 function SignIn(props: { readonly problem: Problem | undefined; readonly ended: boolean }): ReactNode {
   const t = useT();
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{title}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {props.ended ? (
-            <Alert>
-              <AlertTitle>{t("shell.session.ended.title")}</AlertTitle>
-              <AlertDescription>{t("shell.session.ended.detail")}</AlertDescription>
-            </Alert>
-          ) : null}
-          {/* The sign-in returns to this address: the page the person was on when the session ended. */}
-          <Button
-            onClick={() => {
-              void session.signIn(window.location.pathname + window.location.search);
-            }}
-          >
-            {t("shell.session.signIn")}
-          </Button>
-          {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
-        </CardContent>
-      </Card>
-    </div>
+    <Standalone narrow>
+      <Page title={title}>
+        {props.ended ? (
+          <Alert>
+            <AlertTitle>{t("shell.session.ended.title")}</AlertTitle>
+            <AlertDescription>{t("shell.session.ended.detail")}</AlertDescription>
+          </Alert>
+        ) : null}
+        {/* The sign-in returns to this address: the page the person was on when the session ended. */}
+        <Button
+          onClick={() => {
+            void session.signIn(window.location.pathname + window.location.search);
+          }}
+        >
+          {t("shell.session.signIn")}
+        </Button>
+        {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
+      </Page>
+    </Standalone>
   );
 }
 
@@ -243,9 +238,9 @@ export function App(): ReactNode {
 
   if (translator === undefined || phase.kind === "starting" || phase.kind === "loading") {
     return (
-      <div className="p-8">
+      <Standalone>
         <Spinner label="Loading…" />
-      </div>
+      </Standalone>
     );
   }
   return (

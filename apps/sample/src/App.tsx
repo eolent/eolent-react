@@ -19,12 +19,14 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  CornerActions,
   Label,
+  Page,
   Spinner,
+  Stack,
+  Standalone,
+  Text,
+  Textarea,
   applyTheme,
 } from "@eolent/ui";
 import type { ThemeMode } from "@eolent/ui";
@@ -92,53 +94,48 @@ function SignIn(props: {
     };
   }, []);
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>Eolent sample</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            Sign in with a test token of the sample backend. The backend prints no password: it issues tokens
-            for its fixture tenants at every start.
-          </p>
-          {Object.keys(dev).length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(dev).map(([name, token]) => (
-                <Button
-                  key={name}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    props.onToken(token);
-                  }}
-                >
-                  {name.toLowerCase().replace(/_/g, " ")}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          <Label htmlFor="token">Or paste a token</Label>
-          <textarea
-            id="token"
-            className="h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
-            value={pasted}
-            onChange={(event) => {
-              setPasted(event.target.value);
-            }}
-          />
-          <Button
-            disabled={pasted.trim() === ""}
-            onClick={() => {
-              props.onToken(pasted.trim());
-            }}
-          >
-            Sign in
-          </Button>
-          {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
-        </CardContent>
-      </Card>
-    </div>
+    <Standalone narrow>
+      <Page title="Eolent sample">
+        <Text size="base" tone="muted">
+          Sign in with a test token of the sample backend. The backend prints no password: it issues tokens
+          for its fixture tenants at every start.
+        </Text>
+        {Object.keys(dev).length > 0 ? (
+          <Stack direction="horizontal" gap="sm" wrap>
+            {Object.entries(dev).map(([name, token]) => (
+              <Button
+                key={name}
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  props.onToken(token);
+                }}
+              >
+                {name.toLowerCase().replace(/_/g, " ")}
+              </Button>
+            ))}
+          </Stack>
+        ) : null}
+        <Label htmlFor="token">Or paste a token</Label>
+        <Textarea
+          id="token"
+          mono
+          value={pasted}
+          onChange={(event) => {
+            setPasted(event.target.value);
+          }}
+        />
+        <Button
+          disabled={pasted.trim() === ""}
+          onClick={() => {
+            props.onToken(pasted.trim());
+          }}
+        >
+          Sign in
+        </Button>
+        {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
+      </Page>
+    </Standalone>
   );
 }
 
@@ -228,7 +225,7 @@ export function App(): ReactNode {
   }, [phase, path, navigate]);
 
   const controls = (
-    <div className="fixed bottom-3 right-3 flex gap-2">
+    <CornerActions>
       <Button
         variant="outline"
         size="sm"
@@ -247,31 +244,20 @@ export function App(): ReactNode {
       >
         {theme === "dark" ? "Light" : "Dark"}
       </Button>
-    </div>
+    </CornerActions>
   );
 
   if (translator === undefined) {
     return (
-      <div className="p-8">
+      <Standalone>
         <Spinner label="Loading…" />
-      </div>
+      </Standalone>
     );
   }
 
   return (
     <I18nProvider translator={translator}>
-      {phase.kind === "signedOut" ? (
-        <SignIn
-          problem={phase.problem}
-          onToken={(token) => {
-            void signIn(token);
-          }}
-        />
-      ) : phase.kind === "loading" ? (
-        <div className="p-8">
-          <Spinner label="Loading…" />
-        </div>
-      ) : (
+      {phase.kind === "ready" ? (
         <AuthProvider session={phase.session}>
           <AccessProvider access={phase.access}>
             <Shell
@@ -287,16 +273,34 @@ export function App(): ReactNode {
             />
           </AccessProvider>
         </AuthProvider>
+      ) : (
+        // Until the application is ready, its development notice follows the sign-in page or the spinner, the lg gap below it.
+        <Stack gap="lg">
+          {phase.kind === "signedOut" ? (
+            <SignIn
+              problem={phase.problem}
+              onToken={(token) => {
+                void signIn(token);
+              }}
+            />
+          ) : (
+            <Standalone>
+              <Spinner label="Loading…" />
+            </Standalone>
+          )}
+          {import.meta.env.DEV ? (
+            <Standalone narrow padding="none">
+              <Alert>
+                <AlertTitle>Development</AlertTitle>
+                <AlertDescription>
+                  The backend is expected at the address in EOLENT_API_URL (default http://localhost:18080).
+                </AlertDescription>
+              </Alert>
+            </Standalone>
+          ) : null}
+        </Stack>
       )}
       {controls}
-      {phase.kind === "ready" || !import.meta.env.DEV ? null : (
-        <Alert className="mx-auto mt-4 max-w-xl">
-          <AlertTitle>Development</AlertTitle>
-          <AlertDescription>
-            The backend is expected at the address in EOLENT_API_URL (default http://localhost:18080).
-          </AlertDescription>
-        </Alert>
-      )}
     </I18nProvider>
   );
 }
