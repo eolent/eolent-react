@@ -376,11 +376,20 @@ export type DetailListProps = ComponentProps<"dl"> & {
   readonly rowGap?: Gap;
   /** The text size of the whole list (a `TextSize`), for `Detail`s whose `look` takes the size of what surrounds them; left out, the size of what surrounds the list. */
   readonly size?: TextSize;
-  /** A line after the fields across every column, such as a badge for a flag of the record. */
+  /** A line under the fields, such as a badge for a flag of the record: it follows the list (a `<dl>` holds only terms and definitions), one row gap below it, and the list and the note are then wrapped in a `<div>`. */
   readonly note?: ReactNode;
 };
 
 /** The read-only fields of a record, each a `Detail` (`<dl>`), in columns that change with the width of the screen, filled row by row. */
+// The space above a DetailList's note: the list's row gap, so the note sits where one more row of the grid would.
+const noteGapClasses: Readonly<Record<Gap, string>> = {
+  xs: "mt-1",
+  sm: "mt-2",
+  md: "mt-3",
+  lg: "mt-4",
+  xl: "mt-6",
+};
+
 export function DetailList({
   columns,
   gap,
@@ -391,7 +400,7 @@ export function DetailList({
   children,
   ...props
 }: DetailListProps): ReactNode {
-  return (
+  const list = (
     <dl
       className={cn(
         "grid",
@@ -403,8 +412,18 @@ export function DetailList({
       {...props}
     >
       {children}
-      {shows(note) ? <div className="col-span-full">{note}</div> : null}
     </dl>
+  );
+  if (!shows(note)) {
+    return list;
+  }
+  // A <dl> holds only its terms and definitions, so the note follows it, one row gap below, in the list's text size.
+  const noteGap = rowGap ?? (typeof gap === "object" ? (gap.base ?? "lg") : (gap ?? "lg"));
+  return (
+    <div className={size === undefined ? undefined : sizeClasses[size]}>
+      {list}
+      <div className={noteGapClasses[noteGap]}>{note}</div>
+    </div>
   );
 }
 

@@ -263,7 +263,9 @@ describe("the default kit's scales", () => {
     expect(classesOf("header")).toEqual(
       expect.arrayContaining(["grid", "grid-cols-2", "md:grid-cols-3", "gap-x-6", "gap-y-1", "text-sm"]),
     );
-    expect(screen.getByText("flag").className).toBe("col-span-full");
+    // The note follows the <dl> one row gap below it (gap-y-1 -> mt-1), in a wrapper with the list's text size.
+    expect(screen.getByText("flag").className).toBe("mt-1");
+    expect(screen.getByText("flag").parentElement?.className).toBe("text-sm");
     expect(screen.getByTestId("plain").hasAttribute("class")).toBe(false);
     expect(screen.getByText("Issue date").className).toBe("text-muted-foreground");
     expect(screen.getByText("2 Mar 2026").hasAttribute("class")).toBe(false);

@@ -822,7 +822,12 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "100.00",
           "121.00",
         ]);
-        expect(list.lastElementChild?.textContent).toBe("Reverse charge");
+        // A <dl> holds only its terms and definitions: the note follows it.
+        expect(list.textContent).not.toContain("Reverse charge");
+        expect(list.nextElementSibling?.textContent).toBe("Reverse charge");
+        for (const child of Array.from(list.children)) {
+          expect(child.tagName === "DIV" && child.querySelector(":scope > dt") !== null).toBe(true);
+        }
         for (const term of screen.getAllByRole("term")) {
           expect(term.closest("[look]")).toBeNull();
         }
