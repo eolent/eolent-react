@@ -39,7 +39,7 @@ _Built here (G1b, this repository):_ the generator writes `sortable.ts` / `erp-s
 
 **G1c, `@eolent/audit`: first screen.** Its filters are the richest (`occurredAt[gte]`, `actor.id`, `resource.type`), so it proves the design. The end-to-end test checks the address after a sort and a filter, and after a reload.
 
-_Built here (G1c):_ the audit log list is a `DataGrid` on `useGridQuery` (sort by time, newest first by default; a filter per column; the address holds `sort` and `filter[...]`; the record and trace ids are columns; `DataGrid` range filters gained `datetime`). The older `?outcome=denied` links no longer filter.
+_Built here (G1c):_ the audit log list is a `DataGrid` on `useGridQuery` (sort by time, newest first by default; a filter per column; the address holds `sort` and `filter[...]`; the record and trace ids are columns that start hidden; `DataGrid` range filters gained `datetime` and columns `initiallyHidden`). The older `?outcome=denied` links no longer filter.
 
 **G1d, the other lists, one pull request each:** identity (users, roles), tenants, then parties and invoicing (these two live in `apps/erp-sample` here until they move to their own repositories), then the catalog lists.
 

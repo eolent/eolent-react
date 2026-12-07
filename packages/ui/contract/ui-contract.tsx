@@ -898,6 +898,34 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[lte]": "2026-02-01" });
       });
 
+      it("starts a column hidden when it says so, unless its filter is already set, and the columns menu shows it", () => {
+        const hidden: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
+          {
+            id: "status",
+            header: "Status",
+            cell: () => "x",
+            filter: { kind: "text" },
+            initiallyHidden: true,
+          },
+        ];
+        const view = render(
+          <ui.DataGrid columns={hidden} rows={rows} getRowId={(p) => p.id} labels={labels} />,
+        );
+        expect(screen.queryByLabelText("Filter Status")).toBeNull();
+        view.unmount();
+        render(
+          <ui.DataGrid
+            columns={hidden}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            filters={{ status: "ac" }}
+          />,
+        );
+        expect(screen.getByLabelText("Filter Status")).toBeTruthy();
+      });
+
       it("offers date and time to the minute for a datetime range", () => {
         render(
           <ui.DataGrid

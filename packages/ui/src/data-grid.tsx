@@ -45,6 +45,8 @@ export interface GridColumn<T extends object> {
   readonly filter?: GridFilter;
   /** A column the user may switch off in the columns menu (default true); the one that names the record should be `false`. */
   readonly hideable?: boolean;
+  /** Starts hidden (the columns menu shows it), for a column that is useful to filter by but would crowd the table. A column whose filter is set when the grid first renders (a linked address) starts visible, so no filter is applied without its control. */
+  readonly initiallyHidden?: boolean;
   readonly className?: string;
 }
 
@@ -233,7 +235,18 @@ export function DataGrid<T extends object>({
   filterDelay = 300,
   className,
 }: DataGridProps<T>): ReactNode {
-  const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>({});
+  const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>(() =>
+    Object.fromEntries(
+      columns
+        .filter(
+          (column) =>
+            column.initiallyHidden === true &&
+            column.hideable !== false &&
+            [column.id, `${column.id}[gte]`, `${column.id}[lte]`].every((key) => (filters[key] ?? "") === ""),
+        )
+        .map((column) => [column.id, false]),
+    ),
+  );
   const definitions = useMemo<ColumnDef<typeof features, T>[]>(
     () =>
       columns.map((column) => ({

@@ -193,6 +193,25 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
   await expect(page).toHaveURL(/\/companies$/);
 });
 
+test("the audit log keeps its sort and filter in the address, and a reload at that address shows them again", async ({
+  page,
+}) => {
+  await signInAs(page, "tenant a");
+  await open(page, "Audit log");
+  await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
+  await page.getByLabel("Filter by Outcome").selectOption("succeeded");
+  await page.getByRole("button", { name: "When" }).click();
+  // The address is the state: the filter as the API names it, and the sort that the click left (the default newest first, removed by the click).
+  await expect.poll(() => decodeURIComponent(page.url())).toContain("filter[outcome]=succeeded");
+  await expect.poll(() => decodeURIComponent(page.url())).toContain("sort=");
+  const address = page.url();
+  // A full page load drops the session (it lives in memory): sign in again at the address.
+  await page.goto(address);
+  await page.getByRole("button", { name: "tenant a", exact: true }).click();
+  await expect(page.getByLabel("Filter by Outcome")).toHaveValue("succeeded");
+  await expect(page.getByRole("columnheader", { name: "When" })).toHaveAttribute("aria-sort", "none");
+});
+
 test("a user who may only read sees no new buttons and no create dialog", async ({ page }) => {
   await signInAs(page, "tenant a limited");
   await open(page, "Companies");

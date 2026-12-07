@@ -182,6 +182,10 @@ describe("the audit screen", () => {
     expect(await screen.findByText("No entries yet.")).toBeTruthy();
     // Newest first is the default order, sent as the sort option.
     expect(calls.at(-1)?.options).toMatchObject({ query: { limit: 25 }, sort: ["-occurredAt"], filter: {} });
+    // The record id and the trace id columns start hidden: the columns menu shows them.
+    expect(screen.queryByLabelText("Filter by Record id")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Record id" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trace id" }));
     fireEvent.change(screen.getByLabelText("Filter by Outcome"), { target: { value: "denied" } });
     fireEvent.change(screen.getByLabelText("Filter by Kind"), { target: { value: "create" } });
     fireEvent.change(screen.getByLabelText("Filter by Operation"), {
@@ -323,8 +327,8 @@ describe("the audit screen", () => {
     expect(changes.getByText("The change set was cut off: not every property is listed.")).toBeTruthy();
     expect(screen.getByText("3 similar entries were left out.")).toBeTruthy();
     expect(screen.getByText("On behalf of")).toBeTruthy();
-    // The trace id is a column of the list, too.
-    expect(screen.getAllByText("0123456789abcdef0123456789abcdef")).toHaveLength(2);
+    // The trace id column of the list starts hidden, so the one on the page is the entry's.
+    expect(screen.getByText("0123456789abcdef0123456789abcdef")).toBeTruthy();
   });
 
   it("says that an entry has no change set when it has none", async () => {
