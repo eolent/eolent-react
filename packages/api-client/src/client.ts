@@ -203,8 +203,8 @@ function queryString(query: Untyped["query"], filter: Untyped["filter"], sort: U
     );
   };
   for (const [name, value] of Object.entries(query ?? {})) {
-    // The sort option replaces a hand-written query.sort, so that the one order is sent once.
-    if (name !== "sort" || sort === undefined) {
+    // A sort option with names replaces a hand-written query.sort, so that the one order is sent once; an empty one leaves it alone.
+    if (name !== "sort" || sort === undefined || sort.length === 0) {
       add(name, value);
     }
   }

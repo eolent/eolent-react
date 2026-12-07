@@ -120,6 +120,13 @@ describe("useGridQuery", () => {
     expect(screen.getByText('-occurredAt {"kind":"update"} true')).toBeTruthy();
   });
 
+  it("falls back to the default sort when the address names no declared sort, and keeps an empty one as none", () => {
+    const view = shellAt("?sort=secret", () => undefined);
+    expect(screen.getByText("-occurredAt {} false")).toBeTruthy();
+    view.at("?sort=");
+    expect(screen.getByText("{} false")).toBeTruthy();
+  });
+
   it("keeps the state as plain state without an address, and its key changes with the sort and the filters", () => {
     const { result } = renderHook(() =>
       useGridQuery({ sortable: ["name", "createdAt"], filterable: ["name"] }),

@@ -66,7 +66,11 @@ export function useGridQuery<const S extends string, const F extends string>(
   const sortValue = values.sort ?? "";
   const filterValues = keys.map((key) => values[addressKey(key)] ?? "");
   const state = useMemo(() => {
-    const sort = parse(sortValue.split(","), sortable);
+    let sort = parse(sortValue.split(","), sortable);
+    // An address that names no declared sort (a hand-edited link) shows the default order; an empty value is the user's choice of none.
+    if (sort.length === 0 && sortValue !== "") {
+      sort = parse(defaultSort ?? [], sortable);
+    }
     const filters: Record<string, string> = {};
     keys.forEach((key, index) => {
       const value = filterValues[index] ?? "";
@@ -77,7 +81,13 @@ export function useGridQuery<const S extends string, const F extends string>(
     const apiSort = sort.map(({ id, desc }) => (desc ? `-${id}` : id)) as SortKey<S>[];
     return { sort, filters, apiSort, key: JSON.stringify([apiSort, filters]) };
     // The lists are read through their values: a caller's inline literal is a new array on every render.
-  }, [sortValue, filterValues.join("\u0000"), sortable.join("\u0000"), filterable.join("\u0000")]);
+  }, [
+    sortValue,
+    (defaultSort ?? []).join(","),
+    filterValues.join("\u0000"),
+    sortable.join("\u0000"),
+    filterable.join("\u0000"),
+  ]);
 
   const onSortChange = useCallback(
     (sort: readonly GridSort[]) => {

@@ -60,13 +60,16 @@ describe("the typed client", () => {
 
     await client.get("/api/v1/widgets", { sort: ["-name", "createdAt"], query: { limit: 5 } });
     await client.get("/api/v1/widgets", { sort: [] });
+    await client.get("/api/v1/widgets", { sort: [], query: { sort: "name" } });
     await client.get("/api/v1/widgets", { sort: ["name"], query: { sort: "createdAt" } });
 
     expect(decodeURIComponent(seen[0]?.url ?? "")).toBe(
       "https://api.example.com/api/v1/widgets?limit=5&sort=-name,createdAt",
     );
     expect(seen[1]?.url).toBe("https://api.example.com/api/v1/widgets");
-    expect(decodeURIComponent(seen[2]?.url ?? "")).toBe("https://api.example.com/api/v1/widgets?sort=name");
+    // An empty sort option leaves a hand-written query.sort alone.
+    expect(seen[2]?.url).toBe("https://api.example.com/api/v1/widgets?sort=name");
+    expect(decodeURIComponent(seen[3]?.url ?? "")).toBe("https://api.example.com/api/v1/widgets?sort=name");
   });
 
   it("serialises query parameters and filters as the API conventions say", async () => {
