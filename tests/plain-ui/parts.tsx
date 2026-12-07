@@ -36,12 +36,16 @@ export function Button({ variant, size, className, type = "button", ...props }: 
   return <button type={type} className={buttonVariants({ variant, size, className })} {...props} />;
 }
 
-export function Link({ variant, size, className, ...props }: LinkProps): ReactNode {
+export function Link({ variant, size, inline, className, ...props }: LinkProps): ReactNode {
   const looksLikeButton =
     (variant !== undefined && variant !== null) || (size !== undefined && size !== null);
   return (
     <a
-      className={looksLikeButton ? buttonVariants({ variant, size, className }) : cn("plain-link", className)}
+      className={
+        looksLikeButton
+          ? buttonVariants({ variant, size, className })
+          : cn("plain-link", inline === true && "plain-link-inline", className)
+      }
       {...props}
     />
   );
@@ -229,8 +233,26 @@ export function TableHead(props: PropsOf<"TableHead">): ReactNode {
   return <th {...props} />;
 }
 
-export function TableCell({ actions, className, ...props }: TableCellProps): ReactNode {
-  return <td className={cn(actions === true && "plain-row-actions", className)} {...props} />;
+export function TableCell({
+  actions,
+  valign,
+  numeric,
+  nowrap,
+  className,
+  ...props
+}: TableCellProps): ReactNode {
+  return (
+    <td
+      className={cn(
+        actions === true && "plain-row-actions",
+        valign === "top" && "plain-top",
+        numeric === true && "plain-numeric",
+        nowrap === true && "plain-nowrap",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function Tabs({ tabs, value, onValueChange, label, children }: PropsOf<"Tabs">): ReactNode {

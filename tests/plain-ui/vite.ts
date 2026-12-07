@@ -2,7 +2,7 @@
 // ("@eolent/ui": "npm:@example/eolent-ui@<version>"); the proof has no package to point an alias at, so the dev server's resolver points the two specifiers at this folder instead.
 // The Tailwind plugin of the application is left out: the plain kit's styles.css is plain CSS, and nothing else in the application may need Tailwind (decision 3 of the plan).
 import { join } from "node:path";
-import type { PluginOption, UserConfig } from "vite";
+import type { ConfigEnv, PluginOption, UserConfig } from "vite";
 
 const here = import.meta.dirname;
 
@@ -16,8 +16,16 @@ function withoutTailwind(plugins: readonly PluginOption[]): PluginOption[] {
   });
 }
 
-/** The configuration of the application in `root`, on `port`, with the plain kit as `@eolent/ui`. */
-export function withPlainUi(config: UserConfig, root: string, port: number): UserConfig {
+/** The configuration of the application in `root` (its `defineConfig` object or function), on `port`, with the plain kit as `@eolent/ui`. */
+export function withPlainUi(
+  application: UserConfig | ((env: ConfigEnv) => UserConfig),
+  root: string,
+  port: number,
+): (env: ConfigEnv) => UserConfig {
+  return (env) => plain(typeof application === "function" ? application(env) : application, root, port);
+}
+
+function plain(config: UserConfig, root: string, port: number): UserConfig {
   return {
     ...config,
     root,

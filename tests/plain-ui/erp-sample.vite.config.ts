@@ -3,4 +3,4 @@ import { join } from "node:path";
 import erp from "../../apps/erp-sample/vite.config.ts";
 import { withPlainUi } from "./vite.ts";
 
-export default withPlainUi(erp, join(import.meta.dirname, "../../apps/erp-sample"), 5176);
+export default withPlainUi(erp, join(import.meta.dirname, "../../apps/erp-sample"), 5178);

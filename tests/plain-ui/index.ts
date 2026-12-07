@@ -43,13 +43,17 @@ export {
 export { DataGrid } from "./data-grid.tsx";
 export {
   ActionRow,
+  Aside,
   Code,
   Columns,
   Detail,
   DetailList,
+  FieldAction,
   Heading,
   Inline,
   Page,
+  Panel,
+  RowActions,
   Section,
   Stack,
   Text,

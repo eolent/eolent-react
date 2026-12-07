@@ -2,13 +2,15 @@
 // scale; nothing here knows the default kit's sizes.
 import { cloneElement, isValidElement, useId } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
-import { cn, responsive, space } from "./base.ts";
+import { cn, responsive, shows, space } from "./base.ts";
 import type {
   ActionRowProps,
+  AsideProps,
   CodeProps,
   ColumnsProps,
   DetailListProps,
   DetailProps,
+  FieldActionProps,
   Gap,
   HeadingProps,
   InlineProps,
@@ -119,6 +121,7 @@ export function Columns({
   aside,
   gap,
   rowGap,
+  align,
   className,
   style,
   ...props
@@ -129,7 +132,7 @@ export function Columns({
       data-aside={aside}
       style={{
         ...responsive("cols", columns, String, 1),
-        ...flowStyle({ gap, rowGap }, "lg"),
+        ...flowStyle({ gap, rowGap, align }, "lg"),
         ...style,
       }}
       {...props}
@@ -144,9 +147,10 @@ interface Look {
   readonly mono?: boolean | undefined;
   readonly truncate?: boolean | undefined;
   readonly caps?: boolean | undefined;
+  readonly italic?: boolean | undefined;
 }
 
-function look({ size, weight, tone, mono, truncate, caps }: Look): string {
+function look({ size, weight, tone, mono, truncate, caps, italic }: Look): string {
   return cn(
     size !== undefined && `plain-size-text-${size}`,
     weight !== undefined && `plain-weight-${weight}`,
@@ -154,6 +158,7 @@ function look({ size, weight, tone, mono, truncate, caps }: Look): string {
     mono === true && "plain-mono",
     truncate === true && "plain-truncate",
     caps === true && "plain-caps",
+    italic === true && "plain-italic",
   );
 }
 
@@ -165,10 +170,16 @@ export function Text({
   mono,
   truncate,
   caps,
+  italic,
   className,
   ...props
 }: TextProps): ReactNode {
-  return <Element className={cn(look({ size, weight, tone, mono, truncate, caps }), className)} {...props} />;
+  return (
+    <Element
+      className={cn(look({ size, weight, tone, mono, truncate, caps, italic }), className)}
+      {...props}
+    />
+  );
 }
 
 export function Heading({
@@ -179,13 +190,14 @@ export function Heading({
   mono,
   truncate,
   caps,
+  italic,
   className,
   ...props
 }: HeadingProps): ReactNode {
   const Element = `h${String(level)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
     <Element
-      className={cn("plain-heading", look({ size, weight, tone, mono, truncate, caps }), className)}
+      className={cn("plain-heading", look({ size, weight, tone, mono, truncate, caps, italic }), className)}
       {...props}
     />
   );
@@ -195,26 +207,71 @@ export function Code({ size, boxed, className, ...props }: CodeProps): ReactNode
   return <code className={cn(boxed === true && "plain-boxed", look({ size }), className)} {...props} />;
 }
 
-export function DetailList({ columns, gap, rowGap, className, style, ...props }: DetailListProps): ReactNode {
-  return (
+export function DetailList({
+  columns,
+  gap,
+  rowGap,
+  size,
+  note,
+  className,
+  style,
+  ...props
+}: DetailListProps): ReactNode {
+  const list = (
     <dl
-      className={cn("plain-columns", "plain-details", className)}
+      className={cn(
+        "plain-columns",
+        "plain-details",
+        size !== undefined && `plain-size-text-${size}`,
+        className,
+      )}
       style={{ ...responsive("cols", columns, String, 1), ...flowStyle({ gap, rowGap }, "lg"), ...style }}
       {...props}
     />
   );
+  // A <dl> holds only terms and definitions: a note follows it, in a wrapper.
+  return shows(note) ? (
+    <div className={cn("plain-details-with-note", size !== undefined && `plain-size-text-${size}`)}>
+      {list}
+      <div>{note}</div>
+    </div>
+  ) : (
+    list
+  );
 }
 
-export function Detail({ label, children, className, ...props }: DetailProps): ReactNode {
+export function Detail({
+  label,
+  children,
+  look: detailLook = "field",
+  className,
+  ...props
+}: DetailProps): ReactNode {
   return (
-    <div className={cn("plain-detail", className)} {...props}>
-      <dt className="plain-muted plain-small">{label}</dt>
+    <div className={cn("plain-detail", `plain-detail-${detailLook}`, className)} {...props}>
+      <dt className={cn("plain-muted", detailLook === "field" && "plain-small plain-caps")}>{label}</dt>
       <dd>{children}</dd>
     </div>
   );
 }
 
-export function Page({ title, actions, detail, children, className, ...props }: PageProps): ReactNode {
+export function Aside({ sticky, className, ...props }: AsideProps): ReactNode {
+  return <aside className={cn("plain-aside", className)} data-sticky={sticky} {...props} />;
+}
+
+export function Panel({ className, ...props }: PropsOf<"Panel">): ReactNode {
+  return <section className={cn("plain-panel", className)} {...props} />;
+}
+
+export function RowActions({ className, ...props }: PropsOf<"RowActions">): ReactNode {
+  return <span className={cn("plain-row-actions", className)} {...props} />;
+}
+
+export function FieldAction({ inRowFrom, className, ...props }: FieldActionProps): ReactNode {
+  return <div className={cn("plain-field-action", className)} data-in-row-from={inRowFrom} {...props} />;
+}
+
+export function Page({ title, actions, detail, gap, children, className, ...props }: PageProps): ReactNode {
   return (
     <div className={cn("plain-page", className)} {...props}>
       <div className="plain-box">
@@ -222,7 +279,9 @@ export function Page({ title, actions, detail, children, className, ...props }: 
           <h1 className="plain-title">{title}</h1>
           {actions}
         </div>
-        <div className="plain-box-body">{children}</div>
+        <div className="plain-box-body" style={gap === undefined ? undefined : { gap: space(gap) }}>
+          {children}
+        </div>
       </div>
       {detail}
     </div>
@@ -233,6 +292,8 @@ export function Section({
   title,
   level = 2,
   actions,
+  gap,
+  footer,
   children,
   className,
   ...props
@@ -247,7 +308,10 @@ export function Section({
         </Heading>
         {actions}
       </div>
-      <div className="plain-box-body">{children}</div>
+      <div className="plain-box-body" style={gap === undefined ? undefined : { gap: space(gap) }}>
+        {children}
+      </div>
+      {shows(footer) ? <div className="plain-box-footer">{footer}</div> : null}
     </section>
   );
 }
