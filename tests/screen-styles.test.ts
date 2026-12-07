@@ -8,7 +8,12 @@ import { describe, expect, it } from "vitest";
 // Decision 3 of docs/plans/design-system-seam.md: the folders whose screens take their look from the @eolent/ui contract only. Each screen pull request of DS1c to DS1i adds its folder here and to
 // `contractOnlyFolders` of eslint.config.js (the first test fails when the two lists differ). In these folders the lint rule forbids class attributes and styling imports, and this test forbids a
 // stylesheet that brings its own look: the one allowed reference is `@import "@eolent/ui/styles.css"`.
-const folders = ["packages/shell/src", "packages/identity/src", "packages/tenants/src"];
+const folders = [
+  "packages/shell/src",
+  "packages/identity/src",
+  "packages/tenants/src",
+  "packages/parties/src",
+];
 
 const root = join(import.meta.dirname, "..");
 
