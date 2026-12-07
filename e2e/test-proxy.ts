@@ -42,11 +42,9 @@ const sessionOf = (req: IncomingMessage): string | undefined => {
   return id === undefined ? undefined : sessions.get(id);
 };
 
-// Only a path of this origin: never an address on another host, and not a scheme-relative one.
-const safePath = (value: string | null): string =>
-  value !== null && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")
-    ? value
-    : "/";
+// Only a path of this origin, from an allow-list of characters: never an address on another host, a scheme-relative one (`//host`) or one with a backslash, which some browsers read as a slash.
+const pathPattern = /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]*$/;
+const safePath = (value: string | null): string => (value !== null && pathPattern.test(value) ? value : "/");
 
 const escape = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`);
 
