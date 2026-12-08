@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { reachable } from "./lock-reach.ts";
 import { webFiles } from "./template.ts";
 
 interface Entry {
@@ -93,32 +94,3 @@ describe.each(["oidc", "own"] as const)("the lock file of a web project (%s sign
     }
   });
 });
-
-/** The entries the named root dependencies reach, through dependencies, optional dependencies and peers that are not optional, resolved as npm does (the nearest node_modules up the path). */
-function reachable(packages: Record<string, Entry>, roots: readonly string[]): Set<string> {
-  const seen = new Set<string>();
-  const resolve = (from: string, name: string): string | undefined => {
-    for (let base = from; ; base = base.slice(0, Math.max(0, base.lastIndexOf("/node_modules/")))) {
-      const path = base === "" ? `node_modules/${name}` : `${base}/node_modules/${name}`;
-      if (path in packages) return path;
-      if (base === "") return undefined;
-    }
-  };
-  const visit = (path: string | undefined) => {
-    if (path === undefined || seen.has(path)) return;
-    seen.add(path);
-    const entry = packages[path] ?? {};
-    const peers = Object.keys(entry.peerDependencies ?? {}).filter(
-      (name) => entry.peerDependenciesMeta?.[name]?.optional !== true,
-    );
-    for (const name of [
-      ...Object.keys(entry.dependencies ?? {}),
-      ...Object.keys(entry.optionalDependencies ?? {}),
-      ...peers,
-    ]) {
-      visit(resolve(path, name));
-    }
-  };
-  for (const name of roots) visit(resolve("", name));
-  return seen;
-}
