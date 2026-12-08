@@ -114,7 +114,14 @@ export function WebhooksPage(props: { readonly scope: WebhookScope }): ReactNode
   const client = useClient();
   const api = useMemo(() => webhooksApi(client, props.scope), [client, props.scope]);
   const [selected, setSelected] = useSelectedRecord(api.base);
-  const list = useList((cursor, signal) => api.list(cursor, signal), [api]);
+  const { result, reload } = useResource((signal) => api.list(signal), [api]);
+  const list = {
+    items: result.state === "done" ? result.value.items : [],
+    more: result.state === "done" && result.value.more,
+    loading: result.state === "loading",
+    problem: result.state === "failed" ? result.problem : undefined,
+    reload,
+  };
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<SubscriptionWithSecret | undefined>(undefined);
@@ -227,13 +234,11 @@ export function WebhooksPage(props: { readonly scope: WebhookScope }): ReactNode
           </TableBody>
         </Table>
       )}
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("webhooks.more")}
-        loadingLabel={t("shell.loading")}
-      />
+      {list.more ? (
+        <Text size="base" tone="muted">
+          {t("webhooks.moreThanListed")}
+        </Text>
+      ) : null}
     </Page>
   );
 }

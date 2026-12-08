@@ -31,6 +31,20 @@ export interface ListPage<T> {
   readonly nextCursor?: string | null;
 }
 
+/** The subscriptions of a scope as the page reads them: one page, and whether the backend said there are more. */
+export interface SubscriptionList {
+  readonly items: readonly Subscription[];
+  readonly more: boolean;
+}
+
+const oneList = (
+  call: Promise<{ readonly items: readonly Subscription[]; readonly nextCursor?: string | null }>,
+): Promise<SubscriptionList> =>
+  call.then((answer) => ({
+    items: answer.items,
+    more: answer.nextCursor !== null && answer.nextCursor !== undefined,
+  }));
+
 /** What a change of a subscription may set (`PATCH`, tenant subscriptions only). */
 export interface SubscriptionPatch {
   readonly url?: string;
@@ -45,7 +59,11 @@ export interface SubscriptionPatch {
 export interface WebhooksApi {
   readonly base: string;
   readonly manage: string;
-  readonly list: (cursor: string | undefined, signal: AbortSignal) => Promise<ListPage<Subscription>>;
+  /**
+   * The subscriptions of the scope. The list operations take no cursor (a tenant has few subscriptions), so there is one page: `more` says that a backend answered a `nextCursor` anyway, which the page shows as
+   * a notice instead of offering a "load more" that could only repeat the first page.
+   */
+  readonly list: (signal: AbortSignal) => Promise<SubscriptionList>;
   readonly get: ((id: string, signal: AbortSignal) => Promise<Subscription>) | undefined;
   readonly create: (
     url: string,
@@ -82,7 +100,7 @@ export function webhooksApi(client: Client, scope: WebhookScope): WebhooksApi {
   if (scope === "host") {
     return {
       ...webhooksScopeInfo.host,
-      list: (_cursor, signal) => client.get("/api/v1/host-webhook-subscriptions", { signal }),
+      list: (signal) => oneList(client.get("/api/v1/host-webhook-subscriptions", { signal })),
       get: undefined,
       create: (url, eventTypes, key) =>
         client.post("/api/v1/host-webhook-subscriptions", {
@@ -115,7 +133,7 @@ export function webhooksApi(client: Client, scope: WebhookScope): WebhooksApi {
   }
   return {
     ...webhooksScopeInfo.tenant,
-    list: (_cursor, signal) => client.get("/api/v1/webhook-subscriptions", { signal }),
+    list: (signal) => oneList(client.get("/api/v1/webhook-subscriptions", { signal })),
     get: (id, signal) =>
       client.get("/api/v1/webhook-subscriptions/{webhookSubscriptionId}", {
         path: { webhookSubscriptionId: id },

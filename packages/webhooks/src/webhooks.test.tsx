@@ -356,6 +356,20 @@ describe("the webhooks screen", () => {
     expect(within(table).getByText("Sending")).toBeTruthy();
   });
 
+  it("lists the subscriptions as one page, with a notice instead of a load more when the backend says there are more", async () => {
+    const { client, calls } = tenantBackend({
+      "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: "next" }),
+    });
+    render(
+      <Wrapper client={client} permissions={manage}>
+        <TenantWebhooksPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("The backend has more subscriptions than it listed here.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    expect(calls.filter((call) => call.path === "/api/v1/webhook-subscriptions")).toHaveLength(1);
+  });
+
   it("deletes a subscription only after a question", async () => {
     const { client, calls } = tenantBackend({
       "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: null }),

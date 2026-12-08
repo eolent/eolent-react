@@ -11,6 +11,7 @@ export type {
   Delivery,
   ListPage,
   Subscription,
+  SubscriptionList,
   SubscriptionPatch,
   SubscriptionWithSecret,
   WebhookScope,
