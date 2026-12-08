@@ -17,7 +17,7 @@ const comment = {
   createdAt: "2026-11-26T10:00:00Z",
   updatedAt: "2026-11-26T10:00:00Z",
 };
-const readAndCreate = ["Tracker.Comments.Read", "Tracker.Comments.Create", "Tracker.Comments.Update"];
+const readAndCreate = ["Tracker.Comments.Read", "Tracker.Comments.Create", "Tracker.Comments.Update", "Tracker.Tickets.Read"];
 const list = (items: readonly unknown[]) => () => ({ items, nextCursor: null });
 
 /** The answers of the pickers of this page: what they search and read by id. */
@@ -43,7 +43,7 @@ describe("the Comment screens", () => {
   });
   it("shows the ticket of a row by its name, as a link to its page", async () => {
     const { client } = fakeClient({ "GET /api/v1/comments": list([comment]) });
-    page(client, [...readAndCreate, "Tracker.Tickets.Read"]);
+    page(client, readAndCreate);
     await waitFor(() => {
       const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/tickets/11111111-1111-4111-8111-111111111111");
       expect(links.length).toBeGreaterThan(0);
@@ -53,7 +53,7 @@ describe("the Comment screens", () => {
 
   it("reads no ticket for a person who may not read them, and shows the id", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/comments": list([comment]) });
-    page(client, readAndCreate);
+    page(client, readAndCreate.filter((p) => p !== "Tracker.Tickets.Read"));
     expect((await screen.findAllByText("11111111-1111-4111-8111-111111111111")).length).toBeGreaterThan(0);
     expect(calls.filter((c) => c.path === "/api/v1/tickets/{ticketId}")).toHaveLength(0);
   });

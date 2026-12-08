@@ -492,6 +492,11 @@ function sectionTest(section: ChildSection): string {
     answers.push(`  "GET /api/v1/${t.apiPath}/{${t.idParam}}": () => (${sample}),`);
   }
   const read = `"${child.module}.${child.plural}.Read"`;
+  // The pickers of the form read the records they offer, which needs their Read permission.
+  const pickerReads = distinctTargets(targets)
+    .filter((t) => t.plural !== undefined)
+    .sort(byEntity)
+    .map((t) => `"${child.module}.${t.plural ?? ""}.Read"`);
   const parts: string[] = [
     "// @vitest-environment jsdom",
     `import { cleanup, ${child.create ? "fireEvent, " : ""}render, screen${child.create ? ", waitFor" : ""} } from "@testing-library/react";`,
@@ -554,7 +559,7 @@ function sectionTest(section: ChildSection): string {
       "      ...answers,",
       `      "POST /api/v1/${child.apiPath}": () => ${camel},`,
       "    });",
-      `    section(client, [${read}, "${child.module}.${child.plural}.Create"]);`,
+      `    section(client, [${[read, `"${child.module}.${child.plural}.Create"`, ...pickerReads].join(", ")}]);`,
       `    await screen.findByText("Sample ${display.name}");`,
       fill.replace(/\n$/, ""),
       `    fireEvent.click(screen.getByRole("button", { name: "New ${humanize(child.entity).toLowerCase()}" }));`,

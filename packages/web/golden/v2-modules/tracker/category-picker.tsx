@@ -21,13 +21,16 @@ export function CategoryPicker(props: {
   readonly error?: string | undefined;
 }): ReactNode {
   const client = useAppClient();
+  // Without Tracker.Categories.Read nothing is read: the select offers only the empty choice.
+  const allowed = usePermission("Tracker.Categories.Read");
   const [options, setOptions] = useState<readonly { readonly id: string; readonly name: string }[] | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
+      if (!allowed) return [];
       const page = await client.get("/api/v1/categories", { query: { limit: all, sort: "sortOrder" }, signal });
       return page.items.map((record) => ({ id: record.id, name: textOf(record.name) }));
     },
-    [client],
+    [client, allowed],
   );
   useEffect(() => {
     const controller = new AbortController();

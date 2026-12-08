@@ -19,7 +19,7 @@ const ticket = {
   createdAt: "2026-11-26T10:00:00Z",
   updatedAt: "2026-11-26T10:00:00Z",
 };
-const readAndCreate = ["Tracker.Tickets.Read", "Tracker.Tickets.Create", "Tracker.Tickets.Update"];
+const readAndCreate = ["Tracker.Tickets.Read", "Tracker.Tickets.Create", "Tracker.Tickets.Update", "Tracker.Categories.Read"];
 const list = (items: readonly unknown[]) => () => ({ items, nextCursor: null });
 
 /** The answers of the pickers of this page: what they search and read by id. */
@@ -45,7 +45,7 @@ describe("the Ticket screens", () => {
   });
   it("shows the category of a row by its name, as a link to its page", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
-    page(client, [...readAndCreate, "Tracker.Categories.Read"]);
+    page(client, readAndCreate);
     await waitFor(() => {
       const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/categories/11111111-1111-4111-8111-111111111111");
       expect(links.length).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ describe("the Ticket screens", () => {
 
   it("reads no category for a person who may not read them, and shows the id", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
-    page(client, readAndCreate);
+    page(client, readAndCreate.filter((p) => p !== "Tracker.Categories.Read"));
     expect((await screen.findAllByText("11111111-1111-4111-8111-111111111111")).length).toBeGreaterThan(0);
     expect(calls.filter((c) => c.path === "/api/v1/categories/{categoryId}")).toHaveLength(0);
   });
