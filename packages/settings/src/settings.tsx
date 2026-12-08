@@ -204,6 +204,11 @@ function Value(props: { readonly setting: Setting }): ReactNode {
           {t("settings.value.inherited")}
         </Text>
       )}
+      {setting.scope === "user" ? (
+        <Text as="span" size="sm" tone="muted">
+          {t("settings.value.userDefault")}
+        </Text>
+      ) : null}
     </Stack>
   );
 }
