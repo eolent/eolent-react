@@ -15,6 +15,7 @@
     "@eolent/api-client": "workspace:*",
     "@eolent/core": "workspace:*",
     "@eolent/jobs": "workspace:*",
+    "@eolent/settings": "workspace:*",
     "@eolent/shell": "workspace:*",
     "@eolent/ui": "workspace:*",
     "react": "19.3.1",

@@ -45,16 +45,52 @@ test("tenant A runs a job now, sees the run end, and pauses and resumes a schedu
   await expect(daily.getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
+test("tenant A sets a secret setting, never sees it again, and clears it", async ({ page }) => {
+  const secret = `e2e-secret-${String(Date.now())}`;
+  await signInAs(page, "tenant a");
+  await menu(page).getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "Widgets.Register.ApiKey" });
+  await row.getByRole("button", { name: "Replace Widgets.Register.ApiKey" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change Widgets.Register.ApiKey" });
+  const field = dialog.getByLabel("New value");
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(field).toHaveValue("");
+  await field.fill(secret);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The setting was saved")).toBeVisible();
+  await expect(row).toContainText("Set");
+  await expect(row).toContainText("changed");
+  // Nowhere on the page, and not after a reload either: the backend never returns it.
+  expect(await page.content()).not.toContain(secret);
+  await page.reload();
+  await page.getByRole("button", { name: "tenant a", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(row).toContainText("Set");
+  expect(await page.content()).not.toContain(secret);
+  await row.getByRole("button", { name: "Replace Widgets.Register.ApiKey" }).click();
+  await expect(dialog.getByLabel("New value")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await row.getByRole("button", { name: "Clear Widgets.Register.ApiKey" }).click();
+  await page
+    .getByRole("dialog", { name: "Clear Widgets.Register.ApiKey?" })
+    .getByRole("button", { name: "Clear" })
+    .click();
+  await expect(row).toContainText("Not set");
+});
+
 test("the limited user has no jobs, settings or webhooks menu, and tenant A no host pages", async ({
   page,
 }) => {
   await signInAs(page, "tenant a limited");
   await expect(menu(page)).toBeVisible();
-  for (const name of ["Jobs", "Host jobs"]) {
+  for (const name of ["Jobs", "Host jobs", "Settings", "Host settings"]) {
     await expect(menu(page).getByRole("link", { name, exact: true })).toHaveCount(0);
   }
   await page.goto("/");
   await signInAs(page, "tenant a");
   await expect(menu(page).getByRole("link", { name: "Jobs", exact: true })).toBeVisible();
-  await expect(menu(page).getByRole("link", { name: "Host jobs", exact: true })).toHaveCount(0);
+  for (const name of ["Host jobs", "Host settings"]) {
+    await expect(menu(page).getByRole("link", { name, exact: true })).toHaveCount(0);
+  }
 });
