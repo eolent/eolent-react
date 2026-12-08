@@ -21,7 +21,13 @@ export interface SettingsApi {
   readonly path: string;
   readonly read: string;
   readonly manage: string;
-  readonly list: (signal: AbortSignal) => Promise<{ readonly items: readonly Setting[] }>;
+  /**
+   * The declared settings with their values. The operation takes no cursor (it lists what the installed modules declare, a bounded set), so `nextCursor` is null; a backend that answers another
+   * value is shown with a notice rather than silently cut.
+   */
+  readonly list: (
+    signal: AbortSignal,
+  ) => Promise<{ readonly items: readonly Setting[]; readonly nextCursor?: string | null }>;
   readonly set: (name: string, value: unknown) => Promise<Setting>;
   /** Resolves with `true`: the backend answers `204` with no body, and `useChange` reads `undefined` as a failure. */
   readonly clear: (name: string) => Promise<true>;
@@ -39,6 +45,11 @@ export const settingsScopeInfo: Readonly<
   },
 };
 
+/** A call that answers `204` with no body, as `true`: `useChange` reads `undefined` as a failure. Both scopes' clears use it, so they cannot drift apart. */
+function done(call: Promise<unknown>): Promise<true> {
+  return call.then(() => true as const);
+}
+
 /** The operations of a scope over a client. */
 export function settingsApi(client: Client, scope: SettingScope): SettingsApi {
   if (scope === "host") {
@@ -48,9 +59,7 @@ export function settingsApi(client: Client, scope: SettingScope): SettingsApi {
       set: (name, value) =>
         client.put("/api/v1/host-settings/{settingName}", { path: { settingName: name }, body: { value } }),
       clear: (name) =>
-        client
-          .delete("/api/v1/host-settings/{settingName}", { path: { settingName: name } })
-          .then(() => true as const),
+        done(client.delete("/api/v1/host-settings/{settingName}", { path: { settingName: name } })),
     };
   }
   return {
@@ -58,10 +67,7 @@ export function settingsApi(client: Client, scope: SettingScope): SettingsApi {
     list: (signal) => client.get("/api/v1/settings", { signal }),
     set: (name, value) =>
       client.put("/api/v1/settings/{settingName}", { path: { settingName: name }, body: { value } }),
-    clear: (name) =>
-      client
-        .delete("/api/v1/settings/{settingName}", { path: { settingName: name } })
-        .then(() => true as const),
+    clear: (name) => done(client.delete("/api/v1/settings/{settingName}", { path: { settingName: name } })),
   };
 }
 
@@ -87,6 +93,10 @@ export function valueOf(valueType: string, typed: string): unknown {
       return typed;
     }
     const parsed = Number(text);
+    // A whole number beyond the range a JavaScript number holds exactly is sent as typed, so the backend gets the exact digits (and refuses them if it cannot store them), never a rounded number.
+    if (valueType === "integer" && !Number.isSafeInteger(parsed)) {
+      return typed;
+    }
     return Number.isFinite(parsed) ? parsed : typed;
   }
   return typed;
