@@ -81,7 +81,7 @@ How the steps were taken from the screens, and the table of the few values that 
 
 ### The contract tests
 
-The contract tests ship with the package as the entry point `@eolent/ui/contract`: `describeUiContract({ name, ui, stylesheet })` takes an implementation (`ui`, all exports of the package) and a function returning its `styles.css` as the browser gets it, renders each part and checks the roles, the labels, the keyboard and the focus, and fails when a token variable is missing in light or in dark. The default kit runs them in `src/contract.test.tsx`; an implementation runs them from a test file of its own against its own exports, with Vitest, Testing Library and jsdom (optional peer dependencies of this package: only that test file needs them):
+The contract tests ship with the package as the entry point `@eolent/ui/contract`: `describeUiContract({ name, ui, stylesheet })` takes an implementation (`ui`, all exports of the package) and a function returning its `styles.css` as the browser gets it, renders each part and checks the roles, the labels, the keyboard and the focus, and fails when a token variable is missing in light or in dark. The default kit runs them in `src/contract.test.tsx`; an implementation runs them from a test file of its own against its own exports, with Vitest, `@testing-library/react`, `@testing-library/dom` and jsdom, which the implementation adds as development dependencies of its own (this package does not declare them, so they never reach an application):
 
 ```tsx
 // @vitest-environment jsdom
@@ -228,7 +228,7 @@ describeUiContract({ name: "@example/eolent-ui", ui, stylesheet: () => readFile(
 
 ### `@eolent/ui/contract`
 
-The contract tests, for an implementation's own test file (see "The contract tests" above). They need Vitest, `@testing-library/react` and a DOM (jsdom).
+The contract tests, for an implementation's own test file (see "The contract tests" above). The calling package brings Vitest, `@testing-library/react`, `@testing-library/dom` and jsdom as development dependencies of its own.
 
 - `describeUiContract` (function): `describeUiContract({ name, ui, stylesheet })` declares the contract tests of one implementation in the calling test file: `name` goes into the test titles, `ui` is every export of the implementation (`import * as ui from ...`), `stylesheet` returns its `styles.css` as the browser gets it (compiled by its own styling tool). The calling file needs a DOM (`// @vitest-environment jsdom`).
 - `ContractOptions` (type): The options of `describeUiContract`.

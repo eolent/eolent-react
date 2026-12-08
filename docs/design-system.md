@@ -79,7 +79,7 @@ Ship it compiled: the application does not run your styling tool (Panda CSS, van
 
 ### Running the contract tests
 
-The contract tests come with `@eolent/ui` as the entry point `@eolent/ui/contract`. One test file in your package runs them against your exports and your built stylesheet:
+The contract tests come with `@eolent/ui` as the entry point `@eolent/ui/contract`. They need Vitest, `@testing-library/react`, `@testing-library/dom` and jsdom, which `@eolent/ui` does not declare (so they never reach an application): your package lists them in its own development dependencies, as in the `package.json` above. One test file in your package runs them against your exports and your built stylesheet:
 
 ```tsx
 // test/contract.test.tsx

@@ -25,18 +25,8 @@
     "build": "node ../../scripts/build-package.ts"
   },
   "peerDependencies": {
-    "@testing-library/react": "^16.0.0",
     "react": "^19.0.0",
-    "tailwindcss": "^4.0.0",
-    "vitest": "^5.0.0"
-  },
-  "peerDependenciesMeta": {
-    "@testing-library/react": {
-      "optional": true
-    },
-    "vitest": {
-      "optional": true
-    }
+    "tailwindcss": "^4.0.0"
   },
   "dependencies": {
     "@tanstack/react-table": "9.3.1",

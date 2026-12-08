@@ -28,7 +28,7 @@ run("npm", [
   "oidc-client-ts@3",
   "tailwindcss@4",
   "typescript@6",
-  // What an implementation of the @eolent/ui contract needs to run the contract tests (@eolent/ui/contract): its optional peer dependencies.
+  // What an implementation of the @eolent/ui contract adds to run the contract tests (@eolent/ui/contract) as its own development dependencies.
   "vitest@5",
   "@testing-library/react@16",
   "@testing-library/dom@10",
