@@ -16,7 +16,7 @@ cp .env.example .env.local        # only to change the login path
 cp .env.example .env.local        # the issuer, the client and the scopes of your identity provider
 <!--#endif-->
 eolent web sync                   # the host's OpenAPI description -> openapi/v1.json -> the typed client (run from the solution folder)
-npm run dev                       # http://localhost:5173, proxying /api to the host at http://localhost:5000
+npm run dev                       # http://localhost:5173, proxying /api to the host at API_URL_PLACEHOLDER
 ```
 
 <!--#if (AuthOwn)-->

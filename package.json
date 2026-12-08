@@ -30,6 +30,7 @@
     "e2e": "playwright test --config e2e/playwright.config.ts",
     "check:packages": "pnpm build && node scripts/check-packages.ts",
     "check:consumer": "node scripts/consumer-smoke.ts artifacts",
+    "web:lock": "node scripts/web-template-lock.ts artifacts",
     "e2e:erp": "playwright test --config e2e/erp.config.ts",
     "e2e:plain-ui": "playwright test --config e2e/plain-ui.config.ts",
     "e2e:plain-ui:erp": "playwright test --config e2e/plain-ui-erp.config.ts",
