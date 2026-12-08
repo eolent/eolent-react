@@ -12,8 +12,8 @@ export interface WebOptions {
   readonly eolentVersion: string;
   /** Where the development server finds the host (the proxy target of /api and /openapi). */
   readonly apiUrl: string;
-  /** How people sign in: at an identity provider, or with a password form against a host that issues its own tokens. */
-  readonly auth: "oidc" | "own";
+  /** How people sign in: at an identity provider, with a password form against a host that issues its own tokens, or at a proxy in front of the application that adds the token. */
+  readonly auth: "oidc" | "own" | "proxy";
 }
 
 const templateRoot = fileURLToPath(new URL("../template", import.meta.url));
@@ -61,7 +61,8 @@ const walk = (folder: string): string[] =>
 export function webFiles(options: WebOptions): Map<string, string> {
   const own = options.auth === "own";
   const skippedWithoutOwn = new Set(["src/session.ts", "src/session.test.ts", "src/sign-in-messages.ts"]);
-  const flags = new Set(own ? ["AuthOwn"] : []);
+  // AuthOwn, AuthProxy or AuthOidc: the one sign-in of the project (a block of `!AuthOwn` is shared by the two that have the identity module).
+  const flags = new Set([own ? "AuthOwn" : options.auth === "proxy" ? "AuthProxy" : "AuthOidc"]);
   const files = new Map<string, string>();
   for (const file of walk(templateRoot)) {
     // npm leaves a file named .gitignore out of a published package, so the template keeps it as _gitignore.

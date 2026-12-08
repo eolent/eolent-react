@@ -1,5 +1,7 @@
 #if (AuthOwn)
 # SITE_ADDRESS is a domain (Caddy then gets and renews a certificate) or `:80` (plain http, for a test). The browser talks to this site only (the sign-in is the application's own login at /api), so the policy allows nothing else.
+#elseif (AuthProxy)
+# SITE_ADDRESS is a domain (Caddy then gets and renews a certificate) or `:80` (plain http, for a test). Your proxy is in front of this site and signs people in; the page sends the browser to the proxy's login page by navigation, which the policy does not restrict, and calls only this site.
 #else
 # SITE_ADDRESS is a domain (Caddy then gets and renews a certificate) or `:80` (plain http, for a test). AUTHENTICATION_AUTHORITY is the issuer of the identity provider: the browser talks to it (sign-in), so the policy allows it.
 #endif
@@ -10,7 +12,7 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
-#if (AuthOwn)
+#if (!AuthOidc)
 		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 #else
 		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' {$AUTHENTICATION_AUTHORITY}; frame-ancestors 'none'; base-uri 'self'; form-action 'self' {$AUTHENTICATION_AUTHORITY}"

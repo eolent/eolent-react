@@ -21,7 +21,7 @@
     "@eolent/shell": "EOLENT_VERSION",
     "@eolent/tenants": "EOLENT_VERSION",
     "@eolent/ui": "EOLENT_VERSION",
-    //#if (!AuthOwn)
+    //#if (AuthOidc)
     "oidc-client-ts": "3.5.0",
     //#endif
     "react": "19.3.1",
