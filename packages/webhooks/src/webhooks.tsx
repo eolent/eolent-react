@@ -42,7 +42,13 @@ import {
   Toolbar,
 } from "@eolent/ui";
 import { useClient } from "./client.tsx";
-import { deliveryStatusAliases, deliveryStatuses, eventTypesOf, webhooksApi } from "./types.ts";
+import {
+  deliveryStatusAliases,
+  deliveryStatuses,
+  eventTypesOf,
+  transientDeliveryStatuses,
+  webhooksApi,
+} from "./types.ts";
 import type { Delivery, Subscription, SubscriptionWithSecret, WebhookScope, WebhooksApi } from "./types.ts";
 
 /** Whether a value is absent: a backend may leave out a property that is null. */
@@ -83,7 +89,7 @@ function ActiveBadge(props: { readonly active: boolean }): ReactNode {
 function DeliveryStatus(props: { readonly status: string }): ReactNode {
   const t = useT();
   const status = deliveryStatusAliases[props.status] ?? props.status;
-  const known = (deliveryStatuses as readonly string[]).includes(status);
+  const known = [...deliveryStatuses, ...transientDeliveryStatuses].some((value) => value === status);
   const variant = status === "succeeded" ? "success" : status === "failed" ? "destructive" : "outline";
   return <Badge variant={variant}>{known ? t(`webhooks.delivery.${status}`) : props.status}</Badge>;
 }

@@ -1,6 +1,7 @@
 export { MissingClientError, WebhooksClientProvider, useClient } from "./client.tsx";
 export {
   deliveryStatusAliases,
+  transientDeliveryStatuses,
   deliveryStatuses,
   eventTypesOf,
   webhooksApi,
