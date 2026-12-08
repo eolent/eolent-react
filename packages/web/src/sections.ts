@@ -490,7 +490,7 @@ function sectionTest(section: ChildSection): string {
     "// @vitest-environment jsdom",
     `import { cleanup, ${child.create ? "fireEvent, " : ""}render, screen${child.create ? ", waitFor" : ""} } from "@testing-library/react";`,
     'import { afterEach, describe, expect, it } from "vitest";',
-    'import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";',
+    importLine("Providers, fakeClient, stubDialogs", "../../test-support.tsx"),
     importLine(component, `./${file}`),
     importLine(`${moduleKey}Messages`, "./index.ts"),
     "",
