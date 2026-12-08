@@ -81,11 +81,13 @@ export function valueOf(valueType: string, typed: string): unknown {
     return text === "true" ? true : text === "false" ? false : typed;
   }
   if (valueType === "integer" || valueType === "number") {
-    if (text === "") {
+    // Plain decimal notation only: Number() would also take hex (0x10), binary (0b1), exponents (1e3) and an empty string.
+    const plain = valueType === "integer" ? /^-?\d+$/ : /^-?\d+(\.\d+)?$/;
+    if (!plain.test(text)) {
       return typed;
     }
     const parsed = Number(text);
-    return Number.isFinite(parsed) && (valueType === "number" || Number.isInteger(parsed)) ? parsed : typed;
+    return Number.isFinite(parsed) ? parsed : typed;
   }
   return typed;
 }
