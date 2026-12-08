@@ -1,5 +1,16 @@
 # @eolent/shell
 
+## 0.2.0-alpha.6
+
+### Minor Changes
+
+- The client types its `sort` option from the new generated `SortableProperties` (`x-eolent-sortable`, also `ErpSortableProperties`); `@eolent/shell` has `useGridQuery`, which keeps the sort and the column filters of a `DataGrid` in the address and gives them in the forms of the grid and of the API.
+- The shell draws only with the parts of the `@eolent/ui` contract (DS1c-2 of `docs/plans/design-system-seam.md`): the header, the menu, the main area, the person's menu, the "Go to" palette, the pickers' lists, the toasts, the form footer and the alerts of a problem, so an application that swaps `@eolent/ui` for its own implementation gets an on-brand shell. Nothing looks different with the default kit. `RecordLink` takes `variant` and `size` (it is the contract's `Link`), so a screen can make the name in a row look like a ghost button without a class; `className` still works for an application's own code. A class attribute or a styling import in `packages/shell/src` now fails the lint.
+
+### Patch Changes
+
+- Two `useSearchState` hooks on one page (a search box and the filters of a `DataGrid`) no longer undo each other when both change in one event: the second change starts from what the first left in the address, so "Clear filters" clears the search and the column filters together.
+
 ## 0.2.0-alpha.5
 
 ### Patch Changes

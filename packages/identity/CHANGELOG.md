@@ -1,5 +1,15 @@
 # @eolent/identity
 
+## 0.2.0-alpha.6
+
+### Minor Changes
+
+- The users and roles lists are a `DataGrid`. Users: the state filter moved into the header of its column, a "Created" column sorts the list, and the sort and the state are in the address as the API names them (`?sort=-createdAt&filter[status]=disabled`; the older `?status=disabled` links no longer filter); the search by name or e-mail stays above the list. Roles: a "Created" column sorts the list (the roles declare no filter). New texts `identity.field.createdAt` and `identity.grid.*`; `identity.filter.status` is gone.
+
+### Patch Changes
+
+- The users and roles screens draw only with the parts of the `@eolent/ui` contract (DS1d of `docs/plans/design-system-seam.md`), so an application that swaps `@eolent/ui` for its own implementation gets on-brand identity screens. Nothing looks or behaves differently with the default kit. A class attribute or a styling import in `packages/identity/src` now fails the lint.
+
 ## 0.2.0-alpha.5
 
 ### Patch Changes

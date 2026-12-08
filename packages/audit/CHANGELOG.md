@@ -1,5 +1,15 @@
 # @eolent/audit
 
+## 0.2.0-alpha.6
+
+### Minor Changes
+
+- The audit log list is a `DataGrid`: sort by time (newest first by default), a filter in the header of each column, and the sort and filters in the address as the API names them (`?sort=occurredAt&filter[outcome]=denied`; the older `?outcome=denied` links no longer filter). The record id and the trace id are columns now (hidden at first; the columns menu shows them). `DataGrid` range filters take `type: "datetime"` for a date and a time to the minute, and a column can start hidden (`initiallyHidden`).
+
+### Patch Changes
+
+- The audit screens draw only with the parts of the `@eolent/ui` contract (DS1f of `docs/plans/design-system-seam.md`), so an application that swaps `@eolent/ui` for its own implementation gets on-brand audit screens. Nothing looks different with the default kit. One change in the markup: the open entry is now a `<section>` named by its heading (a region for assistive technology), where it was a plain `<div>`, as in the identity and tenants screens. A class attribute or a styling import in `packages/audit/src` now fails the lint.
+
 ## 0.2.0-alpha.5
 
 ### Patch Changes

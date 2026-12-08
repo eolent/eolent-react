@@ -1,5 +1,15 @@
 # @eolent/tenants
 
+## 0.2.0-alpha.6
+
+### Minor Changes
+
+- The tenants list is a `DataGrid`: the state filter moved into the header of its column, a "Created" column sorts the list, and the sort and the state are in the address as the API names them (`?sort=-createdAt&filter[status]=suspended`; the older `?status=suspended` links no longer filter). The search by name or slug stays above the list. New texts `tenants.grid.*`; `tenants.filter.status` is gone.
+
+### Patch Changes
+
+- The tenants screens draw only with the parts of the `@eolent/ui` contract (DS1e of `docs/plans/design-system-seam.md`), so an application that swaps `@eolent/ui` for its own implementation gets on-brand tenants screens. Nothing looks or behaves differently with the default kit. A class attribute or a styling import in `packages/tenants/src` now fails the lint.
+
 ## 0.2.0-alpha.5
 
 ### Patch Changes
