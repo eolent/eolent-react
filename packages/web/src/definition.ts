@@ -14,6 +14,10 @@ export interface FieldDefinition {
   readonly length?: number;
   /** The entity of the same module whose id this guid field holds. */
   readonly reference?: string;
+  /** Version 2: the codes a string field takes, a fixed list the code relies on (`Open`, `InProgress`): a select, a label per value. */
+  readonly values?: readonly string[];
+  /** Version 2: the value a new record starts with; one of `values`. */
+  readonly default?: string;
 }
 
 /** An entity a reference field points at, as its picker needs it. */
@@ -25,10 +29,13 @@ export interface ReferenceTargetDefinition {
   readonly idParam: string;
   /** The wire name of the field that names a row. */
   readonly display: string;
+  /** Version 2: its plural (PascalCase): the address of its page (`/work-items`) and its Read permission. */
+  readonly plural?: string;
 }
 
 export interface EntityDefinition {
-  readonly definitionVersion: 1;
+  /** 1, or 2 (fixed values and a default on a field, the plural of a reference's target, the children sections). */
+  readonly definitionVersion: 1 | 2;
   /** The module's name (PascalCase, `Tracker`). */
   readonly module: string;
   /** The entity (PascalCase, `WorkItem`). */
@@ -67,9 +74,11 @@ const shaped = (value: unknown, key: string): boolean => {
   return typeof value === "string" && (shape === undefined || shape[0].test(value));
 };
 
-/** The field that names a row: the first required text field, else the first text field. */
+/** The field that names a row: the first required text field, else the first text field; a field of fixed values (a status) only when there is no other. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
-  const text = definition.fields.filter((f) => f.type === "string");
+  const strings = definition.fields.filter((f) => f.type === "string");
+  const free = strings.filter((f) => f.values === undefined);
+  const text = free.length > 0 ? free : strings;
   const display = text.find((f) => f.required) ?? text[0];
   if (display === undefined) {
     throw new Error(`${definition.entity} has no text field to name its rows`);
@@ -84,7 +93,8 @@ export function parseDefinition(json: unknown): EntityDefinition {
   };
   if (typeof json !== "object" || json === null) return problem("it is not a JSON object");
   const d = json as Record<string, unknown>;
-  if (d.definitionVersion !== 1) problem("definitionVersion must be 1");
+  if (d.definitionVersion !== 1 && d.definitionVersion !== 2) problem("definitionVersion must be 1 or 2");
+  const v2 = d.definitionVersion === 2;
   for (const key of ["module", "entity", "plural"]) {
     if (typeof d[key] !== "string" || !pascal.test(d[key])) problem(`${key} must be a PascalCase name`);
   }
@@ -110,6 +120,23 @@ export function parseDefinition(json: unknown): EntityDefinition {
       problem(`the length of ${String(f.name)} must be a whole number of 1 or more`);
     if (f.reference !== undefined && (typeof f.reference !== "string" || !pascal.test(f.reference)))
       problem(`the reference of ${String(f.name)} must be a PascalCase name`);
+    if ((f.values !== undefined || f.default !== undefined) && !v2)
+      problem(`values and default of ${String(f.name)} need definitionVersion 2`);
+    if (f.values !== undefined) {
+      // The codes go into message keys and TypeScript string literals as they are.
+      if (f.type !== "string") problem(`only a string field takes values (${String(f.name)})`);
+      if (!Array.isArray(f.values) || f.values.length === 0)
+        problem(`values of ${String(f.name)} must be a non-empty list`);
+      const codes = f.values as unknown[];
+      if (codes.some((code) => typeof code !== "string" || !pascal.test(code)))
+        problem(`each value of ${String(f.name)} must be a PascalCase code`);
+      if (new Set(codes).size !== codes.length) problem(`a value of ${String(f.name)} is given twice`);
+      const longest = Math.max(...codes.map((code) => String(code).length));
+      if (typeof f.length === "number" && longest > f.length)
+        problem(`a value of ${String(f.name)} is longer than its length`);
+    }
+    if (f.default !== undefined && !(Array.isArray(f.values) && (f.values as unknown[]).includes(f.default)))
+      problem(`the default of ${String(f.name)} must be one of its values`);
   }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");
@@ -121,6 +148,12 @@ export function parseDefinition(json: unknown): EntityDefinition {
       if (!shaped(t[key], key))
         problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
     }
+    if (v2 ? typeof t.plural !== "string" || !pascal.test(t.plural) : t.plural !== undefined)
+      problem(
+        v2
+          ? `the plural of references.${name} must be a PascalCase name`
+          : `the plural of references.${name} needs definitionVersion 2`,
+      );
   }
   const definition = json as EntityDefinition;
   // A target no field refers to is a typo in a field's name, not something to ignore.

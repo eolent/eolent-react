@@ -4,11 +4,20 @@
 // backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong. With --json the only output on
 // stdout is one report: { command, ok, dryRun, steps: [{ action, target, status, detail? }], error, next? }.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseDefinition } from "./definition.ts";
-import { moduleFolder, moduleIndex, registerInModule, registerModule, screenFiles } from "./screens.ts";
+import type { EntityDefinition } from "./definition.ts";
+import {
+  kebab,
+  moduleFolder,
+  moduleIndex,
+  registerInModule,
+  registerModule,
+  screenFiles,
+} from "./screens.ts";
+import { registerSection, sectionFiles, sectionLines, sectionsOf } from "./sections.ts";
 import { addWeb, foreignFolder, webFolderState } from "./template.ts";
 
 interface Step {
@@ -38,6 +47,8 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       Writes the screens of an entity (list, create form, detail, texts, tests) from an entity definition (the JSON that
       the backend's command line writes; definition.schema.json in this package) and registers them in the module and in
       src/modules/index.ts. Never overwrites a file: one with other content stops the command before anything is written.
+      With definitionVersion 2 it reads the module's other definitions in the same folder: under the detail of an entity
+      go the sections of the entities that refer to it (their list, a form that adds one, Remove), once both have screens.
 
 Exit codes: 0 done, 1 a step failed, 2 the command line is wrong.
 `;
@@ -178,9 +189,8 @@ async function readDescription(source: string): Promise<string> {
 
 function screens(report: Report, options: Map<string, string>): void {
   const folder = resolve(options.get("web") ?? "web");
-  const definition = parseDefinition(
-    JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
-  );
+  const definitionPath = required(options, "definition");
+  const definition = parseDefinition(JSON.parse(readFileSync(definitionPath, "utf8")) as unknown);
   const modules = join(folder, "src", "modules");
   if (!existsSync(join(modules, "index.ts")))
     throw new Error(
@@ -201,6 +211,7 @@ function screens(report: Report, options: Map<string, string>): void {
   writes.set(registry, registerModule(readFileSync(registry, "utf8"), definition.module));
   // The registrations may change; every other file is new or the same, never overwritten.
   const changing = new Set([index, registry]);
+  const byHand = childSections(definition, definitionPath, module, writes, changing);
   for (const [path, text] of writes) {
     const exists = existsSync(path);
     const same = exists && readFileSync(path, "utf8") === text;
@@ -218,6 +229,7 @@ function screens(report: Report, options: Map<string, string>): void {
       ...(status === "failed" ? { detail: "exists with other content; not overwritten" } : {}),
     });
   }
+  report.steps.push(...byHand);
   const conflicts = report.steps.filter((s) => s.status === "failed").length;
   if (conflicts > 0) {
     for (const step of report.steps) if (step.status === "done") step.status = "planned";
@@ -235,6 +247,57 @@ function screens(report: Report, options: Map<string, string>): void {
     }
   }
   report.next = [`cd ${folder} && npm run typecheck && npm test`];
+}
+
+/**
+ * Version 2: the sections of the entities that refer to this one, and of this one under the entities it refers to,
+ * for the pairs whose screens both exist (or are being written). The parent's page gets the section at its markers; a
+ * page without them (version 1, or edited) is left as it is, and the returned steps say what to add by hand.
+ */
+function childSections(
+  definition: EntityDefinition,
+  definitionPath: string,
+  module: string,
+  writes: Map<string, string>,
+  changing: Set<string>,
+): Step[] {
+  if (definition.definitionVersion !== 2) return [];
+  const folder = dirname(resolve(definitionPath));
+  const others: EntityDefinition[] = [];
+  for (const name of readdirSync(folder)
+    .filter((n) => n.endsWith(".json"))
+    .sort()) {
+    if (name === basename(definitionPath)) continue;
+    try {
+      others.push(parseDefinition(JSON.parse(readFileSync(join(folder, name), "utf8")) as unknown));
+    } catch {
+      // Another entity's definition that cannot be read stops nothing of this entity's screens; its sections wait.
+    }
+  }
+  const page = (entity: string): string => join(module, `${kebab(entity)}.tsx`);
+  const hasScreens = (entity: string): boolean => writes.has(page(entity)) || existsSync(page(entity));
+  const steps: Step[] = [];
+  for (const section of sectionsOf(definition, others)) {
+    if (!hasScreens(section.parent.entity) || !hasScreens(section.child.entity)) continue;
+    for (const file of sectionFiles(section)) writes.set(join(module, file.path), file.text);
+    const parentPage = page(section.parent.entity);
+    const text = writes.get(parentPage) ?? readFileSync(parentPage, "utf8");
+    const lines = sectionLines(section);
+    if (text.includes(lines.element)) continue;
+    try {
+      writes.set(parentPage, registerSection(text, section));
+      // The page being written now keeps the rule of every new file; another entity's page is a registration.
+      if (section.parent.entity !== definition.entity) changing.add(parentPage);
+    } catch {
+      steps.push({
+        action: "edit",
+        target: parentPage,
+        status: "skipped",
+        detail: `has no section markers; add by hand: ${lines.importLine} with the imports, and ${lines.element} under the detail`,
+      });
+    }
+  }
+  return steps;
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
