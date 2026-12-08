@@ -26,7 +26,7 @@ The implementation is an ordinary npm package in the company's own repository an
 ```json
 {
   "name": "@example/eolent-ui",
-  "version": "1.4.0",
+  "version": "0.2.1",
   "type": "module",
   "sideEffects": ["**/*.css"],
   "exports": {
@@ -103,6 +103,8 @@ They render every part and check its element, its role and name, what it passes 
 
 When Eolent changes the contract (a new part, a new prop, a new icon name), the change comes with a changeset in the release notes of `@eolent/ui`, and raising the development dependency to that version makes your type check and the contract tests fail until your package has it too. Release your package for each Eolent version you support, and say which one in its README.
 
+**Your version follows the Eolent minor.** The screen packages take `@eolent/ui` as a peer dependency of one minor (for Eolent 0.2 that is `>=0.2.0-alpha.0 <0.3.0`), and with the alias the version they see is your package's. So version your package inside the minor whose contract it implements (`0.2.0`, `0.2.1`, ... for Eolent 0.2; `0.3.0` when you follow Eolent 0.3): npm refuses to install a kit of another minor, and pnpm warns, so a kit built for an older contract cannot be put under newer screens by mistake. Within the minor your patch numbers are yours.
+
 ## What the shell needs from an implementation
 
 The shell (`@eolent/shell`) is drawn with the frame parts: `AppFrame`, `SkipLink`, `AppHeader`, `AppNavToggle`, `AppBody`, `AppNav`, `AppNavNote`, `AppNavGroup`, `AppNavLink`, `AppMain`, `Kbd`, `UserButton`, `Popover`, `PopoverPanel`, `PopoverSection`, `Listbox`, `ListboxOption`, `ToastRegion` and `Toast`. Two things in them are behaviour that only your stylesheet can give, so the contract tests cannot check them:
@@ -112,20 +114,18 @@ The shell (`@eolent/shell`) is drawn with the frame parts: `AppFrame`, `SkipLink
 
 ## Using it in an application
 
-An application uses your package with a package alias: the name `@eolent/ui` resolves to your package. The screen packages (`@eolent/shell`, `@eolent/identity`, the add-on modules) depend on `@eolent/ui` themselves, so the alias goes into the application's `overrides` too, which makes every package in the application get yours:
+An application uses your package with a package alias: the name `@eolent/ui` resolves to your package. The screen packages (`@eolent/shell`, `@eolent/identity`, `@eolent/tenants`, `@eolent/audit` and the add-on modules) take `@eolent/ui` as a peer dependency, so they use the one the application installs, and the alias is the only change:
 
 ```json
 {
   "dependencies": {
     "@eolent/shell": "0.2.0-alpha.5",
-    "@eolent/ui": "npm:@example/eolent-ui@1.4.0"
-  },
-  "pnpm": { "overrides": { "@eolent/ui": "npm:@example/eolent-ui@1.4.0" } },
-  "overrides": { "@eolent/ui": "npm:@example/eolent-ui@1.4.0" }
+    "@eolent/ui": "npm:@example/eolent-ui@0.2.1"
+  }
 }
 ```
 
-The example shows two blocks only to cover two package managers: keep the one of the package manager you use and leave out the other, `pnpm.overrides` for pnpm (or `overrides:` in `pnpm-workspace.yaml`), `overrides` for npm, `resolutions` for Yarn. After the install, `node_modules/@eolent/ui` is your package, for the application and for every Eolent package in it.
+The same line works with pnpm, npm and Yarn. After the install, `node_modules/@eolent/ui` is your package, for the application and for every Eolent package in it, and there is one copy of it. If the install warns or fails about the peer `@eolent/ui`, your package's version is outside the Eolent minor of the screen packages (see "Your version follows the Eolent minor" above).
 
 Then:
 
@@ -163,4 +163,4 @@ The same `.mcp.json` belongs in the repository of your implementation package, w
 
 ## Seen working
 
-This repository holds a second implementation of the contract as a proof, in `tests/plain-ui/`: deliberately plain (the browser's own elements, a class of the kit on each, one CSS file of its own with its own palette and scale), with no `package.json`, never published and not supported. It passes the contract tests (`tests/plain-ui/contract.test.tsx`, run by `pnpm test`), and the behaviour tests of both sample applications run with it in place of `@eolent/ui` (`pnpm e2e:plain-ui` and `pnpm e2e:plain-ui:erp`, with the backends of the end-to-end tests running): sign-in, the lists, a record that opens, a create, the backend's validation error, the audit log, Czech, dark mode and sign-out. It runs them at a desktop width only, so it shows the behaviour of the swap, not the phone layout of the frame, which stays yours to check. The screenshot tests are not run with it: they hold the default look, and a different look must not match them. Having no package to point an alias at, the proof swaps the kit in the dev server's resolver (`tests/plain-ui/vite.ts`), which is what the alias and the override do for an installed package.
+This repository holds a second implementation of the contract as a proof, in `tests/plain-ui/`: deliberately plain (the browser's own elements, a class of the kit on each, one CSS file of its own with its own palette and scale), with no `package.json`, never published and not supported. It passes the contract tests (`tests/plain-ui/contract.test.tsx`, run by `pnpm test`), and the behaviour tests of both sample applications run with it in place of `@eolent/ui` (`pnpm e2e:plain-ui` and `pnpm e2e:plain-ui:erp`, with the backends of the end-to-end tests running): sign-in, the lists, a record that opens, a create, the backend's validation error, the audit log, Czech, dark mode and sign-out. It runs them at a desktop width only, so it shows the behaviour of the swap, not the phone layout of the frame, which stays yours to check. The screenshot tests are not run with it: they hold the default look, and a different look must not match them. Having no package to point an alias at, the proof swaps the kit in the dev server's resolver (`tests/plain-ui/vite.ts`), which is what the alias does for an installed package.

@@ -17,15 +17,16 @@
     "build": "node ../../scripts/build-package.ts"
   },
   "peerDependencies": {
+    "@eolent/ui": ">=0.2.0-alpha.0 <0.3.0",
     "react": "^19.0.0"
   },
   "dependencies": {
     "@eolent/api-client": "workspace:*",
     "@eolent/core": "workspace:*",
-    "@eolent/ui": "workspace:*",
     "intl-messageformat": "12.2.1"
   },
   "devDependencies": {
+    "@eolent/ui": "workspace:*",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.3",
