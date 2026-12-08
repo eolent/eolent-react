@@ -79,30 +79,49 @@ export function useSelectedRecord(
 
 /**
  * A link to a record: a plain click calls `onSelect` (which opens the record, see `useSelectedRecord`), anything else (open in a new tab, copy the address) is an ordinary link to the record's address.
+ * Without `onSelect` it links to a record of another page (the ticket a comment belongs to): a plain click moves there through the shell, without the query string of this page; outside a shell it is an ordinary link.
  * `variant` and `size` make it look like a `Button` of them (the name in a list row: `variant="ghost" size="sm"`); `className` is for an application's own code, the kit's screens do not use it.
  */
 export function RecordLink(props: {
   readonly base: string;
   readonly id: string;
-  readonly onSelect: () => void;
+  readonly onSelect?: (() => void) | undefined;
   readonly variant?: LinkProps["variant"];
   readonly size?: LinkProps["size"];
   readonly className?: string | undefined;
   readonly children?: ReactNode;
 }): ReactNode {
-  const search = use(RouteContext)?.search ?? "";
+  const route = use(RouteContext);
+  const { onSelect } = props;
+  // The filters of the list stay with a record of the same page; a record of another page starts without them.
+  const search = onSelect === undefined ? "" : (route?.search ?? "");
+  const href = `${recordPath(props.base, props.id)}${search}`;
+  const select =
+    onSelect ??
+    (route === undefined
+      ? undefined
+      : () => {
+          route.navigate(href);
+        });
   // The application's own class goes through the props of the contract's Link, as it does for every part.
   const own: LinkProps = props.className === undefined ? {} : { className: props.className };
   return (
     <Link
-      href={`${recordPath(props.base, props.id)}${search}`}
+      href={href}
       variant={props.variant}
       size={props.size}
       {...own}
       onClick={(event) => {
-        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        if (
+          select !== undefined &&
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey
+        ) {
           event.preventDefault();
-          props.onSelect();
+          select();
         }
       }}
     >
