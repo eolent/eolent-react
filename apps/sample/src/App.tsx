@@ -251,9 +251,16 @@ export function App(): ReactNode {
       onUnauthorized: () => session.invalidate?.(),
     });
     setClient(client);
+    // A session that ends on a loaded page (a 401 after the loop guard has used up its redirects to the login page) shows the sign-in page instead of a shell whose requests all fail.
+    const unsubscribe = session.subscribe(() => {
+      if (current && session.hasEnded?.() === true) {
+        setClient(undefined);
+        setPhase({ kind: "signedOut" });
+      }
+    });
     loadAccess(() => client.get("/api/v1/me/access")).then(
       (access) => {
-        if (current) {
+        if (current && session.hasEnded?.() !== true) {
           setPhase({ kind: "ready", access, session });
         }
       },
@@ -266,6 +273,7 @@ export function App(): ReactNode {
     );
     return () => {
       current = false;
+      unsubscribe();
     };
   }, []);
 
