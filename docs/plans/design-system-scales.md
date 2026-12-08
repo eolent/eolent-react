@@ -89,6 +89,6 @@ C1 is the one exception to the rounding rule above: it is a design decision, not
 
 ## The web template and the samples (DS1i)
 
-Row S3 is applied in all its places: the sign-in pages and the spinners of `apps/sample`, `apps/erp-sample` and the web template are a `Standalone`, whose padding is a step (`xl` unless given), so `p-8` became `p-6` and these pages move 8px inward on each side (the before and after images are in the pull request). The column of the sign-in page (`mx-auto max-w-xl`) is `Standalone narrow`, the kit's own width like the widths inside its parts, and the samples' preferences row (`p-3`) is `Standalone padding="md"`.
+Row S3 is applied in all its places except `apps/erp-sample`, which is a frozen copy since the add-ons left the kernel (the add-on repositories convert their own copy of it): the sign-in pages and the spinners of `apps/sample` and the web template are a `Standalone`, whose padding is a step (`xl` unless given), so `p-8` became `p-6` and these pages move 8px inward on each side (the before and after images are in the pull request). The column of the sign-in page (`mx-auto max-w-xl`) is `Standalone narrow`, the kit's own width like the widths inside its parts.
 
 The place of row S1 in `apps/sample/src/modules.tsx` (a label above its input, `flex flex-col gap-1.5`) became a `FormField`, which draws exactly that: the gap between a field's label and its control is the kit's own, as in every form, so it is not a step a screen names and nothing moves there.
