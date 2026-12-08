@@ -266,10 +266,12 @@ describe("the webhooks screen", () => {
     });
   });
 
-  it("changes a subscription with If-Match and offers the current version after a 412", async () => {
+  it("changes a subscription with If-Match, and after a 412 loads the current version keeping what was typed", async () => {
     let answer: "stale" | "ok" = "stale";
+    let version = "v1";
     const { client, calls } = tenantBackend({
       "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: null }),
+      "GET /api/v1/webhook-subscriptions/{webhookSubscriptionId}": () => subscription(version),
       "PATCH /api/v1/webhook-subscriptions/{webhookSubscriptionId}": () => {
         if (answer === "stale") {
           throw new ApiError({
@@ -296,10 +298,25 @@ describe("the webhooks screen", () => {
     const patch = calls.find((call) => call.method === "PATCH");
     expect(patch?.options).toMatchObject({ body: { active: false }, headers: { "If-Match": '"v1"' } });
     expect(Object.keys(patch?.options?.body as object)).toEqual(["active"]);
+    // Someone else's change is the version v2: loading it keeps the box the person unticked.
+    version = "v2";
+    const reads = (): number =>
+      calls.filter((call) => call.path === "/api/v1/webhook-subscriptions/{webhookSubscriptionId}").length;
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Load the current version" }));
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Active: deliver events to this address").checked).toBe(
+      false,
+    );
     answer = "ok";
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(2);
+    });
+    expect(calls.filter((call) => call.method === "PATCH")[1]?.options).toMatchObject({
+      headers: { "If-Match": '"v2"' },
     });
   });
 

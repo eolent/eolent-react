@@ -456,7 +456,8 @@ function SubscriptionDetail(props: {
   }
   return (
     <SubscriptionView
-      key={subscription.version}
+      // Keyed by the id, not the version: loading the current version after a 412 keeps the form and what was typed in it, as the stale notice says.
+      key={subscription.id}
       api={api}
       subscription={subscription}
       onReload={reload}

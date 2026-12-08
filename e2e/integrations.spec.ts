@@ -105,7 +105,9 @@ async function startReceiver(): Promise<{ server: Server; received: Received[] }
       response.writeHead(200).end();
     });
   });
-  await new Promise<void>((resolve) => {
+  // A taken port fails the test at once with its reason, instead of waiting for the timeout.
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
     server.listen(receiverPort, "127.0.0.1", resolve);
   });
   return { server, received };
@@ -189,7 +191,12 @@ test("tenant A subscribes a receiver, sees the secret once, gets a signed delive
       .click();
     await expect(page.getByText("The subscription was deleted")).toBeVisible();
   } finally {
-    server.close();
+    // Closed before the next test, so the port is free for a later run.
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
   }
 });
 
