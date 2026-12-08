@@ -5,8 +5,11 @@ import type { Client, ClientOptions, Problem } from "@eolent/api-client";
 import { AuditClientProvider } from "@eolent/audit";
 import { loadAccess } from "@eolent/core";
 import type { Access } from "@eolent/core";
-//#if (!AuthOwn)
+//#if (AuthOidc)
 import { createOidcSession } from "@eolent/core/oidc";
+//#endif
+//#if (AuthProxy)
+import { createProxySession } from "@eolent/core/proxy";
 //#endif
 import { AccessProvider, AuthProvider } from "@eolent/core/react";
 import {
@@ -39,7 +42,15 @@ import { session } from "./session.ts";
 
 const title = "AppPrefix";
 
-//#if (!AuthOwn)
+//#if (AuthProxy)
+// Behind your proxy: it signs people in with its own login page and session cookie and adds the token to every call to the host, so this page holds no token. "Sign in" and a refused call go to the proxy's login page,
+// "Sign out" to its logout page (VITE_LOGIN_URL and VITE_LOGOUT_URL, paths of this site by default; an empty value, which a build argument left out
+// gives, counts as not set).
+const session = createProxySession({
+  loginUrl: import.meta.env.VITE_LOGIN_URL || "/login",
+  logoutUrl: import.meta.env.VITE_LOGOUT_URL || "/logout",
+});
+//#elseif (AuthOidc)
 // Authorization code with PKCE at your identity provider. The tokens live in sessionStorage: any script that runs in the page can read them, so keep injected script out (a Content-Security-Policy is the usual defence).
 const session = createOidcSession({
   authority: import.meta.env.VITE_AUTHORITY,
@@ -60,7 +71,7 @@ function required<T>(member: T | undefined, name: string): T {
 const hasEnded = required(session.hasEnded, "session.hasEnded");
 const invalidate = required(session.invalidate, "session.invalidate");
 
-//#if (!AuthOwn)
+//#if (AuthOidc)
 // The sign-in is completed once per page load: React's StrictMode runs an effect twice in development, and a second exchange of the same code would fail after the first one succeeded.
 let callback: Promise<string | undefined> | undefined;
 const completeOnce = (): Promise<string | undefined> => (callback ??= session.completeSignIn(window.location.href));
@@ -259,6 +270,11 @@ export function App(): ReactNode {
       current = false;
     };
   }, []);
+  //#elseif (AuthProxy)
+  // The person signed in at the proxy before this page loaded: ask the host what they may do (a refusal sends the browser to the proxy's login page).
+  useEffect(() => {
+    setPhase({ kind: "loading" });
+  }, []);
   //#else
   // Back from the provider: finish the sign-in and return to where the user was; otherwise read the stored user.
   useEffect(() => {
@@ -307,12 +323,23 @@ export function App(): ReactNode {
       baseUrl: "",
       getToken: session.getToken,
       getLanguage: () => culture,
+      //#if (AuthProxy)
+      // The proxy's session cookie goes with every call, and the proxy adds the token. A refusal once the person is in the application means the proxy's session is over: the session ends and sends the browser to the
+      // proxy's login page. The refusal of the first call is handled where the access is loaded, below, so that the host's answer is shown if the browser is not sent on.
+      credentials: "include",
+      onUnauthorized: () => {
+        if (ready.current) {
+          void invalidate();
+        }
+      },
+      //#else
       // The host refused the token (revoked, or the session is over): drop it so that the person sees "Your session has ended" and not an error on every page. Not while the access is loaded: that 401 is shown as it is.
       onUnauthorized: ({ sentToken }) => {
         if (sentToken && ready.current) {
           void invalidate();
         }
       },
+      //#endif
     };
     const client = createAppClient(options);
     // The screens of the platform modules (users, roles, tenants, the audit log) have a client of their own with the same options.
@@ -331,6 +358,12 @@ export function App(): ReactNode {
       (error: unknown) => {
         if (current) {
           setPhase({ kind: "signedOut", problem: problemOf(error) });
+          //#if (AuthProxy)
+          // No session at the proxy (or it ended): to the proxy's login page. When the session's loop guard has stopped sending the browser there (a proxy that keeps refusing), the host's answer above stays on the page.
+          if (error instanceof ApiError && error.status === 401) {
+            void invalidate();
+          }
+          //#endif
         }
       },
     );

@@ -3,6 +3,9 @@
 interface ImportMetaEnv {
   //#if (AuthOwn)
   readonly VITE_LOGIN_PATH?: string;
+  //#elseif (AuthProxy)
+  readonly VITE_LOGIN_URL?: string;
+  readonly VITE_LOGOUT_URL?: string;
   //#else
   readonly VITE_AUTHORITY: string;
   readonly VITE_CLIENT_ID: string;

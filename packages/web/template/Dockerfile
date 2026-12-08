@@ -2,6 +2,10 @@
 # The public image of the application (docs/plans/deployment-kit.md of eolent-dotnet, K3): the web project built to static files, served by Caddy, which also gets the TLS certificate and sends /api and /openapi to the host
 # (the service `host` of deploy/compose.yaml). Build it from this folder: the sign-in is the application's own login and needs no setting at build time (VITE_LOGIN_PATH, if you set it, is a build argument).
 #   docker build -t web .
+#elseif (AuthProxy)
+# The public image of the application (docs/plans/deployment-kit.md of eolent-dotnet, K3): the web project built to static files, served by Caddy, which also gets the TLS certificate and sends /api and /openapi to the host
+# (the service `host` of deploy/compose.yaml). Your proxy goes in front of it: it signs people in and adds the token. Build it from this folder; where the proxy's login and logout pages are, if not /login and /logout, are build arguments:
+#   docker build --build-arg VITE_LOGIN_URL=/login --build-arg VITE_LOGOUT_URL=/logout -t web .
 #else
 # The public image of the application (docs/plans/deployment-kit.md of eolent-dotnet, K3): the web project built to static files, served by Caddy, which also gets the TLS certificate and sends /api and /openapi to the host
 # (the service `host` of deploy/compose.yaml). Build it from this folder; the sign-in settings are build arguments because Vite puts them into the files:
@@ -22,6 +26,10 @@ COPY . .
 #if (AuthOwn)
 ARG VITE_LOGIN_PATH
 ENV VITE_LOGIN_PATH=$VITE_LOGIN_PATH
+#elseif (AuthProxy)
+ARG VITE_LOGIN_URL
+ARG VITE_LOGOUT_URL
+ENV VITE_LOGIN_URL=$VITE_LOGIN_URL VITE_LOGOUT_URL=$VITE_LOGOUT_URL
 #else
 ARG VITE_AUTHORITY
 ARG VITE_CLIENT_ID

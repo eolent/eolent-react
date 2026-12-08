@@ -6,8 +6,9 @@
 // packages/web/src/template-lock.test.ts fails while the lock file does not match them.
 // The @eolent packages are resolved from the tarballs of this workspace, so the lock file can be written before they are published. Their
 // entries keep only the version (the template's EOLENT_VERSION), no `resolved` and no `integrity`: npm fetches them from the registry by version.
-// Every other package keeps the registry address and hash npm wrote. The lines of @eolent/identity and oidc-client-ts in the root entry are
-// left out for a web project with its own sign-in (`--auth own`), like in the template's package.json.
+// Every other package keeps the registry address and hash npm wrote. The line of @eolent/identity in the root entry, and what only it reaches,
+// is left out for a web project with its own sign-in (`--auth own`); the line of oidc-client-ts, and what only it reaches, is kept only for one
+// that signs in at an identity provider (`--auth oidc`), like in the template's package.json.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,17 +96,19 @@ try {
   }
   const text = JSON.stringify(lock, null, 2) + "\n";
   if (text.includes("file:")) throw new Error("a local tarball address was left in the lock file");
-  // What a web project with its own sign-in does not have: the root's @eolent/identity and oidc-client-ts, and every package entry that
-  // only they reach. Those lines and entries are wrapped in the template's `//#if (!AuthOwn)`, as in its package.json.
-  const ownOnly = new Set(["@eolent/identity", "oidc-client-ts"]);
+  // What a web project with its own sign-in does not have: the root's @eolent/identity and every package entry that only it (and oidc-client-ts)
+  // reaches, wrapped in the template's `//#if (!AuthOwn)`; and what only one that signs in at an identity provider has: oidc-client-ts and the
+  // entries only it reaches, wrapped in `//#if (AuthOidc)` (a project behind a proxy has the identity module but no OIDC client). As in package.json.
   const rootNames = (skip: Set<string>) =>
     Object.keys({
       ...rootEntry.dependencies,
       ...(rootEntry.devDependencies as Record<string, string> | undefined),
     }).filter((name) => !skip.has(name));
   const all = reachable(lock.packages, rootNames(new Set()));
-  const own = reachable(lock.packages, rootNames(ownOnly));
-  const withoutOwn = new Set([...all].filter((path) => !own.has(path)));
+  const own = reachable(lock.packages, rootNames(new Set(["@eolent/identity", "oidc-client-ts"])));
+  const proxy = reachable(lock.packages, rootNames(new Set(["oidc-client-ts"])));
+  const conditionOf = (path: string): string | undefined =>
+    !all.has(path) ? undefined : !proxy.has(path) ? "AuthOidc" : !own.has(path) ? "!AuthOwn" : undefined;
   const unreached = Object.keys(lock.packages).filter(
     (path) => path !== "" && !all.has(path) && lock.packages[path]?.inBundle !== true,
   );
@@ -116,11 +119,16 @@ try {
   const out: string[] = [];
   let open = false;
   lines.forEach((line, index) => {
-    const rootLine = index > start && index < end && /^ {8}"(@eolent\/identity|oidc-client-ts)": /.test(line);
+    const rootName =
+      index > start && index < end
+        ? /^ {8}"(@eolent\/identity|oidc-client-ts)": /.exec(line)?.[1]
+        : undefined;
+    const rootLine = rootName !== undefined;
     const entry = /^ {4}"(node_modules\/[^"]+)": \{$/.exec(line)?.[1];
-    if (rootLine) out.push("        //#if (!AuthOwn)");
-    if (entry !== undefined && withoutOwn.has(entry)) {
-      out.push("    //#if (!AuthOwn)");
+    if (rootLine) out.push(`        //#if (${rootName === "oidc-client-ts" ? "AuthOidc" : "!AuthOwn"})`);
+    const condition = entry === undefined ? undefined : conditionOf(entry);
+    if (condition !== undefined) {
+      out.push(`    //#if (${condition})`);
       open = true;
     }
     out.push(line);
@@ -128,7 +136,7 @@ try {
     if (open && (line === "    }," || line === "    }")) {
       if (line === "    }")
         throw new Error(
-          "the last entry of the lock file is one a web project with its own sign-in leaves out",
+          "the last entry of the lock file is one that a web project of one sign-in leaves out",
         );
       out.push("    //#endif");
       open = false;

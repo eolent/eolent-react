@@ -38,7 +38,7 @@ interface Report {
 
 const usage = `eolent-web <command> [options] [--json] [--dry-run]
 
-  add [--web <folder>] --name <Name> --eolent-version <version> --api-url <url> [--auth oidc|own]
+  add [--web <folder>] --name <Name> --eolent-version <version> --api-url <url> [--auth oidc|own|proxy]
       Writes the web project (default folder: web) of an application.
   sync --openapi <file or URL> [--web <folder>]
       Writes the host's OpenAPI description to <folder>/openapi/v1.json and generates the typed client from it
@@ -83,7 +83,8 @@ const required = (options: Map<string, string>, name: string): string => {
 function add(report: Report, options: Map<string, string>): void {
   const folder = resolve(options.get("web") ?? "web");
   const auth = options.get("auth") ?? "oidc";
-  if (auth !== "oidc" && auth !== "own") throw new UsageError("--auth is oidc or own");
+  if (auth !== "oidc" && auth !== "own" && auth !== "proxy")
+    throw new UsageError("--auth is oidc, own or proxy");
   const name = required(options, "name");
   // The name goes into the page title, package.json and TypeScript: an application name, as both command lines make it.
   if (!/^[A-Z][A-Za-z0-9]*$/.test(name))

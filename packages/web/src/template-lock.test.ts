@@ -31,7 +31,7 @@ interface Manifest {
 }
 
 const version = "9.8.7-test.1";
-const project = (auth: "oidc" | "own") =>
+const project = (auth: "oidc" | "own" | "proxy") =>
   webFiles({ name: "Tickets", eolentVersion: version, apiUrl: "http://localhost:8081", auth });
 const text = (files: Map<string, string>, path: string): string => files.get(path) ?? "";
 const workspace = (name: string): { dependencies?: Record<string, string> } =>
@@ -42,7 +42,7 @@ const workspace = (name: string): { dependencies?: Record<string, string> } =>
     ),
   ) as { dependencies?: Record<string, string> };
 
-describe.each(["oidc", "own"] as const)("the lock file of a web project (%s sign-in)", (auth) => {
+describe.each(["oidc", "own", "proxy"] as const)("the lock file of a web project (%s sign-in)", (auth) => {
   const files = project(auth);
   const lock = JSON.parse(text(files, "package-lock.json")) as Lock;
   const manifest = JSON.parse(text(files, "package.json")) as Manifest;
