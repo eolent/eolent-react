@@ -34,6 +34,14 @@ describe("the platform screens of the kit", () => {
     expect(registry.routes(integrations).map((route) => route.path)).toEqual(
       expect.arrayContaining(["/settings", "/jobs", "/jobs/:id", "/webhook-subscriptions", "/webhook-subscriptions/:id"]),
     );
+    // The host pages need the host permissions, which only a host principal holds; the tenant ones never give them.
+    expect(registry.routes(integrations).map((route) => route.path)).not.toEqual(
+      expect.arrayContaining(["/host-jobs"]),
+    );
+    const hostOperations = access(["Jobs.HostRuns.Read", "Settings.HostSettings.Read", "Webhooks.HostSubscriptions.Manage"]);
+    expect(registry.routes(hostOperations).map((route) => route.path)).toEqual(
+      expect.arrayContaining(["/host-jobs", "/host-jobs/:id", "/host-settings", "/host-webhook-subscriptions", "/host-webhook-subscriptions/:id"]),
+    );
     // Every menu group of the platform screens has a heading in the shell's texts.
     expect(registry.menu(access(["Audit.AuditLogs.Read", "Tenants.Tenants.Read"])).map((item) => item.group)).toEqual(
       expect.arrayContaining(["administration", "host"]),
