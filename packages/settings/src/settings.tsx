@@ -123,6 +123,13 @@ export function SettingsPage(props: { readonly scope: SettingScope }): ReactNode
       </Text>
       {result.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
       {result.state === "failed" ? <ProblemAlert problem={result.problem} onRetry={reload} /> : null}
+      {result.state === "done" &&
+      result.value.nextCursor !== null &&
+      result.value.nextCursor !== undefined ? (
+        <Text size="base" tone="muted">
+          {t("settings.more")}
+        </Text>
+      ) : null}
       {result.state === "done" && settings.length === 0 ? (
         <EmptyState>{t("settings.none")}</EmptyState>
       ) : null}
