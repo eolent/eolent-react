@@ -24,6 +24,7 @@ import {
   TableRow,
 } from "@eolent/ui";
 import type { ComponentType } from "react";
+import { platformModules } from "./platform.tsx";
 
 /** The backend client for the pages below, set once a user is signed in. */
 let client: Client | undefined;
@@ -244,6 +245,9 @@ export function createSampleRegistry(): ModuleRegistry<ComponentType> {
       },
     ],
   });
+  for (const module of platformModules()) {
+    registry.register(module);
+  }
   return registry;
 }
 
