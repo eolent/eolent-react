@@ -44,10 +44,11 @@ const title = "AppPrefix";
 
 //#if (AuthProxy)
 // Behind your proxy: it signs people in with its own login page and session cookie and adds the token to every call to the host, so this page holds no token. "Sign in" and a refused call go to the proxy's login page,
-// "Sign out" to its logout page (VITE_LOGIN_URL and VITE_LOGOUT_URL, paths of this site by default).
+// "Sign out" to its logout page (VITE_LOGIN_URL and VITE_LOGOUT_URL, paths of this site by default; an empty value, which a build argument left out
+// gives, counts as not set).
 const session = createProxySession({
-  loginUrl: import.meta.env.VITE_LOGIN_URL ?? "/login",
-  logoutUrl: import.meta.env.VITE_LOGOUT_URL ?? "/logout",
+  loginUrl: import.meta.env.VITE_LOGIN_URL || "/login",
+  logoutUrl: import.meta.env.VITE_LOGOUT_URL || "/logout",
 });
 //#elseif (AuthOidc)
 // Authorization code with PKCE at your identity provider. The tokens live in sessionStorage: any script that runs in the page can read them, so keep injected script out (a Content-Security-Policy is the usual defence).

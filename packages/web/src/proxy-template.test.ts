@@ -25,7 +25,9 @@ describe("the web project behind a proxy", () => {
   it("signs in through the proxy session, sends the cookies, and ends the session on a refusal", () => {
     const app = text("src/App.tsx");
     expect(app).toContain('import { createProxySession } from "@eolent/core/proxy";');
-    expect(app).toContain('loginUrl: import.meta.env.VITE_LOGIN_URL ?? "/login"');
+    // `||`, not `??`: the Dockerfile turns a build argument that was left out into an empty value.
+    expect(app).toContain('loginUrl: import.meta.env.VITE_LOGIN_URL || "/login"');
+    expect(app).toContain('logoutUrl: import.meta.env.VITE_LOGOUT_URL || "/logout"');
     expect(app).toContain('credentials: "include"');
     expect(app).not.toContain("createOidcSession");
     expect(app).not.toContain("completeOnce");
