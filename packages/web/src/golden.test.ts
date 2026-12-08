@@ -10,6 +10,8 @@ import { moduleIndex, registerInModule, registerModule, screenFiles } from "./sc
 import { webFiles } from "./template.ts";
 
 const golden = fileURLToPath(new URL("../golden", import.meta.url));
+// The template's lock file came after the .NET template that these files are; template-lock.test.ts checks it.
+const lockFile = "package-lock.json";
 const read = (path: string): string => readFileSync(join(golden, path), "utf8");
 const walk = (folder: string): string[] =>
   readdirSync(folder).flatMap((name) => {
@@ -127,8 +129,8 @@ describe("the web project, against `dotnet new eolent-web`", () => {
     expect(written.get(path)).toBe(read(`dotnet-oidc/${path}`));
   });
 
-  it("writes no file `dotnet new` does not", () => {
-    expect([...written.keys()].sort()).toEqual([...expected].sort());
+  it("writes no file `dotnet new` does not, but the lock file", () => {
+    expect([...written.keys()].filter((path) => path !== lockFile).sort()).toEqual([...expected].sort());
   });
 });
 
@@ -145,7 +147,7 @@ describe("the web project with a password sign-in, against `dotnet new eolent-we
     expect(written.get(path)).toBe(read(`dotnet-own/${path}`));
   });
 
-  it("writes no file `dotnet new` does not", () => {
-    expect([...written.keys()].sort()).toEqual([...expected].sort());
+  it("writes no file `dotnet new` does not, but the lock file", () => {
+    expect([...written.keys()].filter((path) => path !== lockFile).sort()).toEqual([...expected].sort());
   });
 });

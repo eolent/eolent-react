@@ -27,6 +27,8 @@ pnpm add @eolent/core @eolent/api-client @eolent/shell @eolent/ui
 
 Each package's `README.md` documents its exports; the same text is what the `eolent` MCP server searches when an agent looks a name up. The kit needs React 19 and Tailwind CSS 4.
 
+A company with its own design system can draw every screen with its own components, tokens and icons: `@eolent/ui` is a contract, and [Bring your own design system](docs/design-system.md) says how to implement it and swap it in.
+
 ## Work on it
 
 You need Node.js 22.22.2 or newer (24.15 or newer on Node 24) and pnpm (the version is in `package.json`; `corepack enable` installs it).

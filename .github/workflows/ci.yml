@@ -129,11 +129,14 @@ jobs:
         run: |
           deploy/reference-idp/up.sh
           deploy/reference-idp/bootstrap.sh
-      - name: Generate an application with a web project and its screens, check them against these packages, and sign in and create a ticket in a browser
+      # Before the proof's own tests, the browser proof runs this repository's screenshots of the web project (design-system plan, DS1i: e2e/web-screenshots.config.ts) against the running application, in the
+      # Playwright container like the samples' screenshots; a difference fails the step and the expected, actual and diff images are uploaded below.
+      - name: Generate an application with a web project and its screens, check them against these packages, compare their screenshots, and sign in and create a ticket in a browser
         if: steps.token.outputs.available == 'true'
         working-directory: eolent-dotnet
         env:
           EOLENT_BROWSER_RESULTS: ${{ runner.temp }}/browser-results
+          EOLENT_BROWSER_BEFORE: cd "$GITHUB_WORKSPACE" && pnpm e2e:web-screenshots
         run: build/check-web-template.sh "$GITHUB_WORKSPACE/artifacts" --browser
       # The own-tokens checks do not depend on the identity provider, the browser proof or the default compose check above: they run when the kit was packed and eolent-dotnet built (and the job was not cancelled), so a failure of the identity provider, the browser proof or the default stack does not hide them, and a failed setup step does not make them fail for a second reason.
       # The same application made with `eolent new --auth own --web` (a host with its own tokens): its web project signs in with a password form on the kit's `createPasswordSession` (`@eolent/core/password`), against THESE packages. No browser proof: that variant has no identity provider to sign in at.
@@ -161,6 +164,13 @@ jobs:
         with:
           name: browser-results
           path: ${{ runner.temp }}/browser-results
+          if-no-files-found: ignore
+      - name: The differences of the web project's screenshots
+        if: failure() && steps.token.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-screenshot-differences
+          path: e2e/test-results-web-screenshots
           if-no-files-found: ignore
       - name: The logs of the reference identity provider
         if: (failure() || cancelled()) && steps.token.outputs.available == 'true'
@@ -278,6 +288,12 @@ jobs:
         env:
           EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
         run: pnpm e2e
+      # Plan DS1j: the same behaviour tests with the plain proof kit of tests/plain-ui in place of @eolent/ui (a different look, no screenshots), so the swap is shown to work.
+      - name: End-to-end tests with the plain proof kit as @eolent/ui
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+        run: pnpm e2e:plain-ui
       - name: Start the erp backend (Parties and Invoicing)
         if: steps.token.outputs.available == 'true'
         run: |
@@ -301,6 +317,11 @@ jobs:
         env:
           EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
         run: pnpm e2e:erp
+      - name: End-to-end tests of the sales invoicing application with the plain proof kit as @eolent/ui
+        if: steps.token.outputs.available == 'true'
+        env:
+          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
+        run: pnpm e2e:plain-ui:erp
       - name: The backend's log
         if: failure() && steps.token.outputs.available == 'true'
         run: |
@@ -314,6 +335,8 @@ jobs:
           path: |
             e2e/playwright-report
             e2e/playwright-report-erp
+            e2e/playwright-report-plain-ui
+            e2e/playwright-report-plain-ui-erp
 
   screenshots:
     # Decision 7 of the design-system plan: every page of both samples compared with the committed images, rendered by the browser of the Playwright container image of the pinned version

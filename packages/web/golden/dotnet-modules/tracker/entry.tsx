@@ -10,14 +10,12 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -61,65 +59,65 @@ export function EntryPage(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("tracker.entry.title")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("tracker.entry.field.label")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((entry) => (
-                <TableRow key={entry.id} aria-selected={entry.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/entrys"
-                      id={entry.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(entry.id);
-                      }}
-                    >
-                      {textOf(entry.label)}
-                    </RecordLink>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-            >
-              {t("tracker.entry.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("tracker.entry.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <EntryDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-    </div>
+    <Page
+      title={t("tracker.entry.title")}
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <EntryDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
+              }}
+            />
+          )}
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("tracker.entry.field.label")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((entry) => (
+            <TableRow key={entry.id} aria-selected={entry.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/entrys"
+                  id={entry.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(entry.id);
+                  }}
+                >
+                  {textOf(entry.label)}
+                </RecordLink>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+        >
+          {t("tracker.entry.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("tracker.entry.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -138,14 +136,16 @@ function EntryDetail(props: { readonly id: string; readonly onChanged: () => voi
   }
   const entry = result.value;
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{textOf(entry.label)}</CardTitle>
+    <Section
+      title={textOf(entry.label)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("tracker.entry.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
+      }
+    >
+      {/* One block: the part that removes the entry follows the form directly, set apart by its own line. */}
+      <div>
         <EntryForm
           entry={entry}
           onSaved={() => {
@@ -154,8 +154,8 @@ function EntryDetail(props: { readonly id: string; readonly onChanged: () => voi
           }}
           onReload={reload}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 
@@ -176,7 +176,6 @@ function EntryForm(props: { readonly entry: EntryRecord; readonly onSaved: () =>
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -203,36 +202,38 @@ function EntryForm(props: { readonly entry: EntryRecord; readonly onSaved: () =>
           });
       }}
     >
-      <Fields
-        prefix="entry"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("tracker.entry.stale.title")}
-        detail={t("tracker.entry.stale.detail")}
-        reloadLabel={t("tracker.entry.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Tracker.Entrys.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("tracker.entry.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="entry"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("tracker.entry.stale.title")}
+          detail={t("tracker.entry.stale.detail")}
+          reloadLabel={t("tracker.entry.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Tracker.Entrys.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("tracker.entry.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }

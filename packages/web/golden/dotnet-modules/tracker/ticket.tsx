@@ -10,15 +10,13 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -67,103 +65,105 @@ export function TicketPage(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("tracker.ticket.title")}</CardTitle>
-          <Allowed permission="Tracker.Tickets.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("tracker.ticket.title")}
+      actions={
+        <Allowed permission="Tracker.Tickets.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.ticket.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <TicketDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
-            >
-              {t("tracker.ticket.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("tracker.ticket.field.name")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((ticket) => (
-                <TableRow key={ticket.id} aria-selected={ticket.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/tickets"
-                      id={ticket.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(ticket.id);
-                      }}
-                    >
-                      {textOf(ticket.name)}
-                    </RecordLink>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                <Allowed permission="Tracker.Tickets.Create">
-                  <Button
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  >
-                    {t("tracker.ticket.new")}
-                  </Button>
-                </Allowed>
-              }
-            >
-              {t("tracker.ticket.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("tracker.ticket.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <TicketDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        title={t("tracker.ticket.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewTicket
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+            />
+          )}
+          <Dialog
+            open={creating}
+            title={t("tracker.ticket.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewTicket
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("tracker.ticket.field.name")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((ticket) => (
+            <TableRow key={ticket.id} aria-selected={ticket.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/tickets"
+                  id={ticket.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(ticket.id);
+                  }}
+                >
+                  {textOf(ticket.name)}
+                </RecordLink>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            <Allowed permission="Tracker.Tickets.Create">
+              <Button
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("tracker.ticket.new")}
+              </Button>
+            </Allowed>
+          }
+        >
+          {t("tracker.ticket.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("tracker.ticket.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -177,7 +177,6 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         // The rules of the fields are checked first: nothing is sent while one is broken. The backend still has the last word.
@@ -201,26 +200,28 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
           });
       }}
     >
-      <Fields
-        prefix="new-ticket"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("tracker.ticket.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("tracker.ticket.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-ticket"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("tracker.ticket.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("tracker.ticket.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -240,14 +241,16 @@ function TicketDetail(props: { readonly id: string; readonly onChanged: () => vo
   }
   const ticket = result.value;
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{textOf(ticket.name)}</CardTitle>
+    <Section
+      title={textOf(ticket.name)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("tracker.ticket.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
+      }
+    >
+      {/* One block: the part that removes the ticket follows the form directly, set apart by its own line. */}
+      <div>
         <TicketForm
           ticket={ticket}
           onSaved={() => {
@@ -256,8 +259,8 @@ function TicketDetail(props: { readonly id: string; readonly onChanged: () => vo
           }}
           onReload={reload}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 
@@ -278,7 +281,6 @@ function TicketForm(props: { readonly ticket: TicketRecord; readonly onSaved: ()
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -305,36 +307,38 @@ function TicketForm(props: { readonly ticket: TicketRecord; readonly onSaved: ()
           });
       }}
     >
-      <Fields
-        prefix="ticket"
-        columns={2}
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("tracker.ticket.stale.title")}
-        detail={t("tracker.ticket.stale.detail")}
-        reloadLabel={t("tracker.ticket.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="Tracker.Tickets.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("tracker.ticket.save")}
-          </Button>
-        </div>
-      </Allowed>
+      <Stack>
+        <Fields
+          prefix="ticket"
+          columns={2}
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("tracker.ticket.stale.title")}
+          detail={t("tracker.ticket.stale.detail")}
+          reloadLabel={t("tracker.ticket.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="Tracker.Tickets.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("tracker.ticket.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }

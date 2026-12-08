@@ -10,6 +10,7 @@ import {
   Choice,
   Code,
   Columns,
+  CornerActions,
   Detail,
   DetailList,
   Dialog,
@@ -26,15 +27,18 @@ import {
   Section,
   Select,
   Stack,
+  Standalone,
   Table,
   TableBody,
   TableCell,
   TableRow,
   Text,
+  Textarea,
   Toolbar,
   TreeItem,
   cn,
 } from "./index.ts";
+import type { Gap, Responsive } from "./index.ts";
 
 afterEach(cleanup);
 
@@ -187,6 +191,35 @@ describe("the default kit's scales", () => {
       expect.arrayContaining(["rounded", "bg-muted", "px-2", "py-1", "text-sm"]),
     );
     expect(screen.getByTestId("plain").className).toBe("");
+  });
+
+  it("draws Standalone, CornerActions, a separated Stack and a mono Textarea with the classes the samples, the template and the generated screens wrote", () => {
+    render(
+      <>
+        <Standalone data-testid="sign-in" narrow />
+        <Standalone data-testid="loading" />
+        <Standalone data-testid="preferences" padding="md" />
+        <Standalone data-testid="notice" narrow padding="none" />
+        <CornerActions data-testid="corner" />
+        <Stack data-testid="remove" separated gap="md" />
+        <Textarea data-testid="token" mono />
+      </>,
+    );
+    // The sign-in page was `mx-auto flex max-w-xl flex-col gap-4 p-8`: rounding row S3 makes p-8 the xl step, p-6; w-full keeps the width inside a flex column, where auto margins would shrink it.
+    expect(classesOf("sign-in")).toEqual(
+      expect.arrayContaining(["mx-auto", "flex", "w-full", "max-w-xl", "flex-col", "gap-4", "p-6"]),
+    );
+    expect(classesOf("loading")).toEqual(["p-6"]);
+    expect(classesOf("preferences")).toEqual(["p-3"]);
+    expect(classesOf("notice")).not.toEqual(expect.arrayContaining(["p-6"]));
+    expect(classesOf("corner")).toEqual(
+      expect.arrayContaining(["fixed", "bottom-3", "right-3", "flex", "gap-2"]),
+    );
+    expect(classesOf("remove")).toEqual(expect.arrayContaining(["border-t", "pt-4", "gap-3", "flex-col"]));
+    // The token box of the samples: h-24 p-2 font-mono text-xs over the kit's box (its px-3 py-2 and text-sm give way).
+    expect(classesOf("token")).toEqual(expect.arrayContaining(["h-24", "p-2", "font-mono", "text-xs"]));
+    expect(classesOf("token")).not.toEqual(expect.arrayContaining(["px-3"]));
+    expect(classesOf("token")).not.toEqual(expect.arrayContaining(["text-sm"]));
   });
 
   it("maps maxWidth of Input and Select to the max-width classes the filters wrote", () => {
@@ -347,6 +380,25 @@ describe("the default kit's scales", () => {
   it("keeps a stack vertical below the first breakpoint of a direction given without base", () => {
     render(<Stack data-testid="late-row" direction={{ md: "horizontal" }} />);
     expect(classesOf("late-row")).toEqual(expect.arrayContaining(["flex-col", "md:flex-row"]));
+  });
+
+  it("keeps the default of a responsive value whose base is given as undefined", () => {
+    // An application compiled without exactOptionalPropertyTypes may pass an optional prop on as `base`; it must not remove the default.
+    const loose = <T,>(value: Record<string, T | undefined>) => value as Responsive<T>;
+    render(
+      <>
+        <Stack
+          data-testid="undefined-base"
+          direction={loose<"vertical" | "horizontal">({ base: undefined, md: "horizontal" })}
+          gap={loose<Gap>({ base: undefined, sm: "xl" })}
+        />
+        <Inline data-testid="undefined-inline" gap={loose<Gap>({ base: undefined, md: "xs" })} />
+      </>,
+    );
+    expect(classesOf("undefined-base")).toEqual(
+      expect.arrayContaining(["flex-col", "md:flex-row", "gap-4", "sm:gap-6"]),
+    );
+    expect(classesOf("undefined-inline")).toEqual(expect.arrayContaining(["gap-2", "md:gap-1"]));
   });
 
   it("draws a choice as the label row the screens wrote: the label is the row without a detail, a row holds label and detail with one", () => {

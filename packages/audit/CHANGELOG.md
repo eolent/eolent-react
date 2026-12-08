@@ -5,6 +5,7 @@
 ### Minor Changes
 
 - **Breaking: old filter links stop filtering** (`?outcome=denied` becomes `?filter[outcome]=denied`). The audit log list is a `DataGrid`: sort by time (newest first by default), a filter in the header of each column, and the sort and filters in the address as the API names them (`?sort=occurredAt&filter[outcome]=denied`; the older `?outcome=denied` links no longer filter). The record id and the trace id are columns now (hidden at first; the columns menu shows them). `DataGrid` range filters take `type: "datetime"` for a date and a time to the minute, and a column can start hidden (`initiallyHidden`).
+- **Breaking: an application must list `@eolent/ui` in its own dependencies.** `@eolent/ui` is now a peer dependency of the screen packages (`>=0.2.0-alpha.0 <0.3.0`, one Eolent minor) instead of a dependency, so an application swaps in its own implementation of the `@eolent/ui` contract with the package alias alone, without an `overrides` block, and gets one copy of the kit. An application that installs `@eolent/shell` must have `@eolent/ui` in its own dependencies (the web template and the samples already do). A company's implementation is versioned inside the Eolent minor it implements (`docs/design-system.md`).
 
 ### Patch Changes
 

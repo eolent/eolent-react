@@ -331,6 +331,11 @@ export function ListboxOption({
   );
 }
 
+/** Controls that float over the page in the bottom end corner of the window, beside each other with the `sm` gap, such as a sample's switches of the language and the theme (`<div>`, the props of `<div>`). */
+export function CornerActions({ className, ...props }: ComponentProps<"div">): ReactNode {
+  return <div className={cn("fixed bottom-3 right-3 flex gap-2", className)} {...props} />;
+}
+
 /** Where the messages that confirm an action appear, over the page at the bottom of the window (`<div>`; the caller makes it a live region with `aria-live="polite"`). The messages are `Toast`s, newest last. */
 export function ToastRegion({ className, ...props }: ComponentProps<"div">): ReactNode {
   return (
