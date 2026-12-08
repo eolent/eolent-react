@@ -1,0 +1,5 @@
+---
+"@eolent/jobs": minor
+---
+
+New package: the Jobs screens as a frontend module for the shell: the background jobs of a tenant (`/jobs`) and of the host (`/host-jobs`), with their schedule, the next run in the reader's time zone and the paused state; the open job at `/jobs/<name>` with its runs, newest first, filtered by status, read again until a run ends; _Run now_ with an `Idempotency-Key` when the backend says the caller may start the job, _Pause_ and _Resume_ with the permission. English and Czech texts.

@@ -12,7 +12,7 @@ const out = (name: string): string => join(import.meta.dirname, name);
 // which signs people in with a cookie and adds the bearer token, as an auth gateway or a company's own proxy would.
 export default defineConfig({
   testDir: ".",
-  testMatch: ["sample.spec.ts", "proxy.spec.ts"],
+  testMatch: ["sample.spec.ts", "integrations.spec.ts", "proxy.spec.ts"],
   fullyParallel: false,
   workers: 1,
   outputDir: out("test-results"),

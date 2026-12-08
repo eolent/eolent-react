@@ -31,7 +31,8 @@ import {
   applyTheme,
 } from "@eolent/ui";
 import type { ThemeMode } from "@eolent/ui";
-import { createSampleRegistry, sampleMessages, sampleMessagesCs, setClient } from "./modules.tsx";
+import { createSampleRegistry, getClient, sampleMessages, sampleMessagesCs, setClient } from "./modules.tsx";
+import { PlatformProviders, platformMessages } from "./platform.tsx";
 
 const registry = createSampleRegistry();
 
@@ -189,8 +190,8 @@ export function App(): ReactNode {
     let current = true;
     const fallback =
       culture === "cs"
-        ? { ...shellMessages, ...sampleMessages, ...sampleMessagesCs }
-        : { ...shellMessages, ...sampleMessages };
+        ? { ...shellMessages, ...platformMessages(culture), ...sampleMessages, ...sampleMessagesCs }
+        : { ...shellMessages, ...platformMessages(culture), ...sampleMessages };
     loadTranslator(
       async (c) => (await fetch(`/api/v1/localization/resources/${c}`)).json(),
       culture,
@@ -331,17 +332,19 @@ export function App(): ReactNode {
       {phase.kind === "ready" ? (
         <AuthProvider session={phase.session}>
           <AccessProvider access={phase.access}>
-            <Shell
-              registry={registry}
-              access={phase.access}
-              path={path}
-              onNavigate={navigate}
-              title="Eolent sample"
-              user={phase.session.getUser()}
-              onSignOut={() => {
-                void signOut();
-              }}
-            />
+            <PlatformProviders client={getClient()}>
+              <Shell
+                registry={registry}
+                access={phase.access}
+                path={path}
+                onNavigate={navigate}
+                title="Eolent sample"
+                user={phase.session.getUser()}
+                onSignOut={() => {
+                  void signOut();
+                }}
+              />
+            </PlatformProviders>
           </AccessProvider>
         </AuthProvider>
       ) : (
