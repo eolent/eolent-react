@@ -38,8 +38,14 @@ for name in sections:
 }
 
 check() {
-  local base=$1 head=$2 refused=()
+  local base=$1 head=$2 refused=() files
+  # Both commits must exist: an empty or unknown one (a failed merge-base, a shallow checkout) stops the check instead of passing it. The list is a plain
+  # assignment, not a process substitution, so that a failing git diff stops the script too (set -e).
+  git rev-parse --quiet --verify "${base:-missing}^{commit}" > /dev/null || { echo "Unknown base commit: '$base'"; return 2; }
+  git rev-parse --quiet --verify "${head:-missing}^{commit}" > /dev/null || { echo "Unknown head commit: '$head'"; return 2; }
+  files=$(git diff --no-renames --name-only "$base" "$head")
   while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
     local is_frozen=0
     for prefix in "${frozen[@]}"; do
       [[ "$file" == "$prefix"* ]] && is_frozen=1
@@ -50,7 +56,7 @@ check() {
       versions_only "$base" "$head" "$file" && continue
     fi
     refused+=("$file")
-  done < <(git diff --no-renames --name-only "$base" "$head")
+  done <<< "$files"
 
   if ((${#refused[@]} > 0)); then
     echo "These files are frozen copies of add-on modules that live in their own repositories (eolent-parties-react, eolent-invoicing-react):"
@@ -77,6 +83,10 @@ self_test() {
     echo "export {};" > packages/core/index.ts
     git add -A && git commit -q -m base
     base=$(git rev-parse HEAD)
+
+    for bad in "" 0000000000000000000000000000000000000000; do
+      if "$script" "$bad" HEAD > /dev/null; then echo "self-test failed: an unknown base ('$bad') passed"; exit 1; fi
+    done
 
     expect() { # <0 pass | 1 refuse> <description>
       local got=0
