@@ -41,6 +41,21 @@ describe("the Comment screens", () => {
     page(client, readAndCreate);
     expect(await screen.findByText("Sample body")).toBeTruthy();
   });
+  it("shows the ticket of a row by its name, as a link to its page", async () => {
+    const { client } = fakeClient({ "GET /api/v1/comments": list([comment]) });
+    page(client, [...readAndCreate, "Tracker.Tickets.Read"]);
+    await waitFor(() => {
+      const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/tickets/11111111-1111-4111-8111-111111111111");
+      expect(links.map((l) => l.textContent)).toEqual(["Sample title"]);
+    });
+  });
+
+  it("reads no ticket for a person who may not read them, and shows the id", async () => {
+    const { client, calls } = fakeClient({ "GET /api/v1/comments": list([comment]) });
+    page(client, readAndCreate);
+    expect(await screen.findByText("11111111-1111-4111-8111-111111111111")).toBeTruthy();
+    expect(calls.filter((c) => c.path === "/api/v1/tickets/{ticketId}")).toHaveLength(0);
+  });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/comments": list([]) });

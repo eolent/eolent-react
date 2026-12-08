@@ -31,7 +31,7 @@ describe("the @Entity@ screens", () => {
     const { client } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });
     page(client, readAndCreate);
     expect(await screen.findByText("@DisplayValue@")).toBeTruthy();
-  });
+  });@@REFERENCE_TESTS@@
 @CreateBegin@
 
 @@CLIENT_STEP@@  it("creates @aentity@ with one Idempotency-Key, the numbers as numbers, and shows a field error of the backend", async () => {

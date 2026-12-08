@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FormField, Select } from "@eolent/ui";
+import { usePermission } from "@eolent/core/react";
 import { useNamesById } from "@eolent/shell/data";
 import { useAppClient } from "../../client-context.tsx";
 import { textOf } from "../fields.ts";
@@ -63,9 +64,10 @@ export function CategoryPicker(props: {
   );
 }
 
-/** The names of categories for a list that shows which one a row points at: one read per distinct id, kept while the list grows (Tracker.Categories.Read is needed to read them; without it a row shows the id). */
+/** The names of categories for a list that shows which one a row points at: one read per distinct id, kept while the list grows (Tracker.Categories.Read is needed to read them; without it nothing is read and a row shows the id). */
 export function useCategoryNames(ids: readonly string[]): (id: string) => string {
   const client = useAppClient();
+  const allowed = usePermission("Tracker.Categories.Read");
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/categories/{categoryId}", { path: { categoryId: id }, signal });
@@ -73,5 +75,5 @@ export function useCategoryNames(ids: readonly string[]): (id: string) => string
     },
     [client],
   );
-  return useNamesById(ids, read);
+  return useNamesById(allowed ? ids : [], read);
 }

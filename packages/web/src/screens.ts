@@ -18,6 +18,23 @@ export const sectionsMarker =
 /** How many fields the list shows as columns. */
 const columns = 5;
 
+/** The fields the list shows: the display first, then the others in order, as many as there are columns. */
+const shownOf = (e: EntityDefinition): FieldDefinition[] => {
+  const display = displayOf(e);
+  return [...e.fields.filter((f) => f === display), ...e.fields.filter((f) => f !== display)].slice(
+    0,
+    columns,
+  );
+};
+
+/** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
+const namedTargetsOf = (targets: Map<string, Target>, shown: readonly FieldDefinition[]): Target[] =>
+  distinctTargets(
+    new Map(
+      [...targets].filter(([field, t]) => t.plural !== undefined && shown.some((f) => f.name === field)),
+    ),
+  ).sort(byEntity);
+
 const wordBoundary = /(?<!^)([A-Z][a-z]|(?<=[a-z0-9])[A-Z])/g;
 
 /** The words of a PascalCase or camelCase name, the first one with a capital (`DueDate` becomes `Due date`). */
@@ -388,20 +405,13 @@ function page(names: Names, targets: Map<string, Target>): string {
     for (const field of fields) used.add(converter(field));
   }
   const key = `${names.moduleKey}.${names.camel}`;
-  const shown = [...fields.filter((f) => f === display), ...fields.filter((f) => f !== display)].slice(
-    0,
-    columns,
-  );
+  const shown = shownOf(e);
   const heads = shown
     .map((f) => `            <TableHead>{t("${key}.field.${f.name}")}</TableHead>`)
     .join("\n");
   const cells = shown.map((f) => cell(names, f, f === display, key, targets)).join("\n");
   // Version 2: the names of the records the shown references point at, read once per distinct id.
-  const namedTargets = distinctTargets(
-    new Map(
-      [...targets].filter(([field, t]) => t.plural !== undefined && shown.some((f) => f.name === field)),
-    ),
-  ).sort(byEntity);
+  const namedTargets = namedTargetsOf(targets, shown);
   const namesLines = namedTargets.map((t) => {
     const fields = shown.filter((f) => targets.get(f.name)?.entity === t.entity);
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
@@ -578,14 +588,15 @@ function picker(target: Target, module: string): string {
 function withNames(text: string, target: Target, module: string): string {
   const imports = text.replace(
     /^(import \{ (?:EntityPicker|FormField, Select) \} from "@eolent\/(?:shell\/forms|ui)";)$/m,
-    '$1\nimport { useNamesById } from "@eolent/shell/data";',
+    '$1\nimport { usePermission } from "@eolent/core/react";\nimport { useNamesById } from "@eolent/shell/data";',
   );
   return (
     imports +
     `
-/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${module}.${target.plural ?? ""}.Read is needed to read them; without it a row shows the id). */
+/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${module}.${target.plural ?? ""}.Read is needed to read them; without it nothing is read and a row shows the id). */
 export function ${target.namesHook}(ids: readonly string[]): (id: string) => string {
   const client = useAppClient();
+  const allowed = usePermission("${module}.${target.plural ?? ""}.Read");
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
@@ -593,7 +604,7 @@ export function ${target.namesHook}(ids: readonly string[]): (id: string) => str
     },
     [client],
   );
-  return useNamesById(ids, read);
+  return useNamesById(allowed ? ids : [], read);
 }
 `
   );
@@ -919,6 +930,36 @@ export function jsonSample(field: FieldDefinition): string {
   }
 }
 
+/** Version 2: for each entity a list names, its name as a link for a person who may read it, and no read and the id for one who may not. */
+function referenceTests(names: Names, targets: Map<string, Target>): string {
+  const e = names.definition;
+  const lines: string[] = [];
+  for (const t of namedTargetsOf(targets, shownOf(e))) {
+    if (t.entity === e.entity) continue;
+    const words = humanize(t.entity).toLowerCase();
+    const read = `"${e.module}.${t.plural ?? ""}.Read"`;
+    lines.push(
+      "",
+      `  it("shows the ${words} of a row by its name, as a link to its page", async () => {`,
+      `    const { client } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });`,
+      `    page(client, [...readAndCreate, ${read}]);`,
+      "    await waitFor(() => {",
+      `      const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/${kebab(t.plural ?? "")}/${targetId}");`,
+      `      expect(links.map((l) => l.textContent)).toEqual(["${targetName(t)}"]);`,
+      "    });",
+      "  });",
+      "",
+      `  it("reads no ${words} for a person who may not read them, and shows the id", async () => {`,
+      `    const { client, calls } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });`,
+      "    page(client, readAndCreate);",
+      `    expect(await screen.findByText("${targetId}")).toBeTruthy();`,
+      `    expect(calls.filter((c) => c.path === "/api/v1/${t.apiPath}/{${t.idParam}}")).toHaveLength(0);`,
+      "  });",
+    );
+  }
+  return lines.join("\n");
+}
+
 function test(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
   const display = displayOf(e);
@@ -985,9 +1026,12 @@ function test(names: Names, targets: Map<string, Target>): string {
       "@@TEST_IMPORT@@",
       e.create || e.update || e.delete
         ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
-        : 'import { cleanup, render, screen } from "@testing-library/react";',
+        : referenceTests(names, targets) !== ""
+          ? 'import { cleanup, render, screen, waitFor } from "@testing-library/react";'
+          : 'import { cleanup, render, screen } from "@testing-library/react";',
     ],
     ["@@PERMISSIONS@@", "[" + permissions.map((p) => `"@Module@.@Plural@.${p}"`).join(", ") + "]"],
+    ["@@REFERENCE_TESTS@@", referenceTests(names, targets)],
   ]);
   return fill(resource("test.tsx"), names, tokens);
 }
