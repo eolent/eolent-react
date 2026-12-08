@@ -148,7 +148,9 @@ interface FlowProps {
 
 function flowClasses({ gap, rowGap, align, justify, wrap }: Loose<FlowProps>, defaultGap: Gap): string[] {
   const gapValue = gap ?? defaultGap;
-  const withBase = typeof gapValue === "object" ? { base: defaultGap, ...gapValue } : gapValue;
+  // A `base` given as `undefined` (an optional prop passed on) keeps the default, like a `base` left out.
+  const withBase =
+    typeof gapValue === "object" ? { ...gapValue, base: gapValue.base ?? defaultGap } : gapValue;
   return [
     // A row gap of its own: the gap given is then the gap between the children of a row only, at every width.
     ...(rowGap === undefined
@@ -191,7 +193,7 @@ export function Stack({
         separated === true ? "border-t pt-4" : "",
         // A direction given only from a breakpoint up is vertical below it (a plain flex container would be a row).
         ...responsiveClasses(
-          typeof direction === "object" ? { base: "vertical", ...direction } : direction,
+          typeof direction === "object" ? { ...direction, base: direction.base ?? "vertical" } : direction,
           directionClasses,
         ),
         ...flowClasses({ gap, rowGap, align, justify, wrap }, "lg"),

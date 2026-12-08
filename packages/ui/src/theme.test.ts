@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
-import { compileStylesheet, compileWithTailwind } from "../contract/tailwind.ts";
+import { compileStylesheet, compileWithTailwind } from "../test/tailwind.ts";
 
 // Compiles the theme with Tailwind itself, so a broken variable mapping fails here and not in an application. The token variables every implementation must define are checked by the
 // contract tests (contract.test.tsx); this file checks what is specific to the default kit: the Tailwind colours and the dark variant, and that dark defines every token light does.

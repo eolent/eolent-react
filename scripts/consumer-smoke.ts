@@ -28,6 +28,10 @@ run("npm", [
   "oidc-client-ts@3",
   "tailwindcss@4",
   "typescript@6",
+  // What an implementation of the @eolent/ui contract adds to run the contract tests (@eolent/ui/contract) as its own development dependencies.
+  "vitest@5",
+  "@testing-library/react@16",
+  "@testing-library/dom@10",
 ]);
 
 mkdirSync(join(project, "src"));
@@ -41,8 +45,9 @@ import * as ui from "@eolent/ui";
 import { Shell, I18nProvider } from "@eolent/shell";
 import { useList, useChange, createMessageCatalog } from "@eolent/shell/data";
 import { createErpClient } from "@eolent/api-client/erp";
+import { describeUiContract, tokenVariables } from "@eolent/ui/contract";
 
-export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, createErpClient];
+export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, createErpClient, describeUiContract, tokenVariables];
 `,
 );
 writeFileSync(

@@ -17,7 +17,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./contract": "./src/contract/ui-contract.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -59,7 +60,11 @@
         "default": "./dist/index.js"
       },
       "./theme.css": "./dist/theme.css",
-      "./styles.css": "./dist/styles.css"
+      "./styles.css": "./dist/styles.css",
+      "./contract": {
+        "types": "./dist/contract/ui-contract.d.ts",
+        "default": "./dist/contract/ui-contract.js"
+      }
     }
   },
   "keywords": [

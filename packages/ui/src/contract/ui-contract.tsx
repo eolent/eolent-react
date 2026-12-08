@@ -5,8 +5,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type * as DefaultKit from "../src/index.ts";
-import type { DataGridLabels, GridColumn, GridSort } from "../src/index.ts";
+import type * as DefaultKit from "../index.ts";
+import type { DataGridLabels, GridColumn, GridSort } from "../index.ts";
 
 /** What an implementation provides: every export of `@eolent/ui`, with the same types. */
 export type UiImplementation = typeof DefaultKit;
@@ -1395,9 +1395,12 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
         cleanup();
-        // A slot given what a condition leaves (false, an empty string) shows nothing, not an empty spaced frame.
+        // A slot given what a condition leaves (false, an empty string) shows nothing, not an empty spaced frame: no element in the part is left without content.
+        const empty = (element: Element | null | undefined): Element[] =>
+          Array.from(element?.querySelectorAll("*") ?? []).filter((inner) => inner.textContent === "");
         const { container } = render(<ui.AlertDescription action={false}>Reference 42</ui.AlertDescription>);
-        expect(container.firstElementChild?.childNodes).toHaveLength(1);
+        expect(container.textContent).toBe("Reference 42");
+        expect(empty(container.firstElementChild)).toEqual([]);
         cleanup();
         render(
           <ui.Listbox aria-label="Pages">
@@ -1406,7 +1409,8 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             </ui.ListboxOption>
           </ui.Listbox>,
         );
-        expect(screen.getByRole("option").querySelectorAll("span")).toHaveLength(1);
+        expect(screen.getByRole("option").textContent.trim()).toBe("Invoices");
+        expect(empty(screen.getByRole("option"))).toEqual([]);
       });
 
       it("every frame, form and alert part puts a className and the props of its element on its element", () => {
