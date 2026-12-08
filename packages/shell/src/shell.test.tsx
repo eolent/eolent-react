@@ -348,6 +348,18 @@ describe("records in the address", () => {
     expect(screen.getByText("fine")).toBeTruthy();
   });
 
+  it("leaves a record link outside a shell to the browser: a plain link whose click is not held", () => {
+    render(
+      <RecordLink base="/tickets" id="t1">
+        ticket one
+      </RecordLink>,
+    );
+    const link = screen.getByRole("link", { name: "ticket one" });
+    expect(link.getAttribute("href")).toBe("/tickets/t1");
+    // fireEvent answers false when a handler called preventDefault.
+    expect(fireEvent.click(link)).toBe(true);
+  });
+
   it("moves to a record of another page without this page's query string when the link has no onSelect", () => {
     const navigated: string[] = [];
     function Other(): React.ReactNode {

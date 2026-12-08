@@ -264,19 +264,27 @@ function childSections(
   if (definition.definitionVersion !== 2) return [];
   const folder = dirname(resolve(definitionPath));
   const others: EntityDefinition[] = [];
+  const unread: Step[] = [];
   for (const name of readdirSync(folder)
     .filter((n) => n.endsWith(".json"))
     .sort()) {
     if (name === basename(definitionPath)) continue;
     try {
       others.push(parseDefinition(JSON.parse(readFileSync(join(folder, name), "utf8")) as unknown));
-    } catch {
-      // Another entity's definition that cannot be read stops nothing of this entity's screens; its sections wait.
+    } catch (error) {
+      // Another entity's definition that cannot be read stops nothing of this entity's screens; its sections wait,
+      // and the report says why.
+      unread.push({
+        action: "read",
+        target: join(folder, name),
+        status: "skipped",
+        detail: `is not an entity definition that can be read (${error instanceof Error ? error.message : String(error)}); the sections it would give are not written`,
+      });
     }
   }
   const page = (entity: string): string => join(module, `${kebab(entity)}.tsx`);
   const hasScreens = (entity: string): boolean => writes.has(page(entity)) || existsSync(page(entity));
-  const steps: Step[] = [];
+  const steps: Step[] = [...unread];
   for (const section of sectionsOf(definition, others)) {
     if (!hasScreens(section.parent.entity) || !hasScreens(section.child.entity)) continue;
     for (const file of sectionFiles(section)) writes.set(join(module, file.path), file.text);

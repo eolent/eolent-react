@@ -18,7 +18,7 @@ const comment = {
 };
 const list = (items: readonly unknown[]) => () => ({ items, nextCursor: null });
 const answers = {
-    "GET /api/v1/comments": list([comment]),
+  "GET /api/v1/comments": list([comment]),
 };
 
 function section(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {

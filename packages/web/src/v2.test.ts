@@ -313,4 +313,17 @@ describe("eolent-web screens with version 2", () => {
     expect(step?.detail).toContain("<TicketComments ticketId={ticket.id} />");
     expect(existsSync(join(web(), "src/modules/tracker/ticket-comments.tsx"))).toBe(true);
   });
+
+  it("reports another definition of the folder that cannot be read, and writes this entity's screens", async () => {
+    await add();
+    write("Ticket.json", ticketV2);
+    writeFileSync(join(entities(), "Comment.json"), "{ not json");
+    out = "";
+    expect(await run("screens", "--definition", join(entities(), "Ticket.json"), "--json")).toBe(0);
+    const report = JSON.parse(out) as { steps: { target: string; status: string; detail?: string }[] };
+    const step = report.steps.find((s) => s.target === join(entities(), "Comment.json"));
+    expect(step?.status).toBe("skipped");
+    expect(step?.detail).toContain("the sections it would give are not written");
+    expect(existsSync(join(web(), "src/modules/tracker/ticket.tsx"))).toBe(true);
+  });
 });

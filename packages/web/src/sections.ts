@@ -485,11 +485,11 @@ function sectionTest(section: ChildSection): string {
     '  createdAt: "2026-11-26T10:00:00Z",',
     '  updatedAt: "2026-11-26T10:00:00Z",',
   ];
-  const answers = [`    "GET /api/v1/${child.apiPath}": list([${camel}]),`];
+  const answers = [`  "GET /api/v1/${child.apiPath}": list([${camel}]),`];
   for (const t of distinctTargets(targets).sort(byEntity)) {
     const sample = `{ id: "${targetId}", ${t.display}: "${targetName(t)}" }`;
-    answers.push(`    "GET /api/v1/${t.apiPath}": list([${sample}]),`);
-    answers.push(`    "GET /api/v1/${t.apiPath}/{${t.idParam}}": () => (${sample}),`);
+    answers.push(`  "GET /api/v1/${t.apiPath}": list([${sample}]),`);
+    answers.push(`  "GET /api/v1/${t.apiPath}/{${t.idParam}}": () => (${sample}),`);
   }
   const read = `"${child.module}.${child.plural}.Read"`;
   const parts: string[] = [
