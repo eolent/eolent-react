@@ -301,26 +301,34 @@ describe("the jobs screen", () => {
     expect(await within(detail).findByRole("button", { name: "Pause" })).toBeTruthy();
   });
 
-  it("reads a run that has not ended again until it does", async () => {
-    let reads = 0;
-    const { client } = fakeClient({
-      ...tenantAnswers(() => ({ items: [run("running")], nextCursor: null })),
-      "GET /api/v1/job-runs/{jobRunId}": () => {
-        reads += 1;
-        return run("succeeded");
-      },
-    });
-    render(
-      <Wrapper client={client} permissions={["Jobs.Runs.Read"]}>
-        <TenantJobsPage />
-      </Wrapper>,
-    );
-    const detail = await open("Touch the widgets");
-    const runs = await within(detail).findByRole("table", { name: "Runs" });
-    expect(await within(runs).findByText("Running")).toBeTruthy();
-    expect(await within(runs).findByText("Succeeded", undefined, { timeout: 5_000 })).toBeTruthy();
-    expect(reads).toBe(1);
-  });
+  it(
+    "reads a run that has not ended again until it does, also after a failed read",
+    { timeout: 15_000 },
+    async () => {
+      let reads = 0;
+      const { client } = fakeClient({
+        ...tenantAnswers(() => ({ items: [run("running")], nextCursor: null })),
+        "GET /api/v1/job-runs/{jobRunId}": () => {
+          reads += 1;
+          // The first read fails (a 503): the next one is still made.
+          if (reads === 1) {
+            throw problem(503, "Eolent.Unavailable");
+          }
+          return run("succeeded");
+        },
+      });
+      render(
+        <Wrapper client={client} permissions={["Jobs.Runs.Read"]}>
+          <TenantJobsPage />
+        </Wrapper>,
+      );
+      const detail = await open("Touch the widgets");
+      const runs = await within(detail).findByRole("table", { name: "Runs" });
+      expect(await within(runs).findByText("Running")).toBeTruthy();
+      expect(await within(runs).findByText("Succeeded", undefined, { timeout: 9_000 })).toBeTruthy();
+      expect(reads).toBe(2);
+    },
+  );
 
   it("uses the host operations on the host page", async () => {
     const { client, calls } = fakeClient({

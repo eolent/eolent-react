@@ -13,7 +13,8 @@ export function platformModules(): readonly ModuleRegistration<ComponentType>[] 
 /** The texts of those screens, by culture, as the fallback of the translator (the backend does not know their keys). */
 export function platformMessages(culture: string): Readonly<Record<string, string>> {
   const pick = (messages: Readonly<Record<string, Readonly<Record<string, string>>>>) =>
-    culture === "cs" ? { ...messages.en, ...messages.cs } : { ...messages.en };
+    // The language of the culture (`cs-CZ` is `cs`), as the shell's catalog falls back.
+    culture.split("-")[0] === "cs" ? { ...messages.en, ...messages.cs } : { ...messages.en };
   return { ...pick(jobsMessages), ...pick(settingsMessages), ...pick(webhooksMessages) };
 }
 

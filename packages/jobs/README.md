@@ -16,6 +16,8 @@ catalog.register("jobs", jobsMessages);
 // <JobsClientProvider client={client}> around the shell: the client of `createClient` from @eolent/api-client
 ```
 
+The messages can also go to the translator's fallback directly (`createTranslator({ fallback: { ...jobsMessages.en } })`), as the kit's sample application does; the catalog is the usual way.
+
 - _Run now_ is shown only when the backend says the caller may start the job (`canBeStarted`, computed from the job's `runPermission`); each press sends one `Idempotency-Key`, kept for a retry of that press after a failure and new after a success, so a repeated request starts one run.
 - _Pause_ and _Resume_ need `Jobs.Schedules.Manage` (host: `Jobs.HostSchedules.Manage`) and are offered only for a job with a schedule.
 - A run that has not ended (`queued`, `running`, `retryWaiting`) is read again every few seconds while its job is open.
