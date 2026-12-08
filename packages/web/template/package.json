@@ -18,9 +18,12 @@
     //#if (!AuthOwn)
     "@eolent/identity": "EOLENT_VERSION",
     //#endif
+    "@eolent/jobs": "EOLENT_VERSION",
+    "@eolent/settings": "EOLENT_VERSION",
     "@eolent/shell": "EOLENT_VERSION",
     "@eolent/tenants": "EOLENT_VERSION",
     "@eolent/ui": "EOLENT_VERSION",
+    "@eolent/webhooks": "EOLENT_VERSION",
     //#if (AuthOidc)
     "oidc-client-ts": "3.5.0",
     //#endif
