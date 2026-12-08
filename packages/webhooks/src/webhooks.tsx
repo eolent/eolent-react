@@ -748,7 +748,11 @@ function DeliveryRow(props: { readonly api: WebhooksApi; readonly delivery: Deli
   const t = useT();
   const moment = useMoment();
   const change = useChange();
-  const [delivery, setDelivery] = useState(props.delivery);
+  // The answer of a resend, kept only for the list item it was made from: a reload brings a new object, and the row shows the list's own status.
+  const [resent, setResent] = useState<{ readonly source: Delivery; readonly value: Delivery } | undefined>(
+    undefined,
+  );
+  const delivery = resent?.source === props.delivery ? resent.value : props.delivery;
   const lastStatus = none(delivery.lastStatus) ? "" : String(delivery.lastStatus);
   const lastError = none(delivery.lastError) ? "" : delivery.lastError;
   return (
@@ -786,7 +790,7 @@ function DeliveryRow(props: { readonly api: WebhooksApi; readonly delivery: Deli
               .run(() => props.api.resend(delivery.id), { success: t("webhooks.resent") })
               .then((sent) => {
                 if (sent !== undefined) {
-                  setDelivery(sent);
+                  setResent({ source: props.delivery, value: sent });
                 }
               });
           }}
