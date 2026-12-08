@@ -19,8 +19,29 @@ import { moduleIndex, registerInModule, screenFiles } from "./screens.ts";
 import { registerSection, sectionFiles, sectionsOf } from "./sections.ts";
 import type { EntityDefinition } from "./definition.ts";
 
-// The Tracker module that golden/v2-modules was written from: a ticket with a status of fixed values, and a comment that
-// must belong to a ticket (the gate run's module), with Kotlin's names.
+// The Tracker module that golden/v2-modules was written from: a ticket with a status of fixed values and a category from a
+// lookup, and a comment that must belong to a ticket (the gate run's module), with Kotlin's names.
+const categoryV2: EntityDefinition = {
+  definitionVersion: 2,
+  module: "Tracker",
+  entity: "Category",
+  plural: "Categories",
+  apiPath: "categories",
+  idParam: "categoryId",
+  operationPrefix: "trackerCategories",
+  lookup: true,
+  fields: [
+    { name: "code", type: "string", required: true, length: 40 },
+    { name: "name", type: "string", required: true, length: 200 },
+    { name: "sortOrder", type: "int", required: true },
+  ],
+  create: true,
+  update: true,
+  delete: true,
+  deletePermission: "Delete",
+  references: {},
+};
+
 const ticketV2: EntityDefinition = {
   definitionVersion: 2,
   module: "Tracker",
@@ -40,12 +61,22 @@ const ticketV2: EntityDefinition = {
       default: "Open",
     },
     { name: "priority", type: "string", required: false, length: 10, values: ["Low", "High"] },
+    { name: "categoryId", type: "guid", required: true, reference: "Category" },
   ],
   create: true,
   update: true,
   delete: true,
   deletePermission: "Delete",
-  references: {},
+  references: {
+    categoryId: {
+      entity: "Category",
+      plural: "Categories",
+      apiPath: "categories",
+      idParam: "categoryId",
+      display: "name",
+      lookup: true,
+    },
+  },
 };
 
 const commentV2: EntityDefinition = {
@@ -84,15 +115,20 @@ const walk = (folder: string): string[] =>
 
 describe("the screens of version 2, against golden/v2-modules", () => {
   const written = new Map<string, string>();
-  for (const e of [ticketV2, commentV2]) for (const f of screenFiles(e)) written.set(f.path, f.text);
-  for (const section of sectionsOf(commentV2, [ticketV2])) {
+  const all = [categoryV2, ticketV2, commentV2];
+  for (const e of all) for (const f of screenFiles(e)) written.set(f.path, f.text);
+  // The comments of a ticket; a lookup's page gets no section (a category is named by many tickets).
+  for (const section of sectionsOf(commentV2, all)) {
     for (const f of sectionFiles(section)) written.set(f.path, f.text);
     written.set("ticket.tsx", registerSection(written.get("ticket.tsx") ?? "", section));
   }
   written.set(
     "index.ts",
-    [ticketV2, commentV2].reduce((t, e) => registerInModule(t, e), moduleIndex("Tracker")),
+    all.reduce((t, e) => registerInModule(t, e), moduleIndex("Tracker")),
   );
+  if (process.env.EOLENT_WRITE_GOLDEN === "1") {
+    for (const [path, text] of written) writeFileSync(join(golden, path), text);
+  }
   const expected = walk(golden).map((file) => relative(golden, file));
 
   it.each(expected)("%s is the same", (path) => {
@@ -110,6 +146,11 @@ describe("the screens of version 2, against golden/v2-modules", () => {
     if (section === undefined) return;
     expect(page.match(/<TicketComments /g)).toHaveLength(1);
     expect(registerSection(page, section)).toBe(page);
+  });
+
+  it("gives a lookup's page no section of the records that name it", () => {
+    expect(sectionsOf(categoryV2, [ticketV2, commentV2])).toEqual([]);
+    expect(sectionsOf(ticketV2, [categoryV2, commentV2]).map((s) => s.child.entity)).toEqual(["Comment"]);
   });
 
   it("finds the same section from either side, and none for version 1", () => {

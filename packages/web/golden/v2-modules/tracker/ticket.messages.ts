@@ -8,6 +8,7 @@ export const ticketMessages = {
     "tracker.ticket.field.title": "Title",
     "tracker.ticket.field.status": "Status",
     "tracker.ticket.field.priority": "Priority",
+    "tracker.ticket.field.categoryId": "Category",
     "tracker.ticket.value.status.Open": "Open",
     "tracker.ticket.value.status.InProgress": "In progress",
     "tracker.ticket.value.status.Closed": "Closed",
@@ -31,12 +32,13 @@ export const ticketMessages = {
     "tracker.ticket.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 10 entries) are still the English words: translate them. The rest is Czech already.
+    // The names of this entity and its fields (the first 11 entries) are still the English words: translate them. The rest is Czech already.
     "tracker.ticket.title": "Tickets",
     "tracker.ticket.menu": "Tickets",
     "tracker.ticket.field.title": "Title",
     "tracker.ticket.field.status": "Status",
     "tracker.ticket.field.priority": "Priority",
+    "tracker.ticket.field.categoryId": "Category",
     "tracker.ticket.value.status.Open": "Open",
     "tracker.ticket.value.status.InProgress": "In progress",
     "tracker.ticket.value.status.Closed": "Closed",

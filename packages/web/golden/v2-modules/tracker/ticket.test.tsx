@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@eolent/api-client";
-import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";
+import { Providers, fakeClient as fakeClientOf, stubDialogs } from "../../test-support.tsx";
 import { TicketPage } from "./ticket.tsx";
 import { trackerMessages } from "./index.ts";
 
@@ -14,12 +14,20 @@ const ticket = {
   title: "Sample title",
   status: "Open",
   priority: "Low",
+  categoryId: "11111111-1111-4111-8111-111111111111",
   version: "v1",
   createdAt: "2026-11-26T10:00:00Z",
   updatedAt: "2026-11-26T10:00:00Z",
 };
 const readAndCreate = ["Tracker.Tickets.Read", "Tracker.Tickets.Create", "Tracker.Tickets.Update"];
 const list = (items: readonly unknown[]) => () => ({ items, nextCursor: null });
+
+/** The answers of the pickers of this page: what they search and read by id. */
+const pickerAnswers = {
+  "GET /api/v1/categories": list([{ id: "11111111-1111-4111-8111-111111111111", name: "Sample name" }]),
+  "GET /api/v1/categories/{categoryId}": () => ({ id: "11111111-1111-4111-8111-111111111111", name: "Sample name" }),
+};
+const fakeClient = (answers: Parameters<typeof fakeClientOf>[0]) => fakeClientOf({ ...pickerAnswers, ...answers });
 
 function page(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {
   render(
@@ -70,6 +78,8 @@ describe("the Ticket screens", () => {
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New ticket" }))[0] as HTMLElement);
     fireEvent.change(await screen.findByLabelText(/^Status/), { target: { value: "Open" } });
+    await screen.findByRole("option", { name: "Sample name" });
+    fireEvent.change(screen.getByLabelText(/^Category$/), { target: { value: "11111111-1111-4111-8111-111111111111" } });
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Title is required.")).toBeTruthy();
@@ -81,6 +91,7 @@ describe("the Ticket screens", () => {
     const posts = calls.filter((c) => c.method === "POST");
     const first = posts[0]?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     const second = posts[1]?.options as { headers: Record<string, string> };
+    expect(first.body.categoryId).toBe("11111111-1111-4111-8111-111111111111");
     expect(first.headers["Idempotency-Key"]).toBeTruthy();
     expect(second.headers["Idempotency-Key"]).toBe(first.headers["Idempotency-Key"]);
   });

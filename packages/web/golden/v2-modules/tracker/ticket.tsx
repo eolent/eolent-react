@@ -27,6 +27,7 @@ import {
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { CategoryPicker, useCategoryNames } from "./category-picker.tsx";
 import type { Converter } from "../fields.ts";
 import { TicketComments } from "./ticket-comments.tsx";
 // eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)
@@ -46,6 +47,7 @@ const converters = {
   title: asText,
   status: asText,
   priority: asText,
+  categoryId: asText,
 } satisfies Record<string, Converter>;
 
 /** How the value of each field is read back into the text of the form. */
@@ -53,7 +55,11 @@ const kinds = {
   title: "text",
   status: "text",
   priority: "text",
+  categoryId: "text",
 } as const;
+
+/** The fields that hold the id of another record: each has a picker of that record, not a text box. */
+const referenceFields: ReadonlySet<string> = new Set(["categoryId"]);
 
 function useTicketSpecs(): readonly FieldSpec[] {
   const t = useT();
@@ -61,6 +67,7 @@ function useTicketSpecs(): readonly FieldSpec[] {
     { name: "title", label: t("tracker.ticket.field.title"), required: true, maxLength: 200 },
     { name: "status", label: t("tracker.ticket.field.status"), type: "select", required: true, options: [{ value: "Open", label: t("tracker.ticket.value.status.Open") }, { value: "InProgress", label: t("tracker.ticket.value.status.InProgress") }, { value: "Closed", label: t("tracker.ticket.value.status.Closed") }] },
     { name: "priority", label: t("tracker.ticket.field.priority"), type: "select", options: [{ value: "", label: t("tracker.ticket.noValue") }, { value: "Low", label: t("tracker.ticket.value.priority.Low") }, { value: "High", label: t("tracker.ticket.value.priority.High") }] },
+    { name: "categoryId", label: t("tracker.ticket.field.categoryId"), required: true, format: "guid" },
   ];
 }
 
@@ -78,6 +85,7 @@ export function TicketPage(): ReactNode {
     (cursor, signal) => client.get("/api/v1/tickets", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
     [client],
   );
+  const categoryNames = useCategoryNames(list.items.flatMap((ticket) => [textOf(ticket.categoryId)]).filter((id) => id !== ""));
   return (
     <Page
       title={t("tracker.ticket.title")}
@@ -132,6 +140,7 @@ export function TicketPage(): ReactNode {
             <TableHead>{t("tracker.ticket.field.title")}</TableHead>
             <TableHead>{t("tracker.ticket.field.status")}</TableHead>
             <TableHead>{t("tracker.ticket.field.priority")}</TableHead>
+            <TableHead>{t("tracker.ticket.field.categoryId")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -152,6 +161,15 @@ export function TicketPage(): ReactNode {
               </TableCell>
               <TableCell>{textOf(ticket.status) === "" ? "" : t("tracker.ticket.value.status." + textOf(ticket.status))}</TableCell>
               <TableCell>{textOf(ticket.priority) === "" ? "" : t("tracker.ticket.value.priority." + textOf(ticket.priority))}</TableCell>
+              <TableCell>
+                {textOf(ticket.categoryId) === "" ? "" : (
+                  <Allowed permission="Tracker.Categories.Read" fallback={categoryNames(textOf(ticket.categoryId))}>
+                    <RecordLink base="/categories" id={textOf(ticket.categoryId)}>
+                      {categoryNames(textOf(ticket.categoryId))}
+                    </RecordLink>
+                  </Allowed>
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -221,13 +239,24 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
       <Stack>
         <Fields
           prefix="new-ticket"
-          specs={specs}
+          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
           disabled={change.pending}
           onChange={(name, value) => {
             setValues((previous) => ({ ...previous, [name]: value }));
             validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <CategoryPicker
+          id="new-ticket-categoryId"
+          label={t("tracker.ticket.field.categoryId")}
+          value={values.categoryId ?? ""}
+          error={change.fields.categoryId ?? validation.errors.categoryId}
+          disabled={change.pending}
+          onChange={(id) => {
+            setValues((previous) => ({ ...previous, categoryId: id }));
+            validation.edit("categoryId", { ...values, categoryId: id });
           }}
         />
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
@@ -339,13 +368,24 @@ function TicketForm(props: { readonly ticket: TicketRecord; readonly onSaved: ()
         <Fields
           prefix="ticket"
           columns={2}
-          specs={specs}
+          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
           disabled={change.pending || !allowed}
           onChange={(name, value) => {
             setEdits((previous) => ({ ...previous, [name]: value }));
             validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        <CategoryPicker
+          id="ticket-categoryId"
+          label={t("tracker.ticket.field.categoryId")}
+          value={values.categoryId ?? ""}
+          error={change.fields.categoryId ?? validation.errors.categoryId}
+          disabled={change.pending || !allowed}
+          onChange={(id) => {
+            setEdits((previous) => ({ ...previous, categoryId: id }));
+            validation.edit("categoryId", { ...values, categoryId: id });
           }}
         />
         <StaleNotice

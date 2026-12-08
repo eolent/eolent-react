@@ -59,6 +59,10 @@
         "$ref": "#/$defs/field"
       }
     },
+    "lookup": {
+      "type": "boolean",
+      "description": "Version 2: a lookup, a short list a tenant manages (a category, a priority), with the required fields code and name (string; name names a row) and sortOrder (int). A reference to it is picked with a select of all its rows, by sortOrder."
+    },
     "create": {
       "type": "boolean"
     },
@@ -149,6 +153,10 @@
         "plural": {
           "$ref": "#/$defs/pascal",
           "description": "Version 2, required there: the target's plural, for the address of its page and its Read permission."
+        },
+        "lookup": {
+          "type": "boolean",
+          "description": "Version 2: the target is a lookup; its picker is a select of all its rows, by sortOrder."
         }
       }
     }
@@ -172,11 +180,21 @@
         }
       },
       "else": {
+        "not": {
+          "required": ["lookup"]
+        },
         "properties": {
           "references": {
             "additionalProperties": {
               "not": {
-                "required": ["plural"]
+                "anyOf": [
+                  {
+                    "required": ["plural"]
+                  },
+                  {
+                    "required": ["lookup"]
+                  }
+                ]
               }
             }
           },

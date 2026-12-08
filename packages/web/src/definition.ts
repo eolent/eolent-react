@@ -31,6 +31,8 @@ export interface ReferenceTargetDefinition {
   readonly display: string;
   /** Version 2: its plural (PascalCase): the address of its page (`/work-items`) and its Read permission. */
   readonly plural?: string;
+  /** Version 2: it is a lookup (a short list a tenant manages): its picker is a select of all its rows, by `sortOrder`. */
+  readonly lookup?: boolean;
 }
 
 export interface EntityDefinition {
@@ -56,6 +58,11 @@ export interface EntityDefinition {
   readonly deletePermission: string;
   /** The targets of the reference fields, by field name. */
   readonly references: Readonly<Record<string, ReferenceTargetDefinition>>;
+  /**
+   * Version 2: a lookup, a short list a tenant manages (a category, a priority): its fields are `code` and `name` (text,
+   * required; `name` names a row) and `sortOrder` (a whole number, required, the order of the select that picks one).
+   */
+  readonly lookup?: boolean;
 }
 
 const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
@@ -74,8 +81,10 @@ const shaped = (value: unknown, key: string): boolean => {
   return typeof value === "string" && (shape === undefined || shape[0].test(value));
 };
 
-/** The field that names a row: the first required text field, else the first text field; a field of fixed values (a status) only when there is no other. */
+/** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
+  const named = definition.lookup === true ? definition.fields.find((f) => f.name === "name") : undefined;
+  if (named !== undefined) return named;
   const strings = definition.fields.filter((f) => f.type === "string");
   const free = strings.filter((f) => f.values === undefined);
   const text = free.length > 0 ? free : strings;
@@ -138,6 +147,19 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (f.default !== undefined && !(Array.isArray(f.values) && (f.values as unknown[]).includes(f.default)))
       problem(`the default of ${String(f.name)} must be one of its values`);
   }
+  if (d.lookup !== undefined) {
+    if (typeof d.lookup !== "boolean") problem("lookup must be true or false");
+    if (!v2) problem("lookup needs definitionVersion 2");
+    // The picker of a lookup sorts by sortOrder and shows name; the backends write these three fields.
+    const fields = d.fields as Record<string, unknown>[];
+    const has = (name: string, types: readonly string[]): boolean =>
+      fields.some((f) => f.name === name && types.includes(f.type as string) && f.required === true);
+    if (
+      d.lookup &&
+      !(has("code", ["string"]) && has("name", ["string"]) && has("sortOrder", ["int", "long"]))
+    )
+      problem("a lookup needs the required fields code and name (string) and sortOrder (int)");
+  }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");
   for (const [name, target] of Object.entries(d.references as Record<string, unknown>)) {
@@ -153,6 +175,12 @@ export function parseDefinition(json: unknown): EntityDefinition {
         v2
           ? `the plural of references.${name} must be a PascalCase name`
           : `the plural of references.${name} needs definitionVersion 2`,
+      );
+    if (t.lookup !== undefined && (typeof t.lookup !== "boolean" || !v2))
+      problem(
+        v2
+          ? `lookup of references.${name} must be true or false`
+          : `lookup of references.${name} needs definitionVersion 2`,
       );
   }
   const definition = json as EntityDefinition;

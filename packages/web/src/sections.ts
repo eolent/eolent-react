@@ -17,6 +17,7 @@ import {
   labelPattern,
   namesOf,
   ordinal,
+  pickStep,
   plainCell,
   sectionImportsMarker,
   sectionsMarker,
@@ -55,7 +56,8 @@ export function sectionsOf(
   for (const child of v2) {
     for (const field of child.fields) {
       const parent = v2.find((d) => d.entity === field.reference);
-      if (parent === undefined || parent.entity === child.entity) continue;
+      // A lookup (a category) is named by many records: its page lists none of them.
+      if (parent === undefined || parent.entity === child.entity || parent.lookup === true) continue;
       if (parent.entity !== definition.entity && child.entity !== definition.entity) continue;
       sections.push({ parent, child, field });
     }
@@ -327,8 +329,12 @@ function newForm(
       `        <${t.component}`,
       `          id="${prefix}-${f.name}"`,
       `          label={t("${key}.field.${f.name}")}`,
-      `          searchLabel={t("${key}.find.${f.name}")}`,
-      `          moreLabel={t("${key}.pickMore")}`,
+      ...(t.lookup === true
+        ? []
+        : [
+            `          searchLabel={t("${key}.find.${f.name}")}`,
+            `          moreLabel={t("${key}.pickMore")}`,
+          ]),
       ...(f.required ? [] : [`          emptyLabel={t("${key}.pickNone")}`]),
       `          value={values.${f.name} ?? ""}`,
       `          error={change.fields.${f.name} ?? validation.errors.${f.name}}`,
@@ -536,8 +542,7 @@ function sectionTest(section: ChildSection): string {
     for (const f of filled) {
       const t = targets.get(f.name);
       if (t !== undefined) {
-        fill += `    fireEvent.change(await screen.findByLabelText(/${labelPattern(f, formFields)}/), { target: { value: "Sample" } });\n`;
-        fill += `    fireEvent.click(await screen.findByRole("option", { name: "${targetName(t)}" }));\n`;
+        fill += pickStep(t, labelPattern(f, formFields));
       } else {
         fill += `    fireEvent.change(await screen.findByLabelText(/${labelPattern(f, formFields)}/), { target: { value: "${typedSample(f)}" } });\n`;
       }
