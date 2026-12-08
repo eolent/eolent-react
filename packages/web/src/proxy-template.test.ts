@@ -29,6 +29,11 @@ describe("the web project behind a proxy", () => {
     expect(app).toContain('loginUrl: import.meta.env.VITE_LOGIN_URL || "/login"');
     expect(app).toContain('logoutUrl: import.meta.env.VITE_LOGOUT_URL || "/logout"');
     expect(app).toContain('credentials: "include"');
+    // A refusal of the first call is shown and then sends the browser to the proxy's login page; a later one ends the session at once.
+    expect(app).toContain("if (ready.current) {\n          void invalidate();");
+    expect(app).toContain(
+      "if (error instanceof ApiError && error.status === 401) {\n            void invalidate();",
+    );
     expect(app).not.toContain("createOidcSession");
     expect(app).not.toContain("completeOnce");
     expect(app).toContain("IdentityClientProvider");

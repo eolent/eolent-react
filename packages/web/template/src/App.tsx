@@ -324,10 +324,13 @@ export function App(): ReactNode {
       getToken: session.getToken,
       getLanguage: () => culture,
       //#if (AuthProxy)
-      // The proxy's session cookie goes with every call, and the proxy adds the token. A refusal means the proxy's session is over (or there was none): the session ends and sends the browser to the proxy's login page.
+      // The proxy's session cookie goes with every call, and the proxy adds the token. A refusal once the person is in the application means the proxy's session is over: the session ends and sends the browser to the
+      // proxy's login page. The refusal of the first call is handled where the access is loaded, below, so that the host's answer is shown if the browser is not sent on.
       credentials: "include",
       onUnauthorized: () => {
-        void invalidate();
+        if (ready.current) {
+          void invalidate();
+        }
       },
       //#else
       // The host refused the token (revoked, or the session is over): drop it so that the person sees "Your session has ended" and not an error on every page. Not while the access is loaded: that 401 is shown as it is.
@@ -355,6 +358,12 @@ export function App(): ReactNode {
       (error: unknown) => {
         if (current) {
           setPhase({ kind: "signedOut", problem: problemOf(error) });
+          //#if (AuthProxy)
+          // No session at the proxy (or it ended): to the proxy's login page. When the session's loop guard has stopped sending the browser there (a proxy that keeps refusing), the host's answer above stays on the page.
+          if (error instanceof ApiError && error.status === 401) {
+            void invalidate();
+          }
+          //#endif
         }
       },
     );
