@@ -115,7 +115,7 @@ function backend(initial?: Partial<Stored>): { client: Client; calls: Call[]; se
         value: state.culture,
         isSet: state.culture !== "en",
       },
-      { name: "Widgets.Notify", valueType: "boolean", scope: "tenant", value: true, isSet: false },
+      { name: "Widgets.Notify", valueType: "boolean", scope: "user", value: true, isSet: false },
       {
         name: "Widgets.Register.ApiKey",
         valueType: "secret",
@@ -251,6 +251,8 @@ describe("the settings screen", () => {
     const notify = within(widgets).getByText("Widgets.Notify").closest("tr") as HTMLElement;
     expect(within(notify).getByText("Yes")).toBeTruthy();
     expect(within(notify).getByText("not set here")).toBeTruthy();
+    // A user-scoped setting on the tenant page: its value is the tenant's, for the users who have none of their own.
+    expect(within(notify).getByText("for every user without a value of their own")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^(Change|Replace|Clear)/ })).toBeNull();
   });
 
