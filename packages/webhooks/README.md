@@ -17,7 +17,7 @@ catalog.register("webhooks", webhooksMessages);
 ```
 
 - _New subscription_ asks for the address and the event types (one per line, an exact type or a prefix ending in `.*`) and sends one `Idempotency-Key` per form.
-- **The signing secret is shown once**: the answer of a create and of _Rotate secret_ carries it, and the page shows it in a dialog that Escape does not close, with _Copy_ and _I have stored it_. The secret lives only in that dialog and is gone when it closes; a read of a subscription never has it.
+- **The signing secret is shown once**: the answer of a create and of _Rotate secret_ carries it, and the page shows it in a dialog that Escape does not close, with _Copy_ and _I have stored it_; the secret stays selectable, and where the browser cannot copy (no Clipboard API, a refusal) the dialog says to select it by hand. The secret lives only in that dialog and is gone when it closes; a read of a subscription never has it.
 - The open subscription (`/webhook-subscriptions/<id>`) is changed with `If-Match` (a `412` offers the current version), its secret rotated after a question, and it is deleted after a question. The host subscriptions have no change operation, so their page has no edit form.
 - The deliveries of the open subscription, newest first, with a status filter and _Resend_, which sends the event again with the same `webhook-id`. A delivery being sent (`delivering`) is shown as _Sending_; `delivered`, an earlier name of `succeeded`, is shown the same as it.
 

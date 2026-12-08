@@ -245,6 +245,8 @@ export function WebhooksPage(props: { readonly scope: WebhookScope }): ReactNode
 export function SecretDialog(props: { readonly secret: string; readonly onClose: () => void }): ReactNode {
   const t = useT();
   const toasts = useToast();
+  // Set when copying is not possible here (no Clipboard API outside a secure context, or the browser refused): the dialog then says to select the secret, which stays on the screen.
+  const [copyFailed, setCopyFailed] = useState(false);
   return (
     <Dialog open dismissible={false} title={t("webhooks.secret.title")} onClose={props.onClose}>
       <Stack gap="md">
@@ -255,20 +257,30 @@ export function SecretDialog(props: { readonly secret: string; readonly onClose:
         <Text size="base" tone="muted">
           {t("webhooks.secret.help")}
         </Text>
+        {copyFailed ? (
+          <Text size="base" role="status">
+            {t("webhooks.secret.copyFailed")}
+          </Text>
+        ) : null}
         <FormActions>
           <Button
             variant="outline"
             onClick={() => {
-              // No Clipboard API outside a secure context: the secret stays on the screen to select by hand.
-              if (typeof navigator.clipboard === "undefined") {
+              // The Clipboard API is undefined outside a secure context, and a write can be refused: either way nothing throws and the dialog says to select the secret by hand.
+              const clipboard = (navigator as { clipboard?: Clipboard }).clipboard;
+              if (clipboard === undefined) {
+                setCopyFailed(true);
                 return;
               }
-              navigator.clipboard
+              clipboard
                 .writeText(props.secret)
                 .then(() => {
+                  setCopyFailed(false);
                   toasts.notify(t("webhooks.secret.copied"), "success");
                 })
-                .catch(() => undefined);
+                .catch(() => {
+                  setCopyFailed(true);
+                });
             }}
           >
             {t("webhooks.secret.copy")}

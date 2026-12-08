@@ -224,6 +224,10 @@ describe("the webhooks screen", () => {
     expect(
       within(shown).getByText("This is the only time the secret is shown. Store it in the receiver now."),
     ).toBeTruthy();
+    // No Clipboard API here (jsdom, like an insecure origin): Copy says to select the secret, which stays, and throws nothing.
+    fireEvent.click(within(shown).getByRole("button", { name: "Copy" }));
+    expect(await within(shown).findByText(/Select the secret above and copy it by hand/)).toBeTruthy();
+    expect(within(shown).getByText(secret)).toBeTruthy();
     // Escape (the dialog's cancel event) does not close it.
     fireEvent(shown, new Event("cancel", { cancelable: true }));
     expect(shown.hasAttribute("open")).toBe(true);

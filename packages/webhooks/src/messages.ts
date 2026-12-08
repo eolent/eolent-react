@@ -41,6 +41,8 @@ export const webhooksMessages: Readonly<Record<string, Readonly<Record<string, s
       "The receiver checks the webhook-signature header of each request with it (Standard Webhooks). If it is lost, rotate the secret.",
     "webhooks.secret.copy": "Copy",
     "webhooks.secret.copied": "The secret was copied",
+    "webhooks.secret.copyFailed":
+      "This browser cannot copy here. Select the secret above and copy it by hand.",
     "webhooks.secret.stored": "I have stored it",
     "webhooks.rotate": "Rotate secret",
     "webhooks.rotate.help":
@@ -113,6 +115,8 @@ export const webhooksMessages: Readonly<Record<string, Readonly<Record<string, s
       "Příjemce jím ověřuje hlavičku webhook-signature každého požadavku (Standard Webhooks). Když se ztratí, vytvořte nové.",
     "webhooks.secret.copy": "Kopírovat",
     "webhooks.secret.copied": "Tajemství bylo zkopírováno",
+    "webhooks.secret.copyFailed":
+      "Tento prohlížeč tu kopírovat neumí. Označte tajemství výše a zkopírujte ho ručně.",
     "webhooks.secret.stored": "Mám ho uložené",
     "webhooks.rotate": "Vyměnit tajemství",
     "webhooks.rotate.help":

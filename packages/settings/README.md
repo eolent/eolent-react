@@ -18,6 +18,7 @@ catalog.register("settings", settingsMessages);
 
 - A setting that is not secret shows the value that applies and whether it is set at this level ("not set here" when it comes from the next level). _Change_ opens a dialog with a field of the setting's type; _Clear_ asks first and removes the value at this level.
 - **A secret is never shown back** (spec/settings.md section 2): its row shows _Set_ with the time of the last change, or _Not set_. _Replace_ opens a password field (`autocomplete="new-password"`) that starts empty every time; what was typed lives only in the open dialog and is never put in the address, a toast or a message. An empty secret is not sent: removing it is _Clear_.
+- A setting of scope `user` shows the tenant's value, which applies to every user without a value of their own; changing it changes that value, never a user's own.
 - A value the backend refuses is shown under the field.
 - Changing a value needs `Settings.Settings.Manage` (host: `Settings.HostSettings.Manage`).
 
