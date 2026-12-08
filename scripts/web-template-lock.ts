@@ -94,17 +94,44 @@ try {
   }
   const text = JSON.stringify(lock, null, 2) + "\n";
   if (text.includes("file:")) throw new Error("a local tarball address was left in the lock file");
-  // The conditional lines of the root entry, as in the template's package.json.
+  // What a web project with its own sign-in does not have: the root's @eolent/identity and oidc-client-ts, and every package entry that
+  // only they reach. Those lines and entries are wrapped in the template's `//#if (!AuthOwn)`, as in its package.json.
+  const ownOnly = new Set(["@eolent/identity", "oidc-client-ts"]);
+  const rootNames = (skip: Set<string>) =>
+    Object.keys({
+      ...rootEntry.dependencies,
+      ...(rootEntry.devDependencies as Record<string, string> | undefined),
+    }).filter((name) => !skip.has(name));
+  const all = reachable(lock.packages, rootNames(new Set()));
+  const own = reachable(lock.packages, rootNames(ownOnly));
+  const withoutOwn = new Set([...all].filter((path) => !own.has(path)));
+  const unreached = Object.keys(lock.packages).filter(
+    (path) => path !== "" && !all.has(path) && lock.packages[path]?.inBundle !== true,
+  );
+  if (unreached.length > 0) throw new Error(`entries no dependency reaches: ${unreached.join(", ")}`);
   const lines = text.split("\n");
   const start = lines.findIndex((line) => line === '    "": {');
   const end = lines.findIndex((line, index) => index > start && line === "    },");
   const out: string[] = [];
+  let open = false;
   lines.forEach((line, index) => {
-    const conditional =
-      index > start && index < end && /^ {8}"(@eolent\/identity|oidc-client-ts)": /.test(line);
-    if (conditional) out.push("        //#if (!AuthOwn)");
+    const rootLine = index > start && index < end && /^ {8}"(@eolent\/identity|oidc-client-ts)": /.test(line);
+    const entry = /^ {4}"(node_modules\/[^"]+)": \{$/.exec(line)?.[1];
+    if (rootLine) out.push("        //#if (!AuthOwn)");
+    if (entry !== undefined && withoutOwn.has(entry)) {
+      out.push("    //#if (!AuthOwn)");
+      open = true;
+    }
     out.push(line);
-    if (conditional) out.push("        //#endif");
+    if (rootLine) out.push("        //#endif");
+    if (open && (line === "    }," || line === "    }")) {
+      if (line === "    }")
+        throw new Error(
+          "the last entry of the lock file is one a web project with its own sign-in leaves out",
+        );
+      out.push("    //#endif");
+      open = false;
+    }
   });
   writeFileSync(join(template, "package-lock.json"), out.join("\n"));
   console.log(
@@ -112,4 +139,44 @@ try {
   );
 } finally {
   rmSync(work, { recursive: true, force: true });
+}
+
+/** The entries (`node_modules/...` paths) that the named root dependencies reach, through dependencies, optional dependencies and the peers that are not optional, resolved as npm does: the nearest `node_modules` up the path. */
+function reachable(
+  packages: Record<
+    string,
+    {
+      dependencies?: Record<string, string>;
+      optionalDependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+      peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+    }
+  >,
+  roots: readonly string[],
+): Set<string> {
+  const seen = new Set<string>();
+  const resolve = (from: string, name: string): string | undefined => {
+    for (let base = from; ; base = base.slice(0, Math.max(0, base.lastIndexOf("/node_modules/")))) {
+      const path = base === "" ? `node_modules/${name}` : `${base}/node_modules/${name}`;
+      if (path in packages) return path;
+      if (base === "") return undefined;
+    }
+  };
+  const visit = (path: string | undefined) => {
+    if (path === undefined || seen.has(path)) return;
+    seen.add(path);
+    const entry = packages[path] ?? {};
+    const peers = Object.keys(entry.peerDependencies ?? {}).filter(
+      (name) => entry.peerDependenciesMeta?.[name]?.optional !== true,
+    );
+    for (const name of [
+      ...Object.keys(entry.dependencies ?? {}),
+      ...Object.keys(entry.optionalDependencies ?? {}),
+      ...peers,
+    ]) {
+      visit(resolve(path, name));
+    }
+  };
+  for (const name of roots) visit(resolve("", name));
+  return seen;
 }
