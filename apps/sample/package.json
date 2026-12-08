@@ -18,6 +18,7 @@
     "@eolent/settings": "workspace:*",
     "@eolent/shell": "workspace:*",
     "@eolent/ui": "workspace:*",
+    "@eolent/webhooks": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
