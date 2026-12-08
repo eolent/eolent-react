@@ -26,13 +26,12 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Label,
-  Page,
   Spinner,
-  Stack,
-  Standalone,
-  Text,
-  Textarea,
   applyTheme,
 } from "@eolent/ui";
 import type { ThemeMode } from "@eolent/ui";
@@ -145,47 +144,52 @@ function SignIn(props: {
     };
   }, []);
   return (
-    <Standalone narrow>
-      <Page title="Eolent sales invoicing">
-        <Text size="base" tone="muted">
-          Sign in with a test token of the erp sample backend.
-        </Text>
-        {Object.keys(dev).length > 0 ? (
-          <Stack direction="horizontal" gap="sm" wrap>
-            {Object.entries(dev).map(([name, token]) => (
-              <Button
-                key={name}
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  props.onToken(token);
-                }}
-              >
-                {name.toLowerCase().replace(/_/g, " ")}
-              </Button>
-            ))}
-          </Stack>
-        ) : null}
-        <Label htmlFor="token">Or paste a token</Label>
-        <Textarea
-          id="token"
-          mono
-          value={pasted}
-          onChange={(event) => {
-            setPasted(event.target.value);
-          }}
-        />
-        <Button
-          disabled={pasted.trim() === ""}
-          onClick={() => {
-            props.onToken(pasted.trim());
-          }}
-        >
-          Sign in
-        </Button>
-        {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
-      </Page>
-    </Standalone>
+    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>Eolent sales invoicing</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            Sign in with a test token of the erp sample backend.
+          </p>
+          {Object.keys(dev).length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(dev).map(([name, token]) => (
+                <Button
+                  key={name}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    props.onToken(token);
+                  }}
+                >
+                  {name.toLowerCase().replace(/_/g, " ")}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <Label htmlFor="token">Or paste a token</Label>
+          <textarea
+            id="token"
+            className="h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+            value={pasted}
+            onChange={(event) => {
+              setPasted(event.target.value);
+            }}
+          />
+          <Button
+            disabled={pasted.trim() === ""}
+            onClick={() => {
+              props.onToken(pasted.trim());
+            }}
+          >
+            Sign in
+          </Button>
+          {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -346,14 +350,28 @@ export function App(): ReactNode {
 
   if (translator === undefined) {
     return (
-      <Standalone>
+      <div className="p-8">
         <Spinner label="Loading…" />
-      </Standalone>
+      </div>
     );
   }
   return (
     <I18nProvider translator={translator}>
-      {phase.kind === "ready" ? (
+      {phase.kind === "signedOut" ? (
+        <>
+          <div className="flex justify-end gap-2 p-3">{preferences}</div>
+          <SignIn
+            problem={phase.problem}
+            onToken={(token) => {
+              void signIn(token);
+            }}
+          />
+        </>
+      ) : phase.kind === "loading" ? (
+        <div className="p-8">
+          <Spinner label="Loading…" />
+        </div>
+      ) : (
         <AuthProvider session={phase.session}>
           <AccessProvider access={phase.access}>
             <PartiesClientProvider client={phase.client}>
@@ -381,42 +399,14 @@ export function App(): ReactNode {
             </PartiesClientProvider>
           </AccessProvider>
         </AuthProvider>
-      ) : (
-        <>
-          {phase.kind === "signedOut" ? (
-            <Standalone padding="md">
-              <Stack direction="horizontal" gap="sm" justify="end">
-                {preferences}
-              </Stack>
-            </Standalone>
-          ) : null}
-          {/* Until the application is ready, its development notice follows the sign-in page or the spinner, the lg gap below it. */}
-          <Stack gap="lg">
-            {phase.kind === "signedOut" ? (
-              <SignIn
-                problem={phase.problem}
-                onToken={(token) => {
-                  void signIn(token);
-                }}
-              />
-            ) : (
-              <Standalone>
-                <Spinner label="Loading…" />
-              </Standalone>
-            )}
-            {import.meta.env.DEV ? (
-              <Standalone narrow padding="none">
-                <Alert>
-                  <AlertTitle>Development</AlertTitle>
-                  <AlertDescription>
-                    The backend is expected at the address in EOLENT_ERP_API_URL (default
-                    http://localhost:18081).
-                  </AlertDescription>
-                </Alert>
-              </Standalone>
-            ) : null}
-          </Stack>
-        </>
+      )}
+      {phase.kind === "ready" || !import.meta.env.DEV ? null : (
+        <Alert className="mx-auto mt-4 max-w-xl">
+          <AlertTitle>Development</AlertTitle>
+          <AlertDescription>
+            The backend is expected at the address in EOLENT_ERP_API_URL (default http://localhost:18081).
+          </AlertDescription>
+        </Alert>
       )}
     </I18nProvider>
   );

@@ -9,7 +9,14 @@ import tseslint from "typescript-eslint";
 // are exempt. The web template (packages/web/template, which is not linted: its template conditions are lines of its own) and what the generator writes are held to the same rule by
 // tests/screen-styles.test.ts, which also checks the stylesheets of all these folders.
 export const contractOnlyFiles = ["packages/*/src/**/*.{ts,tsx}", "apps/*/src/**/*.{ts,tsx}"];
-export const contractOnlyIgnores = ["packages/ui/**", "**/*.test.{ts,tsx}"];
+// apps/erp-sample is a frozen copy (scripts/check-frozen-copies.sh): it takes no more changes here, so its sign-in page keeps its classes until the copy is deleted; the sample of the
+// add-on repository is converted there.
+export const frozenApplications = ["apps/erp-sample"];
+export const contractOnlyIgnores = [
+  "packages/ui/**",
+  "**/*.test.{ts,tsx}",
+  ...frozenApplications.map((app) => `${app}/**`),
+];
 
 export default defineConfig(
   // Generated files (the API types) are the generator's output: they are checked by regenerating them (pnpm api:check), not by lint rules.
