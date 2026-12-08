@@ -34,7 +34,7 @@ catalog.register("webhooks", webhooksMessages);
 - `SecretDialog` (function): The dialog that shows a signing secret once: Escape does not close it, only _I have stored it_ (`onClose`). Props: `secret`, `onClose`.
 - `webhooksMessages` (value): The texts of the Webhooks screens, by culture; every key starts with `webhooks.` (register them with `createMessageCatalog().register("webhooks", webhooksMessages)`).
 - `webhooksModule` (function): The frontend module of Webhooks: `/webhook-subscriptions` and `/webhook-subscriptions/:id` (menu group Administration, `Webhooks.Subscriptions.Manage`) and `/host-webhook-subscriptions` and `/host-webhook-subscriptions/:id` (menu group Host, `Webhooks.HostSubscriptions.Manage`).
-- `webhooksApi` (function): The operations of a scope over a client (`webhooksApi(client, "host")`): list, read, create, change, delete, rotate the secret, the deliveries and resend; `get` and `update` are undefined for the host scope.
+- `webhooksApi` (function): The operations of a scope over a client (`webhooksApi(client, "host")`): list (one page), read, create, change, delete, rotate the secret, the deliveries and resend; `get` and `update` are undefined for the host scope.
 - `webhooksScopeInfo` (value): The base address of the pages and the permission of each scope.
 - `deliveryStatuses` (value): The statuses of a delivery the filter offers: `pending`, `succeeded`, `failed`.
 - `deliveryStatusAliases` (value): Statuses a host may also answer, with the status they mean (`delivered`, an earlier name, is `succeeded`).
@@ -42,6 +42,7 @@ catalog.register("webhooks", webhooksMessages);
 - `eventTypesOf` (function): The event types typed in a form, one per line or separated by commas: trimmed, without empty entries and repeats.
 - `Subscription` (type): A webhook subscription as a read shows it: `id`, `url`, `eventTypes`, `active`, `secretSetAt`, `createdAt`, `version`; never the secret.
 - `SubscriptionWithSecret` (type): The answer of a create or a rotation: the subscription and its `secret`.
+- `SubscriptionList` (interface): The subscriptions of a scope as the page reads them: `items` and `more`, whether the backend said there are more (the list operations take no cursor; the page shows a notice).
 - `SubscriptionPatch` (interface): What a change may set: `url`, `eventTypes`, `active`.
 - `Delivery` (type): One delivery of an event: the event's id and type, the status, the attempts, the last attempt with its HTTP status and error, the next attempt.
 - `ListPage` (interface): A page of a list as the API answers it.
