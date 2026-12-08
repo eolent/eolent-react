@@ -9,15 +9,13 @@ import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   EmptyState,
   LoadMore,
+  Page,
+  Section,
   Spinner,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -65,103 +63,105 @@ export function NotePage(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("tracker.note.title")}</CardTitle>
-          <Allowed permission="Tracker.Notes.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+    <Page
+      title={t("tracker.note.title")}
+      actions={
+        <Allowed permission="Tracker.Notes.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.note.new")}
+          </Button>
+        </Allowed>
+      }
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <NoteDetail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
-            >
-              {t("tracker.note.new")}
-            </Button>
-          </Allowed>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("tracker.note.field.body")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((note) => (
-                <TableRow key={note.id} aria-selected={note.id === selected}>
-                  <TableCell>
-                    <RecordLink
-                      base="/notes"
-                      id={note.id}
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onSelect={() => {
-                        setSelected(note.id);
-                      }}
-                    >
-                      {textOf(note.body)}
-                    </RecordLink>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
-              action={
-                <Allowed permission="Tracker.Notes.Create">
-                  <Button
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  >
-                    {t("tracker.note.new")}
-                  </Button>
-                </Allowed>
-              }
-            >
-              {t("tracker.note.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("tracker.note.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <NoteDetail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-      <Dialog
-        open={creating}
-        title={t("tracker.note.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <NewNote
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-    </div>
+            />
+          )}
+          <Dialog
+            open={creating}
+            title={t("tracker.note.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <NewNote
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("tracker.note.field.body")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((note) => (
+            <TableRow key={note.id} aria-selected={note.id === selected}>
+              <TableCell>
+                <RecordLink
+                  base="/notes"
+                  id={note.id}
+                  variant="ghost"
+                  size="sm"
+                  onSelect={() => {
+                    setSelected(note.id);
+                  }}
+                >
+                  {textOf(note.body)}
+                </RecordLink>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
+          action={
+            <Allowed permission="Tracker.Notes.Create">
+              <Button
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("tracker.note.new")}
+              </Button>
+            </Allowed>
+          }
+        >
+          {t("tracker.note.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("tracker.note.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -175,7 +175,6 @@ function NewNote(props: { readonly onCreated: (id: string) => void; readonly onC
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         // The rules of the fields are checked first: nothing is sent while one is broken. The backend still has the last word.
@@ -199,26 +198,28 @@ function NewNote(props: { readonly onCreated: (id: string) => void; readonly onC
           });
       }}
     >
-      <Fields
-        prefix="new-note"
-        specs={specs}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("tracker.note.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("tracker.note.create")}
-        </Button>
-      </FormActions>
+      <Stack>
+        <Fields
+          prefix="new-note"
+          specs={specs}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("tracker.note.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("tracker.note.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -238,17 +239,19 @@ function NoteDetail(props: { readonly id: string; readonly onChanged: () => void
   }
   const note = result.value;
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{textOf(note.body)}</CardTitle>
+    <Section
+      title={textOf(note.body)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("tracker.note.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
+      }
+    >
+      {/* One block: the part that removes the note follows the form directly, set apart by its own line. */}
+      <div>
         <NoteView note={note} />
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 

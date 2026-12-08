@@ -26,7 +26,7 @@ function @Entity@Remove(props: { readonly @entity@: @Entity@Record; readonly onR
   const [ask, asking] = useAsk();
   return (
     <Allowed permission={removePermission}>
-      <div className="flex flex-col gap-3 border-t pt-4">
+      <Stack separated gap="md">
         {asking}
         <StaleNotice
           stale={change.stale}
@@ -39,7 +39,7 @@ function @Entity@Remove(props: { readonly @entity@: @Entity@Record; readonly onR
           reloadLabel={t("@modulekey@.@entitykey@.stale.reload")}
         />
         {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <div className="flex justify-end">
+        <Stack direction="horizontal" justify="end">
           <Button
             variant="destructive"
             disabled={change.pending}
@@ -75,8 +75,8 @@ function @Entity@Remove(props: { readonly @entity@: @Entity@Record; readonly onR
           >
             {t("@modulekey@.@entitykey@.remove")}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </Allowed>
   );
 }`;

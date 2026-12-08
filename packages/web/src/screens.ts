@@ -288,23 +288,24 @@ function cell(names: Names, field: FieldDefinition, isDisplay: boolean, key: str
   if (isDisplay) {
     const id = names.camel + ".id";
     return [
-      "                  <TableCell>",
-      "                    <RecordLink",
-      `                      base="/${names.route}"`,
-      `                      id={${id}}`,
-      '                      className={buttonVariants({ variant: "ghost", size: "sm" })}',
-      "                      onSelect={() => {",
-      `                        setSelected(${id});`,
-      "                      }}",
-      "                    >",
-      `                      {textOf(${value})}`,
-      "                    </RecordLink>",
-      "                  </TableCell>",
+      "              <TableCell>",
+      "                <RecordLink",
+      `                  base="/${names.route}"`,
+      `                  id={${id}}`,
+      '                  variant="ghost"',
+      '                  size="sm"',
+      "                  onSelect={() => {",
+      `                    setSelected(${id});`,
+      "                  }}",
+      "                >",
+      `                  {textOf(${value})}`,
+      "                </RecordLink>",
+      "              </TableCell>",
     ].join("\n");
   }
   return field.type === "bool"
-    ? `                  <TableCell>{${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")}</TableCell>`
-    : `                  <TableCell>{textOf(${value})}</TableCell>`;
+    ? `              <TableCell>{${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")}</TableCell>`
+    : `              <TableCell>{textOf(${value})}</TableCell>`;
 }
 
 function page(names: Names, targets: Map<string, Target>): string {
@@ -323,7 +324,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     columns,
   );
   const heads = shown
-    .map((f) => `                <TableHead>{t("${key}.field.${f.name}")}</TableHead>`)
+    .map((f) => `            <TableHead>{t("${key}.field.${f.name}")}</TableHead>`)
     .join("\n");
   const cells = shown.map((f) => cell(names, f, f === display, key)).join("\n");
   const tokens = new Map<string, string>([
@@ -410,12 +411,15 @@ function imports(e: EntityDefinition, used: string[], targets: Map<string, Targe
       ? 'import { useChange, useList, useResource } from "@eolent/shell/data";'
       : 'import { useList, useResource } from "@eolent/shell/data";',
   );
-  const ui = ["Button", "buttonVariants", "Card", "CardContent", "CardHeader", "CardTitle"];
+  const ui = ["Button"];
   if (e.create) ui.push("Dialog");
   ui.push(
     "EmptyState",
     "LoadMore",
+    "Page",
+    "Section",
     "Spinner",
+    ...(e.create || e.update || e.delete ? ["Stack"] : []),
     "Table",
     "TableBody",
     "TableCell",
@@ -438,7 +442,8 @@ function imports(e: EntityDefinition, used: string[], targets: Map<string, Targe
 
 function pickers(names: Names, targets: Map<string, Target>, mode: "new" | "form" | "view"): string {
   const key = `${names.moduleKey}.${names.camel}`;
-  const indent = "      ";
+  // The forms hold their fields in a Stack, a level deeper than the view's fragment.
+  const indent = mode === "view" ? "      " : "        ";
   const lines: string[] = [];
   for (const field of names.definition.fields) {
     const target = targets.get(field.name);

@@ -288,12 +288,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
               <option value="b">B</option>
             </ui.Select>
             <ui.Textarea aria-label="Note" defaultValue="x" />
+            <ui.Textarea aria-label="Token" mono defaultValue="eyJ" spellCheck={false} />
           </>,
         );
         const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Kind" });
         expect(select.tagName).toBe("SELECT");
         expect(select.value).toBe("b");
         expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" }).value).toBe("x");
+        // A mono box is the same native textarea: only its look differs, and no prop of its own reaches the element.
+        const token = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Token" });
+        expect(token.tagName).toBe("TEXTAREA");
+        expect(token.value).toBe("eyJ");
+        expect(token.getAttribute("spellcheck")).toBe("false");
+        expect(token.hasAttribute("mono")).toBe(false);
       });
 
       it("a form field labels its control, links its help and announces its error", () => {
@@ -679,6 +686,47 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByRole("region", { name: "Lines" }).textContent).toContain("lines");
       });
 
+      it("Standalone is a <div> holding its children, narrow or not, and leaks none of its props", () => {
+        render(
+          <>
+            <ui.Standalone data-testid="alone" padding="md">
+              <ui.Button>Dark</ui.Button>
+            </ui.Standalone>
+            <ui.Standalone data-testid="narrow" narrow padding="none">
+              <ui.Page title="Sign in">
+                <ui.Button>Sign in with the provider</ui.Button>
+              </ui.Page>
+            </ui.Standalone>
+          </>,
+        );
+        for (const id of ["alone", "narrow"]) {
+          const element = screen.getByTestId(id);
+          expect(element.tagName).toBe("DIV");
+          expect(element.hasAttribute("narrow")).toBe(false);
+          expect(element.hasAttribute("padding")).toBe(false);
+        }
+        expect(screen.getByTestId("alone").textContent).toBe("Dark");
+        expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+        expect(
+          screen
+            .getByTestId("narrow")
+            .contains(screen.getByRole("button", { name: "Sign in with the provider" })),
+        ).toBe(true);
+      });
+
+      it("a separated Stack is the same <div> with its children in order", () => {
+        render(
+          <ui.Stack data-testid="remove" separated gap="md">
+            <span>question</span>
+            <ui.Button variant="destructive">Remove</ui.Button>
+          </ui.Stack>,
+        );
+        const element = screen.getByTestId("remove");
+        expect(element.tagName).toBe("DIV");
+        expect(element.hasAttribute("separated")).toBe(false);
+        expect(element.textContent).toBe("questionRemove");
+      });
+
       it("Stack, Columns and Toolbar are a <div>, Inline a <span>, and they keep their children in order", () => {
         render(
           <>
@@ -723,6 +771,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
               body
             </ui.Page>
             <ui.Section title="s" className="contract-section" data-part="section" />
+            <ui.Standalone className="contract-standalone" data-part="standalone" />
             <ui.Stack className="contract-stack" data-part="stack" />
             <ui.Columns className="contract-columns" data-part="columns" />
             <ui.Toolbar className="contract-toolbar" data-part="toolbar" />
@@ -743,6 +792,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         for (const part of [
           "page",
           "section",
+          "standalone",
           "stack",
           "columns",
           "toolbar",
@@ -1163,6 +1213,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(companies.textContent).toBe("Example LtdSample Inc");
       });
 
+      it("CornerActions is a <div> holding its controls in order", () => {
+        render(
+          <ui.CornerActions data-testid="corner" aria-label="Preferences">
+            <ui.Button size="sm">Česky</ui.Button>
+            <ui.Button size="sm">Dark</ui.Button>
+          </ui.CornerActions>,
+        );
+        const corner = screen.getByTestId("corner");
+        expect(corner.tagName).toBe("DIV");
+        expect(corner.getAttribute("aria-label")).toBe("Preferences");
+        expect(corner.textContent).toBe("ČeskyDark");
+      });
+
       it("a toast shows its message and its buttons in its region", () => {
         render(
           <ui.ToastRegion aria-live="polite" data-testid="region">
@@ -1370,6 +1433,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
               <ui.ListboxOption className="contract-option" data-part="option" />
             </ui.Listbox>
             <ui.ToastRegion className="contract-region" data-part="region" />
+            <ui.CornerActions className="contract-corner" data-part="corner" />
             <ui.Toast className="contract-toast" data-part="toast" />
             <ui.Checkbox aria-label="c" className="contract-checkbox" data-part="checkbox" />
             <ui.Choice label="c" className="contract-choice" data-part="choice" />
@@ -1405,6 +1469,7 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           "listbox",
           "option",
           "region",
+          "corner",
           "toast",
           "checkbox",
           "choice",

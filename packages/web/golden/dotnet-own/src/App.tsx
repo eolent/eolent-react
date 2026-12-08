@@ -17,7 +17,7 @@ import {
   useT,
 } from "@eolent/shell";
 import type { NavigateOptions, Translator } from "@eolent/shell";
-import { Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardHeader, CardTitle, FormField, Input, Spinner, applyTheme } from "@eolent/ui";
+import { Alert, AlertDescription, AlertTitle, Button, FormField, Input, Page, Spinner, Stack, Standalone, applyTheme } from "@eolent/ui";
 import { createAppClient, createPlatformClient } from "./client.ts";
 import type { AppClient } from "./client.ts";
 import { TenantsClientProvider } from "@eolent/tenants";
@@ -79,37 +79,33 @@ function SignIn(props: { readonly problem: Problem | undefined; readonly ended: 
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{title}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {props.ended ? (
-            <Alert>
-              <AlertTitle>{t("shell.session.ended.title")}</AlertTitle>
-              <AlertDescription>{t("shell.session.ended.detail")}</AlertDescription>
-            </Alert>
-          ) : null}
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setPending(true);
-              setMessage(undefined);
-              session.logIn({ email, password }).then(
-                () => {
-                  setPending(false);
-                  props.onSignedIn();
-                },
-                (error: unknown) => {
-                  setMessage(error instanceof Error ? error.message : "The sign-in failed.");
-                  setPending(false);
-                },
-              );
-            }}
-          >
+    <Standalone narrow>
+      <Page title={title}>
+        {props.ended ? (
+          <Alert>
+            <AlertTitle>{t("shell.session.ended.title")}</AlertTitle>
+            <AlertDescription>{t("shell.session.ended.detail")}</AlertDescription>
+          </Alert>
+        ) : null}
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPending(true);
+            setMessage(undefined);
+            session.logIn({ email, password }).then(
+              () => {
+                setPending(false);
+                props.onSignedIn();
+              },
+              (error: unknown) => {
+                setMessage(error instanceof Error ? error.message : "The sign-in failed.");
+                setPending(false);
+              },
+            );
+          }}
+        >
+          <Stack>
             <FormField htmlFor="signin-email" label={t("signin.email")}>
               <Input
                 id="signin-email"
@@ -138,11 +134,11 @@ function SignIn(props: { readonly problem: Problem | undefined; readonly ended: 
             <Button type="submit" disabled={pending}>
               {t("shell.session.signIn")}
             </Button>
-          </form>
-          {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
-        </CardContent>
-      </Card>
-    </div>
+          </Stack>
+        </form>
+        {props.problem === undefined ? null : <ProblemAlert problem={props.problem} />}
+      </Page>
+    </Standalone>
   );
 }
 
@@ -268,9 +264,9 @@ export function App(): ReactNode {
 
   if (translator === undefined || phase.kind === "starting" || phase.kind === "loading") {
     return (
-      <div className="p-8">
+      <Standalone>
         <Spinner label="Loading…" />
-      </div>
+      </Standalone>
     );
   }
   return (
