@@ -945,14 +945,16 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
       `    page(client, [...readAndCreate, ${read}]);`,
       "    await waitFor(() => {",
       `      const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/${kebab(t.plural ?? "")}/${targetId}");`,
-      `      expect(links.map((l) => l.textContent)).toEqual(["${targetName(t)}"]);`,
+      "      expect(links.length).toBeGreaterThan(0);",
+      `      expect(links.every((l) => l.textContent === "${targetName(t)}")).toBe(true);`,
       "    });",
       "  });",
       "",
       `  it("reads no ${words} for a person who may not read them, and shows the id", async () => {`,
       `    const { client, calls } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });`,
       "    page(client, readAndCreate);",
-      `    expect(await screen.findByText("${targetId}")).toBeTruthy();`,
+      // Every reference of the sample row holds the same id, so the id may show in more than one cell.
+      `    expect((await screen.findAllByText("${targetId}")).length).toBeGreaterThan(0);`,
       `    expect(calls.filter((c) => c.path === "/api/v1/${t.apiPath}/{${t.idParam}}")).toHaveLength(0);`,
       "  });",
     );

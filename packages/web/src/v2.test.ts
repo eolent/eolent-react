@@ -148,6 +148,31 @@ describe("the screens of version 2, against golden/v2-modules", () => {
     expect(registerSection(page, section)).toBe(page);
   });
 
+  it("writes reference tests that hold when a row names two records (the sample gives both the same id)", () => {
+    const twice: EntityDefinition = {
+      ...commentV2,
+      fields: [
+        ...commentV2.fields,
+        { name: "categoryId", type: "guid", required: false, reference: "Category" },
+      ],
+      references: {
+        ...commentV2.references,
+        categoryId: {
+          entity: "Category",
+          plural: "Categories",
+          apiPath: "categories",
+          idParam: "categoryId",
+          display: "name",
+          lookup: true,
+        },
+      },
+    };
+    const text = screenFiles(twice).find((f) => f.path === "comment.test.tsx")?.text ?? "";
+    expect(text).toContain("reads no category for a person who may not read them");
+    expect(text).toContain("reads no ticket for a person who may not read them");
+    expect(text).not.toMatch(/findByText\("11111111-/);
+  });
+
   it("gives a lookup's page no section of the records that name it", () => {
     expect(sectionsOf(categoryV2, [ticketV2, commentV2])).toEqual([]);
     expect(sectionsOf(ticketV2, [categoryV2, commentV2]).map((s) => s.child.entity)).toEqual(["Comment"]);
