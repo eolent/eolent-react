@@ -19,11 +19,11 @@ export type WebhookScope = "tenant" | "host";
 /** The statuses of a delivery the status filter offers (the values of the hub's conformance stub and the .NET host). */
 export const deliveryStatuses = ["pending", "succeeded", "failed"] as const;
 
-/** Statuses a host may also answer, shown with the label of the status they mean: `delivered` is a success, `delivering` an attempt in progress. */
-export const deliveryStatusAliases: Readonly<Record<string, string>> = {
-  delivered: "succeeded",
-  delivering: "pending",
-};
+/** Statuses a host may also answer, shown with the label of the status they mean: `delivered` (an earlier name) is a success. */
+export const deliveryStatusAliases: Readonly<Record<string, string>> = { delivered: "succeeded" };
+
+/** Statuses that are shown but not offered in the filter: `delivering`, an attempt in flight. */
+export const transientDeliveryStatuses = ["delivering"] as const;
 
 /** A page of a list as the API answers it. */
 export interface ListPage<T> {

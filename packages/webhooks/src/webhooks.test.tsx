@@ -333,10 +333,13 @@ describe("the webhooks screen", () => {
     });
   });
 
-  it("shows a delivery a host answers as delivered as a success", async () => {
+  it("shows a delivery in flight as Sending and one a host answers as delivered as a success", async () => {
     const { client } = tenantBackend({
       "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: null }),
-      "GET /api/v1/webhook-deliveries": () => ({ items: [delivery("delivered")], nextCursor: null }),
+      "GET /api/v1/webhook-deliveries": () => ({
+        items: [delivery("delivered"), { ...delivery("delivering"), id: "d2", eventId: "evt-2" }],
+        nextCursor: null,
+      }),
     });
     render(
       <Wrapper client={client} permissions={manage}>
@@ -346,6 +349,7 @@ describe("the webhooks screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "https://receiver.example/hooks" }));
     const table = await screen.findByRole("table", { name: "Deliveries" });
     expect(within(table).getByText("Delivered")).toBeTruthy();
+    expect(within(table).getByText("Sending")).toBeTruthy();
   });
 
   it("deletes a subscription only after a question", async () => {

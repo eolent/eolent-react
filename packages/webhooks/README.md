@@ -19,7 +19,7 @@ catalog.register("webhooks", webhooksMessages);
 - _New subscription_ asks for the address and the event types (one per line, an exact type or a prefix ending in `.*`) and sends one `Idempotency-Key` per form.
 - **The signing secret is shown once**: the answer of a create and of _Rotate secret_ carries it, and the page shows it in a dialog that Escape does not close, with _Copy_ and _I have stored it_. The secret lives only in that dialog and is gone when it closes; a read of a subscription never has it.
 - The open subscription (`/webhook-subscriptions/<id>`) is changed with `If-Match` (a `412` offers the current version), its secret rotated after a question, and it is deleted after a question. The host subscriptions have no change operation, so their page has no edit form.
-- The deliveries of the open subscription, newest first, with a status filter and _Resend_, which sends the event again with the same `webhook-id`. A host that answers a delivered event as `delivered` instead of `succeeded` is shown the same.
+- The deliveries of the open subscription, newest first, with a status filter and _Resend_, which sends the event again with the same `webhook-id`. A delivery being sent (`delivering`) is shown as _Sending_; `delivered`, an earlier name of `succeeded`, is shown the same as it.
 
 ## API
 
@@ -37,7 +37,8 @@ catalog.register("webhooks", webhooksMessages);
 - `webhooksApi` (function): The operations of a scope over a client (`webhooksApi(client, "host")`): list, read, create, change, delete, rotate the secret, the deliveries and resend; `get` and `update` are undefined for the host scope.
 - `webhooksScopeInfo` (value): The base address of the pages and the permission of each scope.
 - `deliveryStatuses` (value): The statuses of a delivery the filter offers: `pending`, `succeeded`, `failed`.
-- `deliveryStatusAliases` (value): Statuses a host may also answer, with the status they mean (`delivered` is `succeeded`, `delivering` is `pending`).
+- `deliveryStatusAliases` (value): Statuses a host may also answer, with the status they mean (`delivered`, an earlier name, is `succeeded`).
+- `transientDeliveryStatuses` (value): Statuses shown but not offered in the filter: `delivering`, an attempt in flight.
 - `eventTypesOf` (function): The event types typed in a form, one per line or separated by commas: trimmed, without empty entries and repeats.
 - `Subscription` (type): A webhook subscription as a read shows it: `id`, `url`, `eventTypes`, `active`, `secretSetAt`, `createdAt`, `version`; never the secret.
 - `SubscriptionWithSecret` (type): The answer of a create or a rotation: the subscription and its `secret`.
