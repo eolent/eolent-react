@@ -227,6 +227,23 @@ function queryString(query: Untyped["query"], filter: Untyped["filter"], sort: U
   return pairs.length === 0 ? "" : `?${pairs.join("&")}`;
 }
 
+// A relative base URL is resolved against this placeholder, so the same comparison serves an absolute and a relative one.
+const relativeReference = "http://relative.invalid";
+
+/**
+ * Whether `url` goes to the origin of `base` (hub ADR 0022, decision 3: the access token is sent only to the application's own API). A path that would leave it, such as
+ * `//other.example/x` after a relative base or `@other.example/x` after an absolute one, does not.
+ */
+export function sameOrigin(base: string, url: string): boolean {
+  try {
+    return (
+      new URL(url, relativeReference).origin === new URL(base === "" ? "/" : base, relativeReference).origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 function problemOf(status: number, text: string, contentType: string): Problem {
   if (contentType.includes("json")) {
     try {
@@ -268,6 +285,13 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
   }
 
   const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
+    const url = `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter, given?.sort)}`;
+    // Checked before the token is read: the token never reaches a request to another origin (hub ADR 0022). An outside service is called with createServiceClient.
+    if (!sameOrigin(base, url)) {
+      throw new TypeError(
+        `The Eolent client sends requests only to the origin of its baseUrl, and ${template} leaves it. Call an outside service through an operation of your module, or with createServiceClient.`,
+      );
+    }
     const headers: Record<string, string> = {
       accept: "application/json, application/problem+json",
       ...given?.headers,
@@ -296,10 +320,7 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     if (given?.signal) {
       init.signal = given.signal;
     }
-    const response = await (options.fetch ?? fetch)(
-      `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter, given?.sort)}`,
-      init,
-    );
+    const response = await (options.fetch ?? fetch)(url, init);
 
     if (response.status === 204) {
       return undefined;

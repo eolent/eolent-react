@@ -35,6 +35,22 @@ await client.patch("/api/v1/widgets/{widgetId}", {
 
 A response that is not a success throws `ApiError` (`error.problem` has `code`, `status`, `title`, `detail`, `traceId`; branch on `code`, never on the text). A change of a versioned resource sends `If-Match` (`ifMatch(resource)` builds it from `version`); a create that may be repeated sends an `Idempotency-Key`.
 
+### Outside services: `createServiceClient`
+
+The Eolent client sends requests only to the origin of its `baseUrl`: a path that would leave it (`//other.example/...` after a relative base, `@other.example/...` after an absolute one) throws a `TypeError` before the token is read, so the Eolent token never reaches another service (hub ADR 0022). An outside service is called through an operation of your module by default. A screen calls one from the browser only when it needs no secret, the server does not trust the answer and the service accepts the application's origin; then with its own client:
+
+```ts
+import { createServiceClient } from "@eolent/api-client";
+
+const maps = createServiceClient({
+  baseUrl: "https://maps.example.com/v1",
+  headers: { "x-api-key": browserKey },
+});
+const { suggestions } = await maps.get<{ suggestions: string[] }>("/suggest", { query: { q: typed } });
+```
+
+It sends only what its own `getToken` and `headers` give, never the browser's cookies, stays on the origin of its `baseUrl`, and cancels a request after `timeoutMs` (10 seconds). A failure throws `ServiceError`, whose `body` is for a log, not for the screen. The service's origin must be in the deployment's `connect-src` (`WEB_CONNECT_ORIGINS` of a generated web project).
+
 ### `parseError`: a backend whose errors are not Eolent problem details
 
 `ClientOptions.parseError` reads the body of a response that was not a success, for a backend whose error bodies have another shape (a surface with its own format next to the Eolent one, `{"errors": {...}}`, say). It gets `{ status, text, contentType }` and returns the `Problem` to throw, or `undefined` to leave the body to the default reading. It runs for every failed response, so it must decline what it does not recognise (an empty body, a proxy's HTML page). The status of the thrown error is always the HTTP status of the response.
@@ -70,9 +86,14 @@ The client sends `Authorization: Bearer <token>` whenever `getToken` returns a t
 - `createClient` (function): Creates the client of the default description (the sample's description); a backend with other modules has its own, for example `createErpClient` of `@eolent/api-client/erp`.
 - `createClientFor` (function): Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an `ApiError`; a `204` returns `undefined`.
 - `ifMatch` (function): The `If-Match` value for a change of a versioned resource: its `version` in double quotes, the same as the `ETag` the backend sent (spec/api-conventions.md section 7). The client returns response bodies and not headers, so this is how a caller gets the value: `headers: { "If-Match": ifMatch(widget) }`.
+- `createServiceClient` (function): Creates a client for an outside service that a screen calls from the browser (hub ADR 0022, route A): `get`, `post`, `put`, `patch`, `delete` of a path under `baseUrl`, returning the parsed JSON. No Eolent session, no cookies (`credentials: "omit"`), only the origin of `baseUrl`, a timeout (`timeoutMs`, 10 seconds).
+- `ServiceError` (class): A response of an outside service that was not a success, or a success that was not JSON: `status` and `body` (at most 200 characters, for a log; never shown to the user as it is).
+- `ServiceClient` (interface): The client `createServiceClient` returns; each method takes a path and a `ServiceRequest` and returns the body typed as the caller says (`get<T>`).
+- `ServiceClientOptions` (interface): The options of `createServiceClient`: `baseUrl`, `getToken` (the person's token for that service, never the Eolent session's), `headers` (a browser key's header, say), `fetch`, `timeoutMs`.
+- `ServiceRequest` (interface): The options of one request to an outside service: `query`, `body` (sent as JSON), `headers`, `signal`.
 - `Client` (type): The client of the default description (the sample's description, `openapi/v1.json` in the kit's source repository; the file is not in the package).
 - `ClientOf` (interface): The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`). `Client` is the one of the default description; a backend with other modules has its own (`ErpClient` in `@eolent/api-client/erp`).
-- `ClientOptions` (interface): The options of `createClient` and `createClientFor`: `baseUrl`, `getToken`, `getTenant`, `getLanguage`, `fetch`, `credentials` (`fetch`'s own, `include` behind a proxy that signs people in with a cookie), `onUnauthorized` (called on a `401` with `{ sentToken }`, whether the call carried a token; the application ends its session there) and `parseError` (see the section above).
+- `ClientOptions` (interface): The options of `createClient` and `createClientFor`: `baseUrl` (requests never leave its origin), `getToken`, `getTenant`, `getLanguage`, `fetch`, `credentials` (`fetch`'s own, `include` behind a proxy that signs people in with a cookie), `onUnauthorized` (called on a `401` with `{ sentToken }`, whether the call carried a token; the application ends its session there) and `parseError` (see the section above).
 - `Method` (type): `"get" | "post" | "put" | "patch" | "delete"`, the methods of the client.
 - `PathsFor` (type): The paths of the default description (the sample's) that have an operation for the method.
 - `PathsOf` (type): The paths of a description (the `paths` interface that openapi-typescript generates) that have an operation for the method.

@@ -33,6 +33,8 @@ The screens of the platform are in it from the start, each for the people who ho
 
 Screens for an entity: `eolent entity add <Entity> --module <Module> --ui` (from the solution folder). Checks: `npm run typecheck`, `npm test`, `npm run build`.
 
+An outside service (an address lookup, a register, another company system) is called through an operation of your module, so the host keeps the credential, the permission and the audit. A screen calls one from the browser only when the service needs no secret, the host does not trust the answer, and the service accepts calls from this site: then with `createServiceClient` of `@eolent/api-client`, never with the Eolent client or its token, and with the service's origin in `WEB_CONNECT_ORIGINS` of the web image (space-separated `https://` origins, no wildcard; `scripts/start-web.sh` checks them and the Caddyfile adds them to `connect-src`).
+
 <!--#if (AuthOidc)-->
 With the reference identity provider of eolent-dotnet (`deploy/reference-idp`), `./web-env.sh > <this folder>/.env.local` writes the three settings.
 <!--#endif-->
