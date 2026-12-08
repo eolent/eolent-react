@@ -284,7 +284,8 @@ function JobDetail(props: {
           </TableHeader>
           <TableBody>
             {runs.items.map((run) => (
-              <RunRow key={run.id} api={api} run={run} />
+              // Keyed by the status too: a reload that answers a newer state of the same run replaces the row's own copy.
+              <RunRow key={`${run.id}:${run.status}:${String(run.attempt)}`} api={api} run={run} />
             ))}
           </TableBody>
         </Table>
@@ -312,9 +313,18 @@ function RunRow(props: { readonly api: ScopeApi; readonly run: JobRun }): ReactN
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api.getRun(run.id, controller.signal).then(setRun, () => undefined);
-    }, runRefreshInterval);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A failed read (a network blip, a 503) schedules the next one, so one error never freezes the row; a read for a row that is gone is aborted.
+    const schedule = (): void => {
+      timer = setTimeout(() => {
+        api.getRun(run.id, controller.signal).then(setRun, () => {
+          if (!controller.signal.aborted) {
+            schedule();
+          }
+        });
+      }, runRefreshInterval);
+    };
+    schedule();
     return () => {
       clearTimeout(timer);
       controller.abort();
