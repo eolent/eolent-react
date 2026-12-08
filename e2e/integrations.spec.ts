@@ -56,7 +56,8 @@ test("tenant A sets a secret setting, never sees it again, and clears it", async
   await menu(page).getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "Widgets.Register.ApiKey" });
-  await row.getByRole("button", { name: "Replace Widgets.Register.ApiKey" }).click();
+  // Not set yet: the button says Set (after a save, Replace).
+  await row.getByRole("button", { name: /^(Set|Replace) Widgets\.Register\.ApiKey$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Change Widgets.Register.ApiKey" });
   const field = dialog.getByLabel("New value");
   await expect(field).toHaveAttribute("type", "password");
