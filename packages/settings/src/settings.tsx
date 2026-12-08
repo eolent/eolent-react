@@ -245,7 +245,12 @@ function SettingRow(props: {
               size="sm"
               variant="outline"
               aria-label={t(
-                isSecret(setting) ? "settings.action.replace.named" : "settings.action.change.named",
+                // The name a screen reader hears starts with the visible text (WCAG 2.5.3): Set, Replace or Change.
+                isSecret(setting)
+                  ? setting.isSet
+                    ? "settings.action.replace.named"
+                    : "settings.action.set.named"
+                  : "settings.action.change.named",
                 {
                   name: setting.name,
                 },
@@ -329,7 +334,7 @@ function SettingForm(props: {
       onSubmit={(event) => {
         event.preventDefault();
         // An empty secret is never sent: clearing is its own action, and an empty value is refused by the backend anyway.
-        if (secret && typed === "") {
+        if (secret && typed.trim() === "") {
           setEmptySecret(true);
           return;
         }

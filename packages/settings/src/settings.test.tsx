@@ -226,6 +226,10 @@ describe("the value of a field", () => {
   it("is sent as the setting's type, and text that is not of the type is left for the backend to refuse", () => {
     expect(valueOf("integer", " 42 ")).toBe(42);
     expect(valueOf("integer", "4.5")).toBe("4.5");
+    expect(valueOf("integer", "0x10")).toBe("0x10");
+    expect(valueOf("integer", "0b1")).toBe("0b1");
+    expect(valueOf("number", "1e3")).toBe("1e3");
+    expect(valueOf("number", "-2.25")).toBe(-2.25);
     expect(valueOf("number", "4.5")).toBe(4.5);
     expect(valueOf("number", "")).toBe("");
     expect(valueOf("boolean", "true")).toBe(true);
@@ -263,7 +267,7 @@ describe("the settings screen", () => {
         <TenantSettingsPage />
       </Wrapper>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Replace Widgets.Register.ApiKey" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Set Widgets.Register.ApiKey" }));
     let dialog = await screen.findByRole("dialog", { name: "Change Widgets.Register.ApiKey", hidden: true });
     let field = within(dialog).getByLabelText<HTMLInputElement>("New value");
     expect(field.type).toBe("password");
@@ -274,6 +278,10 @@ describe("the settings screen", () => {
     expect(
       await within(dialog).findByText("Type the new value. To remove the secret, use Clear."),
     ).toBeTruthy();
+    expect(sent).toEqual([]);
+    // Spaces only are empty too.
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(sent).toEqual([]);
     fireEvent.change(field, { target: { value: marker } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -346,7 +354,7 @@ describe("the settings screen", () => {
     );
     expect(await screen.findByRole("heading", { name: "Host settings", level: 1 })).toBeTruthy();
     expect(screen.getByText("Not set")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Replace Widgets.Register.ApiKey" }).textContent).toBe("Set");
+    expect(screen.getByRole("button", { name: "Set Widgets.Register.ApiKey" }).textContent).toBe("Set");
     expect(calls.map((call) => call.path)).toEqual(["/api/v1/host-settings"]);
   });
 
