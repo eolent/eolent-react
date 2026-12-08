@@ -354,6 +354,28 @@ describe("the webhooks screen", () => {
     });
   });
 
+  it("shows the newer status of a delivery after Refresh", async () => {
+    let status = "pending";
+    const { client } = tenantBackend({
+      "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: null }),
+      "GET /api/v1/webhook-deliveries": () => ({ items: [delivery(status)], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={manage}>
+        <TenantWebhooksPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "https://receiver.example/hooks" }));
+    expect(
+      await within(await screen.findByRole("table", { name: "Deliveries" })).findByText("Waiting"),
+    ).toBeTruthy();
+    status = "succeeded";
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(
+      await within(await screen.findByRole("table", { name: "Deliveries" })).findByText("Delivered"),
+    ).toBeTruthy();
+  });
+
   it("shows a delivery in flight as Sending and one a host answers as delivered as a success", async () => {
     const { client } = tenantBackend({
       "GET /api/v1/webhook-subscriptions": () => ({ items: [subscription()], nextCursor: null }),
