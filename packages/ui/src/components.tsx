@@ -295,11 +295,17 @@ export function TableCell({
   );
 }
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">): ReactNode {
+export type TextareaProps = ComponentProps<"textarea"> & {
+  /** A box for a code, a key or a token pasted in: a small fixed-width font, so the characters can be told apart, and room for a few lines of it. */
+  readonly mono?: boolean | undefined;
+};
+
+export function Textarea({ mono, className, ...props }: TextareaProps): ReactNode {
   return (
     <textarea
       className={cn(
         `flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
+        mono === true ? "h-24 p-2 font-mono text-xs" : "",
         className,
       )}
       {...props}

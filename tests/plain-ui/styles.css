@@ -244,6 +244,32 @@ code {
   text-decoration: underline;
 }
 
+.plain-separated {
+  padding-top: var(--plain-space-lg);
+  border-top: 1px solid var(--border);
+}
+
+.plain-standalone {
+  box-sizing: border-box;
+}
+
+.plain-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--plain-space-lg);
+  width: 100%;
+  max-width: 36rem;
+  margin-inline: auto;
+}
+
+.plain-corner {
+  position: fixed;
+  right: var(--plain-space-md);
+  bottom: var(--plain-space-md);
+  display: flex;
+  gap: var(--plain-space-sm);
+}
+
 .plain-heading {
   font-size: 0.95rem;
 }

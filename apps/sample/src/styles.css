@@ -1,5 +1,4 @@
 @import "@eolent/ui/styles.css";
-@source "../../../packages/shell/src";
 
 /* The page colours come from the theme on every page, signed in or not, so nothing depends on a wrapper to be readable in dark mode. */
 body {

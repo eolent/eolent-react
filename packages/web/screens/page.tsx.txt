@@ -47,98 +47,99 @@ export function @Entity@Page(): ReactNode {
     [client],
   );
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle as="h1">{t("@modulekey@.@entitykey@.title")}</CardTitle>
+    <Page
+      title={t("@modulekey@.@entitykey@.title")}
 @CreateBegin@
-          <Allowed permission="@Module@.@Plural@.Create">
-            <Button
-              onClick={() => {
-                setCreating(true);
+      actions={
+        <Allowed permission="@Module@.@Plural@.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("@modulekey@.@entitykey@.new")}
+          </Button>
+        </Allowed>
+      }
+@CreateEnd@
+      detail={
+        <>
+          {selected === undefined ? null : (
+            <@Entity@Detail
+              key={selected}
+              id={selected}
+              onChanged={list.reload}
+              onClose={() => {
+                setSelected(undefined);
               }}
-            >
-              {t("@modulekey@.@entitykey@.new")}
-            </Button>
-          </Allowed>
+            />
+          )}
+@CreateBegin@
+          <Dialog
+            open={creating}
+            title={t("@modulekey@.@entitykey@.new")}
+            onClose={() => {
+              setCreating(false);
+            }}
+          >
+            <New@Entity@
+              onCreated={(id) => {
+                setCreating(false);
+                setSelected(id);
+                list.reload();
+              }}
+              onCancel={() => {
+                setCreating(false);
+              }}
+            />
+          </Dialog>
 @CreateEnd@
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-          <Table>
-            <TableHeader>
-              <TableRow>
+        </>
+      }
+    >
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <Table>
+        <TableHeader>
+          <TableRow>
 @@HEADS@@
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.items.map((@entity@) => (
-                <TableRow key={@entity@.id} aria-selected={@entity@.id === selected}>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((@entity@) => (
+            <TableRow key={@entity@.id} aria-selected={@entity@.id === selected}>
 @@CELLS@@
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-          {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-            <EmptyState
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
+        <EmptyState
 @CreateBegin@
-              action={
-                <Allowed permission="@Module@.@Plural@.Create">
-                  <Button
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  >
-                    {t("@modulekey@.@entitykey@.new")}
-                  </Button>
-                </Allowed>
-              }
+          action={
+            <Allowed permission="@Module@.@Plural@.Create">
+              <Button
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("@modulekey@.@entitykey@.new")}
+              </Button>
+            </Allowed>
+          }
 @CreateEnd@
-            >
-              {t("@modulekey@.@entitykey@.none")}
-            </EmptyState>
-          ) : null}
-          <LoadMore
-            hasMore={list.hasMore}
-            loading={list.loading}
-            onMore={list.more}
-            label={t("@modulekey@.@entitykey@.more")}
-            loadingLabel={t("shell.loading")}
-          />
-        </CardContent>
-      </Card>
-      {selected === undefined ? null : (
-        <@Entity@Detail
-          key={selected}
-          id={selected}
-          onChanged={list.reload}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
-      )}
-@CreateBegin@
-      <Dialog
-        open={creating}
-        title={t("@modulekey@.@entitykey@.new")}
-        onClose={() => {
-          setCreating(false);
-        }}
-      >
-        <New@Entity@
-          onCreated={(id) => {
-            setCreating(false);
-            setSelected(id);
-            list.reload();
-          }}
-          onCancel={() => {
-            setCreating(false);
-          }}
-        />
-      </Dialog>
-@CreateEnd@
-    </div>
+        >
+          {t("@modulekey@.@entitykey@.none")}
+        </EmptyState>
+      ) : null}
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("@modulekey@.@entitykey@.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
   );
 }
 
@@ -153,7 +154,6 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         // The rules of the fields are checked first: nothing is sent while one is broken. The backend still has the last word.
@@ -177,27 +177,29 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
           });
       }}
     >
-      <Fields
-        prefix="new-@entitykey@"
-        specs={@@PLAIN_SPECS@@}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending}
-        onChange={(name, value) => {
-          setValues((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
+      <Stack>
+        <Fields
+          prefix="new-@entitykey@"
+          specs={@@PLAIN_SPECS@@}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending}
+          onChange={(name, value) => {
+            setValues((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
 @@NEW_PICKERS@@
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <FormActions>
-        <Button variant="outline" onClick={props.onCancel}>
-          {t("@modulekey@.@entitykey@.cancel")}
-        </Button>
-        <Button type="submit" disabled={change.pending}>
-          {t("@modulekey@.@entitykey@.create")}
-        </Button>
-      </FormActions>
+        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        <FormActions>
+          <Button variant="outline" onClick={props.onCancel}>
+            {t("@modulekey@.@entitykey@.cancel")}
+          </Button>
+          <Button type="submit" disabled={change.pending}>
+            {t("@modulekey@.@entitykey@.create")}
+          </Button>
+        </FormActions>
+      </Stack>
     </form>
   );
 }
@@ -218,14 +220,16 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
   }
   const @entity@ = result.value;
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle as="h2">{textOf(@entity@.@display@)}</CardTitle>
+    <Section
+      title={textOf(@entity@.@display@)}
+      actions={
         <Button variant="outline" size="sm" onClick={props.onClose}>
           {t("@modulekey@.@entitykey@.close")}
         </Button>
-      </CardHeader>
-      <CardContent>
+      }
+    >
+      {/* One block: the part that removes the @entity@ follows the form directly, set apart by its own line. */}
+      <div>
 @UpdateBegin@
         <@Entity@Form
           @entity@={@entity@}
@@ -240,8 +244,8 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
         <@Entity@View @entity@={@entity@} />
 @NoUpdateEnd@
 @@REMOVE_PANEL@@
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 @UpdateBegin@
@@ -263,7 +267,6 @@ function @Entity@Form(props: { readonly @entity@: @Entity@Record; readonly onSav
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!allowed) {
@@ -290,37 +293,39 @@ function @Entity@Form(props: { readonly @entity@: @Entity@Record; readonly onSav
           });
       }}
     >
-      <Fields
-        prefix="@entitykey@"
-        columns={2}
-        specs={@@PLAIN_SPECS@@}
-        values={values}
-        errors={{ ...validation.errors, ...change.fields }}
-        disabled={change.pending || !allowed}
-        onChange={(name, value) => {
-          setEdits((previous) => ({ ...previous, [name]: value }));
-          validation.edit(name, { ...values, [name]: value });
-        }}
-      />
+      <Stack>
+        <Fields
+          prefix="@entitykey@"
+          columns={2}
+          specs={@@PLAIN_SPECS@@}
+          values={values}
+          errors={{ ...validation.errors, ...change.fields }}
+          disabled={change.pending || !allowed}
+          onChange={(name, value) => {
+            setEdits((previous) => ({ ...previous, [name]: value }));
+            validation.edit(name, { ...values, [name]: value });
+          }}
+        />
 @@FORM_PICKERS@@
-      <StaleNotice
-        stale={change.stale}
-        onReload={() => {
-          change.clear();
-          props.onReload();
-        }}
-        title={t("@modulekey@.@entitykey@.stale.title")}
-        detail={t("@modulekey@.@entitykey@.stale.detail")}
-        reloadLabel={t("@modulekey@.@entitykey@.stale.reload")}
-      />
-      {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-      <Allowed permission="@Module@.@Plural@.Update">
-        <div className="flex justify-end">
-          <Button type="submit" disabled={change.pending || unchanged}>
-            {t("@modulekey@.@entitykey@.save")}
-          </Button>
-        </div>
-      </Allowed>
+        <StaleNotice
+          stale={change.stale}
+          onReload={() => {
+            change.clear();
+            props.onReload();
+          }}
+          title={t("@modulekey@.@entitykey@.stale.title")}
+          detail={t("@modulekey@.@entitykey@.stale.detail")}
+          reloadLabel={t("@modulekey@.@entitykey@.stale.reload")}
+        />
+        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
+        <Allowed permission="@Module@.@Plural@.Update">
+          <Stack direction="horizontal" justify="end">
+            <Button type="submit" disabled={change.pending || unchanged}>
+              {t("@modulekey@.@entitykey@.save")}
+            </Button>
+          </Stack>
+        </Allowed>
+      </Stack>
     </form>
   );
 }

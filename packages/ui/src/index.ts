@@ -50,6 +50,7 @@ export type {
   InputProps,
   LinkProps,
   SelectProps,
+  TextareaProps,
   TableCellProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
@@ -76,6 +77,7 @@ export {
   RowActions,
   Section,
   Stack,
+  Standalone,
   Text,
   Toolbar,
   TreeItem,
@@ -97,6 +99,7 @@ export type {
   Responsive,
   SectionProps,
   StackProps,
+  StandaloneProps,
   TextProps,
   TextSize,
   TextTone,
@@ -115,6 +118,7 @@ export {
   AppNavLink,
   AppNavNote,
   AppNavToggle,
+  CornerActions,
   Kbd,
   Listbox,
   ListboxOption,

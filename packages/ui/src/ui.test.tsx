@@ -10,6 +10,7 @@ import {
   Choice,
   Code,
   Columns,
+  CornerActions,
   Detail,
   DetailList,
   Dialog,
@@ -26,11 +27,13 @@ import {
   Section,
   Select,
   Stack,
+  Standalone,
   Table,
   TableBody,
   TableCell,
   TableRow,
   Text,
+  Textarea,
   Toolbar,
   TreeItem,
   cn,
@@ -188,6 +191,35 @@ describe("the default kit's scales", () => {
       expect.arrayContaining(["rounded", "bg-muted", "px-2", "py-1", "text-sm"]),
     );
     expect(screen.getByTestId("plain").className).toBe("");
+  });
+
+  it("draws Standalone, CornerActions, a separated Stack and a mono Textarea with the classes the samples, the template and the generated screens wrote", () => {
+    render(
+      <>
+        <Standalone data-testid="sign-in" narrow />
+        <Standalone data-testid="loading" />
+        <Standalone data-testid="preferences" padding="md" />
+        <Standalone data-testid="notice" narrow padding="none" />
+        <CornerActions data-testid="corner" />
+        <Stack data-testid="remove" separated gap="md" />
+        <Textarea data-testid="token" mono />
+      </>,
+    );
+    // The sign-in page was `mx-auto flex max-w-xl flex-col gap-4 p-8`: rounding row S3 makes p-8 the xl step, p-6; w-full keeps the width inside a flex column, where auto margins would shrink it.
+    expect(classesOf("sign-in")).toEqual(
+      expect.arrayContaining(["mx-auto", "flex", "w-full", "max-w-xl", "flex-col", "gap-4", "p-6"]),
+    );
+    expect(classesOf("loading")).toEqual(["p-6"]);
+    expect(classesOf("preferences")).toEqual(["p-3"]);
+    expect(classesOf("notice")).not.toEqual(expect.arrayContaining(["p-6"]));
+    expect(classesOf("corner")).toEqual(
+      expect.arrayContaining(["fixed", "bottom-3", "right-3", "flex", "gap-2"]),
+    );
+    expect(classesOf("remove")).toEqual(expect.arrayContaining(["border-t", "pt-4", "gap-3", "flex-col"]));
+    // The token box of the samples: h-24 p-2 font-mono text-xs over the kit's box (its px-3 py-2 and text-sm give way).
+    expect(classesOf("token")).toEqual(expect.arrayContaining(["h-24", "p-2", "font-mono", "text-xs"]));
+    expect(classesOf("token")).not.toEqual(expect.arrayContaining(["px-3"]));
+    expect(classesOf("token")).not.toEqual(expect.arrayContaining(["text-sm"]));
   });
 
   it("maps maxWidth of Input and Select to the max-width classes the filters wrote", () => {

@@ -14,6 +14,7 @@ import type {
   PropsOf,
   SelectProps,
   TableCellProps,
+  TextareaProps,
   Ui,
 } from "./types.ts";
 
@@ -65,8 +66,13 @@ export function Select({ maxWidth, className, ...props }: SelectProps): ReactNod
   return <select className={cn("plain-control", className)} data-width={maxWidth} {...props} />;
 }
 
-export function Textarea({ className, ...props }: PropsOf<"Textarea">): ReactNode {
-  return <textarea className={cn("plain-control", className)} {...props} />;
+export function Textarea({ mono, className, ...props }: TextareaProps): ReactNode {
+  return (
+    <textarea
+      className={cn("plain-control", mono === true && "plain-mono plain-small", className)}
+      {...props}
+    />
+  );
 }
 
 export function Label({ className, ...props }: PropsOf<"Label">): ReactNode {

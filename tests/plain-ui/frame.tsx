@@ -176,3 +176,7 @@ export function ToastRegion({ className, ...props }: PropsOf<"ToastRegion">): Re
 export function Toast({ tone = "success", className, ...props }: ToastProps): ReactNode {
   return <div className={cn("plain-toast", className)} data-tone={tone} {...props} />;
 }
+
+export function CornerActions({ className, ...props }: PropsOf<"CornerActions">): ReactNode {
+  return <div className={cn("plain-corner", className)} {...props} />;
+}

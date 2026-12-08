@@ -41,7 +41,7 @@ _Built here (G1b, this repository):_ the generator writes `sortable.ts` / `erp-s
 
 _Built here (G1c):_ the audit log list is a `DataGrid` on `useGridQuery` (sort by time, newest first by default; a filter per column; the address holds `sort` and `filter[...]`; the record and trace ids are columns that start hidden; `DataGrid` range filters gained `datetime` and columns `initiallyHidden`). The older `?outcome=denied` links no longer filter.
 
-**G1d, the other lists, one pull request each:** identity (users, roles), tenants, then parties and invoicing (these two live in `apps/erp-sample` here until they move to their own repositories), then the catalog lists.
+**G1d, the other lists, one pull request each:** identity (users, roles), tenants, then parties and invoicing (these two live in `apps/erp-sample` here until they move to their own repositories), then the catalog lists. Since the freeze of the add-on copies (2026-12-07) the parties and invoicing lists after the parties pull request are done in `eolent-parties-react` and `eolent-invoicing-react`.
 
 _Built here (G1d, identity):_ the users list (state filter in its column, a sortable "Created" column, the search `q` stays in the toolbar) and the roles list (sort only, it declares no filter) are on `DataGrid` and `useGridQuery`. The older `?status=disabled` links no longer filter.
 

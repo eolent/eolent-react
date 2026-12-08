@@ -18,6 +18,7 @@ import type {
   PropsOf,
   Responsive,
   SectionProps,
+  StandaloneProps,
   StackProps,
   TextProps,
   TextSize,
@@ -65,6 +66,7 @@ export function Stack({
   align,
   justify,
   wrap,
+  separated,
   className,
   style,
   ...props
@@ -72,6 +74,7 @@ export function Stack({
   return (
     <Element
       className={cn(
+        separated === true && "plain-separated",
         "plain-flow",
         wrap === true && "plain-wrap",
         Element !== "div" && "plain-list",
@@ -313,6 +316,22 @@ export function Section({
       </div>
       {shows(footer) ? <div className="plain-box-footer">{footer}</div> : null}
     </section>
+  );
+}
+
+export function Standalone({
+  narrow,
+  padding = "xl",
+  className,
+  style,
+  ...props
+}: StandaloneProps): ReactNode {
+  return (
+    <div
+      className={cn("plain-standalone", narrow === true && "plain-narrow", className)}
+      style={{ padding: padding === "none" ? 0 : space(padding), ...style }}
+      {...props}
+    />
   );
 }
 

@@ -34,7 +34,8 @@
     "e2e:plain-ui": "playwright test --config e2e/plain-ui.config.ts",
     "e2e:plain-ui:erp": "playwright test --config e2e/plain-ui-erp.config.ts",
     "e2e:screenshots": "bash scripts/e2e-screenshots.sh",
-    "e2e:screenshots:update": "bash scripts/e2e-screenshots.sh --update-snapshots"
+    "e2e:screenshots:update": "bash scripts/e2e-screenshots.sh --update-snapshots",
+    "e2e:web-screenshots": "E2E_SCREENSHOTS_CONFIG=e2e/web-screenshots.config.ts bash scripts/e2e-screenshots.sh"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
