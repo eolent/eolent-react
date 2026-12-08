@@ -1,5 +1,5 @@
 // Which entries of a package-lock.json the root's dependencies reach. Shared by scripts/web-template-lock.ts, which writes the web
-// project template's lock file, and template-lock.test.ts, which checks it. Not exported by the package.
+// project template's lock file, and packages/web/src/template-lock.test.ts, which checks it. Kept out of packages/web/src so the package does not ship it.
 
 /** The parts of a lock file entry that name other packages. */
 export interface LockEntry {

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { reachable } from "./lock-reach.ts";
+import { reachable } from "../../../scripts/lock-reach.ts";
 import { webFiles } from "./template.ts";
 
 interface Entry {

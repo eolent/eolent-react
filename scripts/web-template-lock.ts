@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { reachable } from "../packages/web/src/lock-reach.ts";
+import { reachable } from "./lock-reach.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const artifacts = resolve(process.argv[2] ?? "artifacts");
