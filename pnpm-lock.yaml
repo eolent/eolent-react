@@ -193,10 +193,10 @@ importers:
       '@eolent/shell':
         specifier: workspace:*
         version: link:../shell
+    devDependencies:
       '@eolent/ui':
         specifier: workspace:*
         version: link:../ui
-    devDependencies:
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -257,10 +257,10 @@ importers:
       '@eolent/shell':
         specifier: workspace:*
         version: link:../shell
+    devDependencies:
       '@eolent/ui':
         specifier: workspace:*
         version: link:../ui
-    devDependencies:
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -365,13 +365,13 @@ importers:
       '@eolent/core':
         specifier: workspace:*
         version: link:../core
-      '@eolent/ui':
-        specifier: workspace:*
-        version: link:../ui
       intl-messageformat:
         specifier: 12.2.1
         version: 12.2.1
     devDependencies:
+      '@eolent/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -405,10 +405,10 @@ importers:
       '@eolent/shell':
         specifier: workspace:*
         version: link:../shell
+    devDependencies:
       '@eolent/ui':
         specifier: workspace:*
         version: link:../ui
-    devDependencies:
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2

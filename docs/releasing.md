@@ -1,6 +1,6 @@
 # Releasing the packages
 
-The ten packages (`@eolent/api-client`, `core`, `ui`, `shell`, `identity`, `tenants`, `audit`, `parties`, `invoicing` and `web`) are released together with one version (ADR 0004, lockstep: the changesets configuration keeps them in one fixed group). The release workflow (`.github/workflows/release.yml`) does everything up to the publication on every version tag, and publishes only when two switches are on. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
+The ten packages (`@eolent/api-client`, `core`, `ui`, `shell`, `identity`, `tenants`, `audit`, `parties`, `invoicing` and `web`) are released together with one version (ADR 0004, lockstep: the changesets configuration keeps them in one fixed group). The release workflow (`.github/workflows/release.yml`) does everything up to the publication on every version tag, and publishes only when two switches are on. A release that starts a new minor (`0.3.0-alpha.1` after `0.2.x`) also moves the peer range of `@eolent/ui` in the screen packages to that minor (`>=0.3.0-alpha.0 <0.4.0`); `tests/ui-peer.test.ts` fails until it does, and the add-on repositories move theirs in the same release. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
 
 ## What the pipeline does
 
