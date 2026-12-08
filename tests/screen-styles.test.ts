@@ -64,7 +64,7 @@ function stylesheetProblems(css: string): string[] {
 /** What a source of the template must not hold (the lint rule's checks, as text, for files that ESLint does not read). */
 function sourceProblems(source: string): string[] {
   const problems: string[] = [];
-  for (const match of source.matchAll(/\s(className|class|style)=[{"']/g)) {
+  for (const match of source.matchAll(/(?<![\w$.-])(className|class|style)=[{"']/g)) {
     problems.push(`${match[1] ?? ""}=`);
   }
   for (const match of source.matchAll(
@@ -166,6 +166,12 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
   it("the text check of the template finds a class, a style and a styling import", () => {
     expect(
       sourceProblems('const a = <div className="p-4" />;\nconst b = <span style={{ color: "red" }} />;'),
+    ).toEqual(["className=", "style="]);
+    // An attribute right after a spread or on a line of its own is found too; a name that only ends in one (data-class) is not an attribute of the rule.
+    expect(
+      sourceProblems(
+        'const a = <div {...rest}className="p-4" />;\nconst b = <div\nstyle={{}} />;\nconst c = <i data-class="x" />;',
+      ),
     ).toEqual(["className=", "style="]);
     expect(sourceProblems('import { cva } from "class-variance-authority";\nimport "tailwindcss";')).toEqual([
       'import of "class-variance-authority"',
