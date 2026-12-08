@@ -230,6 +230,7 @@ describe("the value of a field", () => {
     expect(valueOf("integer", "0b1")).toBe("0b1");
     expect(valueOf("number", "1e3")).toBe("1e3");
     expect(valueOf("number", "-2.25")).toBe(-2.25);
+    expect(valueOf("integer", "9007199254740993")).toBe("9007199254740993");
     expect(valueOf("number", "4.5")).toBe(4.5);
     expect(valueOf("number", "")).toBe("");
     expect(valueOf("boolean", "true")).toBe(true);
