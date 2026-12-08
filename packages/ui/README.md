@@ -228,7 +228,7 @@ describeUiContract({ name: "@example/eolent-ui", ui, stylesheet: () => readFile(
 
 ### `@eolent/ui/contract`
 
-The contract tests, for an implementation's own test file (see "The contract tests" above). The calling package brings Vitest, `@testing-library/react`, `@testing-library/dom` and jsdom as development dependencies of its own.
+The contract tests, for an implementation's own test file (see "The contract tests" above). Import it from a test file only: it imports Vitest and Testing Library when it loads, so application code that imports it fails. The calling package brings Vitest, `@testing-library/react`, `@testing-library/dom` and jsdom as development dependencies of its own.
 
 - `describeUiContract` (function): `describeUiContract({ name, ui, stylesheet })` declares the contract tests of one implementation in the calling test file: `name` goes into the test titles, `ui` is every export of the implementation (`import * as ui from ...`), `stylesheet` returns its `styles.css` as the browser gets it (compiled by its own styling tool). The calling file needs a DOM (`// @vitest-environment jsdom`).
 - `ContractOptions` (type): The options of `describeUiContract`.

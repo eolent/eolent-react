@@ -314,6 +314,8 @@ export function Tabs({ tabs, value, onValueChange, label, children }: PropsOf<"T
 export function Dialog({ open, onClose, title, dismissible = true, children }: PropsOf<"Dialog">): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   // A close the caller causes (open set to false) is not reported: onClose is for the user's closes only.
+  // The contract's Dialog test covers both cases: the user's close (Escape) is reported, a close the caller causes (open set to false) is not. The browser fires `close` after the
+  // dialog has closed, in a task of its own, so the flag set before `dialog.close()` is still set when that event arrives.
   const closingForCaller = useRef(false);
   useEffect(() => {
     const dialog = ref.current;

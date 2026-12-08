@@ -21,8 +21,8 @@ test("the whole sales flow: companies, a seller with a series, a tax rate, an in
 }) => {
   // The names are made in the test, so a retry of a failed attempt starts with names of its own.
   const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
-  // The first number of the seller's series is the run's own too: the invoice is found by its number in "Go to", and a second run on the same database (a retry, the plain kit's run) must not find the first one's.
-  const first = 1000 + Math.floor(Math.random() * 9000);
+  // The first number of the seller's series is the run's own too: the invoice is found by its number in "Go to", and a second run on the same database (a retry, the plain kit's run) must not find the first one's: six random digits, so runs on one database practically never meet.
+  const first = 100_000 + Math.floor(Math.random() * 900_000);
   await signInAs(page, "tenant a");
 
   // Two companies: the customer and the seller's own company.

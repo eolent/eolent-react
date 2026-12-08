@@ -125,7 +125,7 @@ An application uses your package with a package alias: the name `@eolent/ui` res
 }
 ```
 
-Keep the block of your package manager: `pnpm.overrides` for pnpm (or `overrides:` in `pnpm-workspace.yaml`), `overrides` for npm, `resolutions` for Yarn. After the install, `node_modules/@eolent/ui` is your package, for the application and for every Eolent package in it.
+The example shows two blocks only to cover two package managers: keep the one of the package manager you use and leave out the other, `pnpm.overrides` for pnpm (or `overrides:` in `pnpm-workspace.yaml`), `overrides` for npm, `resolutions` for Yarn. After the install, `node_modules/@eolent/ui` is your package, for the application and for every Eolent package in it.
 
 Then:
 
