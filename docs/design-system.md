@@ -36,7 +36,7 @@ The implementation is an ordinary npm package in the company's own repository an
   "peerDependencies": { "react": "^19.0.0" },
   "dependencies": { "@example/components": "7.2.0", "@example/tokens": "3.0.1", "@example/icons": "2.5.0" },
   "devDependencies": {
-    "@eolent/ui": "0.2.0",
+    "@eolent/ui": "0.2.0-alpha.5",
     "@testing-library/react": "16.3.3",
     "@testing-library/dom": "10.4.2",
     "jsdom": "31.0.1",
@@ -117,7 +117,7 @@ An application uses your package with a package alias: the name `@eolent/ui` res
 ```json
 {
   "dependencies": {
-    "@eolent/shell": "0.2.0",
+    "@eolent/shell": "0.2.0-alpha.5",
     "@eolent/ui": "npm:@example/eolent-ui@1.4.0"
   },
   "pnpm": { "overrides": { "@eolent/ui": "npm:@example/eolent-ui@1.4.0" } },
@@ -163,4 +163,4 @@ The same `.mcp.json` belongs in the repository of your implementation package, w
 
 ## Seen working
 
-This repository holds a second implementation of the contract as a proof, in `tests/plain-ui/`: deliberately plain (the browser's own elements, a class of the kit on each, one CSS file of its own with its own palette and scale), with no `package.json`, never published and not supported. It passes the contract tests (`tests/plain-ui/contract.test.tsx`, run by `pnpm test`), and the behaviour tests of both sample applications run with it in place of `@eolent/ui` (`pnpm e2e:plain-ui` and `pnpm e2e:plain-ui:erp`, with the backends of the end-to-end tests running): sign-in, the lists, a record that opens, a create, the backend's validation error, the audit log, Czech, dark mode and sign-out. The screenshot tests are not run with it: they hold the default look, and a different look must not match them. Having no package to point an alias at, the proof swaps the kit in the dev server's resolver (`tests/plain-ui/vite.ts`), which is what the alias and the override do for an installed package.
+This repository holds a second implementation of the contract as a proof, in `tests/plain-ui/`: deliberately plain (the browser's own elements, a class of the kit on each, one CSS file of its own with its own palette and scale), with no `package.json`, never published and not supported. It passes the contract tests (`tests/plain-ui/contract.test.tsx`, run by `pnpm test`), and the behaviour tests of both sample applications run with it in place of `@eolent/ui` (`pnpm e2e:plain-ui` and `pnpm e2e:plain-ui:erp`, with the backends of the end-to-end tests running): sign-in, the lists, a record that opens, a create, the backend's validation error, the audit log, Czech, dark mode and sign-out. It runs them at a desktop width only, so it shows the behaviour of the swap, not the phone layout of the frame, which stays yours to check. The screenshot tests are not run with it: they hold the default look, and a different look must not match them. Having no package to point an alias at, the proof swaps the kit in the dev server's resolver (`tests/plain-ui/vite.ts`), which is what the alias and the override do for an installed package.
