@@ -33,7 +33,10 @@ import type { AppClient } from "./client.ts";
 //#if (!AuthOwn)
 import { IdentityClientProvider } from "@eolent/identity";
 //#endif
+import { JobsClientProvider } from "@eolent/jobs";
+import { SettingsClientProvider } from "@eolent/settings";
 import { TenantsClientProvider } from "@eolent/tenants";
+import { WebhooksClientProvider } from "@eolent/webhooks";
 import { AppClientProvider } from "./client-context.tsx";
 import { catalog, registry } from "./modules/index.ts";
 //#if (AuthOwn)
@@ -413,6 +416,9 @@ export function App(): ReactNode {
               //#endif
                 <TenantsClientProvider client={phase.platform}>
                   <AuditClientProvider client={phase.platform}>
+                    <SettingsClientProvider client={phase.platform}>
+                      <JobsClientProvider client={phase.platform}>
+                        <WebhooksClientProvider client={phase.platform}>
               <Shell
                 registry={registry}
                 access={phase.access}
@@ -425,6 +431,9 @@ export function App(): ReactNode {
                   void session.signOut();
                 }}
               />
+                        </WebhooksClientProvider>
+                      </JobsClientProvider>
+                    </SettingsClientProvider>
                   </AuditClientProvider>
                 </TenantsClientProvider>
               //#if (!AuthOwn)

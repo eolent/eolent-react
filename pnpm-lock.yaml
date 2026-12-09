@@ -144,12 +144,21 @@ importers:
       '@eolent/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@eolent/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
+      '@eolent/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@eolent/shell':
         specifier: workspace:*
         version: link:../../packages/shell
       '@eolent/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@eolent/webhooks':
+        specifier: workspace:*
+        version: link:../../packages/webhooks
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -320,6 +329,43 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
+  packages/jobs:
+    dependencies:
+      '@eolent/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@eolent/core':
+        specifier: workspace:*
+        version: link:../core
+      '@eolent/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@eolent/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@testing-library/dom':
+        specifier: 10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   packages/parties:
     dependencies:
       '@eolent/api-client':
@@ -335,6 +381,43 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@testing-library/dom':
+        specifier: 10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  packages/settings:
+    dependencies:
+      '@eolent/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@eolent/core':
+        specifier: workspace:*
+        version: link:../core
+      '@eolent/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@eolent/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -472,6 +555,43 @@ importers:
         version: 4.3.5
 
   packages/web: {}
+
+  packages/webhooks:
+    dependencies:
+      '@eolent/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@eolent/core':
+        specifier: workspace:*
+        version: link:../core
+      '@eolent/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@eolent/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@testing-library/dom':
+        specifier: 10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
 packages:
 

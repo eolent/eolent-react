@@ -252,11 +252,13 @@ jobs:
           dotnet restore --locked-mode
           dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
           dotnet build --no-restore -c Release samples/erp/Eolent.Samples.Erp
+      # The webhook test of e2e/integrations.spec.ts runs a receiver on 127.0.0.1:5199; the sample exempts that address from its check of private targets (a test deployment only).
       - name: Start the sample backend
         if: steps.token.outputs.available == 'true'
         run: |
           EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_sample" \
           EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
+          Eolent__OutgoingAddresses__Exempt__0=127.0.0.1:5199 \
           ASPNETCORE_URLS=http://localhost:18080 \
           nohup dotnet run --no-build -c Release --project "$SAMPLE" > "$RUNNER_TEMP/sample.log" 2>&1 &
           pid=$!

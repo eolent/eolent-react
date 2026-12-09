@@ -3,11 +3,13 @@
 export interface SortableProperties {
   "/api/v1/audit-logs": "occurredAt";
   "/api/v1/host-job-runs": "scheduledAt";
+  "/api/v1/host-webhook-deliveries": "createdAt";
   "/api/v1/host/operators": "createdAt";
   "/api/v1/host/roles": "createdAt";
   "/api/v1/job-runs": "scheduledAt";
   "/api/v1/roles": "createdAt";
   "/api/v1/tenants": "createdAt";
   "/api/v1/users": "createdAt";
+  "/api/v1/webhook-deliveries": "createdAt";
   "/api/v1/widgets": "name" | "createdAt";
 }
