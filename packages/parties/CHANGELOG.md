@@ -1,5 +1,11 @@
 # @eolent/parties
 
+## 0.2.0-alpha.7
+
+### Patch Changes
+
+- This copy is frozen and is not published from this repository (it is developed and released from its add-on repository). Released here only to keep the lockstep version.
+
 ## 0.2.0-alpha.6
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@eolent/webhooks",
-  "version": "0.2.0-alpha.6",
+  "version": "0.2.0-alpha.7",
   "description": "The Webhooks screens of Eolent: the webhook subscriptions of a tenant and of the host, the signing secret shown once, and the deliveries with a resend action, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {

@@ -1,5 +1,12 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.7
+
+### Minor Changes
+
+- The OpenAPI copy of the sample and the generated types follow eolent-dotnet main again (the jobs and holidays endpoints are in the types).
+- `openapi/platform.v1.json` now holds the jobs, settings and webhooks operations of the platform modules, so the check of a generated application compares them where the host has them.
+
 ## 0.2.0-alpha.6
 
 ### Minor Changes
