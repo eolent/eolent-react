@@ -92,10 +92,12 @@ for (const { spec, schema, filterable, sortable } of descriptions) {
   }
 }
 
-// The operations of the platform modules (users, roles, permissions, tenants, the audit log) are the same in every host, and the screens of @eolent/identity, @eolent/tenants and @eolent/audit are typed with them. The kit ships
+// The operations of the platform modules (users, roles, permissions, tenants, the audit log, jobs, settings, webhooks) are the same in every host, and the screens of @eolent/identity, @eolent/tenants, @eolent/audit, @eolent/jobs,
+// @eolent/settings and @eolent/webhooks are typed with them. The kit ships
 // this part of the description (openapi/platform.v1.json, in the package) so that the checks that generate an application can compare the application's own description with it: a host whose platform operations differ from the
 // ones the screens were written for is found there, not by a person.
-const platformPaths = /^\/api\/v1\/(users|roles|permissions|tenants|audit-logs)(\/|$)/;
+const platformPaths =
+  /^\/api\/v1\/(users|roles|permissions|tenants|audit-logs|jobs|job-runs|host-jobs|host-job-runs|settings|host-settings|webhook-subscriptions|webhook-deliveries|host-webhook-subscriptions|host-webhook-deliveries)(\/|$)/;
 const whole = JSON.parse(readFileSync(new URL("../openapi/v1.json", import.meta.url), "utf8")) as {
   openapi?: unknown;
   info?: unknown;

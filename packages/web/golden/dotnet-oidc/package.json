@@ -16,9 +16,12 @@
     "@eolent/audit": "0.2.0-alpha.4",
     "@eolent/core": "0.2.0-alpha.4",
     "@eolent/identity": "0.2.0-alpha.4",
+    "@eolent/jobs": "0.2.0-alpha.4",
+    "@eolent/settings": "0.2.0-alpha.4",
     "@eolent/shell": "0.2.0-alpha.4",
     "@eolent/tenants": "0.2.0-alpha.4",
     "@eolent/ui": "0.2.0-alpha.4",
+    "@eolent/webhooks": "0.2.0-alpha.4",
     "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

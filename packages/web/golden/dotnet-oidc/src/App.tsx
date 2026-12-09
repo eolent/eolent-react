@@ -22,7 +22,10 @@ import { Alert, AlertDescription, AlertTitle, Button, Page, Spinner, Standalone,
 import { createAppClient, createPlatformClient } from "./client.ts";
 import type { AppClient } from "./client.ts";
 import { IdentityClientProvider } from "@eolent/identity";
+import { JobsClientProvider } from "@eolent/jobs";
+import { SettingsClientProvider } from "@eolent/settings";
 import { TenantsClientProvider } from "@eolent/tenants";
+import { WebhooksClientProvider } from "@eolent/webhooks";
 import { AppClientProvider } from "./client-context.tsx";
 import { catalog, registry } from "./modules/index.ts";
 
@@ -254,6 +257,9 @@ export function App(): ReactNode {
               <IdentityClientProvider client={phase.platform}>
                 <TenantsClientProvider client={phase.platform}>
                   <AuditClientProvider client={phase.platform}>
+                    <SettingsClientProvider client={phase.platform}>
+                      <JobsClientProvider client={phase.platform}>
+                        <WebhooksClientProvider client={phase.platform}>
               <Shell
                 registry={registry}
                 access={phase.access}
@@ -266,6 +272,9 @@ export function App(): ReactNode {
                   void session.signOut();
                 }}
               />
+                        </WebhooksClientProvider>
+                      </JobsClientProvider>
+                    </SettingsClientProvider>
                   </AuditClientProvider>
                 </TenantsClientProvider>
               </IdentityClientProvider>
