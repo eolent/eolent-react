@@ -1,5 +1,13 @@
 # @eolent/web
 
+## 0.2.0-alpha.7
+
+### Minor Changes
+
+- `eolent-web add --auth proxy` writes a web project for an application behind a same-origin proxy that signs people in and adds the bearer token (hub ADR 0016, the guide "Using your company's sign-in and permission services"): the sign-in is `createProxySession` of `@eolent/core/proxy`, the API clients send the browser's cookies and end the session on a refusal, which goes to the proxy's login page; the project keeps the identity module's screens and has no OIDC client. The proxy's login and logout pages are `VITE_LOGIN_URL` and `VITE_LOGOUT_URL` (`/login` and `/logout` by default), also as build arguments of its Dockerfile. The template's lock file keeps oidc-client-ts and what only it needs for `--auth oidc` alone.
+- Entity definition version 2 (`@eolent/web`): a field of fixed values with a default is a select with a label per value; a reference shows the referred record's name as a link to its page; under a record's detail, the sections of the entities that refer to it (their list, a form that adds one, Remove); a lookup (`lookup: true`, a short list a tenant manages) is picked with a select of all its rows by `sortOrder`. Version 1 writes the same screens as before. `RecordLink` (`@eolent/shell`) without `onSelect` links to a record of another page.
+- The web project registers the screens of the settings, jobs and webhooks platform modules (`@eolent/settings`, `@eolent/jobs`, `@eolent/webhooks`) after the application's own modules, like the identity, tenants and audit screens; each shows only for a person who holds its permission, so the jobs and webhooks screens stay hidden in a host without those modules. An additive change to the template: an application generated before it gets the screens by adding the three packages and the three `registerPlatformModule` lines and client providers. `openapi/platform.v1.json` of `@eolent/api-client` now holds the jobs, settings and webhooks operations too, so the check of a generated application compares them where the host has them.
+
 ## 0.2.0-alpha.6
 
 ### Minor Changes

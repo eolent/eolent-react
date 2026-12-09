@@ -1,5 +1,11 @@
 # @eolent/shell
 
+## 0.2.0-alpha.7
+
+### Minor Changes
+
+- `RecordLink` without `onSelect` links to a record of another page (used by the screens of entity definition version 2 that `@eolent/web` writes).
+
 ## 0.2.0-alpha.6
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@eolent/web",
-  "version": "0.2.0-alpha.6",
+  "version": "0.2.0-alpha.7",
   "description": "Eolent web project tooling: writes an application's web project, keeps its typed client in step with the backend's OpenAPI description, and writes the screens of an entity. Backend-neutral: the .NET and Kotlin command lines call it.",
   "license": "Apache-2.0",
   "repository": {
