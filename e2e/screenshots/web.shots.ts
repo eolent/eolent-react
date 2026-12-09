@@ -63,8 +63,24 @@ test.beforeAll(async () => {
     }
     return (await response.json()) as { id: string };
   };
-  const ticket = await ensure("/api/v1/tickets", "name", { name: "Printer jams on tray 2" });
-  await ensure("/api/v1/tickets", "name", { name: "Screen flickers at start" });
+  // A ticket refers to a priority, a lookup whose rows the host seeds for every tenant (the proof's module: Low, Normal and Very urgent): the images use the row named Normal.
+  const priorities = await api.get("/api/v1/priorities?limit=100");
+  if (!priorities.ok()) {
+    throw new Error(
+      `GET /api/v1/priorities answered ${String(priorities.status())}: ${await priorities.text()}`,
+    );
+  }
+  const normal = ((await priorities.json()) as { items: { id: string; name: string }[] }).items.find(
+    (item) => item.name === "Normal",
+  );
+  if (normal === undefined) {
+    throw new Error(
+      "The priority Normal is not in the tenant: the host must seed the starting rows of the lookup.",
+    );
+  }
+  const priorityId = normal.id;
+  const ticket = await ensure("/api/v1/tickets", "name", { name: "Printer jams on tray 2", priorityId });
+  await ensure("/api/v1/tickets", "name", { name: "Screen flickers at start", priorityId });
   await ensure("/api/v1/comments", "text", {
     text: "Checked the rollers",
     ticketId: ticket.id,
