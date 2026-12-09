@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- No change of its own; released in lockstep with `Eolent.*` 0.2.0-alpha.7 (jobs, settings and webhooks screens, the integrations kernel pieces).
+- No change of its own; released in lockstep with `Eolent.*` 0.2.0-alpha.7.
 
 ## 0.2.0-alpha.6
 
