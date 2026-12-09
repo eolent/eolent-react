@@ -88,11 +88,15 @@ export function createServiceClient(options: ServiceClientOptions): ServiceClien
     if (!sameOrigin(base, url)) {
       throw new TypeError(`The request ${path} leaves the origin of the service's baseUrl.`);
     }
-    const headers: Record<string, string> = {
+    // Names are lower-cased, so a header given as `Content-Type` or `Authorization` replaces ours instead of being sent twice.
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries({
       accept: "application/json",
       ...options.headers,
       ...request?.headers,
-    };
+    })) {
+      headers[name.toLowerCase()] = value;
+    }
     const token = await options.getToken?.();
     if (token) {
       headers.authorization = `Bearer ${token}`;

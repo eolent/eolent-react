@@ -93,6 +93,24 @@ describe("the service client", () => {
     expect(new Headers(seen[0]?.init?.headers).get("content-type")).toBe("application/json");
   });
 
+  it("sends one Content-Type and one Authorization however the caller spells them", async () => {
+    const { fetch, seen } = fake(() => new Response(null, { status: 204 }));
+    const service = createServiceClient({
+      baseUrl: "https://files.example.com",
+      getToken: () => "t0ken",
+      headers: { "Content-Type": "application/vnd.x+json", Authorization: "Basic abc" },
+      fetch,
+    });
+
+    await service.post("/picks", { body: { id: "f1" } });
+
+    const sent = seen[0]?.init?.headers as Record<string, string>;
+    expect(Object.keys(sent).filter((n) => n.toLowerCase() === "content-type")).toEqual(["content-type"]);
+    expect(sent["content-type"]).toBe("application/vnd.x+json");
+    expect(Object.keys(sent).filter((n) => n.toLowerCase() === "authorization")).toEqual(["authorization"]);
+    expect(sent.authorization).toBe("Bearer t0ken");
+  });
+
   it("refuses a path that leaves the service's origin", async () => {
     const { fetch, seen } = fake(() => json({}));
     const service = createServiceClient({ baseUrl: "https://maps.example.com", fetch });
