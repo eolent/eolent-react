@@ -134,7 +134,7 @@ describe("the service client", () => {
     expect(error).toBeInstanceOf(ServiceError);
     expect((error as ServiceError).status).toBe(503);
     expect((error as ServiceError).body).toHaveLength(200);
-    await expect(notJson.get("/x")).rejects.toBeInstanceOf(ServiceError);
+    await expect(notJson.get("/x")).rejects.toThrow("not JSON");
   });
 
   it("passes a signal that the caller's signal and the timeout both cancel", async () => {

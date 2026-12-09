@@ -8,11 +8,11 @@ export class ServiceError extends Error {
   readonly status: number;
   readonly body: string;
 
-  constructor(status: number, body: string) {
-    super(`The outside service answered ${String(status)}`);
+  constructor(status: number, body: string, message?: string) {
+    super(message ?? `The outside service answered ${String(status)}`);
     this.name = "ServiceError";
     this.status = status;
-    this.body = body.slice(0, 200);
+    this.body = Array.from(body.slice(0, 400)).slice(0, 200).join("");
   }
 }
 
@@ -51,6 +51,25 @@ export interface ServiceClient {
   put: <T = unknown>(path: string, request?: ServiceRequest) => Promise<T>;
   patch: <T = unknown>(path: string, request?: ServiceRequest) => Promise<T>;
   delete: <T = unknown>(path: string, request?: ServiceRequest) => Promise<T>;
+}
+
+/** Reads at most `limit` characters of an answer that is not a success, so that a large error page is not buffered whole. */
+async function readPrefix(response: Response, limit: number): Promise<string> {
+  if (!response.body) {
+    return "";
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  while (text.length < limit) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel().catch(() => undefined);
+  return text;
 }
 
 function queryString(query: ServiceRequest["query"]): string {
@@ -113,17 +132,21 @@ export function createServiceClient(options: ServiceClientOptions): ServiceClien
       headers["content-type"] ??= "application/json";
     }
     const response = await (options.fetch ?? fetch)(url, init);
-    const text = response.status === 204 ? "" : await response.text();
     if (!response.ok) {
-      throw new ServiceError(response.status, text);
+      throw new ServiceError(response.status, await readPrefix(response, 400));
     }
+    const text = response.status === 204 ? "" : await response.text();
     if (text.length === 0) {
       return undefined;
     }
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new ServiceError(response.status, text);
+      throw new ServiceError(
+        response.status,
+        text,
+        `The outside service answered ${String(response.status)} with a body that is not JSON`,
+      );
     }
   };
 
