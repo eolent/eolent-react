@@ -101,10 +101,21 @@ export async function shot(
   if (size === null) {
     throw new Error("The page has no viewport size.");
   }
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  if (height > size.height) {
+  // Measured again at the first size once the tall window has settled: a page that was taller for a moment while it loaded would otherwise keep that height as blank space under the content.
+  const measure = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight);
+  let height = await measure();
+  for (let attempt = 0; attempt < 3 && height > size.height; attempt += 1) {
     await page.setViewportSize({ width: size.width, height });
     await settled(page, options.heading ?? true);
+    await page.setViewportSize(size);
+    await settled(page, options.heading ?? true);
+    const again = await measure();
+    await page.setViewportSize({ width: size.width, height: Math.max(again, size.height) });
+    await settled(page, options.heading ?? true);
+    if (again === height) {
+      break;
+    }
+    height = again;
   }
   await steady(page);
   await expect.soft(page).toHaveScreenshot(`${name}.png`, {
