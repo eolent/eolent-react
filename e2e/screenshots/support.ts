@@ -101,6 +101,8 @@ export async function shot(
   if (size === null) {
     throw new Error("The page has no viewport size.");
   }
+  // Before the height is read: a date of today can be wider than the fixed one and wrap a row, and the window would keep that height under the content.
+  await steady(page);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   if (height > size.height) {
     await page.setViewportSize({ width: size.width, height });

@@ -1,6 +1,6 @@
 # Plan: a real data grid for the list screens (G1)
 
-Status: proposed. Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
+Status: built through G1e, except the invoicing lists of G1d. Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
 
 ## Where things stand
 
@@ -50,6 +50,8 @@ _Built here (G1d, tenants):_ the tenants list (state filter in its column, a sor
 _Built here (G1d, parties):_ the companies, people and memberships lists are on `DataGrid`. Companies and people keep "nothing chosen is the active ones" (the empty option of the state filter reads "Active"). In memberships the company and the person are chosen from a list, so they stay in the toolbar; the relationship is a column filter. The relationship names list declares no sort or filter and stays as it is.
 
 **G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
+
+_Built here (G1e):_ a generated list page is a `DataGrid`. It does not know when it is written what the backend declares (the .NET and Kotlin hosts declare differently), so the client generator also writes the two lists as values (`src/generated/lists.ts`) and `declaredColumns` of `@eolent/shell` keeps only the sorting and filtering that are declared. A fixed-value field and a lookup reference filter with a select, a text with a text box; a record picker reference has no filter. Sections under a record stay plain tables, because their sort and filters would share the page's address. `DataGrid` now renders every cell through one component type, so columns can be built on every render.
 
 ## Open points
 

@@ -2,6 +2,7 @@
 //   src/generated/schema.d.ts   the paths and schemas
 //   src/generated/filterable.ts the properties a list can be filtered by (x-eolent-filterable), which openapi-typescript does not carry over
 //   src/generated/sortable.ts   the properties a list can be sorted by (x-eolent-sortable), likewise
+//   src/generated/lists.ts      the same two lists as values, for the grids of the screens
 // Do not edit the generated files: change the host, run `eolent web sync`, commit both the description and the generated files.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
@@ -25,4 +26,12 @@ const [filterable, filterableText] = listing("x-eolent-filterable", "FilterableP
 const [, sortableText] = listing("x-eolent-sortable", "SortableProperties", "The properties a list operation can be sorted by (x-eolent-sortable)");
 writeFileSync(new URL("../src/generated/filterable.ts", import.meta.url), filterableText);
 writeFileSync(new URL("../src/generated/sortable.ts", import.meta.url), sortableText);
+// The same declarations as values: a generated screen offers the sorting and filtering its list declares, and nothing else.
+const lists = Object.entries(description.paths)
+  .map(([path, item]) => [path, { sortable: item.get?.["x-eolent-sortable"] ?? [], filterable: item.get?.["x-eolent-filterable"] ?? [] }])
+  .filter(([, declared]) => declared.sortable.length + declared.filterable.length > 0);
+writeFileSync(
+  new URL("../src/generated/lists.ts", import.meta.url),
+  `${header}// What each list can be sorted and filtered by, by path.\nexport const lists = ${JSON.stringify(Object.fromEntries(lists), null, 2)} as const;\n`,
+);
 console.log(`Generated src/generated for ${filterable} filterable list(s).`);

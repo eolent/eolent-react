@@ -111,6 +111,8 @@ export interface Target extends ReferenceTargetDefinition {
   readonly component: string;
   /** Version 2: the hook that reads the names of its records for a list (`useTicketNames`), in the picker's file. */
   readonly namesHook: string;
+  /** Version 2, a lookup: the hook that reads all its rows (`useCategoryOptions`), for the picker and for the filter of a list's column. */
+  readonly optionsHook: string;
 }
 
 export function targetsOf(definition: EntityDefinition): Map<string, Target> {
@@ -123,6 +125,7 @@ export function targetsOf(definition: EntityDefinition): Map<string, Target> {
         pickerFile: kebab(target.entity) + "-picker.tsx",
         component: target.entity + "Picker",
         namesHook: `use${target.entity}Names`,
+        optionsHook: `use${target.entity}Options`,
       });
     }
   }
@@ -329,36 +332,93 @@ export function spec(field: FieldDefinition, key: string): string {
   return `{ name: "${field.name}", label: t("${key}.field.${field.name}")${type === undefined ? "" : `, type: "${type}"`}${required}${maxLength}${format} },`;
 }
 
-function cell(
+/** One column of the list: the row's name is the link to its record, a lookup's and a fixed list's values and a text can be filtered where the backend declares it (`declaredColumns` drops the rest). */
+function column(
   names: Names,
   field: FieldDefinition,
   isDisplay: boolean,
   key: string,
   targets: ReadonlyMap<string, Target>,
 ): string {
-  const value = `${names.camel}.${field.name}`;
-  if (isDisplay) {
-    const id = names.camel + ".id";
-    return [
-      "              <TableCell>",
-      "                <RecordLink",
-      `                  base="/${names.route}"`,
-      `                  id={${id}}`,
-      '                  variant="ghost"',
-      '                  size="sm"',
-      "                  onSelect={() => {",
-      `                    setSelected(${id});`,
-      "                  }}",
-      "                >",
-      `                  {textOf(${value})}`,
-      "                </RecordLink>",
-      "              </TableCell>",
-    ].join("\n");
+  const row = names.camel;
+  const value = `${row}.${field.name}`;
+  const target = targets.get(field.name);
+  let filter: string | undefined;
+  if (field.values !== undefined) {
+    const options = field.values.map((v) => `{ value: "${v}", label: t("${valueKey(key, field, v)}") }`);
+    filter = `{ kind: "select", options: [${options.join(", ")}] }`;
+  } else if (target?.lookup === true) {
+    filter = `{ kind: "select", options: (${optionsOf(target)} ?? []).map((option) => ({ value: option.id, label: option.name })) }`;
+  } else if (target === undefined && field.type === "string") {
+    filter = '{ kind: "text" }';
   }
-  return plainCell(field, value, key, targets, "              ", names.definition.module);
+  const lines = [
+    "    {",
+    `      id: "${field.name}",`,
+    `      header: t("${key}.field.${field.name}"),`,
+    ...(isDisplay ? ["      hideable: false,"] : []),
+    ...(filter === undefined ? [] : [`      filter: ${filter},`]),
+  ];
+  if (isDisplay) {
+    const id = `${row}.id`;
+    lines.push(
+      `      cell: (${row}) => (`,
+      "        <RecordLink",
+      `          base="/${names.route}"`,
+      `          id={${id}}`,
+      '          variant="ghost"',
+      '          size="sm"',
+      "          onSelect={() => {",
+      `            setSelected(${id});`,
+      "          }}",
+      "        >",
+      `          {textOf(${value})}`,
+      "        </RecordLink>",
+      "      ),",
+    );
+  } else {
+    const [first, ...rest] = plainValue(field, value, key, targets, "      ", names.definition.module);
+    lines.push(
+      rest.length === 0
+        ? `      cell: (${row}) => ${first ?? ""},`
+        : `      cell: (${row}) =>\n        ${first ?? ""}`,
+      ...rest.map((line, at) => (at === rest.length - 1 ? `${line},` : line)),
+    );
+  }
+  lines.push("    },");
+  return lines.join("\n");
 }
 
-/** A list cell of a field that is not the row's name: a yes or no, the label of a fixed value, the name of a referred record (version 2), or the text. */
+/** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, the name of a referred record (version 2), or the text. */
+function plainValue(
+  field: FieldDefinition,
+  value: string,
+  key: string,
+  targets: ReadonlyMap<string, Target>,
+  indent: string,
+  module: string,
+): string[] {
+  if (field.type === "bool") return [`${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")`];
+  if (field.values !== undefined)
+    return [`textOf(${value}) === "" ? "" : t("${key}.value.${field.name}." + textOf(${value}))`];
+  const target = targets.get(field.name);
+  if (target?.plural !== undefined) {
+    const id = `textOf(${value})`;
+    const names = namesOf(target);
+    return [
+      `${id} === "" ? "" : (`,
+      `${indent}    <Allowed permission="${module}.${target.plural}.Read" fallback={${names}(${id})}>`,
+      `${indent}      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
+      `${indent}        {${names}(${id})}`,
+      `${indent}      </RecordLink>`,
+      `${indent}    </Allowed>`,
+      `${indent}  )`,
+    ];
+  }
+  return [`textOf(${value})`];
+}
+
+/** A cell of a section's table for a field that is not the row's name. */
 export function plainCell(
   field: FieldDefinition,
   value: string,
@@ -367,28 +427,21 @@ export function plainCell(
   indent: string,
   module: string,
 ): string {
-  if (field.type === "bool")
-    return `${indent}<TableCell>{${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")}</TableCell>`;
-  if (field.values !== undefined)
-    return `${indent}<TableCell>{textOf(${value}) === "" ? "" : t("${key}.value.${field.name}." + textOf(${value}))}</TableCell>`;
-  const target = targets.get(field.name);
-  if (target?.plural !== undefined) {
-    const id = `textOf(${value})`;
-    const names = namesOf(target);
-    return [
-      `${indent}<TableCell>`,
-      `${indent}  {${id} === "" ? "" : (`,
-      `${indent}    <Allowed permission="${module}.${target.plural}.Read" fallback={${names}(${id})}>`,
-      `${indent}      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
-      `${indent}        {${names}(${id})}`,
-      `${indent}      </RecordLink>`,
-      `${indent}    </Allowed>`,
-      `${indent}  )}`,
-      `${indent}</TableCell>`,
-    ].join("\n");
-  }
-  return `${indent}<TableCell>{textOf(${value})}</TableCell>`;
+  const [first, ...rest] = plainValue(field, value, key, targets, indent, module);
+  if (rest.length === 0) return `${indent}<TableCell>{${first ?? ""}}</TableCell>`;
+  const last = rest.pop() ?? "";
+  return [
+    `${indent}<TableCell>`,
+    `${indent}  {${first ?? ""}`,
+    ...rest,
+    `${last}}`,
+    `${indent}</TableCell>`,
+  ].join("\n");
 }
+
+/** The variable that holds the rows of a lookup on a page (`categoryOptions`). */
+const optionsOf = (target: ReferenceTargetDefinition): string =>
+  target.entity.charAt(0).toLowerCase() + target.entity.slice(1) + "Options";
 
 /** The variable that holds the names of a target's records on a page (`ticketNames`). */
 export const namesOf = (target: ReferenceTargetDefinition): string =>
@@ -406,10 +459,11 @@ function page(names: Names, targets: Map<string, Target>): string {
   }
   const key = `${names.moduleKey}.${names.camel}`;
   const shown = shownOf(e);
-  const heads = shown
-    .map((f) => `            <TableHead>{t("${key}.field.${f.name}")}</TableHead>`)
-    .join("\n");
-  const cells = shown.map((f) => cell(names, f, f === display, key, targets)).join("\n");
+  const columns = shown.map((f) => column(names, f, f === display, key, targets)).join("\n");
+  // The lookups the shown columns filter by: all their rows, read once.
+  const filterLookups = distinctTargets(
+    new Map([...targets].filter(([name, t]) => t.lookup === true && shown.some((f) => f.name === name))),
+  ).sort(byEntity);
   // Version 2: the names of the records the shown references point at, read once per distinct id.
   const namedTargets = namedTargetsOf(targets, shown);
   const namesLines = namedTargets.map((t) => {
@@ -417,8 +471,9 @@ function page(names: Names, targets: Map<string, Target>): string {
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
     return `  const ${namesOf(t)} = ${t.namesHook}(list.items.flatMap((${names.camel}) => [${ids}]).filter((id) => id !== ""));`;
   });
+  namesLines.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
   const tokens = new Map<string, string>([
-    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets)],
+    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups)],
     ["@@NAMES@@", namesLines.join("\n")],
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
@@ -452,8 +507,7 @@ function page(names: Names, targets: Map<string, Target>): string {
       fields.map((f) => `  ${f.name}: "${f.type === "datetime" ? "datetime" : "text"}",`).join("\n"),
     ],
     ["@@SPECS@@", fields.map((f) => "    " + spec(f, key)).join("\n")],
-    ["@@HEADS@@", heads],
-    ["@@CELLS@@", cells],
+    ["@@COLUMNS@@", columns],
     ["@@DEFAULTS@@", defaultsOf(fields)],
     ["@@REMOVE_PERMISSION@@", removePermission],
     ["@@REMOVE_PANEL@@", removePanel],
@@ -477,6 +531,7 @@ function imports(
   used: string[],
   targets: Map<string, Target>,
   namedTargets: readonly Target[],
+  filterLookups: readonly Target[],
 ): string {
   const edit = e.create || e.update;
   const lines: string[] = [];
@@ -490,8 +545,10 @@ function imports(
   const shell = ["ProblemAlert", "RecordLink"];
   if (e.delete) shell.push("useAsk");
   if (e.create) shell.push("useCreateRequest");
-  shell.push("useSelectedRecord", "useT");
+  shell.push("useDate", "useGridLabels", "useGridQuery", "useSelectedRecord", "useT");
   if (e.update) shell.push("useUnsavedChanges");
+  shell.push("declaredColumns");
+  shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
   const forms = ["Fields"];
   if (e.create) forms.push("FormActions");
@@ -508,7 +565,7 @@ function imports(
       ? 'import { useChange, useList, useResource } from "@eolent/shell/data";'
       : 'import { useList, useResource } from "@eolent/shell/data";',
   );
-  const ui = ["Button"];
+  const ui = ["Button", "DataGrid"];
   if (e.create) ui.push("Dialog");
   ui.push(
     "EmptyState",
@@ -517,23 +574,23 @@ function imports(
     "Section",
     "Spinner",
     ...(e.create || e.update || e.delete ? ["Stack"] : []),
-    "Table",
-    "TableBody",
-    "TableCell",
-    "TableHead",
-    "TableHeader",
-    "TableRow",
+    "Toolbar",
   );
   lines.push("import {\n" + ui.map((n) => `  ${n},`).join("\n") + '\n} from "@eolent/ui";');
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
+  lines.push(importLine("lists", "../../generated/lists.ts"));
   lines.push(importLine(used.join(", "), "../fields.ts"));
   lines.push(
     ...distinctTargets(targets)
       .sort(byEntity)
       .map((t) =>
         importLine(
-          namedTargets.some((n) => n.entity === t.entity) ? `${t.component}, ${t.namesHook}` : t.component,
+          [
+            t.component,
+            ...(namedTargets.some((n) => n.entity === t.entity) ? [t.namesHook] : []),
+            ...(filterLookups.some((n) => n.entity === t.entity) ? [t.optionsHook] : []),
+          ].join(", "),
           `./${t.pickerFile}`,
         ),
       ),
@@ -622,16 +679,8 @@ ${importLine("textOf", "../fields.ts")}
 /** A lookup is a short list: one page of the most the API gives holds all of it. */
 const all = 200;
 
-export function ${target.component}(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (id: string) => void;
-  readonly disabled?: boolean;
-  /** The text of the choice that means "none" (an empty value), or undefined when a choice is required. */
-  readonly emptyLabel?: string | undefined;
-  readonly error?: string | undefined;
-}): ReactNode {
+/** All the ${humanize(target.plural ?? target.entity).toLowerCase()}, in their order, for the picker and the filter of a list's column; null while they are read. */
+export function ${target.optionsHook}(): readonly { readonly id: string; readonly name: string }[] | null {
   const client = useAppClient();
   // Without ${module}.${target.plural ?? ""}.Read nothing is read: the select offers only the empty choice.
   const allowed = usePermission("${module}.${target.plural ?? ""}.Read");
@@ -654,6 +703,20 @@ export function ${target.component}(props: {
       controller.abort();
     };
   }, [load]);
+  return options;
+}
+
+export function ${target.component}(props: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+  readonly disabled?: boolean;
+  /** The text of the choice that means "none" (an empty value), or undefined when a choice is required. */
+  readonly emptyLabel?: string | undefined;
+  readonly error?: string | undefined;
+}): ReactNode {
+  const options = ${target.optionsHook}();
   const empty = props.emptyLabel !== undefined || props.value === "" || options === null;
   return (
     <FormField htmlFor={props.id} label={props.label} error={props.error} required={props.emptyLabel === undefined}>
@@ -854,6 +917,35 @@ ${block(cs)}
 `;
 }
 
+/**
+ * A page's test reads a field by its label, and the grid beside the form has a checkbox of the same label in its columns menu (and a filter in its header): the lookups are cut to what is outside the table and that menu.
+ */
+function scopedToFields(text: string): string {
+  const waits = text.includes("await screen.findByLabelText(");
+  let result = text
+    .replaceAll("await screen.findByLabelText(", "await findField(")
+    .replaceAll("screen.getByLabelText(", "fieldOf(");
+  if (result === text) return text;
+  const helpers = [
+    "/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */",
+    "const fieldOf = (label: RegExp): HTMLElement => {",
+    '  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);',
+    "  if (found === undefined) throw new Error(`no field ${String(label)}`);",
+    "  return found;",
+    "};",
+    ...(waits
+      ? ["const findField = (label: RegExp): Promise<HTMLElement> => waitFor(() => fieldOf(label));"]
+      : []),
+  ].join("\n");
+  if (waits && !/import \{[^}]*\bwaitFor\b[^}]*\} from "@testing-library\/react";/.test(result)) {
+    result = result.replace(
+      ' screen } from "@testing-library/react";',
+      ' screen, waitFor } from "@testing-library/react";',
+    );
+  }
+  return result.replace("stubDialogs();\n", `stubDialogs();\n\n${helpers}\n`);
+}
+
 /** The id of the sample record every picker's fake answers with. */
 export const targetId = "11111111-1111-4111-8111-111111111111";
 export const targetName = (target: Target): string => `Sample ${target.display}`;
@@ -881,7 +973,7 @@ function pickerAnswers(targets: Map<string, Target>): string {
 export function pickStep(target: Target, label: string): string {
   if (target.lookup === true) {
     return (
-      `    await screen.findByRole("option", { name: "${targetName(target)}" });\n` +
+      `    await waitFor(() => {\n      expect(screen.getByLabelText(/${label}/).textContent).toContain("${targetName(target)}");\n    });\n` +
       `    fireEvent.change(screen.getByLabelText(/${label}/), { target: { value: "${targetId}" } });\n`
     );
   }
@@ -1050,7 +1142,7 @@ function test(names: Names, targets: Map<string, Target>): string {
     ],
     ["@@REFERENCE_TESTS@@", referenceTests(names, targets)],
   ]);
-  return fill(resource("test.tsx"), names, tokens);
+  return scopedToFields(fill(resource("test.tsx"), names, tokens));
 }
 
 /** The tokens of the reference pickers: the only ones whose line goes away when they are empty. */

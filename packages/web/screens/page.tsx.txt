@@ -43,11 +43,26 @@ export function @Entity@Page(): ReactNode {
     setCreating(true);
   });
 @CreateEnd@
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/@plural@"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/@plural@", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/@plural@", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
 @@NAMES@@
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+@@COLUMNS@@
+    { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
+  ]);
   return (
     <Page
       title={t("@modulekey@.@entitykey@.title")}
@@ -100,40 +115,48 @@ export function @Entity@Page(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-@@HEADS@@
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((@entity@) => (
-            <TableRow key={@entity@.id} aria-selected={@entity@.id === selected}>
-@@CELLS@@
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-@CreateBegin@
-          action={
-            <Allowed permission="@Module@.@Plural@.Create">
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("@modulekey@.@entitykey@.new")}
-              </Button>
-            </Allowed>
-          }
-@CreateEnd@
-        >
-          {t("@modulekey@.@entitykey@.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(@entity@) => @entity@.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+@CreateBegin@
+              action={
+                grid.filtered ? undefined : (
+                  <Allowed permission="@Module@.@Plural@.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("@modulekey@.@entitykey@.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+@CreateEnd@
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "@modulekey@.@entitykey@.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

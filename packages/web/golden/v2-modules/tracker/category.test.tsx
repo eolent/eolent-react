@@ -9,6 +9,14 @@ import { trackerMessages } from "./index.ts";
 afterEach(cleanup);
 stubDialogs();
 
+/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */
+const fieldOf = (label: RegExp): HTMLElement => {
+  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);
+  if (found === undefined) throw new Error(`no field ${String(label)}`);
+  return found;
+};
+const findField = (label: RegExp): Promise<HTMLElement> => waitFor(() => fieldOf(label));
+
 const category = {
   id: "r1",
   code: "Sample code",
@@ -33,7 +41,7 @@ describe("the Category screens", () => {
   it("lists the categories", async () => {
     const { client } = fakeClient({ "GET /api/v1/categories": list([category]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -42,7 +50,7 @@ describe("the Category screens", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New category" }))[0] as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect((await screen.findAllByText("This field is required.")).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/^Code/).getAttribute("aria-invalid")).toBe("true");
+    expect(fieldOf(/^Code/).getAttribute("aria-invalid")).toBe("true");
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
@@ -69,12 +77,12 @@ describe("the Category screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New category" }))[0] as HTMLElement);
-    fireEvent.change(await screen.findByLabelText(/^Code/), { target: { value: "xxxxxx" } });
-    fireEvent.change(await screen.findByLabelText(/^Sort\ order/), { target: { value: "4" } });
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "First" } });
+    fireEvent.change(await findField(/^Code/), { target: { value: "xxxxxx" } });
+    fireEvent.change(await findField(/^Sort\ order/), { target: { value: "4" } });
+    fireEvent.change(fieldOf(/^Name/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Name is required.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Hello" } });
+    fireEvent.change(fieldOf(/^Name/), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
@@ -95,7 +103,7 @@ describe("the Category screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample name" }));
-    const text = await screen.findByLabelText(/^Name/);
+    const text = await findField(/^Name/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -109,7 +117,7 @@ describe("the Category screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/categories": list([category]) });
     page(client, ["Tracker.Categories.Read"]);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New category" })).toBeNull();
   });
 
@@ -139,7 +147,7 @@ describe("the Category screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample name" }));
-    expect(await screen.findByLabelText(/^Name/)).toBeTruthy();
+    expect(await findField(/^Name/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

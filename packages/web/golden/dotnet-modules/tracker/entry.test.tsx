@@ -8,6 +8,14 @@ import { trackerMessages } from "./index.ts";
 afterEach(cleanup);
 stubDialogs();
 
+/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */
+const fieldOf = (label: RegExp): HTMLElement => {
+  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);
+  if (found === undefined) throw new Error(`no field ${String(label)}`);
+  return found;
+};
+const findField = (label: RegExp): Promise<HTMLElement> => waitFor(() => fieldOf(label));
+
 const entry = {
   id: "r1",
   label: "Sample label",
@@ -30,7 +38,7 @@ describe("the Entry screens", () => {
   it("lists the entrys", async () => {
     const { client } = fakeClient({ "GET /api/v1/entrys": list([entry]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample label")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample label" })).toBeTruthy();
   });
 
   it("changes an entry with If-Match and sends only the field that changed", async () => {
@@ -41,7 +49,7 @@ describe("the Entry screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample label" }));
-    const text = await screen.findByLabelText(/^Label/);
+    const text = await findField(/^Label/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {

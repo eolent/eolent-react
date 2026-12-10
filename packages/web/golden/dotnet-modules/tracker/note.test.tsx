@@ -9,6 +9,13 @@ import { trackerMessages } from "./index.ts";
 afterEach(cleanup);
 stubDialogs();
 
+/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */
+const fieldOf = (label: RegExp): HTMLElement => {
+  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);
+  if (found === undefined) throw new Error(`no field ${String(label)}`);
+  return found;
+};
+
 const note = {
   id: "r1",
   body: "Sample body",
@@ -31,7 +38,7 @@ describe("the Note screens", () => {
   it("lists the notes", async () => {
     const { client } = fakeClient({ "GET /api/v1/notes": list([note]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -40,7 +47,7 @@ describe("the Note screens", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New note" }))[0] as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect((await screen.findAllByText("This field is required.")).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/^Body/).getAttribute("aria-invalid")).toBe("true");
+    expect(fieldOf(/^Body/).getAttribute("aria-invalid")).toBe("true");
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
@@ -67,10 +74,10 @@ describe("the Note screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New note" }))[0] as HTMLElement);
-    fireEvent.change(screen.getByLabelText(/^Body/), { target: { value: "First" } });
+    fireEvent.change(fieldOf(/^Body/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Body is required.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Body/), { target: { value: "Hello" } });
+    fireEvent.change(fieldOf(/^Body/), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
@@ -85,7 +92,7 @@ describe("the Note screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/notes": list([note]) });
     page(client, ["Tracker.Notes.Read"]);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New note" })).toBeNull();
   });
 });

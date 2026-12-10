@@ -30,7 +30,7 @@ describe("the @Entity@ screens", () => {
   it("lists the @pluralwords@", async () => {
     const { client } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("@DisplayValue@")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "@DisplayValue@" })).toBeTruthy();
   });@@REFERENCE_TESTS@@
 @CreateBegin@
 
@@ -97,7 +97,7 @@ describe("the @Entity@ screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });
     page(client, ["@Module@.@Plural@.Read"]);
-    expect(await screen.findByText("@DisplayValue@")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "@DisplayValue@" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New @entityword@" })).toBeNull();
   });
 @CreateEnd@

@@ -131,6 +131,14 @@ export async function loadTranslator(
 /** The shell's own English texts, used for a key the loaded messages lack. They use the frontend's `shell.` prefix; a backend can override any of them by shipping the same key. */
 export const shellMessages: Readonly<Record<string, string>> = {
   "shell.loading": "Loading…",
+  "shell.grid.filterBy": "Filter by {header}",
+  "shell.grid.from": "{header}: from",
+  "shell.grid.to": "{header}: to",
+  "shell.grid.any": "Any",
+  "shell.grid.columns": "Columns",
+  "shell.grid.created": "Created",
+  "shell.grid.clear": "Clear filters",
+  "shell.grid.noMatch": "Nothing matches these filters.",
   "shell.signOut": "Sign out",
   "shell.signedInAs": "Signed in as {name}",
   "shell.user.menu": "Account menu: {name}",
@@ -191,6 +199,14 @@ export const shellMessages: Readonly<Record<string, string>> = {
  * fallback of its translator for the culture `cs` (`{ ...shellMessages, ...shellMessagesCs, ...modules }`). Every key is a key of {@link shellMessages}.
  */
 export const shellMessagesCs: Readonly<Record<string, string>> = {
+  "shell.grid.filterBy": "Filtrovat podle: {header}",
+  "shell.grid.from": "{header}: od",
+  "shell.grid.to": "{header}: do",
+  "shell.grid.any": "Libovolný",
+  "shell.grid.columns": "Sloupce",
+  "shell.grid.created": "Vytvořeno",
+  "shell.grid.clear": "Zrušit filtry",
+  "shell.grid.noMatch": "Žádný záznam neodpovídá filtrům.",
   "shell.session.ended.title": "Vaše přihlášení skončilo",
   "shell.session.ended.detail":
     "Byli jste odhlášeni, protože přihlášení vypršelo a nešlo obnovit. Přihlaste se znovu a budete pokračovat tam, kde jste skončili.",

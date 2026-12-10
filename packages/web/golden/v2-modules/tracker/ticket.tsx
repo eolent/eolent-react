@@ -3,13 +3,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
 import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  DataGrid,
   Dialog,
   EmptyState,
   LoadMore,
@@ -17,17 +18,13 @@ import {
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
 import { asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
-import { CategoryPicker, useCategoryNames } from "./category-picker.tsx";
+import { CategoryPicker, useCategoryNames, useCategoryOptions } from "./category-picker.tsx";
 import type { Converter } from "../fields.ts";
 import { TicketComments } from "./ticket-comments.tsx";
 // eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)
@@ -81,11 +78,70 @@ export function TicketPage(): ReactNode {
   useCreateRequest(() => {
     setCreating(true);
   });
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/tickets"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/tickets", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/tickets", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
   const categoryNames = useCategoryNames(list.items.flatMap((ticket) => [textOf(ticket.categoryId)]).filter((id) => id !== ""));
+  const categoryOptions = useCategoryOptions();
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+    {
+      id: "title",
+      header: t("tracker.ticket.field.title"),
+      hideable: false,
+      filter: { kind: "text" },
+      cell: (ticket) => (
+        <RecordLink
+          base="/tickets"
+          id={ticket.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(ticket.id);
+          }}
+        >
+          {textOf(ticket.title)}
+        </RecordLink>
+      ),
+    },
+    {
+      id: "status",
+      header: t("tracker.ticket.field.status"),
+      filter: { kind: "select", options: [{ value: "Open", label: t("tracker.ticket.value.status.Open") }, { value: "InProgress", label: t("tracker.ticket.value.status.InProgress") }, { value: "Closed", label: t("tracker.ticket.value.status.Closed") }] },
+      cell: (ticket) => textOf(ticket.status) === "" ? "" : t("tracker.ticket.value.status." + textOf(ticket.status)),
+    },
+    {
+      id: "priority",
+      header: t("tracker.ticket.field.priority"),
+      filter: { kind: "select", options: [{ value: "Low", label: t("tracker.ticket.value.priority.Low") }, { value: "High", label: t("tracker.ticket.value.priority.High") }] },
+      cell: (ticket) => textOf(ticket.priority) === "" ? "" : t("tracker.ticket.value.priority." + textOf(ticket.priority)),
+    },
+    {
+      id: "categoryId",
+      header: t("tracker.ticket.field.categoryId"),
+      filter: { kind: "select", options: (categoryOptions ?? []).map((option) => ({ value: option.id, label: option.name })) },
+      cell: (ticket) =>
+        textOf(ticket.categoryId) === "" ? "" : (
+          <Allowed permission="Tracker.Categories.Read" fallback={categoryNames(textOf(ticket.categoryId))}>
+            <RecordLink base="/categories" id={textOf(ticket.categoryId)}>
+              {categoryNames(textOf(ticket.categoryId))}
+            </RecordLink>
+          </Allowed>
+        ),
+    },
+    { id: "createdAt", header: t("shell.grid.created"), cell: (ticket) => date(ticket.createdAt) },
+  ]);
   return (
     <Page
       title={t("tracker.ticket.title")}
@@ -134,64 +190,46 @@ export function TicketPage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tracker.ticket.field.title")}</TableHead>
-            <TableHead>{t("tracker.ticket.field.status")}</TableHead>
-            <TableHead>{t("tracker.ticket.field.priority")}</TableHead>
-            <TableHead>{t("tracker.ticket.field.categoryId")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((ticket) => (
-            <TableRow key={ticket.id} aria-selected={ticket.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/tickets"
-                  id={ticket.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(ticket.id);
-                  }}
-                >
-                  {textOf(ticket.title)}
-                </RecordLink>
-              </TableCell>
-              <TableCell>{textOf(ticket.status) === "" ? "" : t("tracker.ticket.value.status." + textOf(ticket.status))}</TableCell>
-              <TableCell>{textOf(ticket.priority) === "" ? "" : t("tracker.ticket.value.priority." + textOf(ticket.priority))}</TableCell>
-              <TableCell>
-                {textOf(ticket.categoryId) === "" ? "" : (
-                  <Allowed permission="Tracker.Categories.Read" fallback={categoryNames(textOf(ticket.categoryId))}>
-                    <RecordLink base="/categories" id={textOf(ticket.categoryId)}>
-                      {categoryNames(textOf(ticket.categoryId))}
-                    </RecordLink>
-                  </Allowed>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-          action={
-            <Allowed permission="Tracker.Tickets.Create">
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("tracker.ticket.new")}
-              </Button>
-            </Allowed>
-          }
-        >
-          {t("tracker.ticket.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(ticket) => ticket.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+              action={
+                grid.filtered ? undefined : (
+                  <Allowed permission="Tracker.Tickets.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("tracker.ticket.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.ticket.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

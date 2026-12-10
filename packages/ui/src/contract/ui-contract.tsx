@@ -1602,6 +1602,20 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByLabelText("Filter Status")).toBeTruthy();
       });
 
+      it("keeps what is in a cell when the columns are built anew on a render", () => {
+        const built = (): readonly GridColumn<(typeof rows)[number]>[] => [
+          { id: "name", header: "Name", cell: () => <input aria-label="note" defaultValue="" /> },
+        ];
+        const view = render(
+          <ui.DataGrid columns={built()} rows={rows.slice(0, 1)} getRowId={(p) => p.id} labels={labels} />,
+        );
+        fireEvent.change(screen.getByLabelText("note"), { target: { value: "typed" } });
+        view.rerender(
+          <ui.DataGrid columns={built()} rows={rows.slice(0, 1)} getRowId={(p) => p.id} labels={labels} />,
+        );
+        expect(screen.getByLabelText<HTMLInputElement>("note").value).toBe("typed");
+      });
+
       it("offers date and time to the minute for a datetime range", () => {
         render(
           <ui.DataGrid
