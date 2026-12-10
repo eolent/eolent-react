@@ -1,6 +1,6 @@
 # Plan: a real data grid for the list screens (G1)
 
-Status: built through G1e, except the invoicing lists of G1d. Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
+Status: built (G1a to G1e). Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
 
 ## Where things stand
 
@@ -48,6 +48,8 @@ _Built here (G1d, identity):_ the users list (state filter in its column, a sort
 _Built here (G1d, tenants):_ the tenants list (state filter in its column, a sortable "Created" column, the search `q` stays in the toolbar) is on `DataGrid` and `useGridQuery`.
 
 _Built here (G1d, parties):_ the companies, people and memberships lists are on `DataGrid`. Companies and people keep "nothing chosen is the active ones" (the empty option of the state filter reads "Active"). In memberships the company and the person are chosen from a list, so they stay in the toolbar; the relationship is a column filter. The relationship names list declares no sort or filter and stays as it is.
+
+_Built in `eolent-invoicing-react` (G1d, invoicing):_ the invoices list is on `DataGrid` (the state and the seller are filters in their columns, a sortable "Created" column; the search and the range of issue dates stay in the toolbar, because the API names them `issuedFrom` and `issuedTo`, not as a column range). The sellers and catalog lists declare no sort or filter and stay plain tables.
 
 **G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
 
