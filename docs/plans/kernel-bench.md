@@ -31,6 +31,12 @@ So the test entities live in a second module, **`gadgets`**, which `samples/mini
 
 Generic names, no business meaning.
 
+**Who sets the variable.** `EOLENT_SAMPLE_BENCH=1` is the one switch for both the `gadgets` module and the host operator's tenant permissions.
+
+- This repository's `e2e` and `screenshots` jobs start `samples/minimal` with it set, so every `sample` test, including the plain-proof-kit run against the same host, sees the bench. A developer running those tests locally sets it too.
+- `eolent-dotnet`'s conformance run, its OpenAPI golden check, its paging check and the external grants run start the host **without** it. Only the new bench golden check starts a second host with it.
+- The existing `sample` screenshots change once, when the gadget menu entry appears.
+
 ### 2. The shapes the bench needs
 
 | Shape (parent plan 4.2)                  | In the bench                                                                                                         |
