@@ -173,48 +173,7 @@ function WidgetsPage(): ReactNode {
   );
 }
 
-function AuditPage(): ReactNode {
-  const t = useT();
-  const culture = useCulture();
-  const api = getClient();
-  const load = useCallback(() => api.get("/api/v1/audit-logs", { query: { limit: 50 } }), [api]);
-  const entries = useLoaded(load, 0);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h1">{t("sample.audit.title")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {entries.state === "loading" ? <Spinner label={t("shell.loading")} /> : null}
-        {entries.state === "failed" ? <ProblemAlert problem={entries.problem} /> : null}
-        {entries.state === "done" ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("sample.audit.when")}</TableHead>
-                <TableHead>{t("sample.audit.kind")}</TableHead>
-                <TableHead>{t("sample.audit.operation")}</TableHead>
-                <TableHead>{t("sample.audit.outcome")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.value.items.map((entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell>{new Date(entry.occurredAt).toLocaleString(culture)}</TableCell>
-                  <TableCell>{entry.kind}</TableCell>
-                  <TableCell>{entry.operation}</TableCell>
-                  <TableCell>{entry.outcome}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** The routes and menu of the two frontend modules of the sample, registered the way any module registers. */
+/** The routes and menu of the sample's own module and of the platform modules, registered the way any module registers. */
 export function createSampleRegistry(): ModuleRegistry<ComponentType> {
   const registry = createModuleRegistry<ComponentType>();
   registry.register({
@@ -232,19 +191,6 @@ export function createSampleRegistry(): ModuleRegistry<ComponentType> {
       },
     ],
   });
-  registry.register({
-    name: "Audit",
-    routes: [{ id: "audit.list", path: "/audit", component: AuditPage, permission: "Audit.AuditLogs.Read" }],
-    menu: [
-      {
-        id: "audit.menu",
-        label: "sample.audit.menu",
-        route: "audit.list",
-        order: 20,
-        permission: "Audit.AuditLogs.Read",
-      },
-    ],
-  });
   for (const module of platformModules()) {
     registry.register(module);
   }
@@ -259,12 +205,6 @@ export const sampleMessages: Readonly<Record<string, string>> = {
   "sample.widgets.name": "Name",
   "sample.widgets.created": "Created",
   "sample.widgets.create": "Create",
-  "sample.audit.menu": "Audit log",
-  "sample.audit.title": "Audit log",
-  "sample.audit.when": "When",
-  "sample.audit.kind": "Kind",
-  "sample.audit.operation": "Operation",
-  "sample.audit.outcome": "Outcome",
 };
 
 export const sampleMessagesCs: Readonly<Record<string, string>> = {
@@ -274,12 +214,6 @@ export const sampleMessagesCs: Readonly<Record<string, string>> = {
   "sample.widgets.name": "Název",
   "sample.widgets.created": "Vytvořeno",
   "sample.widgets.create": "Vytvořit",
-  "sample.audit.menu": "Auditní záznam",
-  "sample.audit.title": "Auditní záznam",
-  "sample.audit.when": "Kdy",
-  "sample.audit.kind": "Druh",
-  "sample.audit.operation": "Operace",
-  "sample.audit.outcome": "Výsledek",
   "shell.loading": "Načítám…",
   "shell.signOut": "Odhlásit",
   "shell.signedInAs": "Přihlášen jako {name}",

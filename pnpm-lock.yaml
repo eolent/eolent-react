@@ -141,9 +141,15 @@ importers:
       '@eolent/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@eolent/audit':
+        specifier: workspace:*
+        version: link:../../packages/audit
       '@eolent/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@eolent/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@eolent/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -153,6 +159,9 @@ importers:
       '@eolent/shell':
         specifier: workspace:*
         version: link:../../packages/shell
+      '@eolent/tenants':
+        specifier: workspace:*
+        version: link:../../packages/tenants
       '@eolent/ui':
         specifier: workspace:*
         version: link:../../packages/ui

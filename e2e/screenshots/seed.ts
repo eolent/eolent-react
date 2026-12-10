@@ -211,14 +211,6 @@ export async function seedErp(baseURL: string, token: string): Promise<void> {
         version = changed.version;
       }
     }
-    await ensure(api, "/api/v1/roles", named("Accountant"), {
-      name: "Accountant",
-      description: "Reads and writes invoices",
-    });
-    await ensure(api, "/api/v1/users", (r) => r.email === "clara@beta.example", {
-      email: "clara@beta.example",
-      displayName: "Clara Clerk",
-    });
   } finally {
     await api.dispose();
   }
@@ -231,6 +223,15 @@ export async function seedSample(baseURL: string, token: string): Promise<void> 
     for (const name of ["Blue widget", "Green widget", "Red widget"]) {
       await ensure(api, "/api/v1/widgets", named(name), { name });
     }
+    // The role and the invited user of the identity screens.
+    await ensure(api, "/api/v1/roles", named("Accountant"), {
+      name: "Accountant",
+      description: "Reads the widgets",
+    });
+    await ensure(api, "/api/v1/users", (r) => r.email === "clara@beta.example", {
+      email: "clara@beta.example",
+      displayName: "Clara Clerk",
+    });
   } finally {
     await api.dispose();
   }

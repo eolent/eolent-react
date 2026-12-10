@@ -14,7 +14,7 @@ import {
   loadTranslator,
   shellMessages,
 } from "@eolent/shell";
-import type { Translator } from "@eolent/shell";
+import type { NavigateOptions, Translator } from "@eolent/shell";
 import {
   Alert,
   AlertDescription,
@@ -42,22 +42,31 @@ const proxyMode = import.meta.env.VITE_EOLENT_AUTH === "proxy";
 const proxyLoginUrl = (import.meta.env.VITE_EOLENT_LOGIN_URL as string | undefined) ?? "/login";
 const proxyLogoutUrl = (import.meta.env.VITE_EOLENT_LOGOUT_URL as string | undefined) ?? "/logout";
 
-function usePath(): [string, (path: string) => void] {
+/** The path and the query string of the address, and a move that may replace the history entry (the filters of a list are typed into it). */
+function usePath(): [string, string, (path: string, options?: NavigateOptions) => void] {
   const [path, setPath] = useState(window.location.pathname);
+  const [search, setSearch] = useState(window.location.search);
   useEffect(() => {
     const onPop = (): void => {
       setPath(window.location.pathname);
+      setSearch(window.location.search);
     };
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
     };
   }, []);
-  const navigate = useCallback((next: string) => {
-    window.history.pushState(null, "", next);
-    setPath(next);
+  const navigate = useCallback((next: string, options?: NavigateOptions) => {
+    if (options?.replace === true) {
+      window.history.replaceState(null, "", next);
+    } else {
+      window.history.pushState(null, "", next);
+    }
+    // The address as the browser has it now.
+    setPath(window.location.pathname);
+    setSearch(window.location.search);
   }, []);
-  return [path, navigate];
+  return [path, search, navigate];
 }
 
 /** What the token says about its subject, for the header; the backend, not this page, decides what the token may do. */
@@ -68,6 +77,20 @@ function subjectOf(token: string): string {
     return claims.sub ?? "unknown";
   } catch {
     return "unknown";
+  }
+}
+
+/**
+ * Whether the token is a host principal's: it names no tenant (spec/tenancy.md section 1). `GET /api/v1/me/access` is tenant-scoped, so a host principal reads its access within a tenant that it names in
+ * `X-Eolent-Tenant` (spec/permissions.md section 4), which needs the tenant-switching permission. Reading the claim only chooses what to ask; the backend decides what the token may do.
+ */
+function isHostToken(token: string): boolean {
+  try {
+    const payload = token.split(".")[1] ?? "";
+    const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { tenant_id?: string };
+    return claims.tenant_id === undefined;
+  } catch {
+    return false;
   }
 }
 
@@ -175,7 +198,7 @@ export function App(): ReactNode {
   const [culture, setCulture] = useState("en");
   const [translator, setTranslator] = useState<Translator | undefined>();
   const [theme, setTheme] = useState<ThemeMode>("system");
-  const [path, navigate] = usePath();
+  const [path, search, navigate] = usePath();
   // The client asks the backend for error texts in the culture chosen now, not the one at sign-in.
   const cultureRef = useRef(culture);
   useEffect(() => {
@@ -217,13 +240,21 @@ export function App(): ReactNode {
   async function signIn(token: string): Promise<void> {
     setPhase({ kind: "loading" });
     const session = createStaticAuthSession(token, { subject: subjectOf(token) });
+    // The tenant a host operator acts within (X-Eolent-Tenant); none for a tenant user, whose token names its tenant.
+    let tenant: string | undefined;
     const client = createClient({
       baseUrl: "",
       getToken: session.getToken,
+      getTenant: () => tenant,
       getLanguage: () => cultureRef.current,
     });
     setClient(client);
     try {
+      if (isHostToken(token)) {
+        // A host operator acts within the newest tenant of the deployment (the order the list has); the tenants list itself is host-level and needs no tenant.
+        const first = await client.get("/api/v1/tenants", { query: { limit: 1 } });
+        tenant = first.items[0]?.id;
+      }
       const access = await loadAccess(() => client.get("/api/v1/me/access"));
       setPhase({ kind: "ready", access, session });
     } catch (error) {
@@ -337,6 +368,7 @@ export function App(): ReactNode {
                 registry={registry}
                 access={phase.access}
                 path={path}
+                search={search}
                 onNavigate={navigate}
                 title="Eolent sample"
                 user={phase.session.getUser()}

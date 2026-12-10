@@ -95,7 +95,7 @@ Frozen copy, like Parties: the module is developed in `eolent-invoicing-react`.
 
 ## The sample application (R6a)
 
-`apps/sample` (`@eolent/sample-app`, private, never published) is a Vite + React application that wires the whole kit against the sample backend of eolent-dotnet (`samples/minimal`): the shell, a Widgets module (list and create, with the backend's validation errors shown as problem details) and an Audit log viewer, English and Czech, light and dark.
+`apps/sample` (`@eolent/sample-app`, private, never published) is a Vite + React application that wires the whole kit against the sample backend of eolent-dotnet (`samples/minimal`): the shell, a Widgets module (list and create, with the backend's validation errors shown as problem details) and the screens of the identity, tenants, audit, jobs, settings and webhooks modules, English and Czech, light and dark. It runs against the sample with its test bench switched on (`EOLENT_SAMPLE_BENCH=1`, `docs/plans/kernel-bench.md`): the users of the tenants are then administrators and the host operator may use the tenants screens.
 
 Run it:
 
@@ -105,7 +105,7 @@ docker run -d --name eolent-sample-pg -e POSTGRES_PASSWORD=postgres -p 55432:543
 docker exec eolent-sample-pg psql -U postgres -c "create database eolent_sample"
 cd samples/minimal/Eolent.Samples.Minimal
 EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=55432;Username=postgres;Password=postgres;Database=eolent_sample" \
-EOLENT_SAMPLE_TOKENS_FILE=/tmp/eolent-sample-tokens.env ASPNETCORE_URLS=http://localhost:18080 dotnet run -c Release
+EOLENT_SAMPLE_BENCH=1 EOLENT_SAMPLE_TOKENS_FILE=/tmp/eolent-sample-tokens.env ASPNETCORE_URLS=http://localhost:18080 dotnet run -c Release
 
 # 2. this repository
 pnpm install

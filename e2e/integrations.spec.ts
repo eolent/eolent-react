@@ -137,7 +137,7 @@ test("tenant A subscribes a receiver, sees the secret once, gets a signed delive
     const form = page.getByRole("dialog", { name: "New subscription" });
     await form.getByLabel(/^Address/).fill(url);
     await form.getByLabel(/^Event types/).fill("widgets.*");
-    await form.getByRole("button", { name: "Create" }).click();
+    await form.getByRole("button", { name: "Create", exact: true }).click();
     const shown = page.getByRole("dialog", { name: "The signing secret" });
     await expect(shown).toContainText("This is the only time the secret is shown.");
     const secret = (await shown.getByLabel("Signing secret").textContent()) ?? "";
@@ -155,7 +155,7 @@ test("tenant A subscribes a receiver, sees the secret once, gets a signed delive
     // An event: a widget of tenant A.
     await menu(page).getByRole("link", { name: "Widgets", exact: true }).click();
     await page.getByLabel("Name").fill(`e2e hooked widget ${String(Date.now())}`);
-    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect.poll(() => received.length, { timeout: 30_000 }).toBeGreaterThan(0);
     const first = received[0];
     if (first === undefined) {
