@@ -1,6 +1,6 @@
 # Plan: the kernel's own test bench (step 4 of "Parties and Invoicing out of the kernel")
 
-Status: proposed. This is the design of step 4 of `ADD-ONS-OUT-OF-KERNEL-PLAN.md` (strategy repository, section 4). It spans this repository and `eolent-dotnet`. Steps 5 and 6 (the ERP sample repositories, deleting the frozen copies) wait for it.
+Status: accepted (KB1 decided by David on 2026-12-10). This is the design of step 4 of `ADD-ONS-OUT-OF-KERNEL-PLAN.md` (strategy repository, section 4). It spans this repository and `eolent-dotnet`. Steps 5 and 6 (the ERP sample repositories, deleting the frozen copies) wait for it.
 
 ## Why
 
@@ -66,6 +66,6 @@ Generic names, no business meaning.
 
 ## Decisions
 
-| #   | Question                                                                                                               | Proposal                                                                                                                                 |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| KB1 | The parent plan says "`widgets` grows". Grow `widgets` itself, or add a `gadgets` module behind `EOLENT_SAMPLE_BENCH`? | **`gadgets` behind the variable**: `widgets` itself is in the published client types and in the conformance run, and both stay unchanged |
+| #   | Question                                                                                                               | Decision                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KB1 | The parent plan says "`widgets` grows". Grow `widgets` itself, or add a `gadgets` module behind `EOLENT_SAMPLE_BENCH`? | **A `gadgets` module behind the variable** (David, 2026-12-10): `widgets` is in the published client types and in the conformance run, and both stay unchanged |
