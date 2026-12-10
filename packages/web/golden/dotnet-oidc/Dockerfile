@@ -24,3 +24,6 @@ RUN npm run build
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/dist /srv
+# Checks WEB_CONNECT_ORIGINS, the outside origins of the policy, and then runs Caddy as the base image does.
+COPY scripts/start-web.sh /usr/local/bin/start-web.sh
+CMD ["/bin/sh", "/usr/local/bin/start-web.sh"]
