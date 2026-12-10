@@ -101,24 +101,8 @@ export async function shot(
   if (size === null) {
     throw new Error("The page has no viewport size.");
   }
-  if (name === "companies-hierarchy-light-phone") {
-    const diag = (): Promise<string> =>
-      page.evaluate(() =>
-        [
-          `DIAG inner ${String(window.innerHeight)} scrollHeight ${String(document.documentElement.scrollHeight)} scrollY ${String(window.scrollY)}`,
-          ...[...document.querySelectorAll("#main *")]
-            .map((element) => ({ element, box: element.getBoundingClientRect() }))
-            .filter(({ box }) => box.bottom + window.scrollY > 780)
-            .map(
-              ({ element, box }) =>
-                `${element.tagName} ${String(Math.round(box.top + window.scrollY))}-${String(Math.round(box.bottom + window.scrollY))} ${getComputedStyle(element).position} ${element.outerHTML.slice(0, 160)}`,
-            ),
-        ].join("\nDIAG "),
-      );
-    console.log(await diag());
-    await page.waitForTimeout(3000);
-    console.log(`DIAG later\n${await diag()}`);
-  }
+  // Before the height is read: a date of today can be wider than the fixed one and wrap a row, and the window would keep that height under the content.
+  await steady(page);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   if (height > size.height) {
     await page.setViewportSize({ width: size.width, height });
