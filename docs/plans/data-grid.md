@@ -51,7 +51,7 @@ _Built here (G1d, parties):_ the companies, people and memberships lists are on 
 
 _Built in `eolent-invoicing-react` (G1d, invoicing):_ the invoices list is on `DataGrid` (the state and the seller are filters in their columns, a sortable "Created" column; the search and the range of issue dates stay in the toolbar, because the API names them `issuedFrom` and `issuedTo`, not as a column range). The sellers and catalog lists declare no sort or filter and stay plain tables.
 
-**G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template in eolent-dotnet change together.
+**G1e, the generated screens (`packages/web`, golden files):** the generator writes `DataGrid` instead of the hand-written table, with the columns and the declared filterable and sortable properties of the entity. The golden files and the template, both in `packages/web`, change together.
 
 _Built here (G1e):_ a generated list page is a `DataGrid`. It does not know when it is written what the backend declares (the .NET and Kotlin hosts declare differently), so the client generator also writes the two lists as values (`src/generated/lists.ts`) and `declaredColumns` of `@eolent/shell` keeps only the sorting and filtering that are declared. A fixed-value field and a lookup reference filter with a select, a text with a text box; a record picker reference has no filter. Sections under a record stay plain tables, because their sort and filters would share the page's address. `DataGrid` now renders every cell through one component type, so columns can be built on every render.
 
