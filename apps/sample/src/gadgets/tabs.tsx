@@ -72,6 +72,10 @@ export function DetailsTab(props: {
   useUnsavedChanges(!unchanged);
   const set = (name: string, value: string): void => {
     setEdits((previous) => ({ ...previous, [name]: value }));
+    if (name === "name") {
+      // Another name is another question.
+      setDistinct(false);
+    }
   };
   const toggle = (): void => {
     const path = gadget.active
@@ -112,6 +116,8 @@ export function DetailsTab(props: {
               if (saved !== undefined) {
                 setEdits({});
                 setAsked(false);
+                // The answer was for this save only: a later name that is taken asks again.
+                setDistinct(false);
                 props.onSaved();
               }
             });
