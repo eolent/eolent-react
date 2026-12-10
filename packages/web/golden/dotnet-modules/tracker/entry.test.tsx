@@ -38,7 +38,7 @@ describe("the Entry screens", () => {
   it("lists the entrys", async () => {
     const { client } = fakeClient({ "GET /api/v1/entrys": list([entry]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample label")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample label" })).toBeTruthy();
   });
 
   it("changes an entry with If-Match and sends only the field that changed", async () => {

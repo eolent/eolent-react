@@ -41,7 +41,7 @@ describe("the Category screens", () => {
   it("lists the categories", async () => {
     const { client } = fakeClient({ "GET /api/v1/categories": list([category]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -117,7 +117,7 @@ describe("the Category screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/categories": list([category]) });
     page(client, ["Tracker.Categories.Read"]);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New category" })).toBeNull();
   });
 

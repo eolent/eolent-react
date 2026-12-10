@@ -39,7 +39,7 @@ describe("the Ticket screens", () => {
   it("lists the tickets", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -112,7 +112,7 @@ describe("the Ticket screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
     page(client, ["Tracker.Tickets.Read"]);
-    expect(await screen.findByText("Sample name")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample name" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New ticket" })).toBeNull();
   });
 });

@@ -973,7 +973,7 @@ function pickerAnswers(targets: Map<string, Target>): string {
 export function pickStep(target: Target, label: string): string {
   if (target.lookup === true) {
     return (
-      `    await screen.findByRole("option", { name: "${targetName(target)}" });\n` +
+      `    await waitFor(() => {\n      expect(screen.getByLabelText(/${label}/).textContent).toContain("${targetName(target)}");\n    });\n` +
       `    fireEvent.change(screen.getByLabelText(/${label}/), { target: { value: "${targetId}" } });\n`
     );
   }

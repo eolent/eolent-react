@@ -54,7 +54,7 @@ describe("the WorkItem screens", () => {
   it("lists the work items", async () => {
     const { client } = fakeClient({ "GET /api/v1/workitems": list([workItem]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample title")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -129,7 +129,7 @@ describe("the WorkItem screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/workitems": list([workItem]) });
     page(client, ["Tracker.WorkItems.Read"]);
-    expect(await screen.findByText("Sample title")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New work item" })).toBeNull();
   });
 

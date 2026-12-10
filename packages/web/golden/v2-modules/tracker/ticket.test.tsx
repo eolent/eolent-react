@@ -49,7 +49,7 @@ describe("the Ticket screens", () => {
   it("lists the tickets", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample title")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
   });
   it("shows the category of a row by its name, as a link to its page", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
@@ -102,7 +102,9 @@ describe("the Ticket screens", () => {
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New ticket" }))[0] as HTMLElement);
     fireEvent.change(await findField(/^Status/), { target: { value: "Open" } });
-    await screen.findByRole("option", { name: "Sample name" });
+    await waitFor(() => {
+      expect(fieldOf(/^Category$/).textContent).toContain("Sample name");
+    });
     fireEvent.change(fieldOf(/^Category$/), { target: { value: "11111111-1111-4111-8111-111111111111" } });
     fireEvent.change(fieldOf(/^Title/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
@@ -142,7 +144,7 @@ describe("the Ticket screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
     page(client, ["Tracker.Tickets.Read"]);
-    expect(await screen.findByText("Sample title")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New ticket" })).toBeNull();
   });
 

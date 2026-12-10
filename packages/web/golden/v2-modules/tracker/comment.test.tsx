@@ -47,7 +47,7 @@ describe("the Comment screens", () => {
   it("lists the comments", async () => {
     const { client } = fakeClient({ "GET /api/v1/comments": list([comment]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
   });
   it("shows the ticket of a row by its name, as a link to its page", async () => {
     const { client } = fakeClient({ "GET /api/v1/comments": list([comment]) });
@@ -139,7 +139,7 @@ describe("the Comment screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/comments": list([comment]) });
     page(client, ["Tracker.Comments.Read"]);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New comment" })).toBeNull();
   });
 

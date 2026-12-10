@@ -38,7 +38,7 @@ describe("the Note screens", () => {
   it("lists the notes", async () => {
     const { client } = fakeClient({ "GET /api/v1/notes": list([note]) });
     page(client, readAndCreate);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {
@@ -92,7 +92,7 @@ describe("the Note screens", () => {
   it("offers no create button to a person who may only read", async () => {
     const { client } = fakeClient({ "GET /api/v1/notes": list([note]) });
     page(client, ["Tracker.Notes.Read"]);
-    expect(await screen.findByText("Sample body")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sample body" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New note" })).toBeNull();
   });
 });
