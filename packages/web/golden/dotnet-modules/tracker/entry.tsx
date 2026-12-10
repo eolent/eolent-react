@@ -3,28 +3,25 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
 import { Fields, StaleNotice } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  DataGrid,
   EmptyState,
   LoadMore,
   Page,
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
 import { asText, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
@@ -54,10 +51,43 @@ export function EntryPage(): ReactNode {
   const client = useAppClient();
   // The open record is in the address (`/entrys/<id>`): it can be linked, reloaded and left with Back.
   const [selected, setSelected] = useSelectedRecord("/entrys");
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/entrys"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/entrys", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/entrys", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+    {
+      id: "label",
+      header: t("tracker.entry.field.label"),
+      hideable: false,
+      filter: { kind: "text" },
+      cell: (entry) => (
+        <RecordLink
+          base="/entrys"
+          id={entry.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(entry.id);
+          }}
+        >
+          {textOf(entry.label)}
+        </RecordLink>
+      ),
+    },
+    { id: "createdAt", header: t("shell.grid.created"), cell: (entry) => date(entry.createdAt) },
+  ]);
   return (
     <Page
       title={t("tracker.entry.title")}
@@ -77,39 +107,33 @@ export function EntryPage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tracker.entry.field.label")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((entry) => (
-            <TableRow key={entry.id} aria-selected={entry.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/entrys"
-                  id={entry.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(entry.id);
-                  }}
-                >
-                  {textOf(entry.label)}
-                </RecordLink>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-        >
-          {t("tracker.entry.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(entry) => entry.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.entry.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

@@ -10,16 +10,8 @@ import { textOf } from "../fields.ts";
 /** A lookup is a short list: one page of the most the API gives holds all of it. */
 const all = 200;
 
-export function CategoryPicker(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (id: string) => void;
-  readonly disabled?: boolean;
-  /** The text of the choice that means "none" (an empty value), or undefined when a choice is required. */
-  readonly emptyLabel?: string | undefined;
-  readonly error?: string | undefined;
-}): ReactNode {
+/** All the categories, in their order, for the picker and the filter of a list's column; null while they are read. */
+export function useCategoryOptions(): readonly { readonly id: string; readonly name: string }[] | null {
   const client = useAppClient();
   // Without Tracker.Categories.Read nothing is read: the select offers only the empty choice.
   const allowed = usePermission("Tracker.Categories.Read");
@@ -42,6 +34,20 @@ export function CategoryPicker(props: {
       controller.abort();
     };
   }, [load]);
+  return options;
+}
+
+export function CategoryPicker(props: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+  readonly disabled?: boolean;
+  /** The text of the choice that means "none" (an empty value), or undefined when a choice is required. */
+  readonly emptyLabel?: string | undefined;
+  readonly error?: string | undefined;
+}): ReactNode {
+  const options = useCategoryOptions();
   const empty = props.emptyLabel !== undefined || props.value === "" || options === null;
   return (
     <FormField htmlFor={props.id} label={props.label} error={props.error} required={props.emptyLabel === undefined}>

@@ -247,7 +247,17 @@ function screens(report: Report, options: Map<string, string>): void {
       step.status = "done";
     }
   }
-  report.next = [`cd ${folder} && npm run typecheck && npm test`];
+  // The list screens read what each list declares from a generated file that a project written by an earlier version does not produce.
+  const script = join(folder, "scripts", "generate-api.mjs");
+  const lists = existsSync(script) && !readFileSync(script, "utf8").includes("lists.ts");
+  report.next = [
+    ...(lists
+      ? [
+          `replace ${script} with the one of this version of the template (it also writes src/generated/lists.ts, which the list screens read), then run npm run api:generate`,
+        ]
+      : []),
+    `cd ${folder} && npm run typecheck && npm test`,
+  ];
 }
 
 /**

@@ -2,13 +2,14 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useCreateRequest, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT } from "@eolent/shell";
 import { Fields, FormActions } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  DataGrid,
   Dialog,
   EmptyState,
   LoadMore,
@@ -16,15 +17,11 @@ import {
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
 import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
@@ -58,10 +55,43 @@ export function NotePage(): ReactNode {
   useCreateRequest(() => {
     setCreating(true);
   });
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/notes"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/notes", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/notes", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+    {
+      id: "body",
+      header: t("tracker.note.field.body"),
+      hideable: false,
+      filter: { kind: "text" },
+      cell: (note) => (
+        <RecordLink
+          base="/notes"
+          id={note.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(note.id);
+          }}
+        >
+          {textOf(note.body)}
+        </RecordLink>
+      ),
+    },
+    { id: "createdAt", header: t("shell.grid.created"), cell: (note) => date(note.createdAt) },
+  ]);
   return (
     <Page
       title={t("tracker.note.title")}
@@ -110,50 +140,46 @@ export function NotePage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tracker.note.field.body")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((note) => (
-            <TableRow key={note.id} aria-selected={note.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/notes"
-                  id={note.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(note.id);
-                  }}
-                >
-                  {textOf(note.body)}
-                </RecordLink>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-          action={
-            <Allowed permission="Tracker.Notes.Create">
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("tracker.note.new")}
-              </Button>
-            </Allowed>
-          }
-        >
-          {t("tracker.note.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(note) => note.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+              action={
+                grid.filtered ? undefined : (
+                  <Allowed permission="Tracker.Notes.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("tracker.note.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.note.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

@@ -9,6 +9,14 @@ import { trackerMessages } from "./index.ts";
 afterEach(cleanup);
 stubDialogs();
 
+/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */
+const fieldOf = (label: RegExp): HTMLElement => {
+  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);
+  if (found === undefined) throw new Error(`no field ${String(label)}`);
+  return found;
+};
+const findField = (label: RegExp): Promise<HTMLElement> => waitFor(() => fieldOf(label));
+
 const workItem = {
   id: "r1",
   title: "Sample title",
@@ -55,7 +63,7 @@ describe("the WorkItem screens", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New work item" }))[0] as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect((await screen.findAllByText("This field is required.")).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/^Title/).getAttribute("aria-invalid")).toBe("true");
+    expect(fieldOf(/^Title/).getAttribute("aria-invalid")).toBe("true");
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
@@ -82,11 +90,11 @@ describe("the WorkItem screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New work item" }))[0] as HTMLElement);
-    fireEvent.change(await screen.findByLabelText(/^Estimate/), { target: { value: "4" } });
-    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: "First" } });
+    fireEvent.change(await findField(/^Estimate/), { target: { value: "4" } });
+    fireEvent.change(fieldOf(/^Title/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Title is required.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: "Hello" } });
+    fireEvent.change(fieldOf(/^Title/), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
@@ -107,7 +115,7 @@ describe("the WorkItem screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
-    const text = await screen.findByLabelText(/^Title/);
+    const text = await findField(/^Title/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -151,7 +159,7 @@ describe("the WorkItem screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
-    expect(await screen.findByLabelText(/^Title/)).toBeTruthy();
+    expect(await findField(/^Title/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

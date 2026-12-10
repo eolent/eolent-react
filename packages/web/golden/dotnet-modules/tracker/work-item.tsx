@@ -3,13 +3,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
 import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  DataGrid,
   Dialog,
   EmptyState,
   LoadMore,
@@ -17,15 +18,11 @@ import {
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
 import { asBoolean, asDateTime, asInteger, asNumber, asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import { TicketPicker } from "./ticket-picker.tsx";
 import type { Converter } from "../fields.ts";
@@ -94,10 +91,63 @@ export function WorkItemPage(): ReactNode {
   useCreateRequest(() => {
     setCreating(true);
   });
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/workitems"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/workitems", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/workitems", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+    {
+      id: "title",
+      header: t("tracker.workItem.field.title"),
+      hideable: false,
+      filter: { kind: "text" },
+      cell: (workItem) => (
+        <RecordLink
+          base="/work-items"
+          id={workItem.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(workItem.id);
+          }}
+        >
+          {textOf(workItem.title)}
+        </RecordLink>
+      ),
+    },
+    {
+      id: "estimate",
+      header: t("tracker.workItem.field.estimate"),
+      cell: (workItem) => textOf(workItem.estimate),
+    },
+    {
+      id: "cost",
+      header: t("tracker.workItem.field.cost"),
+      cell: (workItem) => textOf(workItem.cost),
+    },
+    {
+      id: "done",
+      header: t("tracker.workItem.field.done"),
+      cell: (workItem) => workItem.done === null ? "" : t(workItem.done ? "tracker.workItem.yes" : "tracker.workItem.no"),
+    },
+    {
+      id: "due",
+      header: t("tracker.workItem.field.due"),
+      cell: (workItem) => textOf(workItem.due),
+    },
+    { id: "createdAt", header: t("shell.grid.created"), cell: (workItem) => date(workItem.createdAt) },
+  ]);
   return (
     <Page
       title={t("tracker.workItem.title")}
@@ -146,58 +196,46 @@ export function WorkItemPage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tracker.workItem.field.title")}</TableHead>
-            <TableHead>{t("tracker.workItem.field.estimate")}</TableHead>
-            <TableHead>{t("tracker.workItem.field.cost")}</TableHead>
-            <TableHead>{t("tracker.workItem.field.done")}</TableHead>
-            <TableHead>{t("tracker.workItem.field.due")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((workItem) => (
-            <TableRow key={workItem.id} aria-selected={workItem.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/work-items"
-                  id={workItem.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(workItem.id);
-                  }}
-                >
-                  {textOf(workItem.title)}
-                </RecordLink>
-              </TableCell>
-              <TableCell>{textOf(workItem.estimate)}</TableCell>
-              <TableCell>{textOf(workItem.cost)}</TableCell>
-              <TableCell>{workItem.done === null ? "" : t(workItem.done ? "tracker.workItem.yes" : "tracker.workItem.no")}</TableCell>
-              <TableCell>{textOf(workItem.due)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-          action={
-            <Allowed permission="Tracker.WorkItems.Create">
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("tracker.workItem.new")}
-              </Button>
-            </Allowed>
-          }
-        >
-          {t("tracker.workItem.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(workItem) => workItem.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+              action={
+                grid.filtered ? undefined : (
+                  <Allowed permission="Tracker.WorkItems.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("tracker.workItem.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.workItem.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

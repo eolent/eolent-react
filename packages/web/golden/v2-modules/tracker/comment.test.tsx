@@ -9,6 +9,14 @@ import { trackerMessages } from "./index.ts";
 afterEach(cleanup);
 stubDialogs();
 
+/** The field of a form or of the open record with this label: the grid's columns menu has a checkbox of the same name. */
+const fieldOf = (label: RegExp): HTMLElement => {
+  const found = screen.getAllByLabelText(label).find((element) => element.closest("table, details") === null);
+  if (found === undefined) throw new Error(`no field ${String(label)}`);
+  return found;
+};
+const findField = (label: RegExp): Promise<HTMLElement> => waitFor(() => fieldOf(label));
+
 const comment = {
   id: "r1",
   body: "Sample body",
@@ -64,7 +72,7 @@ describe("the Comment screens", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New comment" }))[0] as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect((await screen.findAllByText("This field is required.")).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/^Body/).getAttribute("aria-invalid")).toBe("true");
+    expect(fieldOf(/^Body/).getAttribute("aria-invalid")).toBe("true");
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
@@ -91,12 +99,12 @@ describe("the Comment screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New comment" }))[0] as HTMLElement);
-    fireEvent.change(await screen.findByLabelText(/^Ticket$/), { target: { value: "Sample" } });
+    fireEvent.change(await findField(/^Ticket$/), { target: { value: "Sample" } });
     fireEvent.click(await screen.findByRole("option", { name: "Sample title" }));
-    fireEvent.change(screen.getByLabelText(/^Body/), { target: { value: "First" } });
+    fireEvent.change(fieldOf(/^Body/), { target: { value: "First" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Body is required.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Body/), { target: { value: "Hello" } });
+    fireEvent.change(fieldOf(/^Body/), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
@@ -117,7 +125,7 @@ describe("the Comment screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
-    const text = await screen.findByLabelText(/^Body/);
+    const text = await findField(/^Body/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -161,7 +169,7 @@ describe("the Comment screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
-    expect(await screen.findByLabelText(/^Body/)).toBeTruthy();
+    expect(await findField(/^Body/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

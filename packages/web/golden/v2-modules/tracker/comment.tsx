@@ -3,13 +3,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useCreateRequest, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
 import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange, useList, useResource } from "@eolent/shell/data";
 import {
   Button,
+  DataGrid,
   Dialog,
   EmptyState,
   LoadMore,
@@ -17,15 +18,11 @@ import {
   Section,
   Spinner,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
+import { lists } from "../../generated/lists.ts";
 import { asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import { TicketPicker, useTicketNames } from "./ticket-picker.tsx";
 import type { Converter } from "../fields.ts";
@@ -74,11 +71,56 @@ export function CommentPage(): ReactNode {
   useCreateRequest(() => {
     setCreating(true);
   });
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  const declared = lists["/api/v1/comments"];
+  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
   const list = useList(
-    (cursor, signal) => client.get("/api/v1/comments", { query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) }, signal }),
-    [client],
+    (cursor, signal) =>
+      client.get("/api/v1/comments", {
+        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
+        sort: grid.apiSort,
+        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        signal,
+      }),
+    [client, grid.key],
   );
   const ticketNames = useTicketNames(list.items.flatMap((comment) => [textOf(comment.ticketId)]).filter((id) => id !== ""));
+  const date = useDate();
+  const labels = useGridLabels();
+  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
+    {
+      id: "body",
+      header: t("tracker.comment.field.body"),
+      hideable: false,
+      filter: { kind: "text" },
+      cell: (comment) => (
+        <RecordLink
+          base="/comments"
+          id={comment.id}
+          variant="ghost"
+          size="sm"
+          onSelect={() => {
+            setSelected(comment.id);
+          }}
+        >
+          {textOf(comment.body)}
+        </RecordLink>
+      ),
+    },
+    {
+      id: "ticketId",
+      header: t("tracker.comment.field.ticketId"),
+      cell: (comment) =>
+        textOf(comment.ticketId) === "" ? "" : (
+          <Allowed permission="Tracker.Tickets.Read" fallback={ticketNames(textOf(comment.ticketId))}>
+            <RecordLink base="/tickets" id={textOf(comment.ticketId)}>
+              {ticketNames(textOf(comment.ticketId))}
+            </RecordLink>
+          </Allowed>
+        ),
+    },
+    { id: "createdAt", header: t("shell.grid.created"), cell: (comment) => date(comment.createdAt) },
+  ]);
   return (
     <Page
       title={t("tracker.comment.title")}
@@ -127,60 +169,46 @@ export function CommentPage(): ReactNode {
       }
     >
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tracker.comment.field.body")}</TableHead>
-            <TableHead>{t("tracker.comment.field.ticketId")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.items.map((comment) => (
-            <TableRow key={comment.id} aria-selected={comment.id === selected}>
-              <TableCell>
-                <RecordLink
-                  base="/comments"
-                  id={comment.id}
-                  variant="ghost"
-                  size="sm"
-                  onSelect={() => {
-                    setSelected(comment.id);
-                  }}
-                >
-                  {textOf(comment.body)}
-                </RecordLink>
-              </TableCell>
-              <TableCell>
-                {textOf(comment.ticketId) === "" ? "" : (
-                  <Allowed permission="Tracker.Tickets.Read" fallback={ticketNames(textOf(comment.ticketId))}>
-                    <RecordLink base="/tickets" id={textOf(comment.ticketId)}>
-                      {ticketNames(textOf(comment.ticketId))}
-                    </RecordLink>
-                  </Allowed>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {list.loading && list.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!list.loading && list.items.length === 0 && list.problem === undefined ? (
-        <EmptyState
-          action={
-            <Allowed permission="Tracker.Comments.Create">
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("tracker.comment.new")}
-              </Button>
-            </Allowed>
-          }
-        >
-          {t("tracker.comment.none")}
-        </EmptyState>
+      {grid.filtered ? (
+        <Toolbar>
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        </Toolbar>
       ) : null}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={(comment) => comment.id}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState
+              action={
+                grid.filtered ? undefined : (
+                  <Allowed permission="Tracker.Comments.Create">
+                    <Button
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("tracker.comment.new")}
+                    </Button>
+                  </Allowed>
+                )
+              }
+            >
+              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.comment.none")}
+            </EmptyState>
+          ) : undefined
+        }
+      />
       <LoadMore
         hasMore={list.hasMore}
         loading={list.loading}

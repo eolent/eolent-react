@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { SortKey } from "@eolent/api-client";
-import type { GridFilters, GridSort } from "@eolent/ui";
+import type { DataGridLabels, GridColumn, GridFilters, GridSort } from "@eolent/ui";
+import { useT } from "./i18n.tsx";
 import { useSearchState } from "./router.tsx";
 
 /** A filter key of a grid: a filterable property, or one of its two range bounds (`occurredAt[gte]`, `occurredAt[lte]`); the keys the API's `filter` option takes. */
@@ -135,4 +136,35 @@ function parse(tokens: readonly string[], sortable: readonly string[]): GridSort
     }
   }
   return result;
+}
+
+/**
+ * The columns of a grid cut to what the list declares, for a screen that does not know it when it is written (a generated screen reads it from the application's generated client): a column sorts when its `id` is a sortable property and keeps
+ * its filter only when it is a filterable one, so the grid never offers what the backend would refuse.
+ */
+export function declaredColumns<T extends object>(
+  declared: { readonly sortable: readonly string[]; readonly filterable: readonly string[] },
+  columns: readonly GridColumn<T>[],
+): readonly GridColumn<T>[] {
+  return columns.map(({ filter, ...column }) => ({
+    ...column,
+    sortable: declared.sortable.includes(column.id),
+    ...(filter === undefined || !declared.filterable.includes(column.id) ? {} : { filter }),
+  }));
+}
+
+/** The labels of a `DataGrid` from the shell's `shell.grid.*` texts. */
+export function useGridLabels(): DataGridLabels {
+  const t = useT();
+  return useMemo(
+    () => ({
+      filterBy: (header: string) => t("shell.grid.filterBy", { header }),
+      from: (header: string) => t("shell.grid.from", { header }),
+      to: (header: string) => t("shell.grid.to", { header }),
+      any: t("shell.grid.any"),
+      columns: t("shell.grid.columns"),
+      loading: t("shell.loading"),
+    }),
+    [t],
+  );
 }

@@ -255,7 +255,6 @@ export function DataGrid<T extends object>({
         // The server sorts, so the value is never read; a column needs an accessor to be sortable at all.
         accessorFn: () => null,
         header: column.header,
-        cell: ({ row }) => column.cell(row.original),
         enableSorting: column.sortable === true,
         enableHiding: column.hideable !== false,
       })),
@@ -407,7 +406,8 @@ export function DataGrid<T extends object>({
                 {row.getAllCells().map((cell) =>
                   cell.column.getIsVisible() ? (
                     <TableCell key={cell.id} className={byId.get(cell.column.id)?.className}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {/* Called, not rendered as a component: a screen that builds its columns anew on a render does not remount what is in a cell. */}
+                      {byId.get(cell.column.id)?.cell(cell.row.original)}
                     </TableCell>
                   ) : null,
                 )}
