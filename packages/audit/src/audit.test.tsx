@@ -217,7 +217,8 @@ describe("the audit screen", () => {
     expect(filter["occurredAt[lte]"]).toBe(
       new Date(new Date("2026-11-27T11:00").getTime() + 59_999).toISOString(),
     );
-    expect(screen.getByText("No entry matches these filters.")).toBeTruthy();
+    // The call is made before its answer is shown.
+    expect(await screen.findByText("No entry matches these filters.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: {} });
