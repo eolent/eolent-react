@@ -101,28 +101,30 @@ export async function shot(
   if (size === null) {
     throw new Error("The page has no viewport size.");
   }
+  if (name === "companies-hierarchy-light-phone") {
+    const diag = (): Promise<string> =>
+      page.evaluate(() =>
+        [
+          `DIAG inner ${String(window.innerHeight)} scrollHeight ${String(document.documentElement.scrollHeight)} scrollY ${String(window.scrollY)}`,
+          ...[...document.querySelectorAll("#main *")]
+            .map((element) => ({ element, box: element.getBoundingClientRect() }))
+            .filter(({ box }) => box.bottom + window.scrollY > 780)
+            .map(
+              ({ element, box }) =>
+                `${element.tagName} ${String(Math.round(box.top + window.scrollY))}-${String(Math.round(box.bottom + window.scrollY))} ${getComputedStyle(element).position} ${element.outerHTML.slice(0, 160)}`,
+            ),
+        ].join("\nDIAG "),
+      );
+    console.log(await diag());
+    await page.waitForTimeout(3000);
+    console.log(`DIAG later\n${await diag()}`);
+  }
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   if (height > size.height) {
     await page.setViewportSize({ width: size.width, height });
     await settled(page, options.heading ?? true);
   }
   await steady(page);
-  if (name === "companies-hierarchy-light-phone") {
-    console.log(
-      await page.evaluate(() => {
-        const deep = [...document.querySelectorAll("*")]
-          .map((element) => ({ element, box: element.getBoundingClientRect() }))
-          .filter(({ box }) => box.bottom + window.scrollY > 885)
-          .map(
-            ({ element, box }) =>
-              `${element.tagName} ${String(Math.round(box.top))}-${String(Math.round(box.bottom))} ${getComputedStyle(element).position} ${element.outerHTML.slice(0, 200)}`,
-          );
-        return [`DIAG scrollHeight ${String(document.documentElement.scrollHeight)}`, ...deep].join(
-          "\nDIAG ",
-        );
-      }),
-    );
-  }
   await expect.soft(page).toHaveScreenshot(`${name}.png`, {
     mask: options.mask ?? [],
   });
