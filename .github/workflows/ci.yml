@@ -286,6 +286,7 @@ jobs:
         run: |
           diff -u packages/api-client/openapi/v1.json eolent-dotnet/samples/minimal/openapi.v1.json
           diff -u packages/api-client/openapi/erp.v1.json eolent-dotnet/samples/erp/openapi.v1.json
+          diff -u apps/sample/openapi/bench.v1.json eolent-dotnet/samples/minimal/openapi.bench.v1.json
       - name: End-to-end tests
         if: steps.token.outputs.available == 'true'
         env:

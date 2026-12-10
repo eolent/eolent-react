@@ -223,6 +223,20 @@ export async function seedSample(baseURL: string, token: string): Promise<void> 
     for (const name of ["Blue widget", "Green widget", "Red widget"]) {
       await ensure(api, "/api/v1/widgets", named(name), { name });
     }
+    // The gadgets of the bench: a small tree with codes, and one dated link of its root to a widget.
+    const workshop = await ensure(api, "/api/v1/gadgets", named("Workshop"), {
+      name: "Workshop",
+      countryCode: "CZ",
+      currencyCode: "CZK",
+    });
+    for (const name of ["Bench", "Lathe"]) {
+      await ensure(api, "/api/v1/gadgets", named(name), { name, parentId: workshop.id });
+    }
+    const widget = (await list(api, "/api/v1/widgets")).find(named("Red widget"));
+    const links = `/api/v1/gadgets/${workshop.id}/links`;
+    if (widget !== undefined && (await list(api, links)).length === 0) {
+      await create(api, links, { widgetId: widget.id, validFrom: "2026-01-01" });
+    }
     // The role and the invited user of the identity screens.
     await ensure(api, "/api/v1/roles", named("Accountant"), {
       name: "Accountant",

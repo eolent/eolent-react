@@ -4,5 +4,6 @@ node_modules
 .changeset/*.md
 **/generated
 packages/api-client/openapi
+apps/sample/openapi
 packages/web/template
 packages/web/golden

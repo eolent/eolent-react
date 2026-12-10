@@ -102,3 +102,36 @@ test("widgets", async ({ page }) => {
     }
   }
 });
+
+// The shapes of an application with relationships (docs/plans/kernel-bench.md): the gadgets' list, a record with each of its tabs, the dialog that ends a link and the question about a second gadget of one name.
+test("gadgets", async ({ page }) => {
+  const tab = async (name: string): Promise<void> => {
+    await page.getByRole("tab", { name, exact: true }).click();
+    await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+  };
+  for (const theme of themes) {
+    for (const width of everyWidth) {
+      const at = `${theme}-${width}`;
+      await visit(page, "/gadgets", theme, width);
+      await shot(page, `gadgets-list-${at}`);
+      await page.getByRole("main").getByRole("link", { name: "Workshop", exact: true }).click();
+      await expect(page.locator("#gadget-name")).toHaveValue("Workshop");
+      await shot(page, `gadgets-record-${at}`);
+      await tab("Links");
+      await expect(page.getByRole("cell", { name: "Red widget", exact: true })).toBeVisible();
+      await shot(page, `gadgets-links-${at}`);
+      await page.getByRole("button", { name: "End link", exact: true }).click();
+      await expect(dialog(page)).toBeVisible();
+      await shot(page, `gadgets-end-link-${at}`);
+      await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();
+      await tab("Hierarchy");
+      await expect(page.getByRole("listitem").filter({ hasText: "Lathe" })).toBeVisible();
+      await shot(page, `gadgets-hierarchy-${at}`);
+      await page.getByRole("button", { name: "New gadget", exact: true }).first().click();
+      await dialog(page).getByLabel("Name").fill("Workshop");
+      await dialog(page).getByRole("button", { name: "Create", exact: true }).click();
+      await expect(dialog(page).getByRole("checkbox")).toBeVisible();
+      await shot(page, `gadgets-namesake-${at}`);
+    }
+  }
+});
