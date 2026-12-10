@@ -35,7 +35,7 @@ Generic names, no business meaning.
 
 - This repository's `e2e` and `screenshots` jobs start `samples/minimal` with it set, so every `sample` test, including the plain-proof-kit run against the same host, sees the bench. A developer running those tests locally sets it too.
 - `eolent-dotnet`'s conformance run, its OpenAPI golden check, its paging check and the external grants run start the host **without** it. Only the new bench golden check starts a second host with it.
-- The existing `sample` screenshots change once, when the gadget menu entry appears.
+- The existing `sample` screenshots change in pull request 3 (identity, tenants and audit registered, the hand-written audit page gone) and again in pull request 4, when the gadget menu entry appears.
 
 ### 2. The shapes the bench needs
 
@@ -67,7 +67,7 @@ Generic names, no business meaning.
 
 1. This plan.
 2. `eolent-dotnet`: the `gadgets` module, the host operator, the bench golden file and its CI run.
-3. `eolent-react`: register identity, tenants and audit in `apps/sample`; move the screenshots and the address test. Moves only.
+3. `eolent-react`: register identity, tenants and audit in `apps/sample`; move the screenshots and the address test. No new tests; the screens and menu of `apps/sample` change, so its baselines are regenerated.
 4. `eolent-react`: the gadget screens, with end-to-end tests and screenshots.
 
 ## Decisions
