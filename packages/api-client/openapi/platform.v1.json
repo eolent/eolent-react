@@ -5121,6 +5121,13 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "administrator": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
                           }
                         },
                         "required": [
@@ -5277,6 +5284,13 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "administrator": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -5386,6 +5400,13 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "administrator": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -5565,6 +5586,13 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "administrator": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -5714,6 +5742,13 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "administrator": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -5843,6 +5878,13 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "administrator": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [

@@ -4606,6 +4606,8 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            /** @default null */
+                            administrator?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -4683,6 +4685,8 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        /** @default null */
+                        administrator?: string | null;
                     };
                 };
             };
@@ -4738,6 +4742,8 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        /** @default null */
+                        administrator?: string | null;
                     };
                 };
             };
@@ -4825,6 +4831,8 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        /** @default null */
+                        administrator?: string | null;
                     };
                 };
             };
@@ -4916,6 +4924,8 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        /** @default null */
+                        administrator?: string | null;
                     };
                 };
             };
@@ -4989,6 +4999,8 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        /** @default null */
+                        administrator?: string | null;
                     };
                 };
             };
