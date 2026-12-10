@@ -137,7 +137,7 @@ test("tenant A subscribes a receiver, sees the secret once, gets a signed delive
     const form = page.getByRole("dialog", { name: "New subscription" });
     await form.getByLabel(/^Address/).fill(url);
     await form.getByLabel(/^Event types/).fill("widgets.*");
-    await form.getByRole("button", { name: "Create" }).click();
+    await form.getByRole("button", { name: "Create", exact: true }).click();
     const shown = page.getByRole("dialog", { name: "The signing secret" });
     await expect(shown).toContainText("This is the only time the secret is shown.");
     const secret = (await shown.getByLabel("Signing secret").textContent()) ?? "";

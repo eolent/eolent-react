@@ -36,8 +36,15 @@ test("the create is audited and the audit log shows it", async ({ page }) => {
   await expect(page.getByRole("cell", { name })).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
-  // A create of a widget: the create above is what makes sure the backend has at least one, and the API tests of eolent-dotnet check the entry's content.
-  await expect(page.getByRole("row").filter({ hasText: "Widgets.Widget" }).first()).toBeVisible();
+  // The newest create (the log is newest first, and these tests run one at a time) is the one above: its entry holds the name this test made up, so the assertion fails if this create was not audited.
+  await page
+    .getByRole("row")
+    .filter({ hasText: "widgetsWidgetsCreate" })
+    .first()
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
 });
 
 test("the audit log keeps its sort and filter in the address, and a reload at that address shows them again", async ({
