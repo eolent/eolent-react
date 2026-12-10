@@ -155,7 +155,7 @@ test("tenant A subscribes a receiver, sees the secret once, gets a signed delive
     // An event: a widget of tenant A.
     await menu(page).getByRole("link", { name: "Widgets", exact: true }).click();
     await page.getByLabel("Name").fill(`e2e hooked widget ${String(Date.now())}`);
-    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect.poll(() => received.length, { timeout: 30_000 }).toBeGreaterThan(0);
     const first = received[0];
     if (first === undefined) {

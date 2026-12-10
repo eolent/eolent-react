@@ -4,12 +4,10 @@ import { seedErp, tokenOf } from "./seed.ts";
 import { dialog, everyWidth, look, refuse, shot, themes } from "./support.ts";
 import type { Theme, Width } from "./support.ts";
 
-// Every page of the sales-invoicing application (Parties, Invoicing and the platform modules identity and audit) in the states it has: the list, a record open, the create dialog and a validation error.
-// The tenants screens are for host operators: they are taken signed in as the host operator of the backend (EOLENT_TOKEN_HOST_SWITCH), which acts within the newest tenant.
+// The Parties and Invoicing pages of the sales-invoicing application in the states they have: the list, a record open, the create dialog and a validation error. The screens of the platform modules are in sample.shots.ts.
 
 const tokens = process.env.EOLENT_ERP_TOKENS_FILE ?? "/tmp/eolent-erp-tokens.env";
 const token = (): string => tokenOf(tokens, "EOLENT_TOKEN_TENANT_B");
-const hostToken = (): string => tokenOf(tokens, "EOLENT_TOKEN_HOST_SWITCH");
 
 interface Screen {
   /** The name of the images. */
@@ -72,17 +70,6 @@ const screens: readonly Screen[] = [
     create: "New relationship name",
     submit: "Save",
   },
-  { name: "users", path: "/users", open: link("Clara Clerk"), create: "Invite a user", submit: "Invite" },
-  { name: "roles", path: "/roles", open: link("Accountant"), create: "New role" },
-  {
-    name: "audit-logs",
-    // Only the creates of the seeded companies: the rest of the log grows with every run (refused requests are audited too).
-    path: "/audit-logs?filter[resource.type]=Parties.Company&filter[outcome]=succeeded",
-    open: async (page) => {
-      await page.getByRole("main").getByRole("link").first().click();
-      await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
-    },
-  },
 ];
 
 async function visit(page: Page, path: string, theme: Theme, width: Width): Promise<void> {
@@ -103,28 +90,6 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem("eolent.erp.theme", "system");
   }, value);
 });
-
-test("the sign-in page", async ({ page }) => {
-  await page.addInitScript(() => {
-    window.sessionStorage.removeItem("eolent.erp.token");
-  });
-  // The token buttons are named after the backend's tokens; the image shows the same three whatever the backend wrote.
-  await page.route("**/dev/tokens", (route) =>
-    route.fulfill({ json: { TENANT_A: "a", TENANT_B: "b", HOST: "h" } }),
-  );
-  for (const theme of themes) {
-    for (const width of everyWidth) {
-      await visit(page, "/", theme, width);
-      await expect(page.getByRole("button", { name: "tenant a", exact: true })).toBeVisible();
-      await shot(page, `sign-in-${theme}-${width}`, { heading: false });
-    }
-  }
-});
-
-/** The screens of the host operator: the tenants of the backend (alpha and beta, made at its start), never changed by the test. */
-const hostScreens: readonly Screen[] = [
-  { name: "tenants", path: "/tenants", open: link("Alpha"), create: "New tenant" },
-];
 
 function shoot(screen: Screen): void {
   test(screen.name, async ({ page }) => {
@@ -153,19 +118,6 @@ function shoot(screen: Screen): void {
 for (const screen of screens) {
   shoot(screen);
 }
-
-test.describe("host operator", () => {
-  test.beforeEach(async ({ page }) => {
-    // Runs after the sign-in as tenant B above, so this token is the one the application finds.
-    const value = hostToken();
-    await page.addInitScript((t) => {
-      window.sessionStorage.setItem("eolent.erp.token", t);
-    }, value);
-  });
-  for (const screen of hostScreens) {
-    shoot(screen);
-  }
-});
 
 // The parts of a company's and a person's record that the states above do not reach: the tabs of a company (its addresses, the reporting tree, the actions), the erase dialog, the namesake
 // question of a new person and the dialog that ends a membership. None of them changes a record: the dialogs are taken open and the refused create is refused.

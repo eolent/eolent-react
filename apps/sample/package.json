@@ -1,7 +1,7 @@
 {
   "name": "@eolent/sample-app",
   "version": "0.0.0",
-  "description": "The sample application of the Eolent frontend kit: the shell, a widgets module and an audit viewer against the sample backend of eolent-dotnet. Private, never published.",
+  "description": "The sample application of the Eolent frontend kit: the shell, a widgets module and the platform modules (identity, tenants, audit, jobs, settings, webhooks) against the sample backend of eolent-dotnet. Private, never published.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -13,10 +13,13 @@
   },
   "dependencies": {
     "@eolent/api-client": "workspace:*",
+    "@eolent/audit": "workspace:*",
     "@eolent/core": "workspace:*",
+    "@eolent/identity": "workspace:*",
     "@eolent/jobs": "workspace:*",
     "@eolent/settings": "workspace:*",
     "@eolent/shell": "workspace:*",
+    "@eolent/tenants": "workspace:*",
     "@eolent/ui": "workspace:*",
     "@eolent/webhooks": "workspace:*",
     "react": "19.3.1",

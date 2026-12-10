@@ -12,10 +12,10 @@ async function signInAtTheProxy(page: Page, name: string): Promise<void> {
 test("an unknown person is sent to the proxy's login page and back to the page they asked for", async ({
   page,
 }) => {
-  await page.goto("/audit");
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Faudit$/);
+  await page.goto("/audit-logs");
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Faudit-logs$/);
   await signInAtTheProxy(page, "tenant a");
-  await expect(page).toHaveURL(/\/audit$/);
+  await expect(page).toHaveURL(/\/audit-logs$/);
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
 
   // The application sends no token of its own: the proxy adds it.
@@ -28,7 +28,7 @@ test("an unknown person is sent to the proxy's login page and back to the page t
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Widgets" }).click();
   const name = `proxy widget ${String(Date.now())}`;
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("cell", { name })).toBeVisible();
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.every((value) => value === undefined)).toBe(true);
@@ -42,7 +42,7 @@ test("a session the proxy dropped sends the browser to the login page again", as
   // The proxy forgets the person (the cookie is gone): the next call is refused, and the application goes back to the login page.
   await context.clearCookies();
   await page.getByLabel("Name").fill(`after the session ${String(Date.now())}`);
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fwidgets$/);
 });
 

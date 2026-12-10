@@ -17,11 +17,11 @@ test("tenant A signs in, lists and creates a widget, and sees the backend's vali
 
   const name = `e2e widget ${String(Date.now())}`;
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("cell", { name })).toBeVisible();
 
   // An empty name is refused by the backend with problem details, and the page shows them with the trace id.
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("The request is not valid");
   await expect(alert).toContainText("Reference:");
@@ -32,12 +32,35 @@ test("the create is audited and the audit log shows it", async ({ page }) => {
   // The test makes the entry it looks for, so it does not depend on another test having run.
   const name = `e2e audited widget ${String(Date.now())}`;
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("cell", { name })).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
-  // Any row of the create operation: the test does not depend on the order of the rows or on which reads the backend audits. The page shows the operation, not the widget, so a row cannot be tied to this widget by name; the create above is what makes sure the backend has at least one, and the API tests of eolent-dotnet check the entry's content.
-  await expect(page.getByRole("row").filter({ hasText: "widgetsWidgetsCreate" }).first()).toBeVisible();
+  // A create of a widget: the create above is what makes sure the backend has at least one, and the API tests of eolent-dotnet check the entry's content.
+  await expect(page.getByRole("row").filter({ hasText: "Widgets.Widget" }).first()).toBeVisible();
+});
+
+test("the audit log keeps its sort and filter in the address, and a reload at that address shows them again", async ({
+  page,
+}) => {
+  await signInAs(page, "tenant a");
+  await page
+    .getByRole("navigation", { name: "Main menu" })
+    .getByRole("link", { name: "Audit log", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
+  await page.getByLabel("Filter by Outcome").selectOption("succeeded");
+  await page.getByRole("button", { name: "When" }).click();
+  // The address is the state: the filter as the API names it, and the sort that the click left (the default newest first, removed by the click).
+  await expect.poll(() => decodeURIComponent(page.url())).toContain("filter[outcome]=succeeded");
+  await expect.poll(() => decodeURIComponent(page.url())).toContain("sort=");
+  const address = page.url();
+  // A full page load at the address: this application keeps its session in memory, so sign in again.
+  await page.goto(address);
+  const signIn = page.getByRole("button", { name: "tenant a", exact: true });
+  await signIn.click();
+  await expect(page.getByLabel("Filter by Outcome")).toHaveValue("succeeded");
+  await expect(page.getByRole("columnheader", { name: "When" })).toHaveAttribute("aria-sort", "none");
 });
 
 test("a user with no permissions gets no menu and no access to the page", async ({ page }) => {
