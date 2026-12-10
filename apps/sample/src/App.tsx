@@ -31,6 +31,8 @@ import {
   applyTheme,
 } from "@eolent/ui";
 import type { ThemeMode } from "@eolent/ui";
+import { BenchClientProvider, createBenchClient } from "./gadgets/client.tsx";
+import type { BenchClient } from "./gadgets/client.tsx";
 import { createSampleRegistry, getClient, sampleMessages, sampleMessagesCs, setClient } from "./modules.tsx";
 import { PlatformProviders, platformMessages } from "./platform.tsx";
 
@@ -191,7 +193,7 @@ function SignIn(props: {
 type Phase =
   | { kind: "signedOut"; problem?: Problem | undefined }
   | { kind: "loading" }
-  | { kind: "ready"; access: Access; session: AuthSession };
+  | { kind: "ready"; access: Access; session: AuthSession; bench: BenchClient };
 
 export function App(): ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: "signedOut" });
@@ -242,12 +244,13 @@ export function App(): ReactNode {
     const session = createStaticAuthSession(token, { subject: subjectOf(token) });
     // The tenant a host operator acts within (X-Eolent-Tenant); none for a tenant user, whose token names its tenant.
     let tenant: string | undefined;
-    const client = createClient({
+    const options = {
       baseUrl: "",
       getToken: session.getToken,
       getTenant: () => tenant,
       getLanguage: () => cultureRef.current,
-    });
+    };
+    const client = createClient(options);
     setClient(client);
     try {
       if (isHostToken(token)) {
@@ -256,7 +259,7 @@ export function App(): ReactNode {
         tenant = first.items[0]?.id;
       }
       const access = await loadAccess(() => client.get("/api/v1/me/access"));
-      setPhase({ kind: "ready", access, session });
+      setPhase({ kind: "ready", access, session, bench: createBenchClient(options) });
     } catch (error) {
       setClient(undefined);
       setPhase({ kind: "signedOut", problem: problemOf(error) });
@@ -276,12 +279,13 @@ export function App(): ReactNode {
     }
     let current = true;
     setPhase({ kind: "loading" });
-    const client = createClient({
+    const options = {
       baseUrl: "",
-      credentials: "include",
+      credentials: "include" as const,
       getLanguage: () => cultureRef.current,
       onUnauthorized: () => session.invalidate?.(),
-    });
+    };
+    const client = createClient(options);
     setClient(client);
     // A session that ends on a loaded page (a 401 after the loop guard has used up its redirects to the login page) shows the sign-in page instead of a shell whose requests all fail.
     const unsubscribe = session.subscribe(() => {
@@ -293,7 +297,7 @@ export function App(): ReactNode {
     loadAccess(() => client.get("/api/v1/me/access")).then(
       (access) => {
         if (current && session.hasEnded?.() !== true) {
-          setPhase({ kind: "ready", access, session });
+          setPhase({ kind: "ready", access, session, bench: createBenchClient(options) });
         }
       },
       (error: unknown) => {
@@ -364,18 +368,20 @@ export function App(): ReactNode {
         <AuthProvider session={phase.session}>
           <AccessProvider access={phase.access}>
             <PlatformProviders client={getClient()}>
-              <Shell
-                registry={registry}
-                access={phase.access}
-                path={path}
-                search={search}
-                onNavigate={navigate}
-                title="Eolent sample"
-                user={phase.session.getUser()}
-                onSignOut={() => {
-                  void signOut();
-                }}
-              />
+              <BenchClientProvider client={phase.bench}>
+                <Shell
+                  registry={registry}
+                  access={phase.access}
+                  path={path}
+                  search={search}
+                  onNavigate={navigate}
+                  title="Eolent sample"
+                  user={phase.session.getUser()}
+                  onSignOut={() => {
+                    void signOut();
+                  }}
+                />
+              </BenchClientProvider>
             </PlatformProviders>
           </AccessProvider>
         </AuthProvider>

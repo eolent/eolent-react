@@ -24,6 +24,8 @@ import {
   TableRow,
 } from "@eolent/ui";
 import type { ComponentType } from "react";
+import { gadgetMessages, gadgetMessagesCs } from "./gadgets/messages.ts";
+import { gadgetsModule } from "./gadgets/module.ts";
 import { platformModules } from "./platform.tsx";
 
 /** The backend client for the pages below, set once a user is signed in. */
@@ -191,6 +193,7 @@ export function createSampleRegistry(): ModuleRegistry<ComponentType> {
       },
     ],
   });
+  registry.register(gadgetsModule());
   for (const module of platformModules()) {
     registry.register(module);
   }
@@ -205,6 +208,7 @@ export const sampleMessages: Readonly<Record<string, string>> = {
   "sample.widgets.name": "Name",
   "sample.widgets.created": "Created",
   "sample.widgets.create": "Create",
+  ...gadgetMessages,
 };
 
 export const sampleMessagesCs: Readonly<Record<string, string>> = {
@@ -214,6 +218,7 @@ export const sampleMessagesCs: Readonly<Record<string, string>> = {
   "sample.widgets.name": "Název",
   "sample.widgets.created": "Vytvořeno",
   "sample.widgets.create": "Vytvořit",
+  ...gadgetMessagesCs,
   "shell.loading": "Načítám…",
   "shell.signOut": "Odhlásit",
   "shell.signedInAs": "Přihlášen jako {name}",

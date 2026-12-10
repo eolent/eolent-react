@@ -7,7 +7,7 @@ import sample from "./playwright.config.ts";
 export default defineConfig({
   ...sample,
   // The behaviour tests only: proxy.spec.ts tests the proxy sign-in of the default configuration, with servers of its own.
-  testMatch: "sample.spec.ts",
+  testMatch: ["sample.spec.ts", "gadgets.spec.ts"],
   outputDir: join(import.meta.dirname, "test-results-plain-ui"),
   reporter:
     process.env.CI === undefined
