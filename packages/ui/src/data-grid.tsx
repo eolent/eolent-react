@@ -217,6 +217,17 @@ function FilterCell<T extends object>({
   );
 }
 
+// One component type for every cell: a screen that builds its columns anew on a render does not remount what is in a cell, and a cell that uses a hook keeps it to itself.
+function CellContent<T>({
+  render,
+  row,
+}: {
+  readonly render: ((row: T) => ReactNode) | undefined;
+  readonly row: T;
+}): ReactNode {
+  return render?.(row);
+}
+
 /**
  * A table with sort buttons in the headers, a filter row and a columns menu, for a list that the server sorts and filters. Sorting and filtering are not done here: the grid reports what the user asked for and shows the rows it is given, so the
  * caller starts the list again from the first page. A header is a real `<th>` with `aria-sort`, the sort control is a button in it, and every filter control has a label.
@@ -406,8 +417,7 @@ export function DataGrid<T extends object>({
                 {row.getAllCells().map((cell) =>
                   cell.column.getIsVisible() ? (
                     <TableCell key={cell.id} className={byId.get(cell.column.id)?.className}>
-                      {/* Called, not rendered as a component: a screen that builds its columns anew on a render does not remount what is in a cell. */}
-                      {byId.get(cell.column.id)?.cell(cell.row.original)}
+                      <CellContent render={byId.get(cell.column.id)?.cell} row={cell.row.original} />
                     </TableCell>
                   ) : null,
                 )}
