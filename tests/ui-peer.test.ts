@@ -16,9 +16,6 @@ const root = join(import.meta.dirname, "..");
 const read = (folder: string) =>
   JSON.parse(readFileSync(join(root, folder, "package.json"), "utf8")) as PackageJson;
 
-// Frozen copies of the add-ons (scripts/check-frozen-copies.sh): their own repositories hold the same rule.
-const frozen = new Set(["parties", "invoicing"]);
-
 const [major = 0, minor = 0] = read("packages/ui").version.split(".").map(Number);
 const range = `>=${String(major)}.${String(minor)}.0-alpha.0 <${String(major)}.${String(minor + 1)}.0`;
 
@@ -28,7 +25,7 @@ const usesUi = (json: PackageJson) =>
   );
 
 const screenPackages = readdirSync(join(root, "packages"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && entry.name !== "ui" && !frozen.has(entry.name))
+  .filter((entry) => entry.isDirectory() && entry.name !== "ui")
   .map((entry) => ({ name: entry.name, json: read(join("packages", entry.name)) }))
   .filter(({ json }) => json.private !== true && usesUi(json));
 

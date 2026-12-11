@@ -52,10 +52,9 @@ import * as oidc from "@eolent/core/oidc";
 import * as ui from "@eolent/ui";
 import { Shell, I18nProvider } from "@eolent/shell";
 import { useList, useChange, createMessageCatalog } from "@eolent/shell/data";
-import { createErpClient } from "@eolent/api-client/erp";
 import { describeUiContract, tokenVariables } from "@eolent/ui/contract";
 
-export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, createErpClient, describeUiContract, tokenVariables];
+export const used = [createClient, ifMatch, createModuleRegistry, createTenantContext, AccessProvider, useAccess, oidc, ui, Shell, I18nProvider, useList, useChange, createMessageCatalog, describeUiContract, tokenVariables];
 `,
 );
 writeFileSync(
@@ -79,7 +78,6 @@ run(join(project, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"]);
 // The entry points load in Node (ESM): the JavaScript has no leftover .ts imports and no missing files.
 for (const entry of [
   "@eolent/api-client",
-  "@eolent/api-client/erp",
   "@eolent/core",
   "@eolent/core/react",
   "@eolent/core/oidc",

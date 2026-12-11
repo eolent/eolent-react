@@ -202,7 +202,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
-      ERP: eolent-dotnet/samples/erp/Eolent.Samples.Erp
     services:
       postgres:
         image: postgres:17-alpine
@@ -251,7 +250,6 @@ jobs:
         run: |
           dotnet restore --locked-mode
           dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
-          dotnet build --no-restore -c Release samples/erp/Eolent.Samples.Erp
       # The webhook test of e2e/integrations.spec.ts runs a receiver on 127.0.0.1:5199; the sample exempts that address from its check of private targets (a test deployment only).
       - name: Start the sample backend
         if: steps.token.outputs.available == 'true'
@@ -285,7 +283,6 @@ jobs:
         if: steps.token.outputs.available == 'true'
         run: |
           diff -u packages/api-client/openapi/v1.json eolent-dotnet/samples/minimal/openapi.v1.json
-          diff -u packages/api-client/openapi/erp.v1.json eolent-dotnet/samples/erp/openapi.v1.json
           diff -u apps/sample/openapi/bench.v1.json eolent-dotnet/samples/minimal/openapi.bench.v1.json
       - name: End-to-end tests
         if: steps.token.outputs.available == 'true'
@@ -298,39 +295,10 @@ jobs:
         env:
           EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
         run: pnpm e2e:plain-ui
-      - name: Start the erp backend (Parties and Invoicing)
-        if: steps.token.outputs.available == 'true'
-        run: |
-          # Its own database on the same server: the tables are created at the start.
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE eolent_erp"
-          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
-          EOLENT_SAMPLE_CREATE_SCHEMA=1 \
-          Parties__TombstoneSecret="e2e-secret-of-this-run-only" \
-          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/erp-tokens.env" \
-          ASPNETCORE_URLS=http://localhost:18081 \
-          nohup dotnet run --no-build -c Release --project "$ERP" > "$RUNNER_TEMP/erp.log" 2>&1 &
-          pid=$!
-          for i in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://localhost:18081/openapi/v1.json; then exit 0; fi
-            if ! kill -0 "$pid" 2>/dev/null; then echo "The erp backend exited while starting"; cat "$RUNNER_TEMP/erp.log"; exit 1; fi
-            sleep 1
-          done
-          echo "The erp backend did not answer within 60 seconds"; cat "$RUNNER_TEMP/erp.log"; exit 1
-      - name: End-to-end tests of the sales invoicing application
-        if: steps.token.outputs.available == 'true'
-        env:
-          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
-        run: pnpm e2e:erp
-      - name: End-to-end tests of the sales invoicing application with the plain proof kit as @eolent/ui
-        if: steps.token.outputs.available == 'true'
-        env:
-          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
-        run: pnpm e2e:plain-ui:erp
       - name: The backend's log
         if: failure() && steps.token.outputs.available == 'true'
         run: |
           cat "$RUNNER_TEMP/sample.log"
-          cat "$RUNNER_TEMP/erp.log"
       - name: Playwright report
         if: failure() && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v7
@@ -338,18 +306,15 @@ jobs:
           name: playwright-report
           path: |
             e2e/playwright-report
-            e2e/playwright-report-erp
             e2e/playwright-report-plain-ui
-            e2e/playwright-report-plain-ui-erp
 
   screenshots:
-    # Decision 7 of the design-system plan: every page of both samples compared with the committed images, rendered by the browser of the Playwright container image of the pinned version
+    # Decision 7 of the design-system plan: every page of the sample compared with the committed images, rendered by the browser of the Playwright container image of the pinned version
     # (scripts/e2e-screenshots.sh). Its own job on empty databases, so the pages show only the data the test seeds.
-    name: screenshots (both samples in the Playwright container)
+    name: screenshots (the sample in the Playwright container)
     runs-on: ubuntu-latest
     env:
       SAMPLE: eolent-dotnet/samples/minimal/Eolent.Samples.Minimal
-      ERP: eolent-dotnet/samples/erp/Eolent.Samples.Erp
     services:
       postgres:
         image: postgres:17-alpine
@@ -391,29 +356,21 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           global-json-file: eolent-dotnet/global.json
-      - name: Build the sample backends
+      - name: Build the sample backend
         if: steps.token.outputs.available == 'true'
         working-directory: eolent-dotnet
         run: |
           dotnet restore --locked-mode
           dotnet build --no-restore -c Release samples/minimal/Eolent.Samples.Minimal
-          dotnet build --no-restore -c Release samples/erp/Eolent.Samples.Erp
-      - name: Start the sample backends
+      - name: Start the sample backend
         if: steps.token.outputs.available == 'true'
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE eolent_erp"
           EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_sample" \
           EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
           EOLENT_SAMPLE_BENCH=1 \
           ASPNETCORE_URLS=http://localhost:18080 \
           nohup dotnet run --no-build -c Release --project "$SAMPLE" > "$RUNNER_TEMP/sample.log" 2>&1 &
-          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
-          EOLENT_SAMPLE_CREATE_SCHEMA=1 \
-          Parties__TombstoneSecret="screenshots-secret-of-this-run-only" \
-          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/erp-tokens.env" \
-          ASPNETCORE_URLS=http://localhost:18081 \
-          nohup dotnet run --no-build -c Release --project "$ERP" > "$RUNNER_TEMP/erp.log" 2>&1 &
-          for port in 18080 18081; do
+          for port in 18080; do
             ok=false
             for i in $(seq 1 90); do
               if curl -fsS -o /dev/null "http://localhost:$port/openapi/v1.json"; then ok=true; break; fi
@@ -421,7 +378,7 @@ jobs:
             done
             if [ "$ok" != true ]; then
               echo "The backend on port $port did not answer within 90 seconds"
-              cat "$RUNNER_TEMP/sample.log" "$RUNNER_TEMP/erp.log"
+              cat "$RUNNER_TEMP/sample.log"
               exit 1
             fi
           done
@@ -438,11 +395,10 @@ jobs:
         if: steps.token.outputs.available == 'true'
         env:
           EOLENT_SAMPLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
-          EOLENT_ERP_TOKENS_FILE: ${{ runner.temp }}/erp-tokens.env
         run: pnpm e2e:screenshots
-      - name: The backends' logs
+      - name: The backend's log
         if: failure() && steps.token.outputs.available == 'true'
-        run: cat "$RUNNER_TEMP/sample.log" "$RUNNER_TEMP/erp.log"
+        run: cat "$RUNNER_TEMP/sample.log"
       - name: The differences (expected, actual and diff images)
         if: failure() && steps.token.outputs.available == 'true'
         uses: actions/upload-artifact@v7

@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { ESLint, Linter } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
@@ -17,11 +16,9 @@ const subfolders = (parent: string): string[] =>
     .map((entry) => `${parent}/${entry.name}/src`);
 
 /** The linted folders the rule covers: every package's sources but the kit's own, and every application's. */
-// apps/erp-sample is a frozen copy of the add-on repositories' sample (scripts/check-frozen-copies.sh): it takes no more changes here, so the rule leaves it out (contractOnlyIgnores).
-const frozen = ["apps/erp-sample/src"];
 const linted = [
   ...subfolders("packages").filter((folder) => folder !== "packages/ui/src"),
-  ...subfolders("apps").filter((folder) => !frozen.includes(folder)),
+  ...subfolders("apps"),
 ];
 /** The web template, which is a project of its own and not linted, and the generator's output it is held to (the golden files of @eolent/web: the web project and the screens of four entities). */
 const template = ["packages/web/template/src", "packages/web/golden"];
@@ -84,14 +81,6 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
       expect.arrayContaining(["packages/shell/src", "packages/web/src", "apps/sample/src"]),
     );
     expect(linted).not.toContain("packages/ui/src");
-  });
-
-  it("leaves the frozen copy of the add-ons' sample to its own repository, in the lint rule as in this test", async () => {
-    const { frozenApplications } = (await import(pathToFileURL(join(root, "eslint.config.js")).href)) as {
-      frozenApplications: string[];
-    };
-    expect(frozenApplications.map((app) => `${app}/src`)).toEqual(frozen);
-    expect(linted).not.toContain("apps/erp-sample/src");
   });
 
   it("the lint rule does not apply to the kit itself", async () => {

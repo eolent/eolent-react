@@ -13,8 +13,7 @@ const problems: string[] = [];
 
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
-// A private package is not published from here: @eolent/parties and @eolent/invoicing are add-on modules that move to repositories of their own (hub ADR 0013),
-// and their next versions are published from there, so this repository packs and checks only the packages it publishes.
+// A private package is not published from here, so this repository packs and checks only the packages it publishes.
 const packageFolders = readdirSync(join(root, "packages"), { withFileTypes: true }).filter(
   (entry) =>
     entry.isDirectory() &&

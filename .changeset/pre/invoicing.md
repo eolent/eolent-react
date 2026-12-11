@@ -1,5 +1,4 @@
 ---
-"@eolent/invoicing": minor
 "@eolent/shell": minor
 ---
 

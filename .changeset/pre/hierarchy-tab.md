@@ -1,5 +1,4 @@
 ---
-"@eolent/parties": minor
 "@eolent/api-client": patch
 ---
 

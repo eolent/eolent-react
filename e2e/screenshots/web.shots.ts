@@ -5,7 +5,7 @@ import type { Theme, Width } from "./support.ts";
 
 // The web project of an application (web-screenshots.config.ts): the template's sign-in page and the screens that `entity add --ui` writes for the Tracker module of eolent-dotnet's browser proof
 // (Ticket with every operation, Comment with a picker of its ticket, Entry without an update and with a remove, Note without a create, Label with only a read and a remove), in the states they have.
-// The platform screens (users, roles, audit log) are the kit's and are in the images of apps/erp-sample.
+// The platform screens (users, roles, audit log) are the kit's and are in the images of apps/sample.
 
 const env = (name: string): string => {
   const value = process.env[name];
