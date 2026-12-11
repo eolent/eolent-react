@@ -139,6 +139,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/group-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the mapping of groups to roles (and of the external source's permissions) matched over the last 90 days: when each mapped group was last carried by a token, the groups that tokens carried and no row maps, the tokens without the groups claim. It shows what tokens carried, never what exists at the company. */
+        get: operations["identityGroupMappingGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -2133,6 +2150,79 @@ export interface operations {
             };
             /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    identityGroupMappingGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the mapping of groups to roles (and of the external source's permissions) matched over the last 90 days: when each mapped group was last carried by a token, the groups that tokens carried and no row maps, the tokens without the groups claim. It shows what tokens carried, never what exists at the company. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        since: string;
+                        windowDays: number;
+                        rows: {
+                            group: string;
+                            role: string;
+                            scope: string;
+                            holders: number;
+                            tenantsWithoutRole: number | null;
+                            /** Format: date-time */
+                            lastSeenAt: string | null;
+                        }[];
+                        unmappedGroups: {
+                            name: string;
+                            tokens: number;
+                            /** Format: date-time */
+                            lastSeenAt: string;
+                        }[];
+                        unmappedTruncated: boolean;
+                        tokensWithoutGroups: {
+                            claim: string;
+                            count: number;
+                            /** Format: date-time */
+                            lastSeenAt: string | null;
+                        };
+                        externalGrants: {
+                            resource: string;
+                            verb: string;
+                            scope: string;
+                            grants: string[];
+                            answers: number;
+                            /** Format: date-time */
+                            lastAllowedAt: string | null;
+                        }[] | null;
+                    };
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
