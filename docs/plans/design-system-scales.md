@@ -1,5 +1,7 @@
 # The scales of the contract and the rounding table (DS1b)
 
+> Note (2026-12-11): `apps/erp-sample`, `packages/parties`, `packages/invoicing` and the `e2e:erp` runs named below were deleted from this repository (add-ons out of the kernel, step 6). The modules are in `eolent-parties-react` and `eolent-invoicing-react`, and their sample application in `eolent-erp-sample-react`. This plan is kept as written.
+
 Part of plan DS1 (`design-system-seam.md`, decisions 2 and 6). This file is the **only source of moves** for the screen pull requests DS1c to DS1i: when a screen is converted to the parts of `@eolent/ui`, a value on a scale is written as its step, and a value that is not on a scale is moved to the step this table gives. A screen pull request cites the rows it applies and adds none of its own; a value the table missed is added here by its own small pull request first.
 
 ## How it was counted
