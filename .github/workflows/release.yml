@@ -172,12 +172,16 @@ jobs:
             fi
             echo "Publishing $name@$VERSION under the dist-tag $tag."
             # "./" matters: npm reads "artifacts/x.tgz" as a GitHub repository shorthand (user/repo) and tries to clone it, so a path with no leading "./" fails with a git error.
-            # The provenance statement is signed through the public Sigstore service, which now and then answers 500 for a while (a transparency log error): try again with growing waits. Never fall back to a publish without provenance here; if the service stays down, the run fails and a person decides. A version that did reach npm is skipped by the lookup above on a rerun.
+            # The provenance statement is signed through the public Sigstore service, which now and then answers 500 for a while (a transparency log error): try again with growing waits, only for that kind of error. Never fall back to a publish without provenance here; if the service stays down, the run fails and a person decides. A version that did reach npm is skipped by the lookup above on a rerun.
             published=false
             for wait in 0 30 60 120; do
               sleep "$wait"
-              if npm publish "./$tarball" --access public --provenance --tag "$tag"; then published=true; break; fi
-              echo "npm publish of $name@$VERSION failed; trying again."
+              if npm publish "./$tarball" --access public --provenance --tag "$tag" 2>&1 | tee "$RUNNER_TEMP/npm-publish.log"; [[ ${PIPESTATUS[0]} -eq 0 ]]; then published=true; break; fi
+              # Did the version reach npm in spite of the error? Then it is done.
+              if [[ -n "$(npm view "$name@$VERSION" version 2>/dev/null)" ]]; then echo "$name@$VERSION is on npm."; published=true; break; fi
+              # Only the errors of the signing service are worth another try; a refusal (403, E402) or anything else cannot succeed on a retry.
+              if ! grep -qE "TLOG_CREATE_ENTRY_ERROR|unexpected result from transparency log|Sigstore|\(5[0-9][0-9]\)" "$RUNNER_TEMP/npm-publish.log"; then break; fi
+              echo "npm publish of $name@$VERSION failed on the signing service; trying again."
             done
             if [[ "$published" != "true" ]]; then echo "Could not publish $name@$VERSION."; exit 1; fi
           done
