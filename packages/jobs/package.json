@@ -1,6 +1,6 @@
 {
   "name": "@eolent/jobs",
-  "version": "0.2.0-alpha.7",
+  "version": "0.2.0-alpha.8",
   "description": "The Jobs screens of Eolent: the background jobs of a tenant and of the host, their next runs and run history, run now, pause and resume, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {

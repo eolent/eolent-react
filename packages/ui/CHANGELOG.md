@@ -1,5 +1,11 @@
 # @eolent/ui
 
+## 0.2.0-alpha.8
+
+### Patch Changes
+
+- `DataGrid` renders every column's `cell` through one component type, so columns built on every render no longer remount their cells.
+
 ## 0.2.0-alpha.7
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @eolent/web
 
+## 0.2.0-alpha.8
+
+### Minor Changes
+
+- A generated list page (`eolent entity add --ui`) is a `DataGrid` with a "Created" column: it sorts and filters by what the backend's list declares and keeps the choice in the address. The web template's `scripts/generate-api.mjs` also writes `src/generated/lists.ts`; a project written earlier takes the new script before it generates new screens.
+- The web image lists outside origins for the screens in `WEB_CONNECT_ORIGINS`, which `scripts/start-web.sh` checks (no wildcard, no path) before Caddy adds them to `connect-src`. The variable has effect once the deployment kit passes it to the web service.
+
 ## 0.2.0-alpha.7
 
 ### Minor Changes

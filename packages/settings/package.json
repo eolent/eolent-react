@@ -1,6 +1,6 @@
 {
   "name": "@eolent/settings",
-  "version": "0.2.0-alpha.7",
+  "version": "0.2.0-alpha.8",
   "description": "The Settings screens of Eolent: the settings of a tenant and of the deployment, including secret settings that are never shown back, as a frontend module (routes, menu, permissions) for the shell.",
   "license": "Apache-2.0",
   "repository": {
