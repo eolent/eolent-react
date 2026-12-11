@@ -1,5 +1,7 @@
 # Plan: a company's own design system instead of the Eolent look (DS1)
 
+> Note (2026-12-11): `apps/erp-sample`, `packages/parties`, `packages/invoicing` and the `e2e:erp` runs named below were deleted from this repository (add-ons out of the kernel, step 6). The modules are in `eolent-parties-react` and `eolent-invoicing-react`, and their sample application in `eolent-erp-sample-react`. This plan is kept as written.
+
 Status: proposed. Makes the look of every Eolent screen replaceable by one package, so that a company with its own design system can build an Eolent application that is on-brand without forking the screens. Builds on R4 (the UI kit, `@eolent/ui`) and touches every screen package. Related: G1 (`docs/plans/data-grid.md`), which adds the grid to `@eolent/ui`.
 
 ## The case this serves

@@ -1,20 +1,13 @@
 // Generates the types of @eolent/api-client from the copies of the backends' OpenAPI descriptions in openapi/:
 //   v1.json      the sample's golden file (samples/minimal/openapi.v1.json of eolent-dotnet)  ->  src/generated/schema.d.ts, filterable.ts and sortable.ts
-//   erp.v1.json  the sales-invoicing host's golden file (samples/erp/openapi.v1.json)         ->  src/generated/erp-schema.d.ts, erp-filterable.ts and erp-sortable.ts
 //   node scripts/generate.ts           writes the files
 //   node scripts/generate.ts --check   fails when a file is not what its description generates (a hand edit, or a description that changed without a regeneration)
-// To take a newer description: pnpm api:refresh <path or URL> [erp], then pnpm api:generate.
+// To take a newer description: pnpm api:refresh <path or URL>, then pnpm api:generate.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
 
 const descriptions = [
   { spec: "v1.json", schema: "schema.d.ts", filterable: "filterable.ts", sortable: "sortable.ts" },
-  {
-    spec: "erp.v1.json",
-    schema: "erp-schema.d.ts",
-    filterable: "erp-filterable.ts",
-    sortable: "erp-sortable.ts",
-  },
   // The test bench of apps/sample (docs/plans/kernel-bench.md): the sample's golden file with EOLENT_SAMPLE_BENCH (samples/minimal/openapi.bench.v1.json). Its types stay in the application: no package exports them.
   {
     spec: "bench.v1.json",

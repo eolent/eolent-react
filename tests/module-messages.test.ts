@@ -2,35 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { identityMessages } from "../packages/identity/src/messages.ts";
-import { invoicingMessages } from "../packages/invoicing/src/messages.ts";
-import { partiesMessages } from "../packages/parties/src/messages.ts";
 import { tenantsMessages } from "../packages/tenants/src/messages.ts";
 import { auditMessages } from "../packages/audit/src/messages.ts";
 import { createMessageCatalog } from "../packages/shell/src/data.tsx";
 
 // The screens of a module use only keys of their own prefix, and every key exists in English and in Czech with the same set of keys.
 const modules = [
-  {
-    name: "parties",
-    messages: partiesMessages,
-    labels: 6,
-    dynamic: [
-      "status.active",
-      "status.deactivated",
-      "kind.legalEntity",
-      "kind.naturalPerson",
-      "addressType.registeredOffice",
-      "addressType.postal",
-      "addressType.delivery",
-      "addressType.other",
-    ],
-  },
-  {
-    name: "invoicing",
-    messages: invoicingMessages,
-    labels: 10,
-    dynamic: ["status.active", "status.deactivated"],
-  },
   {
     name: "identity",
     messages: identityMessages,

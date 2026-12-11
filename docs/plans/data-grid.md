@@ -1,5 +1,7 @@
 # Plan: a real data grid for the list screens (G1)
 
+> Note (2026-12-11): `apps/erp-sample`, `packages/parties`, `packages/invoicing` and the `e2e:erp` runs named below were deleted from this repository (add-ons out of the kernel, step 6). The modules are in `eolent-parties-react` and `eolent-invoicing-react`, and their sample application in `eolent-erp-sample-react`. This plan is kept as written.
+
 Status: built (G1a to G1e). Replaces the hand-written tables of the list screens with one grid component that has sorting, column filters and column control, driven by the backend's declared filterable and sortable properties. Builds on R4 (the UI kit), R5 (the shell's data helpers) and the paging and filter conventions of the specification (`spec/api-conventions.md` section 5).
 
 ## Where things stand

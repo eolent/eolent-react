@@ -1,5 +1,7 @@
 # Plan: the kernel's own test bench (step 4 of "Parties and Invoicing out of the kernel")
 
+> Note (2026-12-11): `apps/erp-sample`, `packages/parties`, `packages/invoicing` and the `e2e:erp` runs named below were deleted from this repository (add-ons out of the kernel, step 6). The modules are in `eolent-parties-react` and `eolent-invoicing-react`, and their sample application in `eolent-erp-sample-react`. This plan is kept as written.
+
 Status: accepted (KB1 decided by David on 2026-12-10). This is the design of step 4 of `ADD-ONS-OUT-OF-KERNEL-PLAN.md` (strategy repository, section 4). It spans this repository and `eolent-dotnet`. Steps 5 and 6 (the ERP sample repositories, deleting the frozen copies) wait for it.
 
 ## Why

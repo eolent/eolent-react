@@ -146,7 +146,7 @@ type Args<Ps, F, S, M extends Method, P extends PathsOf<Ps, M> & keyof Ps & stri
 
 /**
  * The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`), `S` the sortable ones (`generated/sortable.ts`; none by default, so a client typed with two parameters has no typed `sort`). {@link Client} is the one of the default
- * description; a backend with other modules has its own (`ErpClient` in `@eolent/api-client/erp`).
+ * description; a backend with other modules makes its own with `createClientFor`.
  */
 export interface ClientOf<Ps, F, S = unknown> {
   get: <P extends PathsOf<Ps, "get"> & keyof Ps & string>(
@@ -371,7 +371,7 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
   } as unknown as ClientOf<Ps, F, S>;
 }
 
-/** Creates the client of the default description (the sample's golden file); a backend with other modules has its own, for example `createErpClient` of `@eolent/api-client/erp`. */
+/** Creates the client of the default description (the sample's golden file); a backend with other modules makes its own with `createClientFor`. */
 export function createClient(options: ClientOptions): Client {
   return createClientFor<paths, FilterableProperties, SortableProperties>(options);
 }
