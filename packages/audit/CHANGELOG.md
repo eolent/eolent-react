@@ -1,5 +1,11 @@
 # @eolent/audit
 
+## 0.2.0-alpha.8
+
+### Patch Changes
+
+- No change of its own; released in lockstep with `Eolent.*` 0.2.0-alpha.8.
+
 ## 0.2.0-alpha.7
 
 ### Patch Changes

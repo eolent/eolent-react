@@ -1,5 +1,12 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.8
+
+### Minor Changes
+
+- Calls to outside services (hub ADR 0022): the Eolent client sends requests only to the origin of its `baseUrl` and throws a `TypeError` before reading the token when a path would leave it; `createServiceClient` (with `ServiceError`) calls an outside service from the browser with its own credential, no cookies, its own origin only and a timeout.
+- The tenant of the host operations has an optional `administrator` (`active`, `invited` or `none`): whether somebody holds the tenant's administrator role. The list and the read of one tenant give it where the host has the identity module.
+
 ## 0.2.0-alpha.7
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @eolent/shell
 
+## 0.2.0-alpha.8
+
+### Minor Changes
+
+- `declaredColumns` and `useGridLabels` for a grid whose list is read from the application's generated client, and the `shell.grid.*` texts (English and Czech).
+
 ## 0.2.0-alpha.7
 
 ### Minor Changes
