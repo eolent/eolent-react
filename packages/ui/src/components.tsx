@@ -640,12 +640,12 @@ export function Fieldset({ legend, className, children, ...props }: FieldsetProp
   );
 }
 
-/** The buttons at the foot of a form in a `Dialog` (`<div>`): they stay at the bottom of the dialog while a long form scrolls above them, across the dialog's whole width, the main action last. */
+/** The buttons at the foot of a form in a `Dialog` (`<div>`): they stay at the bottom of the dialog while a long form scrolls above them, across the dialog's whole width, the main action last. It keeps a space of its own above it, so it never covers the last lines of the form (the help or error text of the last field). */
 export function DialogFooter({ className, ...props }: ComponentProps<"div">): ReactNode {
   return (
     <div
       className={cn(
-        "sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-card px-6 py-3",
+        "sticky bottom-0 -mx-6 -mb-6 mt-6 flex justify-end gap-2 border-t border-border bg-card px-6 py-3",
         className,
       )}
       {...props}

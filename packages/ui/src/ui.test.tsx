@@ -14,6 +14,7 @@ import {
   Detail,
   DetailList,
   Dialog,
+  DialogFooter,
   FieldAction,
   Fieldset,
   Heading,
@@ -462,5 +463,16 @@ describe("the default kit's scales", () => {
     const svg = container.querySelector("svg");
     expect(svg?.getAttribute("class")).toContain("size-4");
     expect(svg?.getAttribute("stroke")).toBe("currentColor");
+  });
+
+  it("keeps the dialog footer clear of the form above it, so the help text of the last field is not covered", () => {
+    render(
+      <DialogFooter data-testid="footer">
+        <Button>Create</Button>
+      </DialogFooter>,
+    );
+    const classes = screen.getByTestId("footer").className.split(/\s+/);
+    // The footer reaches the dialog's edges (negative margins) and is sticky; the top margin is the space that keeps it off the content above it.
+    expect(classes).toEqual(expect.arrayContaining(["sticky", "-mb-6", "mt-6"]));
   });
 });
