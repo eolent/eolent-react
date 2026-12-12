@@ -1195,3 +1195,62 @@ describe("error boundary", () => {
     expect(screen.getByText("Reference: x")).toBeTruthy();
   });
 });
+
+describe("the current menu entry", () => {
+  function navShell(path: string) {
+    const r = createModuleRegistry<ComponentType>();
+    const page = () => <p>page</p>;
+    r.register({
+      name: "Flows",
+      routes: [
+        { id: "flows.home", path: "/flows", component: page },
+        { id: "flows.delegations", path: "/flows/delegations", component: page },
+        { id: "flows.rules", path: "/flows/rules", component: page },
+        { id: "flows.rule", path: "/flows/rules/:id", component: page },
+        { id: "flows.settings", path: "/flows/settings/advanced", component: page },
+        { id: "flows.lonely", path: "/other/deep/page", component: page },
+      ],
+      menu: [
+        { id: "flows.m1", label: "m.home", route: "flows.home" },
+        { id: "flows.m2", label: "m.delegations", route: "flows.delegations" },
+        { id: "flows.m3", label: "m.rules", route: "flows.rules" },
+      ],
+    });
+    const translator = createTranslator({
+      culture: "en",
+      messages: { "m.home": "Home", "m.delegations": "Delegations", "m.rules": "Rules" },
+      fallback: shellMessages,
+    });
+    render(
+      <I18nProvider translator={translator}>
+        <Shell registry={r} access={reader} path={path} onNavigate={() => undefined} title="Eolent" />
+      </I18nProvider>,
+    );
+    return (name: string) => screen.getByRole("link", { name }).getAttribute("aria-current") === "page";
+  }
+
+  it("marks the parent entry on its own page", () => {
+    const isCurrent = navShell("/flows");
+    expect([isCurrent("Home"), isCurrent("Delegations"), isCurrent("Rules")]).toEqual([true, false, false]);
+  });
+
+  it("does not mark the parent entry on the page of a more specific entry", () => {
+    const isCurrent = navShell("/flows/delegations");
+    expect([isCurrent("Home"), isCurrent("Delegations"), isCurrent("Rules")]).toEqual([false, true, false]);
+  });
+
+  it("marks the most specific entry for a record under it, not its parent", () => {
+    const isCurrent = navShell("/flows/rules/42");
+    expect([isCurrent("Home"), isCurrent("Delegations"), isCurrent("Rules")]).toEqual([false, false, true]);
+  });
+
+  it("keeps the parent entry current on a nested route that has no entry of its own", () => {
+    const isCurrent = navShell("/flows/settings/advanced");
+    expect([isCurrent("Home"), isCurrent("Delegations"), isCurrent("Rules")]).toEqual([true, false, false]);
+  });
+
+  it("does not take a path that only starts with the same letters for a child", () => {
+    const isCurrent = navShell("/flowsx");
+    expect([isCurrent("Home"), isCurrent("Delegations"), isCurrent("Rules")]).toEqual([false, false, false]);
+  });
+});
