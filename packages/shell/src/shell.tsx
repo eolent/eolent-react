@@ -70,6 +70,22 @@ function menuSections(menu: readonly MenuItemDefinition[]): readonly MenuSection
 const componentKeys = new WeakMap<object, number>();
 let componentCount = 0;
 
+/** Whether `path` is the address `base` or lies under it (`/invoices/42` is under `/invoices`; `/invoicesx` is not). */
+function isUnder(base: string, path: string): boolean {
+  return path === base || path.startsWith(base.endsWith("/") ? base : `${base}/`);
+}
+
+/** The address of the menu entry that is current for `path`: the longest entry address the path is at or under, so a parent entry (`/approvals`) is not current on the page of a more specific entry (`/approvals/flows`), while a nested route without an entry of its own keeps its parent current. Undefined when no entry matches. */
+function currentEntryPath(entryPaths: readonly string[], path: string): string | undefined {
+  let best: string | undefined;
+  for (const entryPath of entryPaths) {
+    if (isUnder(entryPath, path) && (best === undefined || entryPath.length > best.length)) {
+      best = entryPath;
+    }
+  }
+  return best;
+}
+
 /** A key that is the same for the same component and differs between components. */
 function componentKey(component: ComponentType): number {
   let key = componentKeys.get(component);
@@ -116,6 +132,13 @@ export function Shell(props: ShellProps): ReactNode {
   const menu = access === null ? [] : registry.menu(access);
   const sections = menuSections(menu);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
+  const currentPath = currentEntryPath(
+    menu.flatMap((item) => {
+      const target = routes.get(item.route);
+      return target === undefined ? [] : [target.path];
+    }),
+    path,
+  );
   const matched = registry.matchRoute(path);
   const route = matched?.route;
   // The document title is the label of the menu entry of the route (the entry may be one the caller cannot see, so the whole menu is read); a path without an entry keeps the product name alone.
@@ -358,8 +381,8 @@ export function Shell(props: ShellProps): ReactNode {
                     if (target === undefined) {
                       return null;
                     }
-                    // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current.
-                    const current = target.path === path || path.startsWith(`${target.path}/`);
+                    // A record of a page (`/invoices/42`) keeps its menu entry (`/invoices`) current, unless a more specific entry (`/invoices/drafts`) matches the path.
+                    const current = target.path === currentPath;
                     return (
                       <AppNavLink
                         key={item.id}
