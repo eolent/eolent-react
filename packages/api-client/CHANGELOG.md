@@ -1,5 +1,12 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.9
+
+### Minor Changes
+
+- The subpath `@eolent/api-client/erp` is removed (`createErpClient`, `ErpClient` and the generated `Erp*` types). It typed the sales-invoicing host of the Parties and Invoicing add-ons, which now live in their own repositories; an application that needs a client for its own description makes it with `createClientFor` and the types `openapi-typescript` generates for that description.
+- The report of the mapping, `GET /api/v1/group-mapping` (host permission `Identity.GroupMapping.Read`), is part of the platform description (`openapi/platform.v1.json`): the groups tokens carried in the last 90 days with the roles they map to, the groups nothing maps and the tokens without the groups claim.
+
 ## 0.2.0-alpha.8
 
 ### Minor Changes
