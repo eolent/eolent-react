@@ -1,5 +1,11 @@
 # @eolent/ui
 
+## 0.2.0-alpha.9
+
+### Patch Changes
+
+- `DialogFooter` keeps a space of its own above it, so its sticky bar no longer covers the last lines of the form above it (the help or error text of the last field). Hosts need no gap of their own.
+
 ## 0.2.0-alpha.8
 
 ### Patch Changes
