@@ -22,7 +22,11 @@ export function problemDetail(problem: Problem): string | undefined {
 }
 
 /** Copies a text with the Clipboard API, which exists only in a secure context (on plain HTTP `navigator.clipboard` is undefined although the property is there): `canCopy` is false then, and a copy button is not shown. */
-export function useCopy(text: string): {
+export function useCopy(
+  text: string,
+  // What starts a new, uncopied state besides a new text: ProblemAlert passes the problem, so a new problem with the same trace id is uncopied too.
+  resetKey?: unknown,
+): {
   readonly canCopy: boolean;
   readonly copied: boolean;
   readonly copy: () => void;
@@ -30,7 +34,7 @@ export function useCopy(text: string): {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     setCopied(false);
-  }, [text]);
+  }, [text, resetKey]);
   const clipboard =
     typeof navigator === "undefined" ? undefined : (navigator as { clipboard?: Clipboard }).clipboard;
   return {
@@ -53,7 +57,7 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
   const { problem } = props;
   const detail = problemDetail(problem);
   const ref = useRef<HTMLDivElement>(null);
-  const { canCopy, copied, copy } = useCopy(problem.traceId);
+  const { canCopy, copied, copy } = useCopy(problem.traceId, problem);
   // A failure shows where the user is looking: an alert at the bottom of a long dialog scrolls into view when it appears, unless a refused field has just been given focus (which scrolled to it, the better place). A new problem starts with its own, uncopied reference.
   useEffect(() => {
     if (document.activeElement?.getAttribute("aria-invalid") === "true") {

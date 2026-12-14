@@ -53,6 +53,14 @@ function addToast(items: readonly ToastItem[], item: ToastItem): readonly ToastI
 
 const ToastContext = createContext<Toasts>(silent);
 
+// True under a ToastProvider: useChange sends a refusal to a toast only when one can show it, and keeps it in its own problem otherwise.
+const ToastPresence = createContext(false);
+
+/** True when a `ToastProvider` is mounted above, so a toast will be seen (internal to the shell). */
+export function useToastsShown(): boolean {
+  return use(ToastPresence);
+}
+
 /** How long a message stays, in milliseconds. */
 export const toastDuration = 5000;
 
@@ -71,7 +79,8 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   }, []);
   const problem = useCallback((refusal: Problem) => {
     next.current += 1;
-    const item: ToastItem = { id: next.current, message: refusal.title, tone: "error", problem: refusal };
+    // A refusal is drawn from its problem (with the title guard), never from the message.
+    const item: ToastItem = { id: next.current, message: "", tone: "error", problem: refusal };
     setItems((previous) => addToast(previous, item));
   }, []);
   const dismiss = useCallback((id: number) => {
@@ -80,7 +89,7 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   const value = useMemo(() => ({ notify, problem }), [notify, problem]);
   return (
     <ToastContext value={value}>
-      {props.children}
+      <ToastPresence value={true}>{props.children}</ToastPresence>
       <ToastRegion aria-live="polite">
         {items.map((item) => (
           <ToastView key={item.id} item={item} label={t("shell.toast.dismiss")} onDismiss={dismiss} />

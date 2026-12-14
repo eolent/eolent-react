@@ -136,3 +136,18 @@ describe("ProblemAlert title", () => {
     expect(screen.getByText("Detail of Sources.Refresh.TooSoon.")).toBeTruthy();
   });
 });
+
+describe("useChange with failure: toast and no ToastProvider", () => {
+  it("keeps the refusal in problem, so it is not lost", async () => {
+    const view = renderHook(() => useChange());
+    await act(async () => {
+      await view.result.current.run(
+        () => Promise.reject(new ApiError(refusal("Sources.Refresh.TooSoon", "Too soon"))),
+        {
+          failure: "toast",
+        },
+      );
+    });
+    expect(view.result.current.problem?.code).toBe("Sources.Refresh.TooSoon");
+  });
+});

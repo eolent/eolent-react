@@ -56,7 +56,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `useToast` (function): The toasts of the shell: `notify("Saved")`. Outside a shell it does nothing.
 - `ToastAction` (interface): A button in a toast that takes back what the message confirms ("Undo"): it runs once and closes the toast.
 - `ToastTone` (type): `"success" | "info" | "error"`: how a toast looks.
-- `Toasts` (interface): What `useToast` returns: `notify(message, tone?, action?)`, and `problem(refusal)`, which shows a refusal as `ProblemAlert` does (title, detail, trace id with a copy button), stays until it is closed, is announced at once (`role="alert"`) and is never the toast that makes room for a new one (of at most three, the oldest success or info toast goes first).
+- `Toasts` (interface): What `useToast` returns: `notify(message, tone?, action?)`, and `problem(refusal)`, which shows a refusal as `ProblemAlert` does (title, detail, trace id with a copy button), stays until it is closed, is announced at once (`role="alert"`) and is never dropped to make room for a success or info toast (of at most three, the oldest success or info toast goes first; when only refusals are left, the oldest refusal goes, so a burst of failures cannot fill the window).
 - `ShellProps` (interface): The props of `Shell`: `registry`, `access`, `path`, `search?`, `onNavigate`, `user?`, `onSignOut?`, `actions?` and `title`.
 - `ResourcesFormatError` (class): Thrown by `parseResources` when the localization body does not have the documented shape.
 - `createTranslator` (function): Creates a translator. A message that is not valid ICU is shown as written rather than breaking the page.
@@ -83,7 +83,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `Loaded` (type): What a load is in: loading, the value, or the problem.
 - `Page` (interface): One page of a list as the API answers it (spec/api-conventions.md section 5).
 - `ListState` (interface): The state of a keyset-paged list.
-- `ChangeOptions` (interface): What a `run` may say about itself: `create`, `success`, `undo`, and `failure` (`inline`, the default, keeps a refusal in `problem`; `toast` shows it as an error toast, for a page action with no form of its own; a `412` or field errors stay in `problem` either way).
+- `ChangeOptions` (interface): What a `run` may say about itself: `create`, `success`, `undo`, and `failure` (`inline`, the default, keeps a refusal in `problem`; `toast` shows it as an error toast, for a page action with no form of its own; a `412`, field errors, and any refusal when no `ToastProvider` is mounted stay in `problem`).
 - `ChangeState` (interface): The state of a change in flight.
 - `MessageCatalog` (interface): The messages of the modules, by culture: a module registers its catalog under its own prefix and the host builds the translator's fallback from them.
 

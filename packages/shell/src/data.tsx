@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { useT } from "./i18n.tsx";
-import { useToast } from "./toast.tsx";
+import { useToast, useToastsShown } from "./toast.tsx";
 import type { ToastAction } from "./toast.tsx";
 
 /**
@@ -207,7 +207,7 @@ export interface ChangeOptions {
   readonly undo?: ToastAction;
   /**
    * Where a refusal shows. `inline` (the default): in `problem`, for the page to show where the change was asked (a form's `ProblemAlert`). `toast`: as an error toast that stays until closed, for a page action that has no form
-   * of its own (_Refresh now_, _Run now_), so its failure never lands in a toolbar. A refusal with field errors or a `412` stays in `problem` either way: a form or the stale notice needs it.
+   * of its own (_Refresh now_, _Run now_), so its failure never lands in a toolbar. A refusal with field errors or a `412` stays in `problem` either way (a form or the stale notice needs it), and so does every refusal when no `ToastProvider` is mounted, so none is lost.
    */
   readonly failure?: "inline" | "toast";
 }
@@ -239,6 +239,7 @@ export interface ChangeState {
 /** A change (a create, a patch, an action) with the rules of the concurrency and idempotency conventions built in. */
 export function useChange(): ChangeState {
   const toasts = useToast();
+  const toastsShown = useToastsShown();
   const t = useT();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | undefined>(undefined);
@@ -275,6 +276,8 @@ export function useChange(): ChangeState {
         const refusal = problemOf(error);
         if (
           options?.failure === "toast" &&
+          // Without a ToastProvider (a page rendered alone) the refusal stays in problem, so it is never lost.
+          toastsShown &&
           refusal.status !== 412 &&
           Object.keys(fieldErrors(refusal)).length === 0
         ) {
@@ -288,7 +291,7 @@ export function useChange(): ChangeState {
         setPending(false);
       }
     },
-    [key, toasts, t],
+    [key, toasts, toastsShown, t],
   );
   const clear = useCallback(() => {
     setProblem(undefined);
