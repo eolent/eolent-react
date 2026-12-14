@@ -29,16 +29,19 @@ const things: readonly Thing[] = [alpha, beta];
 
 interface Harness {
   readonly queries: Query[];
+  /** Things made by the page's dialog, listed after the others. */
+  readonly added: Thing[];
   /** The answer of the next calls; a function of the query. */
   answer: (query: Query) => Promise<{ items: readonly Thing[]; nextCursor: string | null }>;
 }
 
 function makeHarness(): Harness {
-  return {
+  const harness: Harness = {
     queries: [],
+    added: [],
     answer: (query) =>
       Promise.resolve({
-        items: things.filter(
+        items: [...things, ...harness.added].filter(
           (thing) =>
             (query.q === undefined || thing.name.toLowerCase().includes(query.q.toLowerCase())) &&
             (query.filter.state === undefined || thing.state === query.filter.state),
@@ -46,7 +49,10 @@ function makeHarness(): Harness {
         nextCursor: null,
       }),
   };
+  return harness;
 }
+
+const gamma: Thing = { id: "g3", name: "Gamma", state: "open" };
 
 // Defined once, so its identity is stable, as a screen keeps it with useCallback.
 const columns = (open: (id: string) => void): readonly GridColumn<Thing>[] => [
@@ -98,6 +104,20 @@ function Things(props: { readonly harness: Harness }): ReactNode {
       getRowId={(thing) => thing.id}
       empty={{ none: "No things yet." }}
       actions={<button type="button">Refresh now</button>}
+      gridLabels={{ any: "Every state" }}
+      dialogs={(controls) => (
+        <button
+          type="button"
+          onClick={() => {
+            // As a create dialog does: the new record is in the list and open.
+            harness.added.push(gamma);
+            controls.reload();
+            controls.setSelected(gamma.id);
+          }}
+        >
+          Make Gamma
+        </button>
+      )}
       detail={(id, close) => (
         <section aria-label="Open thing">
           <p>Thing {id}</p>
@@ -278,6 +298,23 @@ describe("ListPage", () => {
     expect(await screen.findByText("Beta")).toBeTruthy();
     expect(harness.queries.at(-1)?.cursor).toBe("page-2");
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("gives the dialogs reload and setSelected: a made record is listed and opened at its address", async () => {
+    const moves: string[] = [];
+    render(<App harness={makeHarness()} moves={moves} />);
+    await screen.findByText("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Make Gamma" }));
+    expect(await screen.findByRole("link", { name: "Gamma" })).toBeTruthy();
+    expect(screen.getByText("Thing g3")).toBeTruthy();
+    expect(moves).toContain("/things/g3");
+  });
+
+  it("takes gridLabels over the shell's labels of the grid", async () => {
+    render(<App harness={makeHarness()} moves={[]} />);
+    await screen.findByText("Alpha");
+    const filter = screen.getByLabelText<HTMLSelectElement>("Filter by State");
+    expect(filter.options[0]?.textContent).toBe("Every state");
   });
 
   it("has its labels in Czech", async () => {

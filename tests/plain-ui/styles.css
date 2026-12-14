@@ -1001,3 +1001,7 @@ textarea.plain-control {
 .plain-toast[data-tone="success"] {
   border-inline-start: 4px solid var(--success);
 }
+
+.plain-toast[data-tone="error"] {
+  border-inline-start: 4px solid var(--destructive);
+}

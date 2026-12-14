@@ -46,12 +46,22 @@ export function @Entity@Page(): ReactNode {
   const declared = lists["/api/v1/@plural@"];
 @@NAMES_BEFORE@@
   const date = useDate();
+  // The columns keep one identity while what they read stays the same, as useListPage asks.
+  const columns = useCallback(
+    (open: (id: string) => void) =>
+      declaredColumns<@Entity@Row>(declared, [
+@@COLUMNS@@
+        { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
+      ]),
+    [@@COLUMN_DEPS@@],
+  );
   const page = useListPage<@Entity@Row, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("@modulekey@.@entitykey@.title"),
     sortable: declared.sortable,
     filterable: declared.filterable,
     base: "/@route@",
     deps: [client],
+    // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
     load: (query, signal) =>
       client.get("/api/v1/@plural@", {
         query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
@@ -59,11 +69,7 @@ export function @Entity@Page(): ReactNode {
         ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,
       }),
-    columns: (open) =>
-      declaredColumns<@Entity@Row>(declared, [
-@@COLUMNS@@
-        { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
-      ]),
+    columns,
     getRowId: (@entity@) => @entity@.id,
     empty: {
       none: t("@modulekey@.@entitykey@.none"),
