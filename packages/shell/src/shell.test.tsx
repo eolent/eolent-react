@@ -1063,6 +1063,32 @@ describe("shell", () => {
     expect(screen.getByRole("banner").textContent).toContain("Acme");
   });
 
+  it("shows no tenant line in the person's menu in a single-tenant deployment, and shows it in multi", () => {
+    const open = (access: Access) => {
+      const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+      render(
+        <I18nProvider translator={translator}>
+          <Shell
+            registry={registry()}
+            access={access}
+            path="/widgets"
+            onNavigate={() => undefined}
+            title="Eolent"
+            user={{ subject: "u1", name: "Una Novak" }}
+            onSignOut={() => undefined}
+          />
+        </I18nProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Account menu: Una Novak" }));
+      return screen.getByRole("group", { name: "Account menu: Una Novak" });
+    };
+    const base = { tenantId: "t", tenantName: "Acme", permissions: ["Widgets.Widgets.Read"], features: {} };
+    const single = open(createAccess({ ...base, tenancy: "single" }));
+    expect(within(single).queryByText(/Tenant:/)).toBeNull();
+    cleanup();
+    expect(within(open(createAccess({ ...base, tenancy: "multi" }))).getByText("Tenant: Acme")).toBeTruthy();
+  });
+
   it("shows no tenant name in a single-tenant deployment", () => {
     shell(
       "/widgets",
