@@ -42,7 +42,7 @@ As with the list page, the parts exist (`DetailList`, `Detail`, `Fields`, `useCh
 
 **L2b, `@eolent/shell`: `RecordSection` and `useRecordSection`.** Header, state badge and actions order (decisions 1 and 2), read and edit in place (decision 3, with the 412 keeping the typed values) on the existing `useChange`, `ifMatch`, `StaleNotice` and `useUnsavedChanges`, the timed read for moving states and `onChanged` (decision 7), related parts (decision 6). Tests with the fake client: edit, cancel, save, a 412, field errors, leave with unsaved changes, a timed read that changes the version calls `onChanged`, the timer stops on unmount, on another record and in a state that is not moving and is paused while editing, no _Edit_ without the permission. First screen: the webhook subscriptions detail (a read view, an edit, a destructive action and a secret that must never be shown, so it proves the design).
 
-**L2c, the screen rule (decision 8):** the lint rule here, the text rule in `tests/screen-styles.test.ts`, and `scripts/check-screens.mjs` in the web template with a test that it refuses a plain `<dl>` and accepts `DetailList`.
+**L2c, the screen rule (decision 8):** the lint rule here, the text rule in `tests/screen-styles.test.ts`, and `scripts/check-screens.mjs` in the web template with a test that it refuses a plain `<dl>`, accepts `DetailList`, and only lists and passes with `--report`.
 
 **L2d, the platform screens, one pull request per package** (decision 9). Screenshot images change on purpose; the before and after images go in each pull request.
 
@@ -50,7 +50,17 @@ As with the list page, the parts exist (`DetailList`, `Detail`, `Fields`, `useCh
 
 **L2f, the texts for agents**, here and in the web template; the plugin skill change is a pull request in `eolent-claude-plugin` after L2b is released.
 
-**After a release:** eolent-branchyard's environment and pull request details move to `RecordSection` (in that repository), together with its list pages moving to `ListPage`.
+**After a release:** eolent-branchyard bumps `@eolent/*`, runs `eolent web upgrade` (L1g) and moves its environment and pull request details to `RecordSection` with the `update-screens` skill (in that repository), together with its list pages moving to `ListPage`.
+
+## Existing applications
+
+The same three ways as in the list page plan (`list-page.md`, "Existing applications"), with what L2 adds to each:
+
+1. **On a bump of `@eolent/*`:** `RecordSection`, the read side of `FieldSpec`, `useDateTime`, and the platform screens' details once L2d moves them. The release notes list them beside L1's, and say that the generated detail of an entity without an update no longer renders a disabled form only for screens generated after the release.
+2. **The application's own detail screens:** the `update-screens` skill of the `eolent` plugin (L1) also rewrites a hand-built detail (a `Section` with a bare `<dl>`, a `DetailList`, an always-editable form or a disabled form) to `RecordSection`: it writes the field description from the fields the screen shows (with `readOnly`, `display`, `secret` and the money currency where the record's type says so), moves the record's actions into the header in the order of decision 2, and keeps the screen's texts and tests. A detail that holds a secret is listed for a person to check rather than rewritten blind. An untouched generated detail can be written again with `eolent-web screens`, as in L1.
+3. **The template's files:** `eolent-web upgrade` (L1g) brings the template's `scripts/check-screens.mjs` and its `test` script entry (decision 8) into an application. The check then fails the application's tests on every bare `<dl>` or `<table>` it still has, which is the list of screens left to move; until they are moved, the application can run the check in report mode (`--report`, it lists and passes) so that an upgrade is not blocked by a rewrite it has not done yet. The report mode is for the move only: the template's `test` script runs the check in its refusing mode.
+
+If L2 is released before L1g is built, the check script and the texts for agents reach new applications only, and existing ones get them with the first `eolent-web upgrade`.
 
 ## Order with L1
 
