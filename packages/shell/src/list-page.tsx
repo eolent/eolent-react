@@ -181,7 +181,9 @@ export function useListPage<T extends object, const S extends string, const F ex
   const close = (): void => {
     setSelected(undefined);
   };
-  const controls: ListPageControls = { reload: list.reload, setSelected };
+  // One object while reload and setSelected stay the same, so a dialog or a detail that depends on it is not redone.
+  const { reload } = list;
+  const controls = useMemo<ListPageControls>(() => ({ reload, setSelected }), [reload, setSelected]);
   const toolbar =
     options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
       <Toolbar>
