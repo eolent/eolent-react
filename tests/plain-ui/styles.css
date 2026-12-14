@@ -390,6 +390,22 @@ code {
   gap: var(--plain-space-md);
 }
 
+/* A toolbar that holds a field lines up by the control: labels on one line, controls on the next, help text below. */
+.plain-toolbar:has(> .plain-field) {
+  align-items: flex-start;
+}
+
+/* The label's line is fixed here (its own font size and line height, one line), so the offset of the other items does not depend on their own text. */
+.plain-toolbar:has(> .plain-field) > .plain-field > .plain-label {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.plain-toolbar:has(> .plain-field) > :not(.plain-field) {
+  margin-top: calc(0.95rem * 1.45 + var(--plain-space-xs));
+}
+
 .plain-page {
   display: flex;
   flex-direction: column;

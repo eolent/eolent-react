@@ -727,6 +727,27 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(element.textContent).toBe("questionRemove");
       });
 
+      it("a field in a Toolbar keeps its label, its control and its help text, in order and linked by id", () => {
+        render(
+          <ui.Toolbar data-testid="toolbar" aria-label="Filters">
+            <ui.FormField htmlFor="pr-state" label="State">
+              <ui.Select id="pr-state">
+                <option>Open</option>
+              </ui.Select>
+            </ui.FormField>
+            <ui.FormField htmlFor="pr-q" label="Search" help="Title or author">
+              <ui.Input id="pr-q" aria-describedby="pr-q-help" />
+            </ui.FormField>
+            <ui.Button type="submit">Search</ui.Button>
+          </ui.Toolbar>,
+        );
+        const search = screen.getByRole("textbox", { name: "Search" });
+        expect(document.getElementById("pr-q-help")?.textContent).toBe("Title or author");
+        expect(search.getAttribute("aria-describedby")).toBe("pr-q-help");
+        expect(screen.getByRole("combobox", { name: "State" })).toBeTruthy();
+        expect(screen.getByTestId("toolbar").textContent).toBe("StateOpenSearchTitle or authorSearch");
+      });
+
       it("Stack, Columns and Toolbar are a <div>, Inline a <span>, and they keep their children in order", () => {
         render(
           <>
