@@ -65,8 +65,10 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
 }
 
 /** What `useListPage` gives back: the page, and what a screen needs to wire its actions. */
-export interface ListPageState<S extends string, F extends string> {
+export interface ListPageState<T, S extends string, F extends string> {
   readonly element: ReactNode;
+  /** The rows loaded so far, for what a screen derives from them (the names of records the rows point to). */
+  readonly items: readonly T[];
   /** Loads the list again from the first page (after a page action changed it). */
   readonly reload: () => void;
   readonly selected: string | undefined;
@@ -127,7 +129,7 @@ function SearchBox(props: {
  */
 export function useListPage<T extends object, const S extends string, const F extends string>(
   options: ListPageOptions<T, S, F>,
-): ListPageState<S, F> {
+): ListPageState<T, S, F> {
   const t = useT();
   const shellLabels = useGridLabels();
   const { gridLabels } = options;
@@ -239,7 +241,7 @@ export function useListPage<T extends object, const S extends string, const F ex
       />
     </Page>
   );
-  return { element, reload: list.reload, selected, setSelected, grid };
+  return { element, items: list.items, reload: list.reload, selected, setSelected, grid };
 }
 
 // A boundary for the key: the open record mounts afresh for each id, so it never shows the previous one while the next loads.
