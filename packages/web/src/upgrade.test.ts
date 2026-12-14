@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
 import { webFiles } from "./template.ts";
 import type { WebOptions } from "./template.ts";
-import { lineDiff, movePins, pinnedVersion, settingsFile } from "./upgrade.ts";
+import { lineDiff, movePins, npmCommand, pinnedVersion, settingsFile } from "./upgrade.ts";
 import type { OldRenderer } from "./upgrade.ts";
 
 const OLD = "0.2.0-alpha.8";
@@ -140,6 +140,26 @@ describe("eolent-web upgrade", () => {
     expect(JSON.parse(read(settingsFile))).toEqual({ ...settings, eolentVersion: NEW });
   });
 
+  it("refuses an old version that is not a version, such as a workspace pin, before npm runs", async () => {
+    rmSync(join(web(), settingsFile));
+    writeFileSync(join(web(), "package.json"), movePins(read("package.json"), "workspace:*"));
+    expect(await upgrade("--name", "Tickets", "--auth", "oidc", "--api-url", "http://localhost:5000")).toBe(
+      2,
+    );
+    expect(err).toContain("workspace:*");
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a record whose API address holds characters a shell reads, before npm runs", async () => {
+    writeFileSync(
+      join(web(), settingsFile),
+      JSON.stringify({ ...settings, apiUrl: "http://localhost:5000&calc", eolentVersion: OLD }),
+    );
+    expect(await upgrade()).toBe(2);
+    expect(err).toContain("--api-url");
+    expect(calls).toEqual([]);
+  });
+
   it("writes nothing in a dry run", async () => {
     const before = read("README.md");
     expect(await upgrade("--dry-run")).toBe(3);
@@ -194,5 +214,23 @@ describe("eolent-web add", () => {
 describe("the line diff", () => {
   it("shows the changed lines with two lines of context", () => {
     expect(lineDiff("a\nb\nc\nd\ne\nf\ng", "a\nb\nc\nD\ne\nf\ng")).toBe(" b\n c\n-d\n+D\n e\n f");
+  });
+});
+
+describe("how npm is started", () => {
+  it("runs npm itself where it is an executable", () => {
+    expect(npmCommand("linux", {}, () => false)).toEqual({ file: "npm", prefix: [] });
+  });
+
+  it("runs npm-cli.js under this Node on Windows, with no shell", () => {
+    const cli = "C:/tools/npm/bin/npm-cli.js";
+    expect(npmCommand("win32", { npm_execpath: cli }, (path) => path === cli)).toEqual({
+      file: process.execPath,
+      prefix: [cli],
+    });
+  });
+
+  it("says to use npx on Windows when npm-cli.js is nowhere", () => {
+    expect(() => npmCommand("win32", {}, () => false)).toThrow(/npx/);
   });
 });

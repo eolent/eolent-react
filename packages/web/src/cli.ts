@@ -115,15 +115,20 @@ const checkName = (name: string): string => {
 };
 
 // Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
+// A host, a port and a path only: no query and none of the characters a shell gives a meaning to.
 const checkApiUrl = (apiUrl: string): string => {
-  if (!/^https?:\/\/[^\s"'`]+$/.test(apiUrl)) throw new UsageError("--api-url must be an http or https URL");
+  if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~/-]*)?$/.test(apiUrl))
+    throw new UsageError(
+      "--api-url must be an http or https URL of a host, a port and a path (such as http://localhost:5000)",
+    );
   return apiUrl;
 };
 
 // The version goes into package.json: a semantic version, nothing that could break the JSON.
+const isVersion = (version: string): boolean => /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version);
+
 const checkVersion = (version: string, option = "eolent-version"): string => {
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version))
-    throw new UsageError(`--${option} must be a version such as 0.2.0-alpha.4`);
+  if (!isVersion(version)) throw new UsageError(`--${option} must be a version such as 0.2.0-alpha.4`);
   return version;
 };
 
@@ -368,12 +373,15 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
   // The old version is read before anything changes: the upgrade is the bump.
   const fromOption = options.get("from");
   const packageText = readFileSync(packagePath, "utf8");
-  const from =
-    fromOption === undefined
-      ? (recorded.eolentVersion ?? pinnedVersion(packageText))
-      : checkVersion(fromOption, "from");
-  if (from === undefined)
+  // Whatever its source (the option, the record, a pin), only a version reaches npm: a pin such as `workspace:*` is refused.
+  const fromValue = fromOption ?? recorded.eolentVersion ?? pinnedVersion(packageText);
+  if (fromValue === undefined)
     throw new UsageError("the old version is not known (no @eolent/* pin): pass --from");
+  if (!isVersion(fromValue))
+    throw new UsageError(
+      `the old version '${fromValue}' is not a version such as 0.2.0-alpha.4: pass --from`,
+    );
+  const from = fromValue;
   if (from === version)
     throw new UsageError(
       `the web project is at ${version} already; if you moved the pins by hand, pass --from <the version before the bump>`,

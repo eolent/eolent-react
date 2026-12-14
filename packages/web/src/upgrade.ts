@@ -70,6 +70,28 @@ export function movePins(packageJson: string, version: string): string {
   return packageJson.replace(/("@eolent\/[a-z0-9-]+"\s*:\s*")[^"]*(")/g, `$1${version}$2`);
 }
 
+/**
+ * How npm is started without a shell: `npm` itself where it is an executable, and on Windows npm's `npm-cli.js` under
+ * this Node (the one npx names in `npm_execpath`, else the one installed beside node.exe).
+ */
+export function npmCommand(
+  platform: string = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+): { readonly file: string; readonly prefix: readonly string[] } {
+  if (platform !== "win32") return { file: "npm", prefix: [] };
+  const candidates = [
+    ...(env.npm_execpath?.endsWith("npm-cli.js") === true ? [env.npm_execpath] : []),
+    join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+  ];
+  const cli = candidates.find((path) => exists(path));
+  if (cli === undefined)
+    throw new Error(
+      "npm's npm-cli.js was not found beside node.exe; run the command through npx (npx @eolent/web upgrade ...)",
+    );
+  return { file: process.execPath, prefix: [cli] };
+}
+
 /** Renders the template of an older `@eolent/web` into [folder] (a folder that does not exist yet). */
 export type OldRenderer = (
   version: string,
@@ -81,11 +103,14 @@ export type OldRenderer = (
 /** The old template, written by the `add` of that published version through npm: every version can write its own. */
 export const renderWithNpm: OldRenderer = (version, settings, folder, cwd) => {
   try {
-    // npm is a .cmd file on Windows, which Node starts only through a shell. The application's folder is the working
-    // folder, so its .npmrc (a company mirror) is used.
+    // No shell: on Windows npm is a .cmd file, so its JavaScript entry point runs under this Node instead, and no
+    // argument (a folder with a space, a value of the record) is ever read by cmd.exe. The application's folder is the
+    // working folder, so its .npmrc (a company mirror) is used.
+    const npm = npmCommand();
     execFileSync(
-      "npm",
+      npm.file,
       [
+        ...npm.prefix,
         "exec",
         "--yes",
         `--package=@eolent/web@${version}`,
@@ -103,7 +128,7 @@ export const renderWithNpm: OldRenderer = (version, settings, folder, cwd) => {
         "--auth",
         settings.auth,
       ],
-      { cwd, stdio: ["ignore", "ignore", "pipe"], shell: process.platform === "win32" },
+      { cwd, stdio: ["ignore", "ignore", "pipe"] },
     );
   } catch (error) {
     const stderr = (error as { stderr?: Buffer }).stderr?.toString().trim() ?? "";
