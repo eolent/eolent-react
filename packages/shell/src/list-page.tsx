@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { SortKey } from "@eolent/api-client";
+import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Text, Toolbar } from "@eolent/ui";
+import type { GridColumn } from "@eolent/ui";
+import { useList } from "./data.tsx";
+import type { Page as ListPageOfItems } from "./data.tsx";
+import { useGridLabels, useGridQuery } from "./grid.ts";
+import type { GridFilterKey, GridQuery } from "./grid.ts";
+import { useT } from "./i18n.tsx";
+import { ProblemAlert } from "./problem.tsx";
+import { useSelectedRecord } from "./router.tsx";
+
+/** What `load` of a list page is given: the sort, the filters and the search in the forms the client's options take, and the cursor of the next page (none for the first). */
+export interface ListQuery<S extends string, F extends string> {
+  readonly sort: readonly SortKey<S>[];
+  readonly filter: Readonly<Partial<Record<GridFilterKey<F>, string>>>;
+  /** The search, trimmed; absent when the box is empty or the list is not `searchable`. */
+  readonly q?: string;
+  readonly cursor?: string;
+}
+
+/** What a screen gives a list page (decision 3 of the list page plan). */
+export interface ListPageOptions<T extends object, S extends string, F extends string> {
+  /** The page's title, the one `h1` of the page. */
+  readonly title: string;
+  /** A sentence under the title that says what the list is, when it needs one. */
+  readonly description?: ReactNode;
+  /** The properties the list's operation declares as sortable (`SortableProperties[path]`). */
+  readonly sortable: readonly S[];
+  /** The properties the list's operation declares as filterable (`FilterableProperties[path]`); a column filters only on one of these. */
+  readonly filterable: readonly F[];
+  readonly defaultSort?: readonly SortKey<S>[];
+  /** True when the operation takes a search `q`: the page then shows a search box, kept in the address. */
+  readonly searchable?: boolean;
+  /** Loads one page: call the client with the query's `sort`, `filter`, `q` and `cursor`. A new sort, filter or search starts again from the first page. */
+  readonly load: (query: ListQuery<S, F>, signal: AbortSignal) => Promise<ListPageOfItems<T>>;
+  /** What else the list depends on (the client, a scope): a change starts again from the first page. */
+  readonly deps?: readonly unknown[];
+  /** The columns; a function of `open` when a cell opens the record (the `onSelect` of a `RecordLink`). Keep its identity stable (`useCallback`, `useMemo`), it is read once per identity. */
+  readonly columns: readonly GridColumn<T>[] | ((open: (id: string) => void) => readonly GridColumn<T>[]);
+  readonly getRowId: (row: T) => string;
+  /** The list's address (`/audit-logs`): the open record is `<base>/<id>` (`useSelectedRecord`). */
+  readonly base: string;
+  /** The empty texts: `none` when the list has nothing yet, `noMatch` (default: the shell's) when the filters or the search match nothing. */
+  readonly empty: { readonly none: string; readonly noMatch?: string };
+  /** The label of the search box (default: the shell's _Search_). */
+  readonly searchLabel?: string;
+  /** The page's actions, beside the title. Their outcome goes to a toast (`useChange`, `failure: "toast"`), never into the page. */
+  readonly actions?: ReactNode;
+  /** Filters that are not a column (a date range the API names `issuedFrom`/`issuedTo`), in the toolbar after the search box. */
+  readonly toolbar?: ReactNode;
+  /** The open record, under the list: given its id and a function that closes it. It is mounted afresh for each id. */
+  readonly detail?: (id: string, close: () => void) => ReactNode;
+}
+
+/** What `useListPage` gives back: the page, and what a screen needs to wire its actions. */
+export interface ListPageState<S extends string, F extends string> {
+  readonly element: ReactNode;
+  /** Loads the list again from the first page (after a page action changed it). */
+  readonly reload: () => void;
+  readonly selected: string | undefined;
+  readonly setSelected: (id: string | undefined) => void;
+  /** The sort, filters and search of the address, for a screen that shows them elsewhere too. */
+  readonly grid: GridQuery<S, F>;
+}
+
+// The delay of the search box after the last key, the same as the grid's text filters.
+const searchDelay = 300;
+
+/** The search box: typing waits for a pause before the address (and so the list) changes; a change of the address from elsewhere (_Clear filters_, Back) is shown at once. */
+function SearchBox(props: {
+  readonly value: string;
+  readonly label: string;
+  readonly onCommit: (value: string) => void;
+}): ReactNode {
+  const { value, label, onCommit } = props;
+  const [draft, setDraft] = useState(value);
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+  const shown = useRef(value);
+  useEffect(() => {
+    if (value !== shown.current) {
+      shown.current = value;
+      setDraft(value);
+    }
+  }, [value]);
+  useEffect(() => {
+    if (draft === shown.current) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      shown.current = draft;
+      commit.current(draft);
+    }, searchDelay);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [draft]);
+  return (
+    <Input
+      type="search"
+      aria-label={label}
+      placeholder={label}
+      maxWidth="lg"
+      value={draft}
+      onChange={(event) => {
+        setDraft(event.target.value);
+      }}
+    />
+  );
+}
+
+/**
+ * A list page in one fixed layout (decision 2 of the list page plan): the title with the page's actions beside it; a toolbar with the search box, the screen's own filters and _Clear filters_ while a filter is set; the problem
+ * of the list with _Try again_; the grid with its column control and the column filters; _Load more_; and the open record under it. The sort, the filters, the search and the open record are in the address. A screen chooses
+ * what is in each place, never where the places are.
+ */
+export function useListPage<T extends object, const S extends string, const F extends string>(
+  options: ListPageOptions<T, S, F>,
+): ListPageState<S, F> {
+  const t = useT();
+  const labels = useGridLabels();
+  const grid = useGridQuery<S, F>({
+    sortable: options.sortable,
+    filterable: options.filterable,
+    searchable: options.searchable === true,
+    ...(options.defaultSort === undefined ? {} : { defaultSort: options.defaultSort }),
+  });
+  const [selected, setSelected] = useSelectedRecord(options.base);
+  // The columns and the screen's load are read through refs: a caller's inline function is new on every render, and the list must reload only when the query or `deps` change.
+  const select = useRef(setSelected);
+  select.current = setSelected;
+  const latest = useRef({ load: options.load, grid });
+  latest.current = { load: options.load, grid };
+  const list = useList(
+    (cursor, signal) => {
+      const { load, grid: current } = latest.current;
+      return load(
+        {
+          sort: current.apiSort,
+          filter: current.apiFilter,
+          ...current.apiQuery,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+        signal,
+      );
+    },
+    [grid.key, ...(options.deps ?? [])],
+  );
+  const { columns: given } = options;
+  const columns = useMemo(
+    () =>
+      typeof given === "function"
+        ? given((id) => {
+            select.current(id);
+          })
+        : given,
+    [given],
+  );
+  const close = (): void => {
+    setSelected(undefined);
+  };
+  const toolbar =
+    options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
+      <Toolbar>
+        {options.searchable === true ? (
+          <SearchBox
+            value={grid.search}
+            label={options.searchLabel ?? t("shell.list.search")}
+            onCommit={grid.onSearchChange}
+          />
+        ) : null}
+        {options.toolbar}
+        {grid.filtered ? (
+          <Button variant="ghost" onClick={grid.clear}>
+            {t("shell.grid.clear")}
+          </Button>
+        ) : null}
+      </Toolbar>
+    ) : null;
+  const element = (
+    <Page
+      title={options.title}
+      actions={options.actions}
+      detail={
+        selected === undefined || options.detail === undefined ? null : (
+          <PageDetail key={selected}>{options.detail(selected, close)}</PageDetail>
+        )
+      }
+    >
+      {options.description === undefined ? null : (
+        <Text size="base" tone="muted">
+          {options.description}
+        </Text>
+      )}
+      {toolbar}
+      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      <DataGrid
+        columns={columns}
+        rows={list.items}
+        getRowId={options.getRowId}
+        labels={labels}
+        sort={grid.sort}
+        onSortChange={grid.onSortChange}
+        filters={grid.filters}
+        onFiltersChange={grid.onFiltersChange}
+        selectedId={selected}
+        loading={list.loading}
+        empty={
+          list.problem === undefined ? (
+            <EmptyState>
+              {grid.filtered ? (options.empty.noMatch ?? t("shell.grid.noMatch")) : options.empty.none}
+            </EmptyState>
+          ) : undefined
+        }
+      />
+      <LoadMore
+        hasMore={list.hasMore}
+        loading={list.loading}
+        onMore={list.more}
+        label={t("shell.list.more")}
+        loadingLabel={t("shell.loading")}
+      />
+    </Page>
+  );
+  return { element, reload: list.reload, selected, setSelected, grid };
+}
+
+// A boundary for the key: the open record mounts afresh for each id, so it never shows the previous one while the next loads.
+function PageDetail(props: { readonly children: ReactNode }): ReactNode {
+  return props.children;
+}
+
+/** A list page for a screen that needs nothing back from it; see {@link useListPage}. */
+export function ListPage<T extends object, const S extends string, const F extends string>(
+  props: ListPageOptions<T, S, F>,
+): ReactNode {
+  return useListPage(props).element;
+}

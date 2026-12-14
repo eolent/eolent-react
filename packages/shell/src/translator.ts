@@ -139,6 +139,8 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.grid.created": "Created",
   "shell.grid.clear": "Clear filters",
   "shell.grid.noMatch": "Nothing matches these filters.",
+  "shell.list.search": "Search",
+  "shell.list.more": "Load more",
   "shell.signOut": "Sign out",
   "shell.signedInAs": "Signed in as {name}",
   "shell.user.menu": "Account menu: {name}",
@@ -207,6 +209,8 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.grid.created": "Vytvořeno",
   "shell.grid.clear": "Zrušit filtry",
   "shell.grid.noMatch": "Žádný záznam neodpovídá filtrům.",
+  "shell.list.search": "Hledat",
+  "shell.list.more": "Načíst další",
   "shell.session.ended.title": "Vaše přihlášení skončilo",
   "shell.session.ended.detail":
     "Byli jste odhlášeni, protože přihlášení vypršelo a nešlo obnovit. Přihlaste se znovu a budete pokračovat tam, kde jste skončili.",

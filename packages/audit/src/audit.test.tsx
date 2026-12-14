@@ -5,7 +5,7 @@ import { ApiError } from "@eolent/api-client";
 import type { Client } from "@eolent/api-client";
 import { createAccess, createModuleRegistry } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
-import { I18nProvider, ToastProvider, createTranslator, shellMessages } from "@eolent/shell";
+import { I18nProvider, ToastProvider, createTranslator, shellMessages, shellMessagesCs } from "@eolent/shell";
 import type { ReactNode } from "react";
 import { AuditClientProvider, AuditPage, MissingClientError, auditMessages, auditModule } from "./index.ts";
 
@@ -96,7 +96,8 @@ function Wrapper(props: {
   const translator = createTranslator({
     culture,
     messages: auditMessages[culture] ?? {},
-    fallback: shellMessages,
+    // As an application does: the shell's Czech texts over its English ones for the culture cs.
+    fallback: culture === "cs" ? { ...shellMessages, ...shellMessagesCs } : shellMessages,
   });
   return (
     <I18nProvider translator={translator}>
