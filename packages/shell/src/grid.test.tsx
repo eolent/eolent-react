@@ -155,6 +155,88 @@ describe("useGridQuery", () => {
     expect(result.current.key).toBe(first);
   });
 
+  it("keeps the search in the address when the list is searchable, trims it for the client and clears it", () => {
+    const moves: unknown[][] = [];
+    const registry = createModuleRegistry<ComponentType>();
+    function Search(): React.ReactNode {
+      const grid = useGridQuery({ sortable: ["name"], filterable: ["kind"], searchable: true });
+      return (
+        <div>
+          <input
+            aria-label="search"
+            value={grid.search}
+            onChange={(event) => {
+              grid.onSearchChange(event.target.value);
+            }}
+          />
+          <button type="button" onClick={grid.clear}>
+            clear
+          </button>
+          <p>
+            {JSON.stringify(grid.apiQuery)} {String(grid.filtered)}
+          </p>
+        </div>
+      );
+    }
+    registry.register({
+      name: "Search",
+      routes: [{ id: "search.list", path: "/search", component: Search }],
+    });
+    const translator = createTranslator({ culture: "en", messages: {}, fallback: shellMessages });
+    const access = createAccess({ tenantId: "t", permissions: [], features: {} });
+    const element = (q: string) => (
+      <I18nProvider translator={translator}>
+        <Shell
+          registry={registry}
+          access={access}
+          path="/search"
+          search={q}
+          onNavigate={(...args: unknown[]) => moves.push(args)}
+          title="Eolent"
+        />
+      </I18nProvider>
+    );
+    const view = render(element(""));
+    expect(screen.getByText("{} false")).toBeTruthy();
+
+    // Typing replaces the history entry, as every filter does, so Back leaves the page.
+    fireEvent.change(screen.getByRole("textbox", { name: "search" }), { target: { value: " jana " } });
+    expect(moves[0]).toEqual(["/search?q=+jana+", { replace: true }]);
+
+    view.rerender(element("?q=+jana+&filter[kind]=a"));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "search" }).value).toBe(" jana ");
+    expect(screen.getByText('{"q":"jana"} true')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "clear" }));
+    expect(moves[1]).toEqual(["/search", { replace: true }]);
+
+    // A search of blanks is no search.
+    view.rerender(element("?q=+++"));
+    expect(screen.getByText("{} false")).toBeTruthy();
+  });
+
+  it("ignores the search when the list is not searchable, and a new search changes the key", () => {
+    const plain = renderHook(() => useGridQuery({ sortable: [], filterable: [] }));
+    act(() => {
+      plain.result.current.onSearchChange("x");
+    });
+    expect(plain.result.current.search).toBe("");
+    expect(plain.result.current.apiQuery).toEqual({});
+
+    const { result } = renderHook(() => useGridQuery({ sortable: [], filterable: [], searchable: true }));
+    const first = result.current.key;
+    act(() => {
+      result.current.onSearchChange("gear");
+    });
+    expect(result.current.key).not.toBe(first);
+    expect(result.current.filtered).toBe(true);
+    act(() => {
+      result.current.clear();
+    });
+    expect(result.current.key).toBe(first);
+    expect(result.current.search).toBe("");
+  });
+
   it("types the result for the client's options, and refuses what the description does not declare", () => {
     const never = () => {
       const client = createClient({ baseUrl: "https://api.example.com" });

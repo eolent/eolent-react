@@ -10,7 +10,6 @@ import {
   useCreateRequest,
   useDate,
   useGridQuery,
-  useSearchState,
   useSelectedRecord,
   useT,
   useToast,
@@ -142,13 +141,13 @@ export function TenantsPage(): ReactNode {
   const date = useDate();
   const client = useClient();
   // The search is in the address (`?q=acme`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=suspended`), so a filtered list can be linked and reloaded.
-  const [{ q }, setSearch] = useSearchState({ q: "" });
   const grid = useGridQuery<SortableProperties[TenantsPath], FilterableProperties[TenantsPath]>({
     sortable,
     filterable,
+    searchable: true,
   });
   const status = grid.apiFilter.status;
-  const filtered = q.trim() !== "" || grid.filtered;
+  const filtered = grid.filtered;
   const [selected, setSelected] = useSelectedRecord("/tenants");
   const [creating, setCreating] = useState(false);
   // While the new tenant is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
@@ -162,13 +161,13 @@ export function TenantsPage(): ReactNode {
         query: {
           limit: 25,
           ...(cursor === undefined ? {} : { cursor }),
-          ...(q.trim() === "" ? {} : { q: q.trim() }),
+          ...grid.apiQuery,
         },
         sort: grid.apiSort,
         ...(status === undefined || status === "" ? {} : { filter: { status } }),
         signal,
       }),
-    [client, q, grid.key],
+    [client, grid.key],
   );
   // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
   const select = useRef(setSelected);
@@ -277,19 +276,13 @@ export function TenantsPage(): ReactNode {
           aria-label={t("tenants.search")}
           placeholder={t("tenants.search")}
           maxWidth="lg"
-          value={q}
+          value={grid.search}
           onChange={(event) => {
-            setSearch({ q: event.target.value });
+            grid.onSearchChange(event.target.value);
           }}
         />
         {filtered ? (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSearch({ q: "" });
-              grid.clear();
-            }}
-          >
+          <Button variant="ghost" onClick={grid.clear}>
             {t("tenants.filter.clear")}
           </Button>
         ) : null}

@@ -10,7 +10,6 @@ import {
   useCreateRequest,
   useDate,
   useGridQuery,
-  useSearchState,
   useSelectedRecord,
   useT,
   useUnsavedChanges,
@@ -112,12 +111,12 @@ export function UsersPage(): ReactNode {
   const date = useDate();
   const client = useClient();
   // The search is in the address (`?q=jana`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=disabled`), so a filtered list can be linked and reloaded.
-  const [{ q }, setSearch] = useSearchState({ q: "" });
   const grid = useGridQuery<SortableProperties[UsersPath], FilterableProperties[UsersPath]>({
     sortable,
     filterable,
+    searchable: true,
   });
-  const filtered = q.trim() !== "" || grid.filtered;
+  const filtered = grid.filtered;
   const [selected, setSelected] = useSelectedRecord("/users");
   const [inviting, setInviting] = useState(false);
   // While the invitation is on its way the dialog cannot be closed: closing it would drop the form's idempotency key, and a second try would be a second invitation.
@@ -132,13 +131,13 @@ export function UsersPage(): ReactNode {
         query: {
           limit: 25,
           ...(cursor === undefined ? {} : { cursor }),
-          ...(q.trim() === "" ? {} : { q: q.trim() }),
+          ...grid.apiQuery,
         },
         sort: grid.apiSort,
         ...(status === undefined || status === "" ? {} : { filter: { status } }),
         signal,
       }),
-    [client, q, grid.key],
+    [client, grid.key],
   );
   // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
   const select = useRef(setSelected);
@@ -249,19 +248,13 @@ export function UsersPage(): ReactNode {
           aria-label={t("identity.search")}
           placeholder={t("identity.search")}
           maxWidth="lg"
-          value={q}
+          value={grid.search}
           onChange={(event) => {
-            setSearch({ q: event.target.value });
+            grid.onSearchChange(event.target.value);
           }}
         />
         {filtered ? (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSearch({ q: "" });
-              grid.clear();
-            }}
-          >
+          <Button variant="ghost" onClick={grid.clear}>
             {t("identity.filter.clear")}
           </Button>
         ) : null}

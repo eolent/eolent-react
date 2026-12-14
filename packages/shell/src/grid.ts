@@ -13,6 +13,8 @@ export interface GridQueryOptions<S extends string, F extends string> {
   readonly filterable: readonly F[];
   /** The sort of the address when it names none, for a list whose backend default order is not the one to show (a sort at this value is left out of the address). */
   readonly defaultSort?: readonly SortKey<S>[];
+  /** True when the operation takes a search `q`: the search is then kept in the address too (`?q=...`), counted in `filtered` and cleared by `clear`. */
+  readonly searchable?: boolean;
 }
 
 /** The state of a grid kept in the address, in the forms `DataGrid` and the API's options take. */
@@ -29,11 +31,17 @@ export interface GridQuery<S extends string, F extends string> {
   readonly apiSort: readonly SortKey<S>[];
   /** For the `filter` option of a call of the client. */
   readonly apiFilter: Readonly<Partial<Record<GridFilterKey<F>, string>>>;
-  /** Changes with the sort and the filters: for the `deps` of `useList`, so that a new sort or filter starts again from the first page. */
+  /** The search as typed, for the value of the search box; always empty when the list is not `searchable`. */
+  readonly search: string;
+  /** For the search box's change: keeps the text in the address (replacing the history entry, as every filter does). Does nothing when the list is not `searchable`. */
+  readonly onSearchChange: (value: string) => void;
+  /** To spread into the `query` option of a call of the client: `{ q }` with the search trimmed, or nothing when it is empty. */
+  readonly apiQuery: { readonly q?: string };
+  /** Changes with the sort, the filters and the search: for the `deps` of `useList`, so that a new sort, filter or search starts again from the first page. */
   readonly key: string;
-  /** True when any filter is set. */
+  /** True when any filter is set or the search is not empty. */
   readonly filtered: boolean;
-  /** Removes every filter and returns to the default sort. */
+  /** Removes every filter and the search, and returns to the default sort. */
   readonly clear: () => void;
 }
 
@@ -56,13 +64,18 @@ const sortText = (sort: readonly { readonly id: string; readonly desc: boolean }
 export function useGridQuery<const S extends string, const F extends string>(
   options: GridQueryOptions<S, F>,
 ): GridQuery<S, F> {
-  const { sortable, filterable, defaultSort } = options;
+  const { sortable, filterable, defaultSort, searchable = false } = options;
   const keys = filterable.flatMap((property) => [property, ...bounds.map((bound) => `${property}${bound}`)]);
   const defaults: Record<string, string> = { sort: sortText(parse(defaultSort ?? [], sortable)) };
   for (const key of keys) {
     defaults[addressKey(key)] = "";
   }
+  if (searchable) {
+    defaults.q = "";
+  }
   const [values, update] = useSearchState(defaults);
+  const search = searchable ? (values.q ?? "") : "";
+  const query = search.trim();
 
   const sortValue = values.sort ?? "";
   const filterValues = keys.map((key) => values[addressKey(key)] ?? "");
@@ -80,7 +93,7 @@ export function useGridQuery<const S extends string, const F extends string>(
       }
     });
     const apiSort = sort.map(({ id, desc }) => (desc ? `-${id}` : id)) as SortKey<S>[];
-    return { sort, filters, apiSort, key: JSON.stringify([apiSort, filters]) };
+    return { sort, filters, apiSort, key: JSON.stringify([apiSort, filters, query]) };
     // The lists are read through their values: a caller's inline literal is a new array on every render.
   }, [
     sortValue,
@@ -88,6 +101,7 @@ export function useGridQuery<const S extends string, const F extends string>(
     filterValues.join("\u0000"),
     sortable.join("\u0000"),
     filterable.join("\u0000"),
+    query,
   ]);
 
   const onSortChange = useCallback(
@@ -108,9 +122,21 @@ export function useGridQuery<const S extends string, const F extends string>(
     },
     [update, filterable.join("\u0000")],
   );
+  const onSearchChange = useCallback(
+    (value: string) => {
+      if (searchable) {
+        update({ q: value });
+      }
+    },
+    [update, searchable],
+  );
   const clear = useCallback(() => {
-    update({ ...Object.fromEntries(keys.map((key) => [addressKey(key), ""])), sort: defaults.sort ?? "" });
-  }, [update, filterable.join("\u0000"), defaults.sort]);
+    update({
+      ...Object.fromEntries(keys.map((key) => [addressKey(key), ""])),
+      ...(searchable ? { q: "" } : {}),
+      sort: defaults.sort ?? "",
+    });
+  }, [update, filterable.join("\u0000"), defaults.sort, searchable]);
 
   return {
     sort: state.sort,
@@ -119,8 +145,11 @@ export function useGridQuery<const S extends string, const F extends string>(
     onFiltersChange,
     apiSort: state.apiSort,
     apiFilter: state.filters as Partial<Record<GridFilterKey<F>, string>>,
+    search,
+    onSearchChange,
+    apiQuery: query === "" ? {} : { q: query },
     key: state.key,
-    filtered: Object.keys(state.filters).length > 0,
+    filtered: Object.keys(state.filters).length > 0 || query !== "",
     clear,
   };
 }
