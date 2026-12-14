@@ -35,6 +35,11 @@ None of this is a missing component. It is a missing composition, plus three sma
 
 **L1d, the platform screens, one pull request per package:** identity, tenants, jobs, webhooks, the sample (decision 7). Screenshots must not move except where a toolbar or an action outcome moved on purpose.
 
+**L1d, what moved and what did not (decision 7):** the audit log (with L1c), users, roles, tenants and the sample's gadgets are `ListPage`s, looking as before. Three lists stay as they are, and each is a gap of `ListPage` rather than a choice to build by hand:
+
+- **jobs (tenant and host)** and **webhook subscriptions (tenant and host)**: each is a short list of what is registered, read in one call without paging, sorting or filters, and drawn as a `Table`; the open record is the loaded row itself (a job has no read by id), not a record read by its id. `ListPage` is a `DataGrid` over a paged, declared list and opens a record by id, so moving them would change their look (a column control, a grid) for nothing they lack. A `ListPage` variant for a small unpaged list whose detail is the row is the gap; it is decided when a third such list appears.
+- **the sample's widgets**: a create form with the list under it on one card, the first screen of the kit, kept as the smallest example of the parts; it is not a list page.
+
 **L1e, the generated screens (`packages/web`):** decision 8, golden files with it.
 
 **L1f, the texts for agents:** decision 9, here and in the web template; the plugin skill change is a pull request in `eolent-claude-plugin` after L1c is released.
