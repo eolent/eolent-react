@@ -1,29 +1,17 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
-import {
-  ProblemAlert,
-  RecordLink,
-  recordPath,
-  useCulture,
-  useGridQuery,
-  useSelectedRecord,
-  useT,
-} from "@eolent/shell";
-import { useList, useResource } from "@eolent/shell/data";
+import { ListPage, ProblemAlert, RecordLink, recordPath, useCulture, useT } from "@eolent/shell";
+import { useResource } from "@eolent/shell/data";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import {
   Badge,
   Button,
   Code,
-  DataGrid,
   Detail,
   DetailList,
-  EmptyState,
   Heading,
   Link,
-  LoadMore,
-  Page,
   Section,
   Spinner,
   Stack,
@@ -168,29 +156,8 @@ export function AuditPage(): ReactNode {
   const t = useT();
   const moment = useMoment();
   const client = useClient();
-  const grid = useGridQuery<SortableProperties[AuditPath], FilterableProperties[AuditPath]>({
-    sortable,
-    filterable,
-    defaultSort: ["-occurredAt"],
-  });
-  const [selected, setSelected] = useSelectedRecord("/audit-logs");
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const filter = apiFilterOf(grid.apiFilter);
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/audit-logs", {
-        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        filter,
-        signal,
-      }),
-    // A new sort or filter starts again from the first page: the key is their content.
-    [client, grid.key],
-  );
-  const columns = useMemo<readonly GridColumn<AuditEntry>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<AuditEntry>[] => [
       {
         id: "occurredAt",
         header: t("audit.field.occurredAt"),
@@ -204,7 +171,7 @@ export function AuditPage(): ReactNode {
             variant="ghost"
             size="sm"
             onSelect={() => {
-              select.current(entry.id);
+              open(entry.id);
             }}
           >
             {moment(entry.occurredAt)}
@@ -264,69 +231,29 @@ export function AuditPage(): ReactNode {
     ],
     [t, moment],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("audit.grid.filterBy", { header }),
-      from: (header: string) => t("audit.grid.from", { header }),
-      to: (header: string) => t("audit.grid.to", { header }),
-      any: t("audit.filter.any"),
-      columns: t("audit.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
-  const rows = useMemo(() => list.items.map((item) => asEntry(item)), [list.items]);
   return (
-    <Page
+    <ListPage<AuditEntry, SortableProperties[AuditPath], FilterableProperties[AuditPath]>
       title={t("audit.title")}
-      detail={
-        selected === undefined ? null : (
-          <AuditDetail
-            key={selected}
-            id={selected}
-            onClose={() => {
-              setSelected(undefined);
-            }}
-          />
-        )
-      }
-    >
-      <Text size="base" tone="muted">
-        {t("audit.help")}
-      </Text>
-      {grid.filtered ? (
-        <div>
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("audit.filter.clear")}
-          </Button>
-        </div>
-      ) : null}
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={rows}
-        getRowId={(entry) => entry.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState>{t(grid.filtered ? "audit.empty" : "audit.none")}</EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("audit.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+      description={t("audit.help")}
+      sortable={sortable}
+      filterable={filterable}
+      defaultSort={["-occurredAt"]}
+      base="/audit-logs"
+      deps={[client]}
+      load={async (query, signal) => {
+        const page = await client.get("/api/v1/audit-logs", {
+          query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+          sort: query.sort,
+          filter: apiFilterOf(query.filter),
+          signal,
+        });
+        return { items: page.items.map((item) => asEntry(item)), nextCursor: page.nextCursor };
+      }}
+      columns={columns}
+      getRowId={(entry) => entry.id}
+      empty={{ none: t("audit.none"), noMatch: t("audit.empty") }}
+      detail={(id, close) => <AuditDetail id={id} onClose={close} />}
+    />
   );
 }
 
