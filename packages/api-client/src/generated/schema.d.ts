@@ -1212,9 +1212,9 @@ export interface operations {
                             role: string;
                             scope: string;
                             holders: number;
-                            tenantsWithoutRole: number | null;
+                            tenantsWithoutRole?: number | null;
                             /** Format: date-time */
-                            lastSeenAt: string | null;
+                            lastSeenAt?: string | null;
                         }[];
                         unmappedGroups: {
                             name: string;
@@ -1227,16 +1227,16 @@ export interface operations {
                             claim: string;
                             count: number;
                             /** Format: date-time */
-                            lastSeenAt: string | null;
+                            lastSeenAt?: string | null;
                         };
-                        externalGrants: {
+                        externalGrants?: {
                             resource: string;
                             verb: string;
                             scope: string;
                             grants: string[];
                             answers: number;
                             /** Format: date-time */
-                            lastAllowedAt: string | null;
+                            lastAllowedAt?: string | null;
                         }[] | null;
                     };
                 };
@@ -1464,11 +1464,11 @@ export interface operations {
                             id: string;
                             job: string;
                             /** Format: uuid */
-                            tenantId: string | null;
+                            tenantId?: string | null;
                             /** Format: date-time */
                             scheduledAt: string;
                             trigger: string;
-                            startedBy: {
+                            startedBy?: {
                                 type: string;
                                 /** Format: uuid */
                                 id: string | null;
@@ -1476,13 +1476,13 @@ export interface operations {
                             status: string;
                             attempt: number;
                             /** Format: date-time */
-                            startedAt: string | null;
+                            startedAt?: string | null;
                             /** Format: date-time */
-                            finishedAt: string | null;
+                            finishedAt?: string | null;
                             /** Format: date-time */
-                            nextAttemptAt: string | null;
-                            error: string | null;
-                            traceparent: string | null;
+                            nextAttemptAt?: string | null;
+                            error?: string | null;
+                            traceparent?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -1541,11 +1541,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -1553,13 +1553,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -1619,16 +1619,16 @@ export interface operations {
                     "application/json": {
                         items: {
                             name: string;
-                            displayName: string | null;
-                            description: string | null;
+                            displayName?: string | null;
+                            description?: string | null;
                             tenancy: string;
-                            schedule: {
+                            schedule?: {
                                 cron: string;
                                 timeZone: string;
-                                calendar: string | null;
+                                calendar?: string | null;
                             } | null;
                             /** Format: date-time */
-                            nextOccurrenceAt: string | null;
+                            nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
                         }[];
@@ -1675,16 +1675,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -1747,16 +1747,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -1822,11 +1822,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -1834,13 +1834,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -1911,10 +1911,10 @@ export interface operations {
                             name: string;
                             valueType: string;
                             scope: string;
-                            value: unknown;
+                            value?: unknown;
                             isSet: boolean;
                             /** Format: date-time */
-                            updatedAt: string | null;
+                            updatedAt?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -1961,10 +1961,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -2033,10 +2033,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -2168,11 +2168,11 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
-                            lastAttemptAt: string | null;
+                            lastAttemptAt?: string | null;
                             /** Format: date-time */
-                            nextAttemptAt: string | null;
-                            lastStatus: number | null;
-                            lastError: string | null;
+                            nextAttemptAt?: string | null;
+                            lastStatus?: number | null;
+                            lastError?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -2237,11 +2237,11 @@ export interface operations {
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
-                        lastAttemptAt: string | null;
+                        lastAttemptAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        lastStatus: number | null;
-                        lastError: string | null;
+                        nextAttemptAt?: string | null;
+                        lastStatus?: number | null;
+                        lastError?: string | null;
                     };
                 };
             };
@@ -3283,11 +3283,11 @@ export interface operations {
                             id: string;
                             job: string;
                             /** Format: uuid */
-                            tenantId: string | null;
+                            tenantId?: string | null;
                             /** Format: date-time */
                             scheduledAt: string;
                             trigger: string;
-                            startedBy: {
+                            startedBy?: {
                                 type: string;
                                 /** Format: uuid */
                                 id: string | null;
@@ -3295,13 +3295,13 @@ export interface operations {
                             status: string;
                             attempt: number;
                             /** Format: date-time */
-                            startedAt: string | null;
+                            startedAt?: string | null;
                             /** Format: date-time */
-                            finishedAt: string | null;
+                            finishedAt?: string | null;
                             /** Format: date-time */
-                            nextAttemptAt: string | null;
-                            error: string | null;
-                            traceparent: string | null;
+                            nextAttemptAt?: string | null;
+                            error?: string | null;
+                            traceparent?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -3360,11 +3360,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -3372,13 +3372,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -3438,16 +3438,16 @@ export interface operations {
                     "application/json": {
                         items: {
                             name: string;
-                            displayName: string | null;
-                            description: string | null;
+                            displayName?: string | null;
+                            description?: string | null;
                             tenancy: string;
-                            schedule: {
+                            schedule?: {
                                 cron: string;
                                 timeZone: string;
-                                calendar: string | null;
+                                calendar?: string | null;
                             } | null;
                             /** Format: date-time */
-                            nextOccurrenceAt: string | null;
+                            nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
                         }[];
@@ -3503,16 +3503,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -3575,16 +3575,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        displayName: string | null;
-                        description: string | null;
+                        displayName?: string | null;
+                        description?: string | null;
                         tenancy: string;
-                        schedule: {
+                        schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
-                        nextOccurrenceAt: string | null;
+                        nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
                     };
@@ -3653,11 +3653,11 @@ export interface operations {
                         id: string;
                         job: string;
                         /** Format: uuid */
-                        tenantId: string | null;
+                        tenantId?: string | null;
                         /** Format: date-time */
                         scheduledAt: string;
                         trigger: string;
-                        startedBy: {
+                        startedBy?: {
                             type: string;
                             /** Format: uuid */
                             id: string | null;
@@ -3665,13 +3665,13 @@ export interface operations {
                         status: string;
                         attempt: number;
                         /** Format: date-time */
-                        startedAt: string | null;
+                        startedAt?: string | null;
                         /** Format: date-time */
-                        finishedAt: string | null;
+                        finishedAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        error: string | null;
-                        traceparent: string | null;
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
                     };
                 };
             };
@@ -4429,10 +4429,10 @@ export interface operations {
                             name: string;
                             valueType: string;
                             scope: string;
-                            value: unknown;
+                            value?: unknown;
                             isSet: boolean;
                             /** Format: date-time */
-                            updatedAt: string | null;
+                            updatedAt?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -4488,10 +4488,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -4560,10 +4560,10 @@ export interface operations {
                         name: string;
                         valueType: string;
                         scope: string;
-                        value: unknown;
+                        value?: unknown;
                         isSet: boolean;
                         /** Format: date-time */
-                        updatedAt: string | null;
+                        updatedAt?: string | null;
                     };
                 };
             };
@@ -5859,11 +5859,11 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
-                            lastAttemptAt: string | null;
+                            lastAttemptAt?: string | null;
                             /** Format: date-time */
-                            nextAttemptAt: string | null;
-                            lastStatus: number | null;
-                            lastError: string | null;
+                            nextAttemptAt?: string | null;
+                            lastStatus?: number | null;
+                            lastError?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5928,11 +5928,11 @@ export interface operations {
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
-                        lastAttemptAt: string | null;
+                        lastAttemptAt?: string | null;
                         /** Format: date-time */
-                        nextAttemptAt: string | null;
-                        lastStatus: number | null;
-                        lastError: string | null;
+                        nextAttemptAt?: string | null;
+                        lastStatus?: number | null;
+                        lastError?: string | null;
                     };
                 };
             };
