@@ -19,7 +19,7 @@ export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { Shell } from "./shell.tsx";
 export { useUnsavedChanges } from "./unsaved.tsx";
 export { ToastProvider, toastActionDuration, toastDuration, useToast } from "./toast.tsx";
-export type { ToastAction, ToastTone, Toasts } from "./toast.tsx";
+export type { NoticeTone, ToastAction, ToastTone, Toasts } from "./toast.tsx";
 export type { ShellProps } from "./shell.tsx";
 export {
   ResourcesFormatError,
