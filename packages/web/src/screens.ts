@@ -475,7 +475,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   // The names come from the rows the page loaded, after the columns are made: the cells read them through a ref.
   const namesBefore = namedTargets.flatMap((t) => [
     `  const ${namesOf(t)}Ref = useRef<(id: string) => string>(() => "");`,
-    `  const ${namesOf(t)} = (id: string): string => ${namesOf(t)}Ref.current(id);`,
+    `  const ${namesOf(t)} = useCallback((id: string): string => ${namesOf(t)}Ref.current(id), []);`,
   ]);
   namesBefore.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
   const namesAfter = namedTargets.map((t) => {
@@ -487,6 +487,10 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups)],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
     ["@@NAMES_AFTER@@", namesAfter.join("\n")],
+    [
+      "@@COLUMN_DEPS@@",
+      ["declared", "t", "date", ...namedTargets.map(namesOf), ...filterLookups.map(optionsOf)].join(", "),
+    ],
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
     ["@@SECTIONS@@", e.definitionVersion === 2 ? `      ${sectionsMarker}` : ""],
@@ -547,7 +551,11 @@ function imports(
 ): string {
   const edit = e.create || e.update;
   const lines: string[] = [];
-  const react = [...(namedTargets.length > 0 ? ["useRef"] : []), ...(edit ? ["useState"] : [])];
+  const react = [
+    "useCallback",
+    ...(namedTargets.length > 0 ? ["useRef"] : []),
+    ...(edit ? ["useState"] : []),
+  ];
   if (react.length > 0) lines.push(`import { ${react.join(", ")} } from "react";`);
   lines.push('import type { ReactNode } from "react";');
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
