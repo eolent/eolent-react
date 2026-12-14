@@ -50,7 +50,7 @@ As with the list page, the parts exist (`DetailList`, `Detail`, `Fields`, `useCh
 
 **L2f, the texts for agents**, here and in the web template; the plugin skill change is a pull request in `eolent-claude-plugin` after L2b is released.
 
-**After a release:** eolent-branchyard bumps `@eolent/*`, runs `eolent web upgrade` (L1g) and moves its environment and pull request details to `RecordSection` with the `update-screens` skill (in that repository), together with its list pages moving to `ListPage`.
+**After a release:** eolent-branchyard runs `eolent web upgrade` (L1g, which moves its `@eolent/*` pins) and moves its environment and pull request details to `RecordSection` with the `update-screens` skill (in that repository), together with its list pages moving to `ListPage`.
 
 ## Existing applications
 
