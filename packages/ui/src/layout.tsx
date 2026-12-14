@@ -234,8 +234,8 @@ export function Toolbar({ className, ...props }: ComponentProps<"div">): ReactNo
     <div
       className={cn(
         "flex flex-wrap items-end gap-3",
-        // With a field in the row: tops aligned, and what is not a field starts one label below the top (the label's line, leading-none text-sm, plus the field's gap-1.5), where the fields' controls start.
-        "has-[>[data-form-field]]:items-start [&:has(>[data-form-field])>:not([data-form-field])]:mt-5",
+        // With a field in the row: tops aligned, and what is not a field starts one label below the top (the label's line, leading-none text-sm, plus the field's gap-1.5), where the fields' controls start. A label stays on one line, so the offset holds.
+        "has-[>[data-form-field]]:items-start [&:has(>[data-form-field])>:not([data-form-field])]:mt-5 [&>[data-form-field]>label]:whitespace-nowrap",
         className,
       )}
       {...props}
