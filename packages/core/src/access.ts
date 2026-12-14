@@ -7,12 +7,22 @@ export interface AccessResponse {
   readonly tenantName?: string;
   readonly permissions: readonly string[];
   readonly features: Readonly<Record<string, boolean | number | string>>;
+  /**
+   * How the deployment is run (spec/permissions.md section 4, spec/tenancy.md section 2a, hub ADR 0017): `single` has one built-in tenant, no host principals and no tenants module; `multi` has many. A backend that
+   * does not send it is an older one, and it is read as `multi`.
+   */
+  readonly tenancy?: Tenancy;
 }
+
+/** The deployment's tenancy mode. */
+export type Tenancy = "single" | "multi";
 
 /** What a route or a menu item needs from the caller: a permission, a boolean feature, or both. */
 export interface Requirement {
   readonly permission?: string;
   readonly feature?: string;
+  /** The screen is for a deployment with several tenants (the host's screens: tenants, host jobs, host settings); a `single` deployment never shows it, whatever the caller holds. */
+  readonly multiTenantOnly?: boolean;
 }
 
 /** The caller's access in one tenant, with the tests the UI needs. Permissions are matched exactly: the list the backend sends is already expanded. */
@@ -20,6 +30,10 @@ export interface Access {
   readonly tenantId: string;
   /** The tenant's display name, or undefined when the backend gave none. */
   readonly tenantName?: string;
+  /** The deployment's tenancy mode; `multi` when the backend did not say. */
+  readonly tenancy: Tenancy;
+  /** Whether the deployment has one built-in tenant: the UI then shows no tenant name, no tenant switching and no host screens, and sends no `X-Eolent-Tenant`. */
+  readonly isSingleTenant: boolean;
   has(permission: string): boolean;
   hasAny(permissions: readonly string[]): boolean;
   /** The effective value of a feature, or undefined when no installed module declares it. */
@@ -41,7 +55,7 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   if (typeof body !== "object" || body === null) {
     throw new AccessFormatError("The access response is not an object.");
   }
-  const { tenantId, tenantName, permissions, features } = body as Record<string, unknown>;
+  const { tenantId, tenantName, permissions, features, tenancy } = body as Record<string, unknown>;
   if (typeof tenantId !== "string" || tenantId.length === 0) {
     throw new AccessFormatError("The access response has no tenantId.");
   }
@@ -57,8 +71,11 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   }
   // The name is for display only: anything but a non-empty string is taken as "no name", so a cosmetic field never stops the application.
   const name = typeof tenantName === "string" && tenantName.trim().length > 0 ? tenantName.trim() : undefined;
+  // Missing or unknown (an older backend, a mode of the future) is `multi`: behaviour unchanged.
+  const mode: Tenancy = tenancy === "single" ? "single" : "multi";
   return {
     tenantId,
+    tenancy: mode,
     ...(name === undefined ? {} : { tenantName: name }),
     permissions,
     features: Object.fromEntries(values),
@@ -72,11 +89,14 @@ export function createAccess(response: AccessResponse): Access {
   const has = (permission: string): boolean => permissions.has(permission);
   return {
     tenantId: response.tenantId,
+    tenancy: response.tenancy ?? "multi",
+    isSingleTenant: response.tenancy === "single",
     ...(response.tenantName === undefined ? {} : { tenantName: response.tenantName }),
     has,
     hasAny: (list) => list.some(has),
     feature: (name) => features.get(name),
     allows: (requirement) =>
+      (requirement.multiTenantOnly !== true || response.tenancy !== "single") &&
       (requirement.permission === undefined || has(requirement.permission)) &&
       (requirement.feature === undefined || features.get(requirement.feature) === true),
   };

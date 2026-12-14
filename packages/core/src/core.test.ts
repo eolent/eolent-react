@@ -60,6 +60,29 @@ describe("access", () => {
     }
   });
 
+  it("reads the tenancy and takes a missing or unknown one as multi", () => {
+    const base = { tenantId: "t", permissions: [], features: {} };
+    expect(parseAccessResponse({ ...base, tenancy: "single" }).tenancy).toBe("single");
+    expect(parseAccessResponse({ ...base, tenancy: "multi" }).tenancy).toBe("multi");
+    for (const tenancy of [undefined, "", "Single", "several", 1, null]) {
+      expect(parseAccessResponse({ ...base, tenancy }).tenancy).toBe("multi");
+    }
+    expect(createAccess(base).tenancy).toBe("multi");
+    expect(createAccess(base).isSingleTenant).toBe(false);
+    expect(createAccess({ ...base, tenancy: "single" }).isSingleTenant).toBe(true);
+  });
+
+  it("hides multi-tenant-only requirements in a single-tenant deployment, whatever the caller holds", () => {
+    const base = { tenantId: "t", permissions: ["Tenants.Tenants.Read"], features: {} };
+    const requirement = { permission: "Tenants.Tenants.Read", multiTenantOnly: true };
+    expect(createAccess({ ...base, tenancy: "multi" }).allows(requirement)).toBe(true);
+    expect(createAccess(base).allows(requirement)).toBe(true);
+    expect(createAccess({ ...base, tenancy: "single" }).allows(requirement)).toBe(false);
+    expect(createAccess({ ...base, tenancy: "single" }).allows({ permission: "Tenants.Tenants.Read" })).toBe(
+      true,
+    );
+  });
+
   it("loads access through a getter", async () => {
     const loaded = await loadAccess(() =>
       Promise.resolve({ tenantId: "t", permissions: ["A.B"], features: {} }),

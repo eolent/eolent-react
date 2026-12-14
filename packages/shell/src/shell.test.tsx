@@ -1063,6 +1063,17 @@ describe("shell", () => {
     expect(screen.getByRole("banner").textContent).toContain("Acme");
   });
 
+  it("shows no tenant name in a single-tenant deployment", () => {
+    shell(
+      "/widgets",
+      createAccess({
+        ...{ tenantId: "t", tenantName: "Acme", permissions: ["Widgets.Widgets.Read"], features: {} },
+        tenancy: "single",
+      }),
+    );
+    expect(screen.getByRole("banner").textContent).not.toContain("Acme");
+  });
+
   it("navigates through the application's router on a plain click only", () => {
     const onNavigate = vi.fn();
     shell("/widgets", reader, onNavigate);

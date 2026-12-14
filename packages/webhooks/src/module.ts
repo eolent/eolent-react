@@ -30,12 +30,14 @@ export function webhooksModule(): ModuleRegistration<ComponentType> {
         path: "/host-webhook-subscriptions",
         component: HostWebhooksPage,
         permission: host,
+        multiTenantOnly: true,
       },
       {
         id: "webhooks.host.subscription",
         path: "/host-webhook-subscriptions/:id",
         component: HostWebhooksPage,
         permission: host,
+        multiTenantOnly: true,
       },
     ],
     menu: [
@@ -54,6 +56,7 @@ export function webhooksModule(): ModuleRegistration<ComponentType> {
         order: 98,
         group: "host",
         permission: host,
+        multiTenantOnly: true,
       },
     ],
   };

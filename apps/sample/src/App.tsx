@@ -259,6 +259,10 @@ export function App(): ReactNode {
         tenant = first.items[0]?.id;
       }
       const access = await loadAccess(() => client.get("/api/v1/me/access"));
+      if (access.isSingleTenant) {
+        // One built-in tenant (hub ADR 0017): the header is ignored by the backend and never sent.
+        tenant = undefined;
+      }
       setPhase({ kind: "ready", access, session, bench: createBenchClient(options) });
     } catch (error) {
       setClient(undefined);
