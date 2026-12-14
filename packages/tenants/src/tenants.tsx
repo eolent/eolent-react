@@ -1,40 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  ListPage,
   ProblemAlert,
   RecordLink,
   useAsk,
   useCreateRequest,
   useDate,
-  useGridQuery,
-  useSelectedRecord,
   useT,
   useToast,
   useUnsavedChanges,
 } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
+import { useChange, useResource } from "@eolent/shell/data";
 import { Fields, FormActions, StaleNotice, patchBody, useValidation, valuesOf } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import {
-  Badge,
-  Button,
-  Code,
-  DataGrid,
-  Dialog,
-  EmptyState,
-  Input,
-  LoadMore,
-  Page,
-  Section,
-  Spinner,
-  Stack,
-  Tabs,
-  Text,
-  Toolbar,
-} from "@eolent/ui";
+import { Badge, Button, Code, Dialog, Section, Spinner, Stack, Tabs, Text } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asCreateBody } from "./types.ts";
@@ -140,40 +123,14 @@ export function TenantsPage(): ReactNode {
   const t = useT();
   const date = useDate();
   const client = useClient();
-  // The search is in the address (`?q=acme`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=suspended`), so a filtered list can be linked and reloaded.
-  const grid = useGridQuery<SortableProperties[TenantsPath], FilterableProperties[TenantsPath]>({
-    sortable,
-    filterable,
-    searchable: true,
-  });
-  const status = grid.apiFilter.status;
-  const filtered = grid.filtered;
-  const [selected, setSelected] = useSelectedRecord("/tenants");
   const [creating, setCreating] = useState(false);
   // While the new tenant is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
   const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/tenants", {
-        query: {
-          limit: 25,
-          ...(cursor === undefined ? {} : { cursor }),
-          ...grid.apiQuery,
-        },
-        sort: grid.apiSort,
-        ...(status === undefined || status === "" ? {} : { filter: { status } }),
-        signal,
-      }),
-    [client, grid.key],
-  );
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const columns = useMemo<readonly GridColumn<TenantResponse>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<TenantResponse>[] => [
       {
         id: "name",
         header: t("tenants.field.name"),
@@ -185,7 +142,7 @@ export function TenantsPage(): ReactNode {
             variant="ghost"
             size="sm"
             onSelect={() => {
-              select.current(tenant.id);
+              open(tenant.id);
             }}
           >
             {tenant.name}
@@ -211,20 +168,34 @@ export function TenantsPage(): ReactNode {
     ],
     [t, date],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("tenants.grid.filterBy", { header }),
-      from: (header: string) => t("tenants.grid.from", { header }),
-      to: (header: string) => t("tenants.grid.to", { header }),
-      any: t("tenants.status.any"),
-      columns: t("tenants.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
+  const gridLabels = useMemo(() => ({ any: t("tenants.status.any") }), [t]);
+  // The search is in the address (`?q=acme`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=suspended`), so a filtered list can be linked and reloaded.
   return (
-    <Page
+    <ListPage<TenantResponse, SortableProperties[TenantsPath], FilterableProperties[TenantsPath]>
       title={t("tenants.title")}
+      sortable={sortable}
+      filterable={filterable}
+      searchable
+      searchLabel={t("tenants.search")}
+      base="/tenants"
+      deps={[client]}
+      load={(query, signal) => {
+        const status = query.filter.status;
+        return client.get("/api/v1/tenants", {
+          query: {
+            limit: 25,
+            ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            ...(query.q === undefined ? {} : { q: query.q }),
+          },
+          sort: query.sort,
+          ...(status === undefined || status === "" ? {} : { filter: { status } }),
+          signal,
+        });
+      }}
+      columns={columns}
+      getRowId={(tenant) => tenant.id}
+      gridLabels={gridLabels}
+      empty={{ none: t("tenants.none"), noMatch: t("tenants.empty") }}
       actions={
         <Allowed permission="Tenants.Tenants.Create">
           <Button
@@ -236,83 +207,30 @@ export function TenantsPage(): ReactNode {
           </Button>
         </Allowed>
       }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <TenantDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
-          <Dialog
-            open={creating}
-            dismissible={!busy}
-            title={t("tenants.new")}
-            onClose={() => {
+      detail={(id, close, page) => <TenantDetail id={id} onChanged={page.reload} onClose={close} />}
+      dialogs={(page) => (
+        <Dialog
+          open={creating}
+          dismissible={!busy}
+          title={t("tenants.new")}
+          onClose={() => {
+            setCreating(false);
+          }}
+        >
+          <NewTenant
+            onPending={setBusy}
+            onCreated={(id) => {
+              setCreating(false);
+              page.setSelected(id);
+              page.reload();
+            }}
+            onCancel={() => {
               setCreating(false);
             }}
-          >
-            <NewTenant
-              onPending={setBusy}
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      <Toolbar>
-        <Input
-          aria-label={t("tenants.search")}
-          placeholder={t("tenants.search")}
-          maxWidth="lg"
-          value={grid.search}
-          onChange={(event) => {
-            grid.onSearchChange(event.target.value);
-          }}
-        />
-        {filtered ? (
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("tenants.filter.clear")}
-          </Button>
-        ) : null}
-      </Toolbar>
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(tenant) => tenant.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "tenants.empty" : "tenants.none")}</EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("tenants.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+          />
+        </Dialog>
+      )}
+    />
   );
 }
 
