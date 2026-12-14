@@ -1,7 +1,7 @@
 // The output of this package against what the .NET command line (Eolent.Cli 0.2.0-alpha.4) wrote for the same application
 // and entities: `eolent new Golden --web`, then `module add Tracker --entity Ticket --ui` and three `entity add --ui`
 // (golden/dotnet-oidc is the web project as written, golden/dotnet-modules its src/modules after the four entities).
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -85,6 +85,9 @@ const entities = [ticket, workItem, note, entry];
 
 describe("the screens, against the .NET command line's", () => {
   const written = new Map(entities.flatMap((e) => screenFiles(e).map((f) => [f.path, f.text] as const)));
+  if (process.env.EOLENT_WRITE_GOLDEN === "1") {
+    for (const [path, text] of written) writeFileSync(join(golden, "dotnet-modules/tracker", path), text);
+  }
   const expected = walk(join(golden, "dotnet-modules/tracker"))
     .map((file) => relative(join(golden, "dotnet-modules/tracker"), file))
     .filter((path) => path !== "index.ts");

@@ -2,22 +2,17 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
 import { Fields, FormActions } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useList, useResource } from "@eolent/shell/data";
+import { useChange, useResource } from "@eolent/shell/data";
 import {
   Button,
-  DataGrid,
   Dialog,
-  EmptyState,
-  LoadMore,
-  Page,
   Section,
   Spinner,
   Stack,
-  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
@@ -26,6 +21,7 @@ import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
 type NoteRecord = operations["trackerNotesGet"]["responses"][200]["content"]["application/json"];
+type NoteRow = operations["trackerNotesList"]["responses"][200]["content"]["application/json"]["items"][number];
 type CreateBody = operations["trackerNotesCreate"]["requestBody"]["content"]["application/json"];
 
 /** How the text of each field becomes the value of the request body. */
@@ -49,53 +45,53 @@ function useNoteSpecs(): readonly FieldSpec[] {
 export function NotePage(): ReactNode {
   const t = useT();
   const client = useAppClient();
-  // The open record is in the address (`/notes/<id>`): it can be linked, reloaded and left with Back.
-  const [selected, setSelected] = useSelectedRecord("/notes");
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`), and so is the open record (`/notes/<id>`).
   const declared = lists["/api/v1/notes"];
-  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
-  const list = useList(
-    (cursor, signal) =>
+  const date = useDate();
+  const page = useListPage<NoteRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
+    title: t("tracker.note.title"),
+    sortable: declared.sortable,
+    filterable: declared.filterable,
+    base: "/notes",
+    deps: [client],
+    load: (query, signal) =>
       client.get("/api/v1/notes", {
-        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        sort: query.sort,
+        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,
       }),
-    [client, grid.key],
-  );
-  const date = useDate();
-  const labels = useGridLabels();
-  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
-    {
-      id: "body",
-      header: t("tracker.note.field.body"),
-      hideable: false,
-      filter: { kind: "text" },
-      cell: (note) => (
-        <RecordLink
-          base="/notes"
-          id={note.id}
-          variant="ghost"
-          size="sm"
-          onSelect={() => {
-            setSelected(note.id);
-          }}
-        >
-          {textOf(note.body)}
-        </RecordLink>
-      ),
-    },
-    { id: "createdAt", header: t("shell.grid.created"), cell: (note) => date(note.createdAt) },
-  ]);
-  return (
-    <Page
-      title={t("tracker.note.title")}
-      actions={
+    columns: (open) =>
+      declaredColumns<NoteRow>(declared, [
+        {
+          id: "body",
+          header: t("tracker.note.field.body"),
+          hideable: false,
+          filter: { kind: "text" },
+          cell: (note) => (
+            <RecordLink
+              base="/notes"
+              id={note.id}
+              variant="ghost"
+              size="sm"
+              onSelect={() => {
+                open(note.id);
+              }}
+            >
+              {textOf(note.body)}
+            </RecordLink>
+          ),
+        },
+        { id: "createdAt", header: t("shell.grid.created"), cell: (note) => date(note.createdAt) },
+      ]),
+    getRowId: (note) => note.id,
+    empty: {
+      none: t("tracker.note.none"),
+      action: (
         <Allowed permission="Tracker.Notes.Create">
           <Button
             onClick={() => {
@@ -105,90 +101,42 @@ export function NotePage(): ReactNode {
             {t("tracker.note.new")}
           </Button>
         </Allowed>
-      }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <NoteDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
-          <Dialog
-            open={creating}
-            title={t("tracker.note.new")}
-            onClose={() => {
-              setCreating(false);
-            }}
-          >
-            <NewNote
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      {grid.filtered ? (
-        <Toolbar>
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("shell.grid.clear")}
-          </Button>
-        </Toolbar>
-      ) : null}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(note) => note.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState
-              action={
-                grid.filtered ? undefined : (
-                  <Allowed permission="Tracker.Notes.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("tracker.note.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
-            >
-              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.note.none")}
-            </EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("tracker.note.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
-  );
+      ),
+    },
+    actions: (
+      <Allowed permission="Tracker.Notes.Create">
+        <Button
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          {t("tracker.note.new")}
+        </Button>
+      </Allowed>
+    ),
+    detail: (id, close, controls) => <NoteDetail id={id} onChanged={controls.reload} onClose={close} />,
+    dialogs: (controls) => (
+      <Dialog
+        open={creating}
+        title={t("tracker.note.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <NewNote
+          onCreated={(id) => {
+            setCreating(false);
+            controls.setSelected(id);
+            controls.reload();
+          }}
+          onCancel={() => {
+            setCreating(false);
+          }}
+        />
+      </Dialog>
+    ),
+  });
+  return page.element;
 }
 
 function NewNote(props: { readonly onCreated: (id: string) => void; readonly onCancel: () => void }): ReactNode {

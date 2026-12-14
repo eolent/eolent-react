@@ -3,22 +3,17 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useGridLabels, useGridQuery, useSelectedRecord, useT, useUnsavedChanges } from "@eolent/shell";
+import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
 import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
 import { useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useList, useResource } from "@eolent/shell/data";
+import { useChange, useResource } from "@eolent/shell/data";
 import {
   Button,
-  DataGrid,
   Dialog,
-  EmptyState,
-  LoadMore,
-  Page,
   Section,
   Spinner,
   Stack,
-  Toolbar,
 } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
@@ -28,6 +23,7 @@ import type { Converter } from "../fields.ts";
 // eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)
 
 type CategoryRecord = operations["trackerCategoriesGet"]["responses"][200]["content"]["application/json"];
+type CategoryRow = operations["trackerCategoriesList"]["responses"][200]["content"]["application/json"]["items"][number];
 type CreateBody = operations["trackerCategoriesCreate"]["requestBody"]["content"]["application/json"];
 type PatchBody = operations["trackerCategoriesUpdate"]["requestBody"]["content"]["application/merge-patch+json"];
 
@@ -64,64 +60,64 @@ function useCategorySpecs(): readonly FieldSpec[] {
 export function CategoryPage(): ReactNode {
   const t = useT();
   const client = useAppClient();
-  // The open record is in the address (`/categories/<id>`): it can be linked, reloaded and left with Back.
-  const [selected, setSelected] = useSelectedRecord("/categories");
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`), and so is the open record (`/categories/<id>`).
   const declared = lists["/api/v1/categories"];
-  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
-  const list = useList(
-    (cursor, signal) =>
+  const date = useDate();
+  const page = useListPage<CategoryRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
+    title: t("tracker.category.title"),
+    sortable: declared.sortable,
+    filterable: declared.filterable,
+    base: "/categories",
+    deps: [client],
+    load: (query, signal) =>
       client.get("/api/v1/categories", {
-        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        sort: query.sort,
+        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,
       }),
-    [client, grid.key],
-  );
-  const date = useDate();
-  const labels = useGridLabels();
-  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
-    {
-      id: "name",
-      header: t("tracker.category.field.name"),
-      hideable: false,
-      filter: { kind: "text" },
-      cell: (category) => (
-        <RecordLink
-          base="/categories"
-          id={category.id}
-          variant="ghost"
-          size="sm"
-          onSelect={() => {
-            setSelected(category.id);
-          }}
-        >
-          {textOf(category.name)}
-        </RecordLink>
-      ),
-    },
-    {
-      id: "code",
-      header: t("tracker.category.field.code"),
-      filter: { kind: "text" },
-      cell: (category) => textOf(category.code),
-    },
-    {
-      id: "sortOrder",
-      header: t("tracker.category.field.sortOrder"),
-      cell: (category) => textOf(category.sortOrder),
-    },
-    { id: "createdAt", header: t("shell.grid.created"), cell: (category) => date(category.createdAt) },
-  ]);
-  return (
-    <Page
-      title={t("tracker.category.title")}
-      actions={
+    columns: (open) =>
+      declaredColumns<CategoryRow>(declared, [
+        {
+          id: "name",
+          header: t("tracker.category.field.name"),
+          hideable: false,
+          filter: { kind: "text" },
+          cell: (category) => (
+            <RecordLink
+              base="/categories"
+              id={category.id}
+              variant="ghost"
+              size="sm"
+              onSelect={() => {
+                open(category.id);
+              }}
+            >
+              {textOf(category.name)}
+            </RecordLink>
+          ),
+        },
+        {
+          id: "code",
+          header: t("tracker.category.field.code"),
+          filter: { kind: "text" },
+          cell: (category) => textOf(category.code),
+        },
+        {
+          id: "sortOrder",
+          header: t("tracker.category.field.sortOrder"),
+          cell: (category) => textOf(category.sortOrder),
+        },
+        { id: "createdAt", header: t("shell.grid.created"), cell: (category) => date(category.createdAt) },
+      ]),
+    getRowId: (category) => category.id,
+    empty: {
+      none: t("tracker.category.none"),
+      action: (
         <Allowed permission="Tracker.Categories.Create">
           <Button
             onClick={() => {
@@ -131,90 +127,42 @@ export function CategoryPage(): ReactNode {
             {t("tracker.category.new")}
           </Button>
         </Allowed>
-      }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <CategoryDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
-          <Dialog
-            open={creating}
-            title={t("tracker.category.new")}
-            onClose={() => {
-              setCreating(false);
-            }}
-          >
-            <NewCategory
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      {grid.filtered ? (
-        <Toolbar>
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("shell.grid.clear")}
-          </Button>
-        </Toolbar>
-      ) : null}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(category) => category.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState
-              action={
-                grid.filtered ? undefined : (
-                  <Allowed permission="Tracker.Categories.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("tracker.category.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
-            >
-              {t(grid.filtered ? "shell.grid.noMatch" : "tracker.category.none")}
-            </EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("tracker.category.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
-  );
+      ),
+    },
+    actions: (
+      <Allowed permission="Tracker.Categories.Create">
+        <Button
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          {t("tracker.category.new")}
+        </Button>
+      </Allowed>
+    ),
+    detail: (id, close, controls) => <CategoryDetail id={id} onChanged={controls.reload} onClose={close} />,
+    dialogs: (controls) => (
+      <Dialog
+        open={creating}
+        title={t("tracker.category.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <NewCategory
+          onCreated={(id) => {
+            setCreating(false);
+            controls.setSelected(id);
+            controls.reload();
+          }}
+          onCancel={() => {
+            setCreating(false);
+          }}
+        />
+      </Dialog>
+    ),
+  });
+  return page.element;
 }
 
 function NewCategory(props: { readonly onCreated: (id: string) => void; readonly onCancel: () => void }): ReactNode {

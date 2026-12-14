@@ -369,7 +369,7 @@ function column(
       '          variant="ghost"',
       '          size="sm"',
       "          onSelect={() => {",
-      `            setSelected(${id});`,
+      `            open(${id});`,
       "          }}",
       "        >",
       `          {textOf(${value})}`,
@@ -459,22 +459,34 @@ function page(names: Names, targets: Map<string, Target>): string {
   }
   const key = `${names.moduleKey}.${names.camel}`;
   const shown = shownOf(e);
-  const columns = shown.map((f) => column(names, f, f === display, key, targets)).join("\n");
+  // The columns sit inside the options of useListPage, four spaces deeper than a statement.
+  const columns = shown
+    .map((f) => column(names, f, f === display, key, targets))
+    .join("\n")
+    .split("\n")
+    .map((line) => (line === "" ? line : `    ${line}`))
+    .join("\n");
   // The lookups the shown columns filter by: all their rows, read once.
   const filterLookups = distinctTargets(
     new Map([...targets].filter(([name, t]) => t.lookup === true && shown.some((f) => f.name === name))),
   ).sort(byEntity);
   // Version 2: the names of the records the shown references point at, read once per distinct id.
   const namedTargets = namedTargetsOf(targets, shown);
-  const namesLines = namedTargets.map((t) => {
+  // The names come from the rows the page loaded, after the columns are made: the cells read them through a ref.
+  const namesBefore = namedTargets.flatMap((t) => [
+    `  const ${namesOf(t)}Ref = useRef<(id: string) => string>(() => "");`,
+    `  const ${namesOf(t)} = (id: string): string => ${namesOf(t)}Ref.current(id);`,
+  ]);
+  namesBefore.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
+  const namesAfter = namedTargets.map((t) => {
     const fields = shown.filter((f) => targets.get(f.name)?.entity === t.entity);
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
-    return `  const ${namesOf(t)} = ${t.namesHook}(list.items.flatMap((${names.camel}) => [${ids}]).filter((id) => id !== ""));`;
+    return `  ${namesOf(t)}Ref.current = ${t.namesHook}(page.items.flatMap((${names.camel}) => [${ids}]).filter((id) => id !== ""));`;
   });
-  namesLines.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
   const tokens = new Map<string, string>([
     ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups)],
-    ["@@NAMES@@", namesLines.join("\n")],
+    ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
+    ["@@NAMES_AFTER@@", namesAfter.join("\n")],
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
     ["@@SECTIONS@@", e.definitionVersion === 2 ? `      ${sectionsMarker}` : ""],
@@ -535,7 +547,8 @@ function imports(
 ): string {
   const edit = e.create || e.update;
   const lines: string[] = [];
-  if (edit) lines.push('import { useState } from "react";');
+  const react = [...(namedTargets.length > 0 ? ["useRef"] : []), ...(edit ? ["useState"] : [])];
+  if (react.length > 0) lines.push(`import { ${react.join(", ")} } from "react";`);
   lines.push('import type { ReactNode } from "react";');
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
   const core: string[] = [];
@@ -545,7 +558,7 @@ function imports(
   const shell = ["ProblemAlert", "RecordLink"];
   if (e.delete) shell.push("useAsk");
   if (e.create) shell.push("useCreateRequest");
-  shell.push("useDate", "useGridLabels", "useGridQuery", "useSelectedRecord", "useT");
+  shell.push("useDate", "useListPage", "useT");
   if (e.update) shell.push("useUnsavedChanges");
   shell.push("declaredColumns");
   shell.sort(ordinal);
@@ -562,20 +575,12 @@ function imports(
   );
   lines.push(
     edit || e.delete
-      ? 'import { useChange, useList, useResource } from "@eolent/shell/data";'
-      : 'import { useList, useResource } from "@eolent/shell/data";',
+      ? 'import { useChange, useResource } from "@eolent/shell/data";'
+      : 'import { useResource } from "@eolent/shell/data";',
   );
-  const ui = ["Button", "DataGrid"];
+  const ui = ["Button"];
   if (e.create) ui.push("Dialog");
-  ui.push(
-    "EmptyState",
-    "LoadMore",
-    "Page",
-    "Section",
-    "Spinner",
-    ...(e.create || e.update || e.delete ? ["Stack"] : []),
-    "Toolbar",
-  );
+  ui.push("Section", "Spinner", ...(e.create || e.update || e.delete ? ["Stack"] : []));
   lines.push("import {\n" + ui.map((n) => `  ${n},`).join("\n") + '\n} from "@eolent/ui";');
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
@@ -1147,7 +1152,8 @@ function test(names: Names, targets: Map<string, Target>): string {
 
 /** The tokens of the reference pickers: the only ones whose line goes away when they are empty. */
 const lineTokens = new Set([
-  "@@NAMES@@",
+  "@@NAMES_BEFORE@@",
+  "@@NAMES_AFTER@@",
   "@@SECTION_IMPORTS@@",
   "@@SECTIONS@@",
   "@@REFERENCE_FIELDS@@",
