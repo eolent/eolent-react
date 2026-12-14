@@ -216,7 +216,7 @@ describeUiContract({ name: "@example/eolent-ui", ui, stylesheet: () => readFile(
 - `ListboxOptionProps` (type): The props of `ListboxOption`.
 - `CornerActions` (function): Controls that float over the page in the bottom end corner of the window, beside each other with the `sm` gap, such as a sample's switches of the language and the theme (`<div>`, the props of `<div>`).
 - `ToastRegion` (function): Where the messages that confirm an action appear, over the page at the bottom of the window (`<div>`, the props of `<div>`; the caller makes it a live region with `aria-live="polite"`). The messages are `Toast`s, newest last.
-- `Toast` (function): A short message in a `ToastRegion`: its text and its buttons (an action such as "Undo", and Close, each a `Button size="xs"`) in a row (`<div>`, the props of `<div>`). `tone`: `success` (the default: something was done) or `info`.
+- `Toast` (function): A short message in a `ToastRegion`: its text and its buttons (an action such as "Undo", and Close, each a `Button size="xs"`) in a row (`<div>`, the props of `<div>`). `tone`: `success` (the default: something was done), `info`, or `error` (something asked for was refused; set apart as a failure, and its caller gives it `role="alert"`).
 - `ToastProps` (type): The props of `Toast`.
 - `ControlWidth` (type): How wide a control may be at most: `"xs" | "sm" | "md" | "lg"` (see the scales above).
 - `Gap` (type): A step of the spacing scale: `"xs" | "sm" | "md" | "lg" | "xl"` (see the scales above).

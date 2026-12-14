@@ -1,9 +1,11 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import type { Problem } from "@eolent/api-client";
 import { Button, Toast, ToastRegion } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
+import { problemDetail, problemTitle, useCopy } from "./problem.tsx";
 
-export type ToastTone = "success" | "info";
+export type ToastTone = "success" | "info" | "error";
 
 /** A button in a toast that takes back what the message confirms ("Undo"): it runs once and closes the toast. */
 export interface ToastAction {
@@ -16,15 +18,38 @@ interface ToastItem {
   readonly message: string;
   readonly tone: ToastTone;
   readonly action?: ToastAction | undefined;
+  /** For a refusal: what the backend said, drawn as `ProblemAlert` draws it. */
+  readonly problem?: Problem | undefined;
 }
 
 export interface Toasts {
   /** Shows a short message that goes away by itself after a few seconds (and has a button to close it); with an action it stays longer, so there is time to use it. */
   readonly notify: (message: string, tone?: ToastTone, action?: ToastAction) => void;
+  /**
+   * Shows a refusal of something the user asked for (a page action answered with a 409, a 429, a code host that does not answer): the problem's title (the shell's generic one for a made-up problem or a title that is its own
+   * key), its detail and its trace id with a copy button. It stays until the user closes it, is announced at once (`role="alert"`), and is never the toast that makes room for a new one.
+   */
+  readonly problem: (problem: Problem) => void;
 }
 
 /** Nothing happens outside a shell (a page rendered alone, a test): a missing provider is not an error here, because the message only confirms what the page already shows. */
-const silent: Toasts = { notify: () => undefined };
+const silent: Toasts = { notify: () => undefined, problem: () => undefined };
+
+/** How many toasts are shown at once. */
+const toastLimit = 3;
+
+/**
+ * Adds a toast and makes room when there are too many: the oldest success or info toast goes, never a refusal the user has not closed; when only refusals are left, the oldest refusal goes, so a burst of failures cannot fill the
+ * window.
+ */
+function addToast(items: readonly ToastItem[], item: ToastItem): readonly ToastItem[] {
+  const next = [...items, item];
+  while (next.length > toastLimit) {
+    const passing = next.findIndex((entry) => entry.tone !== "error");
+    next.splice(passing < 0 ? 0 : passing, 1);
+  }
+  return next;
+}
 
 const ToastContext = createContext<Toasts>(silent);
 
@@ -42,12 +67,17 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   const notify = useCallback((message: string, tone: ToastTone = "success", action?: ToastAction) => {
     next.current += 1;
     const item: ToastItem = { id: next.current, message, tone, action };
-    setItems((previous) => [...previous.slice(-2), item]);
+    setItems((previous) => addToast(previous, item));
+  }, []);
+  const problem = useCallback((refusal: Problem) => {
+    next.current += 1;
+    const item: ToastItem = { id: next.current, message: refusal.title, tone: "error", problem: refusal };
+    setItems((previous) => addToast(previous, item));
   }, []);
   const dismiss = useCallback((id: number) => {
     setItems((previous) => previous.filter((item) => item.id !== id));
   }, []);
-  const value = useMemo(() => ({ notify }), [notify]);
+  const value = useMemo(() => ({ notify, problem }), [notify, problem]);
   return (
     <ToastContext value={value}>
       {props.children}
@@ -65,9 +95,13 @@ function ToastView(props: {
   readonly label: string;
   readonly onDismiss: (id: number) => void;
 }): ReactNode {
-  const { id } = props.item;
+  const { id, problem } = props.item;
   const { onDismiss } = props;
   useEffect(() => {
+    // A refusal stays until the user closes it: it may not be read in a few seconds, and nothing else on the page keeps it.
+    if (problem !== undefined) {
+      return undefined;
+    }
     const timer = setTimeout(
       () => {
         onDismiss(id);
@@ -77,7 +111,23 @@ function ToastView(props: {
     return () => {
       clearTimeout(timer);
     };
-  }, [id, onDismiss, props.item.action]);
+  }, [id, onDismiss, props.item.action, problem]);
+  if (problem !== undefined) {
+    return (
+      <Toast tone="error" role="alert">
+        <ProblemText problem={problem} />
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={() => {
+            onDismiss(id);
+          }}
+        >
+          {props.label}
+        </Button>
+      </Toast>
+    );
+  }
   return (
     <Toast tone={props.item.tone}>
       <span>{props.item.message}</span>
@@ -106,7 +156,37 @@ function ToastView(props: {
   );
 }
 
-/** The toasts of the shell: `notify("Saved")`. Outside a shell it does nothing. */
+/** The words of a refusal in a toast: the title, the detail, and the trace id with a copy button where the Clipboard API exists. */
+function ProblemText(props: { readonly problem: Problem }): ReactNode {
+  const t = useT();
+  const { problem } = props;
+  const detail = problemDetail(problem);
+  const { canCopy, copied, copy } = useCopy(problem.traceId);
+  return (
+    <span>
+      <strong>{problemTitle(problem, t)}</strong>
+      {detail === undefined ? null : (
+        <>
+          <br />
+          {detail}
+        </>
+      )}
+      {problem.traceId === "" ? null : (
+        <>
+          <br />
+          <small>{t("shell.error.reference", { traceId: problem.traceId })}</small>{" "}
+          {canCopy ? (
+            <Button variant="ghost" size="xs" onClick={copy}>
+              {copied ? t("shell.error.copied") : t("shell.error.copy")}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </span>
+  );
+}
+
+/** The toasts of the shell: `notify("Saved")`, `problem(refusal)`. Outside a shell it does nothing. */
 export function useToast(): Toasts {
   return use(ToastContext);
 }

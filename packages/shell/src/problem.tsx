@@ -5,17 +5,57 @@ import type { Problem } from "@eolent/api-client";
 import { Alert, AlertActions, AlertDescription, AlertTitle, Button } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 
+/**
+ * The title to show for a problem. The client makes up `Eolent.Unexpected` when a response was not an Eolent error (a proxy's page, a gateway message): its title is not the backend's words. A backend that has no message for the
+ * code's title answers with the key itself (`Sources.Refresh.TooSoon.Title`), which is not a text for people either. Both show the shell's generic title.
+ */
+export function problemTitle(problem: Problem, t: (key: string) => string): string {
+  const title = problem.title.trim();
+  return problem.code === "Eolent.Unexpected" || title === "" || title === `${problem.code}.Title`
+    ? t("shell.error.title")
+    : problem.title;
+}
+
+/** The detail to show, or undefined: none for a problem the client made up, because its detail can hold internals. */
+export function problemDetail(problem: Problem): string | undefined {
+  return problem.code === "Eolent.Unexpected" ? undefined : problem.detail;
+}
+
+/** Copies a text with the Clipboard API, which exists only in a secure context (on plain HTTP `navigator.clipboard` is undefined although the property is there): `canCopy` is false then, and a copy button is not shown. */
+export function useCopy(text: string): {
+  readonly canCopy: boolean;
+  readonly copied: boolean;
+  readonly copy: () => void;
+} {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setCopied(false);
+  }, [text]);
+  const clipboard =
+    typeof navigator === "undefined" ? undefined : (navigator as { clipboard?: Clipboard }).clipboard;
+  return {
+    canCopy: clipboard !== undefined,
+    copied,
+    copy: () => {
+      clipboard?.writeText(text).then(
+        () => {
+          setCopied(true);
+        },
+        () => undefined,
+      );
+    },
+  };
+}
+
 /** Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display. */
 export function ProblemAlert(props: { readonly problem: Problem; readonly onRetry?: () => void }): ReactNode {
   const t = useT();
   const { problem } = props;
-  // The client makes up this problem when a response was not an Eolent error (a proxy's page, a gateway message): its title and detail are not the backend's words and its detail can hold internals, so the page shows only that something went wrong.
-  const synthetic = problem.code === "Eolent.Unexpected";
+  const detail = problemDetail(problem);
   const ref = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
+  const { canCopy, copied, copy } = useCopy(problem.traceId);
   // A failure shows where the user is looking: an alert at the bottom of a long dialog scrolls into view when it appears, unless a refused field has just been given focus (which scrolled to it, the better place). A new problem starts with its own, uncopied reference.
   useEffect(() => {
-    setCopied(false);
     if (document.activeElement?.getAttribute("aria-invalid") === "true") {
       return;
     }
@@ -24,27 +64,14 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
       block: "nearest",
     });
   }, [problem]);
-  // The Clipboard API exists only in a secure context: on plain HTTP `navigator.clipboard` is undefined although the property is there, so the button is shown only when the API is.
-  const clipboard =
-    typeof navigator === "undefined" ? undefined : (navigator as { clipboard?: Clipboard }).clipboard;
-  function copy(): void {
-    clipboard?.writeText(problem.traceId).then(
-      () => {
-        setCopied(true);
-      },
-      () => undefined,
-    );
-  }
   return (
     <Alert variant="destructive" ref={ref}>
-      <AlertTitle>{synthetic ? t("shell.error.title") : problem.title}</AlertTitle>
-      {synthetic || problem.detail === undefined ? null : (
-        <AlertDescription>{problem.detail}</AlertDescription>
-      )}
+      <AlertTitle>{problemTitle(problem, t)}</AlertTitle>
+      {detail === undefined ? null : <AlertDescription>{detail}</AlertDescription>}
       {problem.traceId === "" ? null : (
         <AlertDescription
           action={
-            clipboard === undefined ? undefined : (
+            !canCopy ? undefined : (
               <Button variant="ghost" size="xs" onClick={copy}>
                 {copied ? t("shell.error.copied") : t("shell.error.copy")}
               </Button>

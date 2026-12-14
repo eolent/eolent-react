@@ -1236,11 +1236,16 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Toast tone="info">
               <span>Removed</span>
             </ui.Toast>
+            <ui.Toast tone="error" role="alert">
+              <span>Refused</span>
+            </ui.Toast>
           </ui.ToastRegion>,
         );
         const region = screen.getByTestId("region");
         expect(region.getAttribute("aria-live")).toBe("polite");
-        expect(region.textContent).toBe("SavedCloseRemoved");
+        expect(region.textContent).toBe("SavedCloseRemovedRefused");
+        // A failure toast keeps the role its caller gives it, so it is announced at once.
+        expect(screen.getByRole("alert").textContent).toBe("Refused");
         expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
       });
     });

@@ -31,7 +31,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `useAsk` (function): A question before an action that deletes, removes or deactivates a record (ADR-0010-R2). `ask(question, action)` opens the dialog and runs `action` only when the user confirms; the returned node is the dialog and goes anywhere in the page's markup.
 - `Question` (interface): What a confirmation says: the texts are passed in already localized, the kit has no strings of its own.
 - `ErrorBoundary` (class): Catches errors thrown while rendering below it. An `ApiError` shows as problem details; anything else as a plain failure. "Try again" renders the children again.
-- `ProblemAlert` (function): Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display.
+- `ProblemAlert` (function): Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display. A problem the client made up (`Eolent.Unexpected`) and a title that is its own key (`<code>.Title`, a backend without the message) show the shell's generic title.
 - `RecordLink` (function): A link to a record: a plain click calls `onSelect` (which opens the record, see `useSelectedRecord`), anything else (open in a new tab, copy the address) is an ordinary link to the record's address. Without `onSelect` it links to a record of another page (the ticket a comment belongs to): a plain click moves there through the shell, without this page's query string. It is the contract's `Link` of `@eolent/ui`: `variant` and `size` make it look like a `Button` of them (the name in a list row: `variant="ghost" size="sm"`); `className` stays for an application's own code.
 - `RouteProvider` (function): Gives the pages the path, the parameters of their route and `navigate`. The shell renders it around the page; a test of a page may render it too.
 - `recordPath` (function): The address of a record of a list page: `/invoices` and `42` give `/invoices/42` (the id is escaped).
@@ -55,8 +55,8 @@ import { useAsk, useT } from "@eolent/shell";
 - `toastDuration` (value): How long a message stays, in milliseconds.
 - `useToast` (function): The toasts of the shell: `notify("Saved")`. Outside a shell it does nothing.
 - `ToastAction` (interface): A button in a toast that takes back what the message confirms ("Undo"): it runs once and closes the toast.
-- `ToastTone` (type): `"success" | "info"`: how a toast looks.
-- `Toasts` (interface): What `useToast` returns: `notify(message, tone?, action?)`.
+- `ToastTone` (type): `"success" | "info" | "error"`: how a toast looks.
+- `Toasts` (interface): What `useToast` returns: `notify(message, tone?, action?)`, and `problem(refusal)`, which shows a refusal as `ProblemAlert` does (title, detail, trace id with a copy button), stays until it is closed, is announced at once (`role="alert"`) and is never the toast that makes room for a new one (of at most three, the oldest success or info toast goes first).
 - `ShellProps` (interface): The props of `Shell`: `registry`, `access`, `path`, `search?`, `onNavigate`, `user?`, `onSignOut?`, `actions?` and `title`.
 - `ResourcesFormatError` (class): Thrown by `parseResources` when the localization body does not have the documented shape.
 - `createTranslator` (function): Creates a translator. A message that is not valid ICU is shown as written rather than breaking the page.
@@ -83,7 +83,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `Loaded` (type): What a load is in: loading, the value, or the problem.
 - `Page` (interface): One page of a list as the API answers it (spec/api-conventions.md section 5).
 - `ListState` (interface): The state of a keyset-paged list.
-- `ChangeOptions` (interface): What a `run` may say about itself.
+- `ChangeOptions` (interface): What a `run` may say about itself: `create`, `success`, `undo`, and `failure` (`inline`, the default, keeps a refusal in `problem`; `toast` shows it as an error toast, for a page action with no form of its own; a `412` or field errors stay in `problem` either way).
 - `ChangeState` (interface): The state of a change in flight.
 - `MessageCatalog` (interface): The messages of the modules, by culture: a module registers its catalog under its own prefix and the host builds the translator's fallback from them.
 
