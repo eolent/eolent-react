@@ -12,12 +12,19 @@ export function jobsModule(): ModuleRegistration<ComponentType> {
     routes: [
       { id: "jobs.list", path: "/jobs", component: TenantJobsPage, permission: "Jobs.Runs.Read" },
       { id: "jobs.job", path: "/jobs/:id", component: TenantJobsPage, permission: "Jobs.Runs.Read" },
-      { id: "jobs.host.list", path: "/host-jobs", component: HostJobsPage, permission: "Jobs.HostRuns.Read" },
+      {
+        id: "jobs.host.list",
+        path: "/host-jobs",
+        component: HostJobsPage,
+        permission: "Jobs.HostRuns.Read",
+        multiTenantOnly: true,
+      },
       {
         id: "jobs.host.job",
         path: "/host-jobs/:id",
         component: HostJobsPage,
         permission: "Jobs.HostRuns.Read",
+        multiTenantOnly: true,
       },
     ],
     menu: [
@@ -36,6 +43,7 @@ export function jobsModule(): ModuleRegistration<ComponentType> {
         order: 94,
         group: "host",
         permission: "Jobs.HostRuns.Read",
+        multiTenantOnly: true,
       },
     ],
   };

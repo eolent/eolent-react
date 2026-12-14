@@ -28,6 +28,7 @@ export const tenantsSearches: readonly SearchDefinition[] = [
     id: "tenants.search.tenants",
     label: "tenants.search.tenants",
     permission: "Tenants.Tenants.Read",
+    multiTenantOnly: true,
     useSearch: useTenantSearch,
   },
 ];

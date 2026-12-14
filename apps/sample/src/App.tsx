@@ -253,12 +253,19 @@ export function App(): ReactNode {
     const client = createClient(options);
     setClient(client);
     try {
-      if (isHostToken(token)) {
-        // A host operator acts within the newest tenant of the deployment (the order the list has); the tenants list itself is host-level and needs no tenant.
+      // The deployment's tenancy is decided first, by reading the access without a tenant: a single-tenant deployment (hub ADR 0017) has no tenants module and ignores X-Eolent-Tenant, so nothing more is asked and the header is never sent.
+      let access: Access;
+      try {
+        access = await loadAccess(() => client.get("/api/v1/me/access"));
+      } catch (error) {
+        // Only a host operator may retry: in a multi-tenant deployment its access is read within a tenant that it names in X-Eolent-Tenant (the newest tenant, the order the list has; the list itself is host-level and needs no tenant).
+        if (!isHostToken(token)) {
+          throw error;
+        }
         const first = await client.get("/api/v1/tenants", { query: { limit: 1 } });
         tenant = first.items[0]?.id;
+        access = await loadAccess(() => client.get("/api/v1/me/access"));
       }
-      const access = await loadAccess(() => client.get("/api/v1/me/access"));
       setPhase({ kind: "ready", access, session, bench: createBenchClient(options) });
     } catch (error) {
       setClient(undefined);

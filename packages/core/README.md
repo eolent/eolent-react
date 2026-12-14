@@ -67,8 +67,9 @@ The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with
 - `loadAccess` (function): Loads the caller's access with a function that gets the endpoint's JSON body (the API client's `get`, a test double).
 - `parseAccessResponse` (function): Reads a decoded JSON body as an access response, or throws `AccessFormatError`.
 - `Access` (interface): The caller's access in one tenant, with the tests the UI needs. Permissions are matched exactly: the list the backend sends is already expanded.
-- `AccessResponse` (interface): What `GET /api/v1/me/access` returns (spec/permissions.md section 4).
-- `Requirement` (interface): What a route or a menu item needs from the caller: a permission, a boolean feature, or both.
+- `AccessResponse` (interface): What `GET /api/v1/me/access` returns (spec/permissions.md section 4), with the optional `tenancy`.
+- `Tenancy` (type): `single` (one built-in tenant, no host principals, no tenants module) or `multi`; `Access.tenancy` and `Access.isSingleTenant` give it, and a missing or unknown value is `multi`.
+- `Requirement` (interface): What a route or a menu item needs from the caller: a permission, a boolean feature, or both; `multiTenantOnly: true` hides it in a single-tenant deployment (the host's screens).
 - `RegistryError` (class): Thrown when a registration is invalid or clashes with another, at registration time rather than at render time.
 - `createModuleRegistry` (function): Creates an empty registry. A shell holds one; each frontend module registers into it once at start-up.
 - `CreateDefinition` (interface): A "+ Create" entry a module contributes: a click goes to the list page of the route and asks it to open its create dialog (`?new=1`). `label` is a localization key.

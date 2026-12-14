@@ -12,8 +12,20 @@ export function tenantsModule(): ModuleRegistration<ComponentType> {
   return {
     name: "Tenants",
     routes: [
-      { id: "tenants.list", path: "/tenants", component: TenantsPage, permission: "Tenants.Tenants.Read" },
-      { id: "tenants.one", path: "/tenants/:id", component: TenantsPage, permission: "Tenants.Tenants.Read" },
+      {
+        id: "tenants.list",
+        path: "/tenants",
+        component: TenantsPage,
+        permission: "Tenants.Tenants.Read",
+        multiTenantOnly: true,
+      },
+      {
+        id: "tenants.one",
+        path: "/tenants/:id",
+        component: TenantsPage,
+        permission: "Tenants.Tenants.Read",
+        multiTenantOnly: true,
+      },
     ],
     menu: [
       {
@@ -23,6 +35,7 @@ export function tenantsModule(): ModuleRegistration<ComponentType> {
         order: 90,
         group: "host",
         permission: "Tenants.Tenants.Read",
+        multiTenantOnly: true,
       },
     ],
     create: [
@@ -31,6 +44,7 @@ export function tenantsModule(): ModuleRegistration<ComponentType> {
         label: "tenants.new",
         route: "tenants.list",
         permission: "Tenants.Tenants.Create",
+        multiTenantOnly: true,
       },
     ],
     search: tenantsSearches,

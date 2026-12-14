@@ -22,6 +22,7 @@ export function settingsModule(): ModuleRegistration<ComponentType> {
         path: "/host-settings",
         component: HostSettingsPage,
         permission: "Settings.HostSettings.Read",
+        multiTenantOnly: true,
       },
     ],
     menu: [
@@ -40,6 +41,7 @@ export function settingsModule(): ModuleRegistration<ComponentType> {
         order: 96,
         group: "host",
         permission: "Settings.HostSettings.Read",
+        multiTenantOnly: true,
       },
     ],
   };

@@ -130,6 +130,8 @@ export function Shell(props: ShellProps): ReactNode {
     [unsaved, onNavigate],
   );
   const menu = access === null ? [] : registry.menu(access);
+  // The tenant's name only tells people apart when there are several tenants; a single-tenant deployment (hub ADR 0017) shows none.
+  const tenantName = access === null || access.isSingleTenant ? undefined : access.tenantName;
   const sections = menuSections(menu);
   const routes = new Map(registry.routes().map((route) => [route.id, route]));
   const currentPath = currentEntryPath(
@@ -308,7 +310,7 @@ export function Shell(props: ShellProps): ReactNode {
               </AppNavToggle>
             }
             title={props.title}
-            subtitle={props.access?.tenantName}
+            subtitle={tenantName}
             actions={
               <>
                 {menu.length === 0 ? null : (
@@ -345,11 +347,7 @@ export function Shell(props: ShellProps): ReactNode {
                     )}
                   </>
                 ) : (
-                  <UserMenu
-                    user={props.user}
-                    tenantName={props.access?.tenantName}
-                    onSignOut={props.onSignOut}
-                  >
+                  <UserMenu user={props.user} tenantName={tenantName} onSignOut={props.onSignOut}>
                     {props.actions}
                   </UserMenu>
                 )}

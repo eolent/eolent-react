@@ -1,7 +1,7 @@
 export { createStaticAuthSession } from "./auth.ts";
 export type { AuthSession, AuthUser } from "./auth.ts";
 export { AccessFormatError, createAccess, loadAccess, parseAccessResponse } from "./access.ts";
-export type { Access, AccessResponse, Requirement } from "./access.ts";
+export type { Access, AccessResponse, Requirement, Tenancy } from "./access.ts";
 export { RegistryError, createModuleRegistry } from "./registry.ts";
 export type {
   CreateDefinition,
