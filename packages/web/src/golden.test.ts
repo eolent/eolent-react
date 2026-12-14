@@ -1,6 +1,8 @@
 // The output of this package against what the .NET command line (Eolent.Cli 0.2.0-alpha.4) wrote for the same application
 // and entities: `eolent new Golden --web`, then `module add Tracker --entity Ticket --ui` and three `entity add --ui`
 // (golden/dotnet-oidc is the web project as written, golden/dotnet-modules its src/modules after the four entities).
+// Both command lines now write the screens by calling this package, so golden/dotnet-modules moves with the generator:
+// EOLENT_WRITE_GOLDEN=1 rewrites it from this package's output, and every change shows in the diff of the files.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
