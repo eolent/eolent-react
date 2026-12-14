@@ -48,8 +48,8 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly getRowId: (row: T) => string;
   /** The list's address (`/audit-logs`): the open record is `<base>/<id>` (`useSelectedRecord`). */
   readonly base: string;
-  /** The empty texts: `none` when the list has nothing yet, `noMatch` (default: the shell's) when the filters or the search match nothing. */
-  readonly empty: { readonly none: string; readonly noMatch?: string };
+  /** The empty texts: `none` when the list has nothing yet, `noMatch` (default: the shell's) when the filters or the search match nothing; `action` (a create button) beside `none` only. */
+  readonly empty: { readonly none: string; readonly noMatch?: string; readonly action?: ReactNode };
   /** The label of the search box (default: the shell's _Search_). */
   readonly searchLabel?: string;
   /** Labels of the grid that the screen words its own way (a select filter's "Any state"); the others are the shell's. */
@@ -236,7 +236,11 @@ export function useListPage<T extends object, const S extends string, const F ex
         loading={list.loading}
         empty={
           list.problem === undefined ? (
-            <EmptyState>
+            <EmptyState
+              {...(grid.filtered || options.empty.action === undefined
+                ? {}
+                : { action: options.empty.action })}
+            >
               {grid.filtered ? (options.empty.noMatch ?? t("shell.grid.noMatch")) : options.empty.none}
             </EmptyState>
           ) : undefined

@@ -3,6 +3,7 @@
 @@SECTION_IMPORTS@@
 
 type @Entity@Record = operations["@operationPrefix@Get"]["responses"][200]["content"]["application/json"];
+type @Entity@Row = operations["@operationPrefix@List"]["responses"][200]["content"]["application/json"]["items"][number];
 @CreateBegin@
 type CreateBody = operations["@operationPrefix@Create"]["requestBody"]["content"]["application/json"];
 @CreateEnd@
@@ -35,39 +36,45 @@ function use@Entity@Specs(): readonly FieldSpec[] {
 export function @Entity@Page(): ReactNode {
   const t = useT();
   const client = useAppClient();
-  // The open record is in the address (`/@route@/<id>`): it can be linked, reloaded and left with Back.
-  const [selected, setSelected] = useSelectedRecord("/@route@");
 @CreateBegin@
   const [creating, setCreating] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
 @CreateEnd@
-  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`).
+  // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`), and so is the open record (`/@route@/<id>`).
   const declared = lists["/api/v1/@plural@"];
-  const grid = useGridQuery({ sortable: declared.sortable, filterable: declared.filterable });
-  const list = useList(
-    (cursor, signal) =>
+@@NAMES_BEFORE@@
+  const date = useDate();
+  // The columns keep one identity while what they read stays the same, as useListPage asks.
+  const columns = useCallback(
+    (open: (id: string) => void) =>
+      declaredColumns<@Entity@Row>(declared, [
+@@COLUMNS@@
+        { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
+      ]),
+    [@@COLUMN_DEPS@@],
+  );
+  const page = useListPage<@Entity@Row, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
+    title: t("@modulekey@.@entitykey@.title"),
+    sortable: declared.sortable,
+    filterable: declared.filterable,
+    base: "/@route@",
+    deps: [client],
+    // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
+    load: (query, signal) =>
       client.get("/api/v1/@plural@", {
-        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        ...(grid.filtered ? { filter: grid.apiFilter } : {}),
+        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        sort: query.sort,
+        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,
       }),
-    [client, grid.key],
-  );
-@@NAMES@@
-  const date = useDate();
-  const labels = useGridLabels();
-  const columns = declaredColumns<(typeof list.items)[number]>(declared, [
-@@COLUMNS@@
-    { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
-  ]);
-  return (
-    <Page
-      title={t("@modulekey@.@entitykey@.title")}
+    columns,
+    getRowId: (@entity@) => @entity@.id,
+    empty: {
+      none: t("@modulekey@.@entitykey@.none"),
 @CreateBegin@
-      actions={
+      action: (
         <Allowed permission="@Module@.@Plural@.Create">
           <Button
             onClick={() => {
@@ -77,95 +84,48 @@ export function @Entity@Page(): ReactNode {
             {t("@modulekey@.@entitykey@.new")}
           </Button>
         </Allowed>
-      }
+      ),
 @CreateEnd@
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <@Entity@Detail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
+    },
 @CreateBegin@
-          <Dialog
-            open={creating}
-            title={t("@modulekey@.@entitykey@.new")}
-            onClose={() => {
-              setCreating(false);
-            }}
-          >
-            <New@Entity@
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
+    actions: (
+      <Allowed permission="@Module@.@Plural@.Create">
+        <Button
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          {t("@modulekey@.@entitykey@.new")}
+        </Button>
+      </Allowed>
+    ),
 @CreateEnd@
-        </>
-      }
-    >
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      {grid.filtered ? (
-        <Toolbar>
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("shell.grid.clear")}
-          </Button>
-        </Toolbar>
-      ) : null}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(@entity@) => @entity@.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState
+    detail: (id, close, controls) => <@Entity@Detail id={id} onChanged={controls.reload} onClose={close} />,
 @CreateBegin@
-              action={
-                grid.filtered ? undefined : (
-                  <Allowed permission="@Module@.@Plural@.Create">
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("@modulekey@.@entitykey@.new")}
-                    </Button>
-                  </Allowed>
-                )
-              }
+    dialogs: (controls) => (
+      <Dialog
+        open={creating}
+        title={t("@modulekey@.@entitykey@.new")}
+        onClose={() => {
+          setCreating(false);
+        }}
+      >
+        <New@Entity@
+          onCreated={(id) => {
+            setCreating(false);
+            controls.setSelected(id);
+            controls.reload();
+          }}
+          onCancel={() => {
+            setCreating(false);
+          }}
+        />
+      </Dialog>
+    ),
 @CreateEnd@
-            >
-              {t(grid.filtered ? "shell.grid.noMatch" : "@modulekey@.@entitykey@.none")}
-            </EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("@modulekey@.@entitykey@.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
-  );
+  });
+@@NAMES_AFTER@@
+  return page.element;
 }
 
 @CreateBegin@
