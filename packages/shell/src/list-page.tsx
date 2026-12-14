@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { SortKey } from "@eolent/api-client";
 import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Text, Toolbar } from "@eolent/ui";
-import type { GridColumn } from "@eolent/ui";
+import type { DataGridLabels, GridColumn } from "@eolent/ui";
 import { useList } from "./data.tsx";
 import type { Page as ListPageOfItems } from "./data.tsx";
 import { useGridLabels, useGridQuery } from "./grid.ts";
@@ -18,6 +18,12 @@ export interface ListQuery<S extends string, F extends string> {
   /** The search, trimmed; absent when the box is empty or the list is not `searchable`. */
   readonly q?: string;
   readonly cursor?: string;
+}
+
+/** What the open record and the dialogs of a list page get, to change the list after an action: load it again, open or close a record. */
+export interface ListPageControls {
+  readonly reload: () => void;
+  readonly setSelected: (id: string | undefined) => void;
 }
 
 /** What a screen gives a list page (decision 3 of the list page plan). */
@@ -46,12 +52,16 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly empty: { readonly none: string; readonly noMatch?: string };
   /** The label of the search box (default: the shell's _Search_). */
   readonly searchLabel?: string;
+  /** Labels of the grid that the screen words its own way (a select filter's "Any state"); the others are the shell's. */
+  readonly gridLabels?: Partial<DataGridLabels>;
   /** The page's actions, beside the title. Their outcome goes to a toast (`useChange`, `failure: "toast"`), never into the page. */
   readonly actions?: ReactNode;
   /** Filters that are not a column (a date range the API names `issuedFrom`/`issuedTo`), in the toolbar after the search box. */
   readonly toolbar?: ReactNode;
-  /** The open record, under the list: given its id and a function that closes it. It is mounted afresh for each id. */
-  readonly detail?: (id: string, close: () => void) => ReactNode;
+  /** The open record, under the list: given its id, a function that closes it, and the page's controls. It is mounted afresh for each id. */
+  readonly detail?: (id: string, close: () => void, controls: ListPageControls) => ReactNode;
+  /** The page's dialogs (a create form), always mounted after the open record; given the page's controls, to open what they made and load the list again. */
+  readonly dialogs?: (controls: ListPageControls) => ReactNode;
 }
 
 /** What `useListPage` gives back: the page, and what a screen needs to wire its actions. */
@@ -99,7 +109,6 @@ function SearchBox(props: {
   }, [draft]);
   return (
     <Input
-      type="search"
       aria-label={label}
       placeholder={label}
       maxWidth="lg"
@@ -120,7 +129,9 @@ export function useListPage<T extends object, const S extends string, const F ex
   options: ListPageOptions<T, S, F>,
 ): ListPageState<S, F> {
   const t = useT();
-  const labels = useGridLabels();
+  const shellLabels = useGridLabels();
+  const { gridLabels } = options;
+  const labels = useMemo(() => ({ ...shellLabels, ...gridLabels }), [shellLabels, gridLabels]);
   const grid = useGridQuery<S, F>({
     sortable: options.sortable,
     filterable: options.filterable,
@@ -168,6 +179,9 @@ export function useListPage<T extends object, const S extends string, const F ex
   const close = (): void => {
     setSelected(undefined);
   };
+  // One object while reload and setSelected stay the same, so a dialog or a detail that depends on it is not redone.
+  const { reload } = list;
+  const controls = useMemo<ListPageControls>(() => ({ reload, setSelected }), [reload, setSelected]);
   const toolbar =
     options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
       <Toolbar>
@@ -192,9 +206,12 @@ export function useListPage<T extends object, const S extends string, const F ex
       title={options.title}
       actions={options.actions}
       detail={
-        selected === undefined || options.detail === undefined ? null : (
-          <PageDetail key={selected}>{options.detail(selected, close)}</PageDetail>
-        )
+        <>
+          {selected === undefined || options.detail === undefined ? null : (
+            <PageDetail key={selected}>{options.detail(selected, close, controls)}</PageDetail>
+          )}
+          {options.dialogs?.(controls)}
+        </>
       }
     >
       {options.description === undefined ? null : (

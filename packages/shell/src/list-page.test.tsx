@@ -29,16 +29,19 @@ const things: readonly Thing[] = [alpha, beta];
 
 interface Harness {
   readonly queries: Query[];
+  /** Things made by the page's dialog, listed after the others. */
+  readonly added: Thing[];
   /** The answer of the next calls; a function of the query. */
   answer: (query: Query) => Promise<{ items: readonly Thing[]; nextCursor: string | null }>;
 }
 
 function makeHarness(): Harness {
-  return {
+  const harness: Harness = {
     queries: [],
+    added: [],
     answer: (query) =>
       Promise.resolve({
-        items: things.filter(
+        items: [...things, ...harness.added].filter(
           (thing) =>
             (query.q === undefined || thing.name.toLowerCase().includes(query.q.toLowerCase())) &&
             (query.filter.state === undefined || thing.state === query.filter.state),
@@ -46,7 +49,10 @@ function makeHarness(): Harness {
         nextCursor: null,
       }),
   };
+  return harness;
 }
+
+const gamma: Thing = { id: "g3", name: "Gamma", state: "open" };
 
 // Defined once, so its identity is stable, as a screen keeps it with useCallback.
 const columns = (open: (id: string) => void): readonly GridColumn<Thing>[] => [
@@ -98,6 +104,20 @@ function Things(props: { readonly harness: Harness }): ReactNode {
       getRowId={(thing) => thing.id}
       empty={{ none: "No things yet." }}
       actions={<button type="button">Refresh now</button>}
+      gridLabels={{ any: "Every state" }}
+      dialogs={(controls) => (
+        <button
+          type="button"
+          onClick={() => {
+            // As a create dialog does: the new record is in the list and open.
+            harness.added.push(gamma);
+            controls.reload();
+            controls.setSelected(gamma.id);
+          }}
+        >
+          Make Gamma
+        </button>
+      )}
       detail={(id, close) => (
         <section aria-label="Open thing">
           <p>Thing {id}</p>
@@ -172,7 +192,7 @@ describe("ListPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Things" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh now" })).toBeTruthy();
     expect(screen.getByText("Everything there is.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Search" })).toBeTruthy();
     expect(await screen.findByText("Alpha")).toBeTruthy();
     expect(screen.getByText("Beta")).toBeTruthy();
   });
@@ -182,7 +202,7 @@ describe("ListPage", () => {
     const moves: string[] = [];
     render(<App harness={harness} moves={moves} />);
     await screen.findByText("Beta");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "alp" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "alp" } });
     // Nothing is sent while the user is still typing.
     expect(moves).toEqual([]);
     await waitFor(() => {
@@ -195,18 +215,18 @@ describe("ListPage", () => {
     // A search is a filter: Clear filters empties the box and the address.
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(moves.at(-1)).toBe("/things");
-    expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Search" }).value).toBe("");
   });
 
   it("drops a search typed but not yet sent when Clear filters is pressed", async () => {
     const moves: string[] = [];
     render(<App harness={makeHarness()} moves={moves} start="/things?filter[state]=open" />);
     await screen.findByText("Alpha");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "bet" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "bet" } });
     // Cleared before the pause ends: the typed text must not come back.
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(moves).toEqual(["/things"]);
-    expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Search" }).value).toBe("");
     await new Promise((resolve) => setTimeout(resolve, 450));
     expect(moves).toEqual(["/things"]);
   });
@@ -280,9 +300,26 @@ describe("ListPage", () => {
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
+  it("gives the dialogs reload and setSelected: a made record is listed and opened at its address", async () => {
+    const moves: string[] = [];
+    render(<App harness={makeHarness()} moves={moves} />);
+    await screen.findByText("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Make Gamma" }));
+    expect(await screen.findByRole("link", { name: "Gamma" })).toBeTruthy();
+    expect(screen.getByText("Thing g3")).toBeTruthy();
+    expect(moves).toContain("/things/g3");
+  });
+
+  it("takes gridLabels over the shell's labels of the grid", async () => {
+    render(<App harness={makeHarness()} moves={[]} />);
+    await screen.findByText("Alpha");
+    const filter = screen.getByLabelText<HTMLSelectElement>("Filter by State");
+    expect(filter.options[0]?.textContent).toBe("Every state");
+  });
+
   it("has its labels in Czech", async () => {
     render(<App harness={makeHarness()} moves={[]} culture="cs" />);
-    expect(screen.getByRole("searchbox", { name: "Hledat" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Hledat" })).toBeTruthy();
     await screen.findByText("Alpha");
   });
 });
