@@ -1,0 +1,198 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { main } from "./cli.ts";
+import { webFiles } from "./template.ts";
+import type { WebOptions } from "./template.ts";
+import { lineDiff, movePins, pinnedVersion, settingsFile } from "./upgrade.ts";
+import type { OldRenderer } from "./upgrade.ts";
+
+const OLD = "0.2.0-alpha.8";
+const NEW = "0.2.0-alpha.10";
+const settings = { name: "Tickets", auth: "oidc", apiUrl: "http://localhost:5000" } as const;
+
+/**
+ * The template of an earlier version: today's files at the old version, with a README line the new template changed,
+ * a file the new template removed, and without one the new template added.
+ */
+function oldTemplate(options: WebOptions): Map<string, string> {
+  const files = webFiles(options);
+  const readme = files.get("README.md") ?? "";
+  files.set("README.md", readme + "\nAn old line of the template.\n");
+  files.set("src/legacy.ts", "export const legacy = 1;\n");
+  files.delete("Caddyfile");
+  return files;
+}
+
+const writeTree = (folder: string, files: ReadonlyMap<string, string>): void => {
+  for (const [path, text] of files) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+};
+
+/** Stands in for `npm exec @eolent/web@<old> -- eolent-web add`; counts its calls. */
+const calls: string[] = [];
+const fakeNpm: OldRenderer = (version, given, folder) => {
+  calls.push(version);
+  writeTree(folder, oldTemplate({ ...given, eolentVersion: version }));
+};
+
+describe("eolent-web upgrade", () => {
+  let root = "";
+  let out = "";
+  let err = "";
+  const web = (): string => join(root, "web");
+  const read = (path: string): string => readFileSync(join(web(), path), "utf8");
+  const upgrade = (...args: string[]): Promise<number> =>
+    main(["upgrade", "--web", web(), "--eolent-version", NEW, ...args], fakeNpm);
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "eolent-web-upgrade-test-"));
+    out = "";
+    err = "";
+    calls.length = 0;
+    vi.spyOn(process.stdout, "write").mockImplementation((text) => {
+      out += String(text);
+      return true;
+    });
+    vi.spyOn(process.stderr, "write").mockImplementation((text) => {
+      err += String(text);
+      return true;
+    });
+    // An application that `add` of the old version wrote, with its record.
+    writeTree(web(), oldTemplate({ ...settings, eolentVersion: OLD }));
+    writeFileSync(join(web(), settingsFile), JSON.stringify({ ...settings, eolentVersion: OLD }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("replaces unchanged files, writes added ones, leaves edited and removed ones, and moves the pins", async () => {
+    const edited = read("vite.config.ts") + "// the application's own line\n";
+    writeFileSync(join(web(), "vite.config.ts"), edited);
+    const code = await upgrade("--json");
+    const report = JSON.parse(out) as {
+      ok: boolean;
+      steps: { target: string; status: string; detail?: string }[];
+    };
+    expect(code).toBe(3);
+    expect(report.ok).toBe(true);
+    expect(calls).toEqual([OLD]);
+    const fresh = webFiles({ ...settings, eolentVersion: NEW });
+    expect(read("README.md")).toBe(fresh.get("README.md"));
+    expect(read("Caddyfile")).toBe(fresh.get("Caddyfile"));
+    // The edited file is not touched; the removed one is not deleted; both are listed.
+    expect(read("vite.config.ts")).toBe(edited);
+    expect(read("src/legacy.ts")).toBe("export const legacy = 1;\n");
+    const status = (path: string): string | undefined =>
+      report.steps.find((s) => s.target === join(web(), path))?.status;
+    expect(status("vite.config.ts")).toBe("left");
+    expect(status("src/legacy.ts")).toBe("left");
+    expect(status("README.md")).toBe("done");
+    expect(status("Caddyfile")).toBe("done");
+    expect(pinnedVersion(read("package.json"))).toBe(NEW);
+    expect(JSON.parse(read(settingsFile))).toEqual({ ...settings, eolentVersion: NEW });
+  });
+
+  it("lists the template's change to an edited file as a diff", async () => {
+    writeFileSync(join(web(), "README.md"), read("README.md") + "Our own notes.\n");
+    expect(await upgrade("--json")).toBe(3);
+    const report = JSON.parse(out) as { steps: { target: string; detail?: string }[] };
+    const readme = report.steps.find((s) => s.target === join(web(), "README.md"));
+    expect(readme?.detail).toContain("-An old line of the template.");
+  });
+
+  it("finishes with 0 when nothing was edited", async () => {
+    rmSync(join(web(), "src/legacy.ts"));
+    expect(await upgrade()).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain("next: cd ");
+  });
+
+  it("refuses equal versions without changing anything, and says to pass --from", async () => {
+    const before = read("README.md");
+    expect(await main(["upgrade", "--web", web(), "--eolent-version", OLD], fakeNpm)).toBe(2);
+    expect(err).toContain("--from");
+    expect(calls).toEqual([]);
+    expect(read("README.md")).toBe(before);
+  });
+
+  it("takes --from over the record when the pins were moved by hand", async () => {
+    writeFileSync(join(web(), "package.json"), movePins(read("package.json"), NEW));
+    writeFileSync(join(web(), settingsFile), JSON.stringify({ ...settings, eolentVersion: NEW }));
+    expect(await upgrade()).toBe(2);
+    expect(await upgrade("--from", OLD)).toBe(3);
+    expect(calls).toEqual([OLD]);
+  });
+
+  it("reads the old version from the pins and asks for the parameters of a project made before the record", async () => {
+    rmSync(join(web(), settingsFile));
+    expect(await upgrade()).toBe(2);
+    expect(err).toContain("--name, --auth, --api-url needed");
+    expect(calls).toEqual([]);
+    expect(await upgrade("--name", "Tickets", "--auth", "oidc", "--api-url", "http://localhost:5000")).toBe(
+      3,
+    );
+    expect(calls).toEqual([OLD]);
+    expect(JSON.parse(read(settingsFile))).toEqual({ ...settings, eolentVersion: NEW });
+  });
+
+  it("writes nothing in a dry run", async () => {
+    const before = read("README.md");
+    expect(await upgrade("--dry-run")).toBe(3);
+    expect(read("README.md")).toBe(before);
+    expect(existsSync(join(web(), "Caddyfile"))).toBe(false);
+    expect(pinnedVersion(read("package.json"))).toBe(OLD);
+    expect(out).toContain("planned");
+  });
+
+  it("writes nothing when the old template cannot be rendered", async () => {
+    const before = read("README.md");
+    const failing: OldRenderer = () => {
+      throw new Error("the npm registry is not reachable");
+    };
+    expect(await main(["upgrade", "--web", web(), "--eolent-version", NEW], failing)).toBe(1);
+    expect(err).toContain("not reachable");
+    expect(read("README.md")).toBe(before);
+    expect(pinnedVersion(read("package.json"))).toBe(OLD);
+  });
+});
+
+describe("eolent-web add", () => {
+  it("records its parameters for a later upgrade", async () => {
+    const root = mkdtempSync(join(tmpdir(), "eolent-web-add-test-"));
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const web = join(root, "web");
+      expect(
+        await main([
+          "add",
+          "--web",
+          web,
+          "--name",
+          "Tickets",
+          "--eolent-version",
+          OLD,
+          "--api-url",
+          "http://localhost:5000",
+        ]),
+      ).toBe(0);
+      expect(JSON.parse(readFileSync(join(web, settingsFile), "utf8"))).toEqual({
+        ...settings,
+        eolentVersion: OLD,
+      });
+    } finally {
+      vi.restoreAllMocks();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the line diff", () => {
+  it("shows the changed lines with two lines of context", () => {
+    expect(lineDiff("a\nb\nc\nd\ne\nf\ng", "a\nb\nc\nD\ne\nf\ng")).toBe(" b\n c\n-d\n+D\n e\n f");
+  });
+});
