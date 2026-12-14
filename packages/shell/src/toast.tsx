@@ -22,12 +22,15 @@ interface ToastItem {
   readonly problem?: Problem | undefined;
 }
 
+/** The tone of a `notify` message: an error is shown only through `problem`, so it is drawn and kept as a refusal. */
+export type NoticeTone = Exclude<ToastTone, "error">;
+
 export interface Toasts {
   /** Shows a short message that goes away by itself after a few seconds (and has a button to close it); with an action it stays longer, so there is time to use it. */
-  readonly notify: (message: string, tone?: ToastTone, action?: ToastAction) => void;
+  readonly notify: (message: string, tone?: NoticeTone, action?: ToastAction) => void;
   /**
    * Shows a refusal of something the user asked for (a page action answered with a 409, a 429, a code host that does not answer): the problem's title (the shell's generic one for a made-up problem or a title that is its own
-   * key), its detail and its trace id with a copy button. It stays until the user closes it, is announced at once (`role="alert"`), and is never the toast that makes room for a new one.
+   * key), its detail and its trace id with a copy button. It stays until the user closes it, is announced at once (`role="alert"`), and is never dropped to make room for a success or info toast (when only refusals are left, the oldest refusal goes).
    */
   readonly problem: (problem: Problem) => void;
 }
@@ -72,7 +75,7 @@ export function ToastProvider(props: { readonly children?: ReactNode }): ReactNo
   const t = useT();
   const [items, setItems] = useState<readonly ToastItem[]>([]);
   const next = useRef(0);
-  const notify = useCallback((message: string, tone: ToastTone = "success", action?: ToastAction) => {
+  const notify = useCallback((message: string, tone: NoticeTone = "success", action?: ToastAction) => {
     next.current += 1;
     const item: ToastItem = { id: next.current, message, tone, action };
     setItems((previous) => addToast(previous, item));

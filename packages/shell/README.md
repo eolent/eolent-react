@@ -56,6 +56,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `useToast` (function): The toasts of the shell: `notify("Saved")`. Outside a shell it does nothing.
 - `ToastAction` (interface): A button in a toast that takes back what the message confirms ("Undo"): it runs once and closes the toast.
 - `ToastTone` (type): `"success" | "info" | "error"`: how a toast looks.
+- `NoticeTone` (type): `"success" | "info"`: the tones `notify` takes; an error goes through `problem`, so it is announced and kept like every refusal.
 - `Toasts` (interface): What `useToast` returns: `notify(message, tone?, action?)`, and `problem(refusal)`, which shows a refusal as `ProblemAlert` does (title, detail, trace id with a copy button), stays until it is closed, is announced at once (`role="alert"`) and is never dropped to make room for a success or info toast (of at most three, the oldest success or info toast goes first; when only refusals are left, the oldest refusal goes, so a burst of failures cannot fill the window).
 - `ShellProps` (interface): The props of `Shell`: `registry`, `access`, `path`, `search?`, `onNavigate`, `user?`, `onSignOut?`, `actions?` and `title`.
 - `ResourcesFormatError` (class): Thrown by `parseResources` when the localization body does not have the documented shape.
