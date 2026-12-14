@@ -198,6 +198,19 @@ describe("ListPage", () => {
     expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
   });
 
+  it("drops a search typed but not yet sent when Clear filters is pressed", async () => {
+    const moves: string[] = [];
+    render(<App harness={makeHarness()} moves={moves} start="/things?filter[state]=open" />);
+    await screen.findByText("Alpha");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "bet" } });
+    // Cleared before the pause ends: the typed text must not come back.
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(moves).toEqual(["/things"]);
+    expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(moves).toEqual(["/things"]);
+  });
+
   it("gives load the sort and the filters of the address, as the API names them", async () => {
     const harness = makeHarness();
     render(<App harness={harness} moves={[]} start="/things?sort=-name&filter[state]=closed" />);

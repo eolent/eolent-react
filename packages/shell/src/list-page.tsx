@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { SortKey } from "@eolent/api-client";
 import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Text, Toolbar } from "@eolent/ui";
@@ -35,7 +35,7 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly searchable?: boolean;
   /** Loads one page: call the client with the query's `sort`, `filter`, `q` and `cursor`. A new sort, filter or search starts again from the first page. */
   readonly load: (query: ListQuery<S, F>, signal: AbortSignal) => Promise<ListPageOfItems<T>>;
-  /** What else the list depends on (the client, a scope): a change starts again from the first page. */
+  /** What else the list depends on (the client, a scope): a change starts again from the first page. Keep the same length on every render, as the deps of a hook. */
   readonly deps?: readonly unknown[];
   /** The columns; a function of `open` when a cell opens the record (the `onSelect` of a `RecordLink`). Keep its identity stable (`useCallback`, `useMemo`), it is read once per identity. */
   readonly columns: readonly GridColumn<T>[] | ((open: (id: string) => void) => readonly GridColumn<T>[]);
@@ -158,6 +158,13 @@ export function useListPage<T extends object, const S extends string, const F ex
         : given,
     [given],
   );
+  // Clear filters also drops a search typed but not yet sent: the box is mounted afresh, so its pending text and its timer go with it.
+  const [clears, setClears] = useState(0);
+  const { clear: clearGrid } = grid;
+  const clear = useCallback(() => {
+    setClears((count) => count + 1);
+    clearGrid();
+  }, [clearGrid]);
   const close = (): void => {
     setSelected(undefined);
   };
@@ -166,6 +173,7 @@ export function useListPage<T extends object, const S extends string, const F ex
       <Toolbar>
         {options.searchable === true ? (
           <SearchBox
+            key={clears}
             value={grid.search}
             label={options.searchLabel ?? t("shell.list.search")}
             onCommit={grid.onSearchChange}
@@ -173,7 +181,7 @@ export function useListPage<T extends object, const S extends string, const F ex
         ) : null}
         {options.toolbar}
         {grid.filtered ? (
-          <Button variant="ghost" onClick={grid.clear}>
+          <Button variant="ghost" onClick={clear}>
             {t("shell.grid.clear")}
           </Button>
         ) : null}
