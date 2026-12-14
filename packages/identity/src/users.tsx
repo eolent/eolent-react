@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  ListPage,
   ProblemAlert,
   RecordLink,
   useAsk,
   useCreateRequest,
   useDate,
-  useGridQuery,
-  useSelectedRecord,
   useT,
   useUnsavedChanges,
 } from "@eolent/shell";
@@ -21,18 +20,14 @@ import {
   Badge,
   Button,
   Choice,
-  DataGrid,
   Dialog,
   EmptyState,
-  Input,
   LoadMore,
-  Page,
   Section,
   Spinner,
   Stack,
   Tabs,
   Text,
-  Toolbar,
 } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
@@ -110,40 +105,14 @@ export function UsersPage(): ReactNode {
   const t = useT();
   const date = useDate();
   const client = useClient();
-  // The search is in the address (`?q=jana`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=disabled`), so a filtered list can be linked and reloaded.
-  const grid = useGridQuery<SortableProperties[UsersPath], FilterableProperties[UsersPath]>({
-    sortable,
-    filterable,
-    searchable: true,
-  });
-  const filtered = grid.filtered;
-  const [selected, setSelected] = useSelectedRecord("/users");
   const [inviting, setInviting] = useState(false);
   // While the invitation is on its way the dialog cannot be closed: closing it would drop the form's idempotency key, and a second try would be a second invitation.
   const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setInviting(true);
   });
-  const status = grid.apiFilter.status;
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/users", {
-        query: {
-          limit: 25,
-          ...(cursor === undefined ? {} : { cursor }),
-          ...grid.apiQuery,
-        },
-        sort: grid.apiSort,
-        ...(status === undefined || status === "" ? {} : { filter: { status } }),
-        signal,
-      }),
-    [client, grid.key],
-  );
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const columns = useMemo<readonly GridColumn<UserRow>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<UserRow>[] => [
       {
         id: "displayName",
         header: t("identity.field.displayName"),
@@ -155,7 +124,7 @@ export function UsersPage(): ReactNode {
             variant="ghost"
             size="sm"
             onSelect={() => {
-              select.current(user.id);
+              open(user.id);
             }}
           >
             {user.displayName ?? user.email}
@@ -183,20 +152,34 @@ export function UsersPage(): ReactNode {
     ],
     [t, date],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("identity.grid.filterBy", { header }),
-      from: (header: string) => t("identity.grid.from", { header }),
-      to: (header: string) => t("identity.grid.to", { header }),
-      any: t("identity.status.any"),
-      columns: t("identity.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
+  const gridLabels = useMemo(() => ({ any: t("identity.status.any") }), [t]);
+  // The search is in the address (`?q=jana`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=disabled`), so a filtered list can be linked and reloaded.
   return (
-    <Page
+    <ListPage<UserRow, SortableProperties[UsersPath], FilterableProperties[UsersPath]>
       title={t("identity.users.title")}
+      sortable={sortable}
+      filterable={filterable}
+      searchable
+      searchLabel={t("identity.search")}
+      base="/users"
+      deps={[client]}
+      load={(query, signal) => {
+        const status = query.filter.status;
+        return client.get("/api/v1/users", {
+          query: {
+            limit: 25,
+            ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            ...(query.q === undefined ? {} : { q: query.q }),
+          },
+          sort: query.sort,
+          ...(status === undefined || status === "" ? {} : { filter: { status } }),
+          signal,
+        });
+      }}
+      columns={columns}
+      getRowId={(user) => user.id}
+      gridLabels={gridLabels}
+      empty={{ none: t("identity.users.none"), noMatch: t("identity.empty") }}
       actions={
         <Allowed permission="Identity.Users.Invite">
           <Button
@@ -208,83 +191,30 @@ export function UsersPage(): ReactNode {
           </Button>
         </Allowed>
       }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <UserDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
-          <Dialog
-            open={inviting}
-            dismissible={!busy}
-            title={t("identity.users.invite")}
-            onClose={() => {
+      detail={(id, close, page) => <UserDetail id={id} onChanged={page.reload} onClose={close} />}
+      dialogs={(page) => (
+        <Dialog
+          open={inviting}
+          dismissible={!busy}
+          title={t("identity.users.invite")}
+          onClose={() => {
+            setInviting(false);
+          }}
+        >
+          <InviteUser
+            onPending={setBusy}
+            onInvited={(id) => {
+              setInviting(false);
+              page.setSelected(id);
+              page.reload();
+            }}
+            onCancel={() => {
               setInviting(false);
             }}
-          >
-            <InviteUser
-              onPending={setBusy}
-              onInvited={(id) => {
-                setInviting(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setInviting(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      <Toolbar>
-        <Input
-          aria-label={t("identity.search")}
-          placeholder={t("identity.search")}
-          maxWidth="lg"
-          value={grid.search}
-          onChange={(event) => {
-            grid.onSearchChange(event.target.value);
-          }}
-        />
-        {filtered ? (
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("identity.filter.clear")}
-          </Button>
-        ) : null}
-      </Toolbar>
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(user) => user.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "identity.empty" : "identity.users.none")}</EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("identity.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+          />
+        </Dialog>
+      )}
+    />
   );
 }
 

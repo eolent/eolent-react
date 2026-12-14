@@ -172,7 +172,7 @@ describe("ListPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Things" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh now" })).toBeTruthy();
     expect(screen.getByText("Everything there is.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Search" })).toBeTruthy();
     expect(await screen.findByText("Alpha")).toBeTruthy();
     expect(screen.getByText("Beta")).toBeTruthy();
   });
@@ -182,7 +182,7 @@ describe("ListPage", () => {
     const moves: string[] = [];
     render(<App harness={harness} moves={moves} />);
     await screen.findByText("Beta");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "alp" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "alp" } });
     // Nothing is sent while the user is still typing.
     expect(moves).toEqual([]);
     await waitFor(() => {
@@ -195,7 +195,7 @@ describe("ListPage", () => {
     // A search is a filter: Clear filters empties the box and the address.
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(moves.at(-1)).toBe("/things");
-    expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Search" }).value).toBe("");
   });
 
   it("gives load the sort and the filters of the address, as the API names them", async () => {
@@ -269,7 +269,7 @@ describe("ListPage", () => {
 
   it("has its labels in Czech", async () => {
     render(<App harness={makeHarness()} moves={[]} culture="cs" />);
-    expect(screen.getByRole("searchbox", { name: "Hledat" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Hledat" })).toBeTruthy();
     await screen.findByText("Alpha");
   });
 });
