@@ -2198,7 +2198,7 @@ export interface operations {
                             claim: string;
                             count: number;
                             /** Format: date-time */
-                            lastSeenAt: string | null;
+                            lastSeenAt?: string | null;
                         };
                         externalGrants?: {
                             resource: string;
@@ -2596,7 +2596,7 @@ export interface operations {
                             schedule?: {
                                 cron: string;
                                 timeZone: string;
-                                calendar: string | null;
+                                calendar?: string | null;
                             } | null;
                             /** Format: date-time */
                             nextOccurrenceAt?: string | null;
@@ -2652,7 +2652,7 @@ export interface operations {
                         schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
                         nextOccurrenceAt?: string | null;
@@ -2724,7 +2724,7 @@ export interface operations {
                         schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
                         nextOccurrenceAt?: string | null;
@@ -4415,7 +4415,7 @@ export interface operations {
                             schedule?: {
                                 cron: string;
                                 timeZone: string;
-                                calendar: string | null;
+                                calendar?: string | null;
                             } | null;
                             /** Format: date-time */
                             nextOccurrenceAt?: string | null;
@@ -4480,7 +4480,7 @@ export interface operations {
                         schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
                         nextOccurrenceAt?: string | null;
@@ -4552,7 +4552,7 @@ export interface operations {
                         schedule?: {
                             cron: string;
                             timeZone: string;
-                            calendar: string | null;
+                            calendar?: string | null;
                         } | null;
                         /** Format: date-time */
                         nextOccurrenceAt?: string | null;
