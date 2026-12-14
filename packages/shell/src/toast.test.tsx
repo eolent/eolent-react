@@ -76,6 +76,20 @@ describe("a refusal toast", () => {
     expect(screen.queryByText("First refusal")).toBeNull();
     expect(screen.getByText("Fourth refusal")).toBeTruthy();
   });
+
+  it("shows a new confirmation even when three refusals are open: the oldest refusal makes room", () => {
+    const view = renderHook(() => useToast(), { wrapper });
+    act(() => {
+      view.result.current.problem(refusal("A.First", "First refusal"));
+      view.result.current.problem(refusal("A.Second", "Second refusal"));
+      view.result.current.problem(refusal("A.Third", "Third refusal"));
+      view.result.current.notify("Removed", "success", { label: "Undo", run: () => undefined });
+    });
+    expect(screen.getByText("Removed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+    expect(screen.queryByText("First refusal")).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+  });
 });
 
 describe("useChange with failure: toast", () => {

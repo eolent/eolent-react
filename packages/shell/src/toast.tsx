@@ -30,7 +30,7 @@ export interface Toasts {
   readonly notify: (message: string, tone?: NoticeTone, action?: ToastAction) => void;
   /**
    * Shows a refusal of something the user asked for (a page action answered with a 409, a 429, a code host that does not answer): the problem's title (the shell's generic one for a made-up problem or a title that is its own
-   * key), its detail and its trace id with a copy button. It stays until the user closes it, is announced at once (`role="alert"`), and is never dropped to make room for a success or info toast (when only refusals are left, the oldest refusal goes).
+   * key), its detail and its trace id with a copy button. It stays until the user closes it, is announced at once (`role="alert"`), and outlasts every older success or info toast (an older one makes room first; only when nothing but refusals is open does the oldest refusal go, because the newest toast is always shown).
    */
   readonly problem: (problem: Problem) => void;
 }
@@ -42,16 +42,16 @@ const silent: Toasts = { notify: () => undefined, problem: () => undefined };
 const toastLimit = 3;
 
 /**
- * Adds a toast and makes room when there are too many: the oldest success or info toast goes, never a refusal the user has not closed; when only refusals are left, the oldest refusal goes, so a burst of failures cannot fill the
- * window.
+ * Adds a toast and makes room when there are too many. The new toast is always shown (a confirmation or an Undo is never lost). Of the older ones, the oldest success or info toast goes first; when only refusals are left, the
+ * oldest refusal goes, so a burst of failures cannot fill the window.
  */
 function addToast(items: readonly ToastItem[], item: ToastItem): readonly ToastItem[] {
-  const next = [...items, item];
-  while (next.length > toastLimit) {
-    const passing = next.findIndex((entry) => entry.tone !== "error");
-    next.splice(passing < 0 ? 0 : passing, 1);
+  const older = [...items];
+  while (older.length >= toastLimit) {
+    const passing = older.findIndex((entry) => entry.tone !== "error");
+    older.splice(passing < 0 ? 0 : passing, 1);
   }
-  return next;
+  return [...older, item];
 }
 
 const ToastContext = createContext<Toasts>(silent);
