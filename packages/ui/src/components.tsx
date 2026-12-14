@@ -358,7 +358,11 @@ export function FormField({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className={cn("flex flex-col gap-1.5", wide === true && "col-span-full", className)}>
+    // data-form-field lets a Toolbar line its controls up by the control when it holds a field.
+    <div
+      className={cn("flex flex-col gap-1.5", wide === true && "col-span-full", className)}
+      data-form-field=""
+    >
       <Label
         htmlFor={htmlFor}
         className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}

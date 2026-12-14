@@ -390,6 +390,15 @@ code {
   gap: var(--plain-space-md);
 }
 
+/* A toolbar that holds a field lines up by the control: labels on one line, controls on the next, help text below. */
+.plain-toolbar:has(> .plain-field) {
+  align-items: flex-start;
+}
+
+.plain-toolbar:has(> .plain-field) > :not(.plain-field) {
+  margin-top: calc(1lh + var(--plain-space-xs));
+}
+
 .plain-page {
   display: flex;
   flex-direction: column;
