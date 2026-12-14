@@ -65,7 +65,7 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
 }
 
 /** What `useListPage` gives back: the page, and what a screen needs to wire its actions. */
-export interface ListPageState<T, S extends string, F extends string> {
+export interface ListPageState<S extends string, F extends string, T = unknown> {
   readonly element: ReactNode;
   /** The rows loaded so far, for what a screen derives from them (the names of records the rows point to). */
   readonly items: readonly T[];
@@ -129,7 +129,7 @@ function SearchBox(props: {
  */
 export function useListPage<T extends object, const S extends string, const F extends string>(
   options: ListPageOptions<T, S, F>,
-): ListPageState<T, S, F> {
+): ListPageState<S, F, T> {
   const t = useT();
   const shellLabels = useGridLabels();
   const { gridLabels } = options;
@@ -181,7 +181,9 @@ export function useListPage<T extends object, const S extends string, const F ex
   const close = (): void => {
     setSelected(undefined);
   };
-  const controls: ListPageControls = { reload: list.reload, setSelected };
+  // One object while reload and setSelected stay the same, so a dialog or a detail that depends on it is not redone.
+  const { reload } = list;
+  const controls = useMemo<ListPageControls>(() => ({ reload, setSelected }), [reload, setSelected]);
   const toolbar =
     options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
       <Toolbar>

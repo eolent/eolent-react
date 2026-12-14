@@ -350,8 +350,8 @@ export function ToastRegion({ className, ...props }: ComponentProps<"div">): Rea
 }
 
 export type ToastProps = ComponentProps<"div"> & {
-  /** `success` (the default): something was done ("Saved"); `info`: something to know. */
-  readonly tone?: "success" | "info";
+  /** `success` (the default): something was done ("Saved"); `info`: something to know; `error`: something the user asked for was refused (it is set apart as a failure, the way a destructive `Alert` is). */
+  readonly tone?: "success" | "info" | "error";
 };
 
 /** A short message in a `ToastRegion`: its text and its buttons (an action such as "Undo", and Close; `Button size="xs"`) in a row (`<div>`). */
@@ -361,6 +361,7 @@ export function Toast({ tone = "success", className, ...props }: ToastProps): Re
       className={cn(
         "pointer-events-auto flex max-w-sm items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg",
         tone === "success" && "border-l-4 border-l-primary",
+        tone === "error" && "border-l-4 border-l-destructive",
         className,
       )}
       {...props}
