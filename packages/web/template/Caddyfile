@@ -7,7 +7,10 @@
 #endif
 # WEB_CONNECT_ORIGINS (checked by scripts/start-web.sh) adds the outside services that screens call from the browser to connect-src; empty, the browser calls nothing else.
 {$SITE_ADDRESS:localhost} {
-	encode zstd gzip
+	# Everything but the API is compressed. Caddy changes the ETag of a response it compresses ("…-gzip"), and the host refuses
+	# that tag when the browser sends it back in If-Match (412), so every change of a record would fail.
+	@compress not path /api/*
+	encode @compress zstd gzip
 
 	header {
 		X-Content-Type-Options nosniff
