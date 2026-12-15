@@ -322,6 +322,17 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("As on the invoice").id).toBe("name-help");
         expect(control.getAttribute("aria-describedby")).toBe("name-help name-error");
       });
+
+      it("a form field's label has an id, so a value that is not a control can be named by it", () => {
+        render(
+          <ui.FormField htmlFor="id" label="Id">
+            <span id="id" role="note" aria-labelledby="id-label">
+              4bf92f35
+            </span>
+          </ui.FormField>,
+        );
+        expect(screen.getByRole("note", { name: "Id" }).textContent).toBe("4bf92f35");
+      });
     });
 
     describe("content", () => {
