@@ -42,24 +42,27 @@ async function newWidget(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("cell", { name })).toBeVisible();
 }
 
-const tab = (page: Page, name: string): Promise<void> => page.getByRole("tab", { name, exact: true }).click();
+const edit = (page: Page): Promise<void> => page.getByRole("button", { name: "Edit", exact: true }).click();
 
-test("a gadget has its own address with tabs", async ({ page }) => {
+test("a gadget has its own address, and its links and its tree under its fields", async ({ page }) => {
   await signIn(page);
   const name = `record ${stamp()}`;
   await newGadget(page, name);
   await expect(page).toHaveURL(/\/gadgets\/[0-9a-f-]+$/);
-  for (const section of ["Details", "Links", "Hierarchy"]) {
-    await expect(page.getByRole("tab", { name: section, exact: true })).toBeVisible();
+  for (const part of ["Links", "Hierarchy"]) {
+    await expect(page.getByRole("region", { name: part, exact: true })).toBeVisible();
   }
+  // It opens to read: no input of the record until Edit.
+  await expect(page.locator("#record-name")).toHaveCount(0);
 });
 
 test("the edit form has two columns and saves; ISO codes are suggested", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await newGadget(page, `form ${stamp()}`);
-  const name = page.locator("#gadget-name");
-  const country = page.locator("#gadget-countryCode");
+  await edit(page);
+  const name = page.locator("#record-name");
+  const country = page.locator("#record-countryCode");
   // Two columns: the second field of the form sits beside the first, not under it.
   const first = await name.boundingBox();
   const second = await country.boundingBox();
@@ -69,9 +72,11 @@ test("the edit form has two columns and saves; ISO codes are suggested", async (
   const list = await country.getAttribute("list");
   await expect(page.locator(`[id="${list ?? ""}"] option[value="CZ"]`)).toHaveCount(1);
   await country.fill("CZ");
-  await page.locator("#gadget-currencyCode").fill("CZK");
+  await page.locator("#record-currencyCode").fill("CZK");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  // Saved: the record is shown to read again.
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.locator("#record-name")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "CZK", exact: true }).first()).toBeVisible();
 });
 
@@ -81,13 +86,13 @@ test("a parent is chosen with a picker, the tree shows it, and a cycle is refuse
   const child = `child ${stamp()}`;
   await newGadget(page, parent);
   await newGadget(page, child, parent);
-  await tab(page, "Hierarchy");
   const tree = page.getByRole("list", { name: "Hierarchy" });
   await expect(tree.getByRole("listitem")).toHaveText([parent, child]);
   // The parent's record, from the tree: the child cannot become its parent.
   await tree.getByRole("link", { name: parent, exact: true }).click();
   await expect(page.getByRole("heading", { level: 2, name: new RegExp(parent) })).toBeVisible();
-  await page.locator("#gadget-parentId").fill(child);
+  await edit(page);
+  await page.locator("#record-parentId").fill(child);
   await page.getByRole("listbox").getByRole("option", { name: child, exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("A gadget cannot be below itself.").first()).toBeVisible();
@@ -101,7 +106,6 @@ test("a link has dates; ended ones show only with the history on, and ending ask
   await newWidget(page, widget);
   await openGadgets(page);
   await newGadget(page, `linked ${stamp()}`);
-  await tab(page, "Links");
   await page.getByRole("button", { name: "New link", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New link" });
   await dialog.getByLabel("Widget", { exact: true }).fill(widget);
@@ -165,14 +169,15 @@ test("leaving an edited form asks first", async ({ page }) => {
   await signIn(page);
   const name = `guarded ${stamp()}`;
   await newGadget(page, name);
-  await page.locator("#gadget-name").fill(`${name} changed`);
+  await edit(page);
+  await page.locator("#record-name").fill(`${name} changed`);
   await page
     .getByRole("navigation", { name: "Main menu" })
     .getByRole("link", { name: "Widgets", exact: true })
     .click();
   const leave = page.getByRole("dialog", { name: "Leave without saving?" });
   await leave.getByRole("button", { name: "Stay" }).click();
-  await expect(page.locator("#gadget-name")).toHaveValue(`${name} changed`);
+  await expect(page.locator("#record-name")).toHaveValue(`${name} changed`);
 });
 
 test("a second gadget of the same name asks whether it is a different one", async ({ page }) => {

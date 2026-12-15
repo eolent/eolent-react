@@ -1,11 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useAsk, useT, useUnsavedChanges } from "@eolent/shell";
-import { hasErrorCode, useChange, useResource } from "@eolent/shell/data";
-import { Fields, StaleNotice, patchBody, valuesOf } from "@eolent/shell/forms";
-import type { Values } from "@eolent/shell/forms";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, RecordLink, useT } from "@eolent/shell";
+import { useChange, useResource } from "@eolent/shell/data";
 import {
   Badge,
   Button,
@@ -26,178 +24,11 @@ import {
   TreeItem,
 } from "@eolent/ui";
 import { useBenchClient } from "./client.tsx";
-import type { Gadget, GadgetLink, NewGadget } from "./client.tsx";
-import { Distinct, NewLinkForm, nameTaken, useGadgetSpecs } from "./forms.tsx";
-import { GadgetPicker } from "./pickers.tsx";
-
-const names = ["name", "parentId", "countryCode", "currencyCode"] as const;
-
-function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  return (
-    <StaleNotice
-      stale={props.stale}
-      onReload={props.onReload}
-      title={t("sample.gadgets.stale.title")}
-      detail={t("sample.gadgets.stale.detail")}
-      reloadLabel={t("sample.gadgets.stale.reload")}
-    />
-  );
-}
-
-/** The two-column edit form of a gadget, with the guard of unsaved changes, and its deactivation. */
-export function DetailsTab(props: {
-  readonly gadget: Gadget;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useBenchClient();
-  const specs = useGadgetSpecs();
-  const change = useChange();
-  const action = useChange();
-  const [ask, asking] = useAsk();
-  const { gadget } = props;
-  const original = valuesOf(gadget, names);
-  const [edits, setEdits] = useState<Values>({});
-  const [distinct, setDistinct] = useState(false);
-  const [asked, setAsked] = useState(false);
-  if (!asked && hasErrorCode(change.problem, nameTaken)) {
-    setAsked(true);
-  }
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Gadgets.Gadgets.Update");
-  const body = patchBody(values, original, names);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  const set = (name: string, value: string): void => {
-    setEdits((previous) => ({ ...previous, [name]: value }));
-    if (name === "name") {
-      // Another name is another question.
-      setDistinct(false);
-    }
-  };
-  const toggle = (): void => {
-    const path = gadget.active
-      ? "/api/v1/gadgets/{gadgetId}/actions/deactivate"
-      : "/api/v1/gadgets/{gadgetId}/actions/reactivate";
-    void action
-      .run(() =>
-        client.post(path, { path: { gadgetId: gadget.id }, headers: { "If-Match": ifMatch(gadget) } }),
-      )
-      .then((saved) => {
-        if (saved !== undefined) {
-          props.onSaved();
-        }
-      });
-  };
-  return (
-    <Stack gap="xl">
-      {asking}
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!allowed) {
-            return;
-          }
-          void change
-            .run(() =>
-              client.patch("/api/v1/gadgets/{gadgetId}", {
-                path: { gadgetId: gadget.id },
-                body: {
-                  ...(body as unknown as Partial<NewGadget>),
-                  ...(distinct ? { confirmDistinct: true } : {}),
-                },
-                headers: { "If-Match": ifMatch(gadget) },
-              }),
-            )
-            .then((saved) => {
-              if (saved !== undefined) {
-                setEdits({});
-                setAsked(false);
-                // The answer was for this save only: a later name that is taken asks again.
-                setDistinct(false);
-                props.onSaved();
-              }
-            });
-        }}
-      >
-        <Stack>
-          <Fields
-            prefix="gadget"
-            columns={2}
-            specs={specs}
-            values={values}
-            errors={change.fields}
-            disabled={change.pending || !allowed}
-            onChange={set}
-          />
-          <GadgetPicker
-            id="gadget-parentId"
-            label={t("sample.gadgets.parent")}
-            emptyLabel={t("sample.gadgets.noParent")}
-            except={gadget.id}
-            value={values.parentId ?? ""}
-            error={change.fields.parentId}
-            disabled={change.pending || !allowed}
-            onChange={(id) => {
-              set("parentId", id);
-            }}
-          />
-          <Distinct shown={asked} checked={distinct} onChange={setDistinct} />
-          <Stale
-            stale={change.stale}
-            onReload={() => {
-              change.clear();
-              props.onReload();
-            }}
-          />
-          {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-          <Allowed permission="Gadgets.Gadgets.Update">
-            <Stack direction="horizontal" justify="end">
-              <Button type="submit" disabled={change.pending || unchanged}>
-                {t("sample.gadgets.save")}
-              </Button>
-            </Stack>
-          </Allowed>
-        </Stack>
-      </form>
-      <Allowed permission="Gadgets.Gadgets.Deactivate">
-        <Stack gap="sm">
-          {action.problem === undefined ? null : <ProblemAlert problem={action.problem} />}
-          <Stack direction="horizontal">
-            <Button
-              variant={gadget.active ? "destructive" : "outline"}
-              disabled={action.pending}
-              onClick={() => {
-                if (!gadget.active) {
-                  toggle();
-                  return;
-                }
-                ask(
-                  {
-                    title: t("sample.gadgets.deactivate.title", { name: gadget.name }),
-                    detail: t("sample.gadgets.deactivate.detail"),
-                    confirmLabel: t("sample.gadgets.deactivate"),
-                    cancelLabel: t("sample.gadgets.cancel"),
-                    destructive: true,
-                  },
-                  toggle,
-                );
-              }}
-            >
-              {t(gadget.active ? "sample.gadgets.deactivate" : "sample.gadgets.reactivate")}
-            </Button>
-          </Stack>
-        </Stack>
-      </Allowed>
-    </Stack>
-  );
-}
+import type { Gadget, GadgetLink } from "./client.tsx";
+import { NewLinkForm } from "./forms.tsx";
 
 /** The dated links of a gadget to widgets: the open ones, or all of them with the history on. */
-export function LinksTab(props: { readonly gadget: Gadget }): ReactNode {
+export function Links(props: { readonly gadget: Gadget }): ReactNode {
   const t = useT();
   const client = useBenchClient();
   const [history, setHistory] = useState(false);
@@ -398,7 +229,7 @@ export function treeOf(
   return nodes;
 }
 
-export function HierarchyTab(props: { readonly gadget: Gadget }): ReactNode {
+export function Hierarchy(props: { readonly gadget: Gadget }): ReactNode {
   const t = useT();
   const client = useBenchClient();
   // The bench has few gadgets: one page of the largest size holds its trees.
@@ -413,7 +244,7 @@ export function HierarchyTab(props: { readonly gadget: Gadget }): ReactNode {
     return <ProblemAlert problem={result.problem} onRetry={reload} />;
   }
   return (
-    <Stack as="ul" gap="xs" aria-label={t("sample.gadgets.tab.hierarchy")}>
+    <Stack as="ul" gap="xs" aria-label={t("sample.gadgets.hierarchy")}>
       {treeOf(result.value.items, props.gadget.id).map(({ gadget, depth }) => (
         <TreeItem key={gadget.id} data-depth={depth} level={depth}>
           {gadget.id === props.gadget.id ? (

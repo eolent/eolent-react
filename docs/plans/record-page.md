@@ -46,6 +46,8 @@ As with the list page, the parts exist (`DetailList`, `Detail`, `Fields`, `useCh
 
 **L2d, the platform screens, one pull request per package** (decision 9). Screenshot images change on purpose; the before and after images go in each pull request.
 
+**L2d, what moved and what did not (decision 9):** tenants, users, roles, the audit log's entry, jobs (tenant and host) and the sample's gadgets are `RecordSection`s; webhooks moved with L2b. On the way `RecordSection` gained what they needed: `fields` as a function of the record (the actor of an audit entry), an idempotency key per action (_Run now_), and `picker` of `FieldSpec` (a gadget's parent). **The sample's widgets** have no open record, so there is nothing to move.
+
 **L2e, the generated detail (`packages/web`)** and its golden files.
 
 **L2f, the texts for agents**, here and in the web template; the plugin skill change is a pull request in `eolent-claude-plugin` after L2b is released.

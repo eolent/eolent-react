@@ -66,6 +66,21 @@ export interface FieldSpecBase {
   readonly setField?: string;
   /** For a `badge`: the variant of `Badge` for each value (`{ failed: "destructive", active: "success" }`); a value not listed is `secondary`. */
   readonly tones?: Readonly<Record<string, BadgeTone>>;
+  /**
+   * For a reference to another record: draws the picker that chooses it in a form (an `EntityPicker` of that record), in place of an input. The picker draws its own label, hint and error from what it is given. The read view shows the field as its
+   * `display` says (`record` with `labelField` for the name).
+   */
+  readonly picker?: (field: PickerField) => ReactNode;
+}
+
+/** What `Fields` gives the `picker` of a `FieldSpec`: the props of an `EntityPicker` that belong to the form. */
+export interface PickerField {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+  readonly disabled: boolean;
+  readonly error: string | undefined;
 }
 
 /** The look of a `badge` value: a variant of `Badge` of the `@eolent/ui` contract. */
@@ -158,6 +173,22 @@ export function Fields(props: {
         const id = `${props.prefix}-${spec.name}`;
         const error = props.errors[spec.name];
         const value = props.values[spec.name] ?? "";
+        if (spec.picker !== undefined && spec.readOnly !== true) {
+          return (
+            <Fragment key={spec.name}>
+              {spec.picker({
+                id,
+                label: spec.label,
+                value,
+                onChange: (next) => {
+                  props.onChange(spec.name, next);
+                },
+                disabled: props.disabled === true,
+                error,
+              })}
+            </Fragment>
+          );
+        }
         const common = {
           id,
           value,

@@ -158,6 +158,44 @@ describe("RecordSection", () => {
     expect(other.mock.calls[0]?.[1]).not.toBe(keys[0]);
   });
 
+  it("draws a field with a picker as that picker in the form, saves what it chose", async () => {
+    const save = vi.fn((_record: Thing, changes: Readonly<Record<string, string | null>>) =>
+      Promise.resolve(changes),
+    );
+    setup({
+      load: () => Promise.resolve({ ...thing(), ownerId: "u1", ownerName: "Ann Example" }),
+      fields: [
+        ...fields,
+        {
+          name: "ownerId",
+          label: "Owner",
+          display: "record",
+          recordBase: "/people",
+          labelField: "ownerName",
+          picker: (field) => (
+            <button
+              id={field.id}
+              onClick={() => {
+                field.onChange("u2");
+              }}
+            >
+              {`${field.label}: ${field.value}`}
+            </button>
+          ),
+        },
+      ],
+      update: { permission: "Things.Update", save },
+    });
+    expect(await screen.findByRole("link", { name: "Ann Example" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Owner: u1" }));
+    expect(screen.getByRole("button", { name: "Owner: u2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(save.mock.calls[0]?.[1]).toEqual({ ownerId: "u2" });
+    });
+  });
+
   it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],
