@@ -35,6 +35,8 @@ export interface RecordAction<R> {
 export interface RecordUpdate<R> {
   /** The update permission: _Edit_ is shown only to whoever holds it. */
   readonly permission: string;
+  /** Whether this record can be edited (a built-in role cannot); always when left out. */
+  readonly shown?: (record: R) => boolean;
   /**
    * Saves the merge patch of the changed fields: only the fields that differ from the loaded record, as trimmed text, an emptied one as `null`; a `readOnly` field is never in it and an empty `secret` is never sent. Convert numbers and
    * booleans before sending (`numberOrNull`, `booleanOrNull`) and send `If-Match` with `ifMatch(record)`.
@@ -50,8 +52,8 @@ export interface RelatedPart<R> {
   readonly title: ReactNode;
   /** The read permission of what the part lists; a part whose permission is not held is not rendered and sends no request. */
   readonly permission: string;
-  /** The part's content: a component that loads what it shows and shows its own problem. */
-  readonly render: (record: R) => ReactNode;
+  /** The part's content: a component that loads what it shows and shows its own problem. It calls `changed` after a call that changed the record itself (a role given to a user): the record is read again and `onChanged` is called. Not rendered while the form is open, and a call that ends after the form opened does not replace what was typed. */
+  readonly render: (record: R, changed: () => void) => ReactNode;
 }
 
 /** The props of `RecordSection`. */
@@ -128,13 +130,24 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
   const loadOnce = useRef(load).current;
   const { result, reload } = useResource(loadOnce, [loadOnce]);
   const change = useChange();
-  const [editing, setEditing] = useState(false);
+  // The record the open form edits (undefined: no form is open). A read that answers while it is open (a timed one, one a related part asked for) does not replace it, so what was typed stays; a save of it then meets the stale notice.
+  const [edited, setEdited] = useState<R | undefined>(undefined);
+  const editing = edited !== undefined;
   // The last record read: a timed read that fails keeps it on screen under a notice; only a failed first read replaces the view.
   const [lastGood, setLastGood] = useState<R | undefined>(undefined);
   if (result.state === "done" && result.value !== lastGood) {
     setLastGood(result.value);
   }
-  const record = result.state === "done" ? result.value : result.state === "failed" ? lastGood : undefined;
+  // Only the reload the person asks for in the stale notice gives the form a new record: the first read that answers after the one known then.
+  const [reloadedFrom, setReloadedFrom] = useState<unknown>(undefined);
+  if (reloadedFrom !== undefined && result !== reloadedFrom && result.state === "done") {
+    setReloadedFrom(undefined);
+    if (editing) {
+      setEdited(result.value);
+    }
+  }
+  const latest = result.state === "done" ? result.value : result.state === "failed" ? lastGood : undefined;
+  const record = edited ?? latest;
 
   // A record in a moving state is read again on a timer, paused while the form or the stale notice is open.
   const timed = useRef(false);
@@ -184,8 +197,15 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
       record={record}
       change={change}
       editing={editing}
-      setEditing={setEditing}
+      setEditing={(open) => {
+        setReloadedFrom(undefined);
+        setEdited(open ? record : undefined);
+      }}
       onReload={reload}
+      onReloadForm={() => {
+        setReloadedFrom(result);
+        reload();
+      }}
       onDone={changed}
     />
   );
@@ -200,6 +220,7 @@ function RecordView<R extends object>(
     readonly editing: boolean;
     readonly setEditing: (editing: boolean) => void;
     readonly onReload: () => void;
+    readonly onReloadForm: () => void;
     readonly onDone: () => void;
   },
 ): ReactNode {
@@ -258,7 +279,8 @@ function RecordView<R extends object>(
       <Button
         variant={removal ? "destructive" : "outline"}
         size="sm"
-        disabled={change.pending}
+        // An action reads the record again, which would replace what is typed in the open form.
+        disabled={change.pending || editing}
         onClick={() => {
           runAction(action, removal);
         }}
@@ -278,7 +300,7 @@ function RecordView<R extends object>(
   const header = (
     <Inline gap="sm" wrap>
       {(props.actions ?? []).map((action) => button(action, false))}
-      {update === undefined || editing ? null : (
+      {update === undefined || editing || update.shown?.(record) === false ? null : (
         <Guarded permission={update.permission}>
           <Button
             variant="outline"
@@ -327,7 +349,7 @@ function RecordView<R extends object>(
           record={record}
           update={update}
           change={change}
-          onReload={props.onReload}
+          onReload={props.onReloadForm}
           onSaved={() => {
             setEditing(false);
             props.onDone();
@@ -343,9 +365,11 @@ function RecordView<R extends object>(
           <RecordFields specs={readFields} record={record} />
         </Stack>
       )}
-      {(props.related ?? []).map((part) => (
-        <Related key={part.id} part={part} record={record} />
-      ))}
+      {editing
+        ? null
+        : (props.related ?? []).map((part) => (
+            <Related key={part.id} part={part} record={record} onChanged={props.onDone} />
+          ))}
     </Section>
   );
 }
@@ -354,14 +378,18 @@ function Guarded(props: { readonly permission: string; readonly children?: React
   return usePermission(props.permission) ? props.children : null;
 }
 
-function Related<R>(props: { readonly part: RelatedPart<R>; readonly record: R }): ReactNode {
+function Related<R>(props: {
+  readonly part: RelatedPart<R>;
+  readonly record: R;
+  readonly onChanged: () => void;
+}): ReactNode {
   const allowed = usePermission(props.part.permission);
   if (!allowed) {
     return null;
   }
   return (
     <Section level={3} title={props.part.title}>
-      <ErrorBoundary>{props.part.render(props.record)}</ErrorBoundary>
+      <ErrorBoundary>{props.part.render(props.record, props.onChanged)}</ErrorBoundary>
     </Section>
   );
 }
