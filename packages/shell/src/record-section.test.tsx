@@ -321,7 +321,10 @@ describe("RecordSection", () => {
     });
     expect(run).toHaveBeenCalledTimes(1);
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledTimes(2);
+    // The second read starts in an effect after the action, so it is waited for.
+    await waitFor(() => {
+      expect(load).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("reads the record again and calls onChanged when a related part changed it", async () => {
