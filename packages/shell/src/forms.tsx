@@ -634,7 +634,7 @@ export function RecordFields(props: {
         .filter((spec) => spec.formOnly !== true)
         .map((spec) => (
           <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
-            <FieldValue spec={spec} record={record} />
+            <RecordValue spec={spec} record={record} />
           </Detail>
         ))}
     </DetailList>
@@ -652,7 +652,12 @@ function EmptyValue(): ReactNode {
 }
 
 function isEmpty(value: unknown): boolean {
-  return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
 }
 
 function textOf(value: unknown): string {
@@ -661,6 +666,10 @@ function textOf(value: unknown): string {
   }
   if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
     return value.toString();
+  }
+  // A list of plain values (event types, tags) reads as a list, not as JSON.
+  if (Array.isArray(value) && value.every((item) => typeof item === "string" || typeof item === "number")) {
+    return value.join(", ");
   }
   // An object (a backend that sends a structure) is shown as JSON; a function or a symbol cannot come from JSON.
   return typeof value === "object" ? JSON.stringify(value) : "";
@@ -681,15 +690,14 @@ function numberValue(value: unknown): number | `${number}` | undefined {
 
 const currencyCode = /^[A-Z]{3}$/;
 
-function FieldValue(props: {
-  readonly spec: FieldSpec;
-  readonly record: Readonly<Record<string, unknown>>;
-}): ReactNode {
+/** One value of a record, formatted as its field's `display` says, as `RecordFields` shows it (the state badge of a `RecordSection` is one). */
+export function RecordValue(props: { readonly spec: FieldSpec; readonly record: object }): ReactNode {
   const t = useT();
   const culture = useCulture();
   const date = useDate();
   const dateTime = useDateTime();
-  const { spec, record } = props;
+  const { spec } = props;
+  const record = props.record as Readonly<Record<string, unknown>>;
   if (spec.secret === true) {
     // The value itself is never read: only the flag the record sends beside it.
     const set = spec.setField !== undefined && record[spec.setField] === true;

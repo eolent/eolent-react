@@ -3,27 +3,22 @@ import type { ReactNode } from "react";
 import {
   ProblemAlert,
   RecordLink,
-  useAsk,
+  RecordSection,
   useCulture,
   useSelectedRecord,
   useT,
   useToast,
-  useUnsavedChanges,
 } from "@eolent/shell";
 import { useChange, useList, useResource } from "@eolent/shell/data";
-import { FormActions, StaleNotice } from "@eolent/shell/forms";
+import { FormActions } from "@eolent/shell/forms";
+import type { FieldSpec } from "@eolent/shell/forms";
 import {
-  ActionRow,
   Badge,
   Button,
-  Choice,
   Code,
-  Detail,
-  DetailList,
   Dialog,
   EmptyState,
   FormField,
-  Heading,
   Input,
   LoadMore,
   Page,
@@ -428,25 +423,47 @@ function SubscriptionDetail(props: {
   readonly onClose: () => void;
 }): ReactNode {
   const t = useT();
-  const { api } = props;
-  const { get } = api;
-  // The tenant scope reads the subscription (its version is needed for a change); the host scope has no such read and shows the row of the list.
-  const { result, reload } = useResource(
-    (signal) => (get === undefined ? Promise.resolve(undefined) : get(props.id, signal)),
-    [get, props.id],
+  const { api, fromList } = props;
+  const { get, update } = api;
+  const fields = useMemo<readonly FieldSpec[]>(
+    () => [
+      {
+        name: "url",
+        label: t("webhooks.field.url"),
+        help: t("webhooks.help.url"),
+        required: true,
+        wide: true,
+        display: "link",
+      },
+      {
+        name: "eventTypes",
+        label: t("webhooks.field.eventTypes"),
+        help: t("webhooks.help.eventTypes"),
+        required: true,
+        type: "textarea",
+      },
+      {
+        name: "active",
+        label: t("webhooks.field.active"),
+        type: "checkbox",
+        display: "badge",
+        options: [
+          { value: "true", label: t("webhooks.state.active") },
+          { value: "false", label: t("webhooks.state.paused") },
+        ],
+        tones: { true: "success", false: "secondary" },
+      },
+      { name: "secretSetAt", label: t("webhooks.field.secretSetAt"), display: "datetime", readOnly: true },
+      { name: "createdAt", label: t("webhooks.field.createdAt"), display: "datetime", readOnly: true },
+      { name: "id", label: t("webhooks.field.id"), display: "code", readOnly: true },
+    ],
+    [t],
   );
-  if (
-    result.state === "loading" ||
-    (get === undefined && props.fromList === undefined && props.listLoading)
-  ) {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const subscription = result.value ?? props.fromList;
-  if (subscription === undefined) {
-    return (
+  // The host scope has no read of one subscription and shows the row of the list, which it waits for.
+  if (get === undefined && fromList === undefined) {
+    return props.listLoading ? (
+      <Spinner label={t("shell.loading")} />
+    ) : (
       <Section title={props.id}>
         <Text size="base" tone="muted">
           {t("webhooks.notFound")}
@@ -455,222 +472,78 @@ function SubscriptionDetail(props: {
     );
   }
   return (
-    <SubscriptionView
-      // Keyed by the id, not the version: loading the current version after a 412 keeps the form and what was typed in it, as the stale notice says.
-      key={subscription.id}
-      api={api}
-      subscription={subscription}
-      onReload={reload}
-      onChanged={() => {
-        reload();
-        props.onChanged();
+    <RecordSection<Subscription>
+      load={(signal) =>
+        get !== undefined
+          ? get(props.id, signal)
+          : fromList === undefined
+            ? Promise.reject(new Error("The subscription is not in the list."))
+            : Promise.resolve(fromList)
+      }
+      title={(subscription) => subscription.url}
+      fields={fields}
+      stateField="active"
+      {...(update === undefined
+        ? {}
+        : {
+            update: {
+              permission: api.manage,
+              valuesOf: (subscription: Subscription) => ({
+                url: subscription.url,
+                eventTypes: subscription.eventTypes.join("\n"),
+                active: subscription.active ? "true" : "false",
+              }),
+              save: (subscription: Subscription, changes: Readonly<Record<string, string | null>>) =>
+                update(subscription, {
+                  ...(changes.url === undefined ? {} : { url: changes.url ?? "" }),
+                  ...(changes.eventTypes === undefined
+                    ? {}
+                    : { eventTypes: eventTypesOf(changes.eventTypes ?? "") }),
+                  ...(changes.active === undefined ? {} : { active: changes.active === "true" }),
+                }),
+            },
+          })}
+      actions={[
+        {
+          id: "rotate",
+          label: t("webhooks.rotate"),
+          permission: api.manage,
+          ask: {
+            title: t("webhooks.rotate.title"),
+            detail: t("webhooks.rotate.detail"),
+            confirmLabel: t("webhooks.rotate"),
+          },
+          success: null,
+          run: (subscription) => api.rotate(subscription.id),
+          then: (rotated) => {
+            props.onSecret(rotated as SubscriptionWithSecret);
+          },
+        },
+      ]}
+      remove={{
+        id: "delete",
+        label: t("webhooks.delete"),
+        permission: api.manage,
+        ask: {
+          title: t("webhooks.delete.title", { url: fromList?.url ?? props.id }),
+          detail: t("webhooks.delete.detail"),
+          confirmLabel: t("webhooks.delete"),
+        },
+        success: t("webhooks.deleted"),
+        run: (subscription) => api.remove(subscription.id),
       }}
-      onSecret={props.onSecret}
-      onDeleted={props.onDeleted}
+      related={[
+        {
+          id: "deliveries",
+          title: t("webhooks.deliveries.title"),
+          permission: api.manage,
+          render: (subscription) => <Deliveries api={api} subscriptionId={subscription.id} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onRemoved={props.onDeleted}
       onClose={props.onClose}
     />
-  );
-}
-
-function SubscriptionView(props: {
-  readonly api: WebhooksApi;
-  readonly subscription: Subscription;
-  readonly onReload: () => void;
-  readonly onChanged: () => void;
-  readonly onSecret: (subscription: SubscriptionWithSecret) => void;
-  readonly onDeleted: () => void;
-  readonly onClose: () => void;
-}): ReactNode {
-  const t = useT();
-  const moment = useMoment();
-  const { api, subscription } = props;
-  return (
-    <Section
-      title={
-        <>
-          {subscription.url} <ActiveBadge active={subscription.active} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("webhooks.close")}
-        </Button>
-      }
-    >
-      <DetailList columns={{ sm: 2 }} gap="md">
-        <Detail label={t("webhooks.field.eventTypes")}>{subscription.eventTypes.join(", ")}</Detail>
-        <Detail label={t("webhooks.field.secretSetAt")}>{moment(subscription.secretSetAt)}</Detail>
-        <Detail label={t("webhooks.field.createdAt")}>{moment(subscription.createdAt)}</Detail>
-        <Detail label={t("webhooks.field.id")}>{subscription.id}</Detail>
-      </DetailList>
-      {api.update === undefined ? null : (
-        <EditSubscription
-          update={api.update}
-          subscription={subscription}
-          onReload={props.onReload}
-          onSaved={props.onChanged}
-        />
-      )}
-      <SubscriptionActions
-        api={api}
-        subscription={subscription}
-        onSecret={(rotated) => {
-          props.onSecret(rotated);
-          props.onChanged();
-        }}
-        onDeleted={props.onDeleted}
-      />
-      <Deliveries api={api} subscriptionId={subscription.id} />
-    </Section>
-  );
-}
-
-function EditSubscription(props: {
-  readonly update: NonNullable<WebhooksApi["update"]>;
-  readonly subscription: Subscription;
-  readonly onReload: () => void;
-  readonly onSaved: () => void;
-}): ReactNode {
-  const t = useT();
-  const change = useChange();
-  const { subscription } = props;
-  const loadedTypes = subscription.eventTypes.join("\n");
-  const [url, setUrl] = useState(subscription.url);
-  const [types, setTypes] = useState(loadedTypes);
-  const [active, setActive] = useState(subscription.active);
-  const dirty = url !== subscription.url || types !== loadedTypes || active !== subscription.active;
-  useUnsavedChanges(dirty);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        const nextTypes = eventTypesOf(types);
-        void change
-          .run(() =>
-            props.update(subscription, {
-              ...(url.trim() === subscription.url ? {} : { url: url.trim() }),
-              ...(nextTypes.join("\n") === loadedTypes ? {} : { eventTypes: nextTypes }),
-              ...(active === subscription.active ? {} : { active }),
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              props.onSaved();
-            }
-          });
-      }}
-    >
-      <Stack>
-        <Heading level={3} size="base" weight="semibold">
-          {t("webhooks.edit.title")}
-        </Heading>
-        <SubscriptionFields
-          prefix="subscription"
-          url={url}
-          types={types}
-          errors={change.fields}
-          disabled={change.pending}
-          onUrl={setUrl}
-          onTypes={setTypes}
-        />
-        <Choice
-          label={t("webhooks.field.active")}
-          checked={active}
-          disabled={change.pending}
-          onChange={(event) => {
-            setActive(event.target.checked);
-          }}
-        />
-        <StaleNotice
-          stale={change.stale}
-          onReload={props.onReload}
-          title={t("webhooks.stale.title")}
-          detail={t("webhooks.stale.detail")}
-          reloadLabel={t("webhooks.stale.reload")}
-        />
-        {change.problem === undefined || change.stale || Object.keys(change.fields).length > 0 ? null : (
-          <ProblemAlert problem={change.problem} />
-        )}
-        <Toolbar>
-          <Button type="submit" disabled={change.pending || !dirty}>
-            {t("webhooks.save")}
-          </Button>
-        </Toolbar>
-      </Stack>
-    </form>
-  );
-}
-
-function SubscriptionActions(props: {
-  readonly api: WebhooksApi;
-  readonly subscription: Subscription;
-  readonly onSecret: (rotated: SubscriptionWithSecret) => void;
-  readonly onDeleted: () => void;
-}): ReactNode {
-  const t = useT();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  const { api, subscription } = props;
-  return (
-    <Stack gap="md">
-      {asking}
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <ActionRow help={t("webhooks.rotate.help")}>
-        <Button
-          variant="outline"
-          disabled={change.pending}
-          onClick={() => {
-            ask(
-              {
-                title: t("webhooks.rotate.title"),
-                detail: t("webhooks.rotate.detail"),
-                confirmLabel: t("webhooks.rotate"),
-                cancelLabel: t("webhooks.cancel"),
-              },
-              () => {
-                void change
-                  .run(() => api.rotate(subscription.id), { success: null })
-                  .then((rotated) => {
-                    if (rotated !== undefined) {
-                      props.onSecret(rotated);
-                    }
-                  });
-              },
-            );
-          }}
-        >
-          {t("webhooks.rotate")}
-        </Button>
-      </ActionRow>
-      <ActionRow help={t("webhooks.delete.help")}>
-        <Button
-          variant="destructive"
-          disabled={change.pending}
-          onClick={() => {
-            ask(
-              {
-                title: t("webhooks.delete.title", { url: subscription.url }),
-                detail: t("webhooks.delete.detail"),
-                confirmLabel: t("webhooks.delete"),
-                cancelLabel: t("webhooks.cancel"),
-              },
-              () => {
-                void change
-                  .run(() => api.remove(subscription.id), { success: t("webhooks.deleted") })
-                  .then((done) => {
-                    if (done !== undefined) {
-                      props.onDeleted();
-                    }
-                  });
-              },
-            );
-          }}
-        >
-          {t("webhooks.delete")}
-        </Button>
-      </ActionRow>
-    </Stack>
   );
 }
 
@@ -684,9 +557,6 @@ function Deliveries(props: { readonly api: WebhooksApi; readonly subscriptionId:
   );
   return (
     <Stack gap="md">
-      <Heading level={3} size="base" weight="semibold">
-        {t("webhooks.deliveries.title")}
-      </Heading>
       <Toolbar>
         <Select
           aria-label={t("webhooks.deliveries.filter")}
