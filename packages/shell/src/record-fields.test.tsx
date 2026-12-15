@@ -96,7 +96,7 @@ describe("RecordFields", () => {
     expect(valueOf("Name").textContent).toBe("Alpha");
     expect(valueOf("Due").textContent).toBe("Mar 1, 2026");
     expect(valueOf("Count").textContent).toBe("1,234.5");
-    // A decimal sent as text keeps its digits.
+    // A decimal sent as text keeps its digits; a money amount takes its currency's precision.
     expect(valueOf("Total").textContent).toBe("$1,234,567.89");
     expect(valueOf("Fee").textContent).toBe("€12.00");
     expect(valueOf("Active").textContent).toBe("Yes");
@@ -106,6 +106,22 @@ describe("RecordFields", () => {
       "https://example.com/a",
     );
     expect(screen.getByRole("link", { name: "Pat Example" }).getAttribute("href")).toBe("/people/p1");
+  });
+
+  it("writes every decimal place of a number, beyond the three Intl keeps by default", () => {
+    render(
+      <RecordFields
+        specs={[
+          { name: "rate", label: "Rate", display: "number" },
+          { name: "exact", label: "Exact", display: "number" },
+          { name: "whole", label: "Whole", display: "number" },
+        ]}
+        record={{ rate: "0.123456789", exact: 1.23456, whole: "1000" }}
+      />,
+    );
+    expect(valueOf("Rate").textContent).toBe("0.123456789");
+    expect(valueOf("Exact").textContent).toBe("1.23456");
+    expect(valueOf("Whole").textContent).toBe("1,000");
   });
 
   it("shows an empty value as a dash read as not set, never a blank line", () => {

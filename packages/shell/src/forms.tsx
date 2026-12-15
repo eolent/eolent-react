@@ -725,7 +725,9 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
     }
     case "number": {
       const amount = numberValue(value);
-      return amount === undefined ? textOf(value) : formatNumber(culture, amount);
+      return amount === undefined
+        ? textOf(value)
+        : formatNumber(culture, amount, undefined, decimalsOf(amount));
     }
     case "money": {
       const amount = numberValue(value);
@@ -767,11 +769,31 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
   }
 }
 
-function formatNumber(culture: string, amount: number | `${number}`, currency?: string): string {
+/** The decimal places a number is written with (`12.3456` has 4), so formatting does not round it; undefined for an exponent form. */
+function decimalsOf(amount: number | `${number}`): number | undefined {
+  const text = String(amount);
+  if (/e/i.test(text)) {
+    return undefined;
+  }
+  const dot = text.indexOf(".");
+  // Intl takes at most 100 fraction digits.
+  return dot === -1 ? 0 : Math.min(text.length - dot - 1, 100);
+}
+
+function formatNumber(
+  culture: string,
+  amount: number | `${number}`,
+  currency?: string,
+  decimals?: number,
+): string {
   try {
     return new Intl.NumberFormat(
       culture,
-      currency === undefined ? {} : { style: "currency", currency },
+      currency !== undefined
+        ? { style: "currency", currency }
+        : decimals === undefined
+          ? {}
+          : { maximumFractionDigits: decimals },
     ).format(amount);
   } catch {
     return currency === undefined ? String(amount) : `${String(amount)} ${currency}`;
