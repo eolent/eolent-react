@@ -2,22 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
+import { Allowed } from "@eolent/core/react";
 import {
   ListPage,
   ProblemAlert,
   RecordLink,
-  useAsk,
+  RecordSection,
   useCreateRequest,
   useDate,
   useT,
-  useToast,
-  useUnsavedChanges,
 } from "@eolent/shell";
-import { useChange, useResource } from "@eolent/shell/data";
-import { Fields, FormActions, StaleNotice, patchBody, useValidation, valuesOf } from "@eolent/shell/forms";
+import { useChange } from "@eolent/shell/data";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { Badge, Button, Code, Dialog, Section, Spinner, Stack, Tabs, Text } from "@eolent/ui";
+import { Badge, Button, Dialog, Stack, Text } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asCreateBody } from "./types.ts";
@@ -52,18 +50,31 @@ function useRenameSpecs(): readonly FieldSpec[] {
   ];
 }
 
-/** The notice of a refused change (`412`) with the texts of this module. */
-function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
+/** The fields of the open tenant: its id (to copy into the identity provider), slug and name (edited), state, and when it was created and suspended. */
+function useDetailSpecs(): readonly FieldSpec[] {
   const t = useT();
-  return (
-    <StaleNotice
-      stale={props.stale}
-      onReload={props.onReload}
-      title={t("tenants.stale.title")}
-      detail={t("tenants.stale.detail")}
-      reloadLabel={t("tenants.stale.reload")}
-    />
-  );
+  return [
+    ...useRenameSpecs(),
+    {
+      name: "status",
+      label: t("tenants.field.status"),
+      display: "badge",
+      readOnly: true,
+      options: statuses.map((status) => ({ value: status, label: t(`tenants.status.${status}`) })),
+      tones: { active: "default", suspended: "secondary" },
+    },
+    { name: "createdAt", label: t("tenants.field.createdAt"), display: "datetime", readOnly: true },
+    { name: "suspendedAt", label: t("tenants.field.suspendedAt"), display: "datetime", readOnly: true },
+    // The identity provider must put this id into the tokens of the tenant's people, so it is shown with a copy button and the reason.
+    {
+      name: "id",
+      label: t("tenants.field.id"),
+      help: t("tenants.id.help"),
+      display: "code",
+      readOnly: true,
+      wide: true,
+    },
+  ];
 }
 
 /** A badge for the state of a tenant. */
@@ -75,46 +86,6 @@ function StatusBadge(props: { readonly status: string }): ReactNode {
         ? t(`tenants.status.${props.status}`)
         : props.status}
     </Badge>
-  );
-}
-
-/** The tenant id with a button that copies it: the identity provider must put it into the tokens of the tenant's people, so the person who creates a tenant needs it at hand. */
-function TenantId(props: { readonly id: string }): ReactNode {
-  const t = useT();
-  const toasts = useToast();
-  return (
-    <Stack gap="xs">
-      <Stack direction="horizontal" gap="sm" align="center" wrap>
-        <Text as="span" size="base" weight="medium">
-          {t("tenants.field.id")}
-        </Text>
-        <Code size="base" boxed>
-          {props.id}
-        </Code>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            // Copying can be refused (no secure context, no permission): the id stays on the screen to select by hand.
-            // No Clipboard API outside a secure context (plain http on a LAN address): the click does nothing and the id stays on the screen.
-            if (typeof navigator.clipboard === "undefined") {
-              return;
-            }
-            navigator.clipboard
-              .writeText(props.id)
-              .then(() => {
-                toasts.notify(t("tenants.id.copied"), "success");
-              })
-              .catch(() => undefined);
-          }}
-        >
-          {t("tenants.id.copy")}
-        </Button>
-      </Stack>
-      <Text size="base" tone="muted">
-        {t("tenants.id.help")}
-      </Text>
-    </Stack>
   );
 }
 
@@ -308,6 +279,7 @@ function NewTenant(props: {
   );
 }
 
+/** The open tenant (`/tenants/<id>`): a `RecordSection` with its state beside the name, _Suspend_ or _Reactivate_, _Edit_ (slug and name) and the invitation of administrators as a related part. */
 function TenantDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -315,133 +287,63 @@ function TenantDetail(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
-  const [tab, setTab] = useState("details");
-  const mayInvite = usePermission("Identity.TenantAdministrators.Invite");
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/tenants/{tenantId}", { path: { tenantId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const tenant = result.value;
-  const done = (): void => {
-    reload();
-    props.onChanged();
-  };
+  const fields = useDetailSpecs();
+  const transition = (action: "suspend" | "reactivate") => (tenant: TenantResponse) =>
+    client.post(
+      action === "suspend"
+        ? "/api/v1/tenants/{tenantId}/actions/suspend"
+        : "/api/v1/tenants/{tenantId}/actions/reactivate",
+      { path: { tenantId: tenant.id } },
+    );
   return (
-    <Section
-      title={
-        <>
-          {tenant.name} <StatusBadge status={tenant.status} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tenants.close")}
-        </Button>
-      }
-    >
-      <TenantId id={tenant.id} />
-      <Tabs
-        label={t("tenants.sections")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "details", label: t("tenants.tab.details") },
-          ...(mayInvite ? [{ id: "administrators", label: t("tenants.tab.administrators") }] : []),
-          { id: "actions", label: t("tenants.tab.actions") },
-        ]}
-      >
-        {tab === "details" ? <TenantForm tenant={tenant} onSaved={done} onReload={reload} /> : null}
-        {tab === "administrators" && mayInvite ? <Administrators tenant={tenant} /> : null}
-        {tab === "actions" ? <TenantActions tenant={tenant} onChanged={done} /> : null}
-      </Tabs>
-    </Section>
-  );
-}
-
-function TenantForm(props: {
-  readonly tenant: TenantResponse;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}): ReactNode {
-  const t = useT();
-  const date = useDate();
-  const client = useClient();
-  const specs = useRenameSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const names = ["slug", "name"] as const;
-  const original = valuesOf(props.tenant, names);
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tenants.Tenants.Update");
-  const body = patchBody(values, original, names);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed || !validation.check(values, Object.keys(body))) {
-          return;
-        }
-        void change
-          .run(() =>
-            client.patch("/api/v1/tenants/{tenantId}", {
-              path: { tenantId: props.tenant.id },
-              body,
-              headers: { "If-Match": ifMatch(props.tenant) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<TenantResponse>
+      load={(signal) => client.get("/api/v1/tenants/{tenantId}", { path: { tenantId: props.id }, signal })}
+      title={(tenant) => tenant.name}
+      fields={fields}
+      stateField="status"
+      actions={[
+        {
+          id: "suspend",
+          label: t("tenants.action.suspend"),
+          permission: "Tenants.Tenants.Suspend",
+          shown: (tenant) => tenant.status !== "suspended",
+          ask: (tenant) => ({
+            title: t("tenants.suspend.title", { name: tenant.name }),
+            detail: t("tenants.suspend.detail"),
+            confirmLabel: t("tenants.action.suspend"),
+          }),
+          success: t("tenants.suspended"),
+          run: transition("suspend"),
+        },
+        {
+          id: "reactivate",
+          label: t("tenants.action.reactivate"),
+          permission: "Tenants.Tenants.Suspend",
+          shown: (tenant) => tenant.status === "suspended",
+          success: t("tenants.reactivated"),
+          run: transition("reactivate"),
+        },
+      ]}
+      update={{
+        permission: "Tenants.Tenants.Update",
+        save: (tenant, changes) =>
+          client.patch("/api/v1/tenants/{tenantId}", {
+            path: { tenantId: tenant.id },
+            body: changes,
+            headers: { "If-Match": ifMatch(tenant) },
+          }),
       }}
-    >
-      <Stack>
-        <Text size="base" tone="muted">
-          {t("tenants.field.createdAt")}: {date(props.tenant.createdAt)}
-          {props.tenant.suspendedAt === null
-            ? ""
-            : ` · ${t("tenants.field.suspendedAt")}: ${date(props.tenant.suspendedAt)}`}
-        </Text>
-        <Fields
-          prefix="tenant"
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <Stale
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        {allowed ? (
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tenants.save")}
-            </Button>
-          </Stack>
-        ) : null}
-      </Stack>
-    </form>
+      related={[
+        {
+          id: "administrators",
+          title: t("tenants.tab.administrators"),
+          permission: "Identity.TenantAdministrators.Invite",
+          render: (tenant) => <Administrators tenant={tenant} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -505,71 +407,5 @@ function Administrators(props: { readonly tenant: TenantResponse }): ReactNode {
         </Stack>
       </Stack>
     </form>
-  );
-}
-
-function TenantActions(props: {
-  readonly tenant: TenantResponse;
-  readonly onChanged: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  const suspended = props.tenant.status === "suspended";
-  const run = (): void => {
-    void change
-      .run(() =>
-        client.post(
-          suspended
-            ? "/api/v1/tenants/{tenantId}/actions/reactivate"
-            : "/api/v1/tenants/{tenantId}/actions/suspend",
-          { path: { tenantId: props.tenant.id } },
-        ),
-      )
-      .then((done) => {
-        if (done !== undefined) {
-          props.onChanged();
-        }
-      });
-  };
-  return (
-    <Allowed permission="Tenants.Tenants.Suspend">
-      {asking}
-      <Stack gap="md">
-        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <Stack
-          direction={{ base: "vertical", sm: "horizontal" }}
-          gap={{ base: "sm", sm: "xl" }}
-          align={{ sm: "center" }}
-          justify={{ sm: "between" }}
-        >
-          <Text size="base" tone="muted">
-            {t(suspended ? "tenants.action.reactivate.help" : "tenants.action.suspend.help")}
-          </Text>
-          <Button
-            variant={suspended ? "outline" : "destructive"}
-            disabled={change.pending}
-            onClick={() => {
-              if (suspended) {
-                run();
-              } else {
-                ask(
-                  {
-                    title: t("tenants.suspend.title", { name: props.tenant.name }),
-                    detail: t("tenants.suspend.detail"),
-                    confirmLabel: t("tenants.action.suspend"),
-                    cancelLabel: t("tenants.cancel"),
-                  },
-                  run,
-                );
-              }
-            }}
-          >
-            {t(suspended ? "tenants.action.reactivate" : "tenants.action.suspend")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
   );
 }

@@ -274,7 +274,7 @@ describe("the tenants screen", () => {
     });
   });
 
-  it("copies the id of the tenant", async () => {
+  it("shows the tenant as a read view: its state beside the name, the id with a copy button and the reason it matters", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const { client } = fakeClient({
@@ -287,14 +287,19 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Copy the id" }));
+    const detail = await screen.findByRole("region", { name: "Initech Active" });
+    expect(within(detail).getByText("initech")).toBeTruthy();
+    expect(within(detail).getByText("t1")).toBeTruthy();
+    expect(within(detail).getByText(/claim tenant_id/)).toBeTruthy();
+    // No form: a value is never an input in the read view.
+    expect(within(detail).queryByRole("textbox")).toBeNull();
+    fireEvent.click(within(detail).getByRole("button", { name: "Copy Tenant id" }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith("t1");
     });
-    expect(await screen.findByText("The id is copied.")).toBeTruthy();
   });
 
-  it("does nothing, and does not throw, when there is no Clipboard API", async () => {
+  it("offers no copy button, and still shows the id, when there is no Clipboard API", async () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     const { client } = fakeClient({
       "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
@@ -306,12 +311,11 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Copy the id" }));
-    expect(screen.getByText("t1")).toBeTruthy();
-    expect(screen.queryByText("The id is copied.")).toBeNull();
+    expect(await screen.findByText("t1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy Tenant id" })).toBeNull();
   });
 
-  it("renames with the version of the loaded tenant, only the changed field, and shows a refused change as stale with the typed input kept", async () => {
+  it("renames with the version of the loaded tenant, only the changed field, and keeps the typed input on a refused change", async () => {
     let refuse = false;
     const { client, calls } = fakeClient({
       "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
@@ -329,9 +333,8 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    const name = await screen.findByLabelText("Name");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
-    fireEvent.change(name, { target: { value: "Initech Ltd" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Initech Ltd" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === "PATCH")).toBe(true);
@@ -344,13 +347,14 @@ describe("the tenants screen", () => {
     });
     expect(Object.keys((patch?.options as { body: object }).body)).toEqual(["name"]);
     refuse = true;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Initech Group" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Someone changed this record")).toBeTruthy();
+    expect(await screen.findByText("This record changed meanwhile")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Initech Group");
   });
 
-  it("leaves the fields read-only and shows no save button to a person who may not update", async () => {
+  it("shows no Edit to a person who may not update", async () => {
     const { client } = fakeClient({
       "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
       "GET /api/v1/tenants/{tenantId}": () => initech,
@@ -361,11 +365,12 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    expect((await screen.findByLabelText<HTMLInputElement>("Name")).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await screen.findByRole("region", { name: "Initech Active" });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByLabelText("Name")).toBeNull();
   });
 
-  it("invites an administrator with one call, treats the empty answer as done, and shows the tab only to who may invite", async () => {
+  it("invites an administrator with one call, treats the empty answer as done, and shows the part only to who may invite", async () => {
     const { client, calls } = fakeClient({
       "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
       "GET /api/v1/tenants/{tenantId}": () => initech,
@@ -377,8 +382,8 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Administrators" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Invite administrator" }));
+    const part = await screen.findByRole("region", { name: "Administrators" });
+    fireEvent.click(within(part).getByRole("button", { name: "Invite administrator" }));
     expect(await screen.findByText("This field is required.")).toBeTruthy();
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "boss@initech.test" } });
@@ -402,21 +407,21 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    await screen.findByRole("tab", { name: "Actions" });
-    expect(screen.queryByRole("tab", { name: "Administrators" })).toBeNull();
+    await screen.findByRole("button", { name: "Suspend tenant" });
+    expect(screen.queryByRole("region", { name: "Administrators" })).toBeNull();
   });
 
   it("asks before it suspends, does nothing on Cancel, reactivates without asking, and hides the action from who may not suspend", async () => {
     let current: Record<string, unknown> = initech;
     const { client, calls } = fakeClient({
-      "GET /api/v1/tenants": () => ({ items: [initech], nextCursor: null }),
+      "GET /api/v1/tenants": () => ({ items: [current], nextCursor: null }),
       "GET /api/v1/tenants/{tenantId}": () => current,
       "POST /api/v1/tenants/{tenantId}/actions/suspend": () => {
         current = { ...initech, status: "suspended", suspendedAt: "2026-11-27T10:00:00Z", version: "v2" };
         return current;
       },
       "POST /api/v1/tenants/{tenantId}/actions/reactivate": () => {
-        current = initech;
+        current = { ...initech, version: "v3" };
         return current;
       },
     });
@@ -426,7 +431,7 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    expect(screen.queryByRole("button", { name: "Reactivate tenant" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Suspend tenant" }));
     const question = await screen.findByRole("dialog", { name: "Suspend Initech?", hidden: true });
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -437,10 +442,12 @@ describe("the tenants screen", () => {
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/suspend"))).toBe(true);
     });
+    expect(await screen.findByText("The tenant is suspended.")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Reactivate tenant" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/reactivate"))).toBe(true);
     });
+    expect(await screen.findByText("The tenant is active again.")).toBeTruthy();
     view.unmount();
     current = initech;
     render(
@@ -449,7 +456,7 @@ describe("the tenants screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Initech" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    await screen.findByRole("region", { name: "Initech Active" });
     expect(screen.queryByRole("button", { name: "Suspend tenant" })).toBeNull();
   });
 

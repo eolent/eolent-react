@@ -44,6 +44,7 @@ export interface FieldSpecBase {
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
+  /** Shown under the input; in the read view only for a `readOnly` field, which has no input (why a value matters, what to do with it). */
   readonly help?: string | undefined;
   readonly required?: boolean;
   /** For a text field: the longest value, counted in UTF-16 code units like the backend's `MaximumLength` (an emoji counts two), so a value the client accepts is not refused by the server for its length. */
@@ -126,6 +127,8 @@ export function Fields(props: {
   readonly prefix: string;
   readonly specs: readonly FieldSpec[];
   readonly values: Values;
+  /** The loaded record, for the `readOnly` fields: they are shown as the read view shows them, from the record's own values. Without it they are shown from `values`. */
+  readonly record?: object;
   readonly onChange: (name: string, value: string) => void;
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled?: boolean;
@@ -176,11 +179,7 @@ export function Fields(props: {
             {spec.readOnly === true ? (
               // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
               <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
-                {value === "" ? (
-                  <EmptyValue />
-                ) : (
-                  (spec.options?.find((option) => option.value === value)?.label ?? value)
-                )}
+                <RecordValue spec={spec} record={props.record ?? props.values} />
               </Text>
             ) : spec.type === "textarea" ? (
               <Textarea
@@ -636,6 +635,12 @@ export function RecordFields(props: {
         .map((spec) => (
           <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
             <RecordValue spec={spec} record={record} />
+            {/* A read-only field has no input to carry its help, so the read view shows it under the value (why a tenant's id matters). */}
+            {spec.readOnly === true && spec.help !== undefined ? (
+              <Text size="sm" tone="muted">
+                {spec.help}
+              </Text>
+            ) : null}
           </Detail>
         ))}
     </DetailList>
