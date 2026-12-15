@@ -159,6 +159,15 @@ describe("eolent-web upgrade", () => {
     expect(calls).toEqual([]);
   });
 
+  it("takes a Compose service name and an IPv6 address as the API host", async () => {
+    for (const apiUrl of ["http://my_api:8080", "http://[::1]:5000/api"]) {
+      writeFileSync(join(web(), settingsFile), JSON.stringify({ ...settings, apiUrl, eolentVersion: OLD }));
+      // Accepted: the run plans its steps (the address differs from the project's files, so some are listed).
+      expect(await upgrade("--dry-run")).not.toBe(2);
+    }
+    expect(err).not.toContain("--api-url");
+  });
+
   it("refuses a record whose API address holds characters a shell reads, before npm runs", async () => {
     writeFileSync(
       join(web(), settingsFile),

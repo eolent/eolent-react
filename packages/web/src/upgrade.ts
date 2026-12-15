@@ -102,11 +102,12 @@ export type OldRenderer = (
 
 /** The old template, written by the `add` of that published version through npm: every version can write its own. */
 export const renderWithNpm: OldRenderer = (version, settings, folder, cwd) => {
+  // Found before the call, so that its message (run through npx) is the one the person reads.
+  const npm = npmCommand();
   try {
     // No shell: on Windows npm is a .cmd file, so its JavaScript entry point runs under this Node instead, and no
     // argument (a folder with a space, a value of the record) is ever read by cmd.exe. The application's folder is the
     // working folder, so its .npmrc (a company mirror) is used.
-    const npm = npmCommand();
     execFileSync(
       npm.file,
       [
