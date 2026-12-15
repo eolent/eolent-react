@@ -61,6 +61,18 @@ describe("the Ticket screens", () => {
     });
   });
 
+  it("shows the category of the open record by its name, as a link to its page", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/tickets": list([ticket]),
+      "GET /api/v1/tickets/{ticketId}": () => ticket,
+    });
+    page(client, readAndCreate);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
+    const record = await screen.findByRole("region", { name: "Sample title" });
+    const link = [...record.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/categories/11111111-1111-4111-8111-111111111111");
+    expect(link?.textContent).toBe("Sample name");
+  });
+
   it("reads no category for a person who may not read them, and shows the id", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/tickets": list([ticket]) });
     page(client, readAndCreate.filter((p) => p !== "Tracker.Categories.Read"));
@@ -130,6 +142,7 @@ describe("the Ticket screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const text = await findField(/^Title/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -139,6 +152,18 @@ describe("the Ticket screens", () => {
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     expect(patch.body).toEqual({ title: "Edited" });
     expect(patch.headers["If-Match"]).toBe('"v1"');
+  });
+
+  it("shows the open ticket as text, with no way to change it for a person who may only read", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/tickets": list([ticket]),
+      "GET /api/v1/tickets/{ticketId}": () => ticket,
+    });
+    page(client, ["Tracker.Tickets.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
+    const record = await screen.findByRole("region", { name: "Sample title" });
+    expect(record.querySelector("input, select, textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("offers no create button to a person who may only read", async () => {
@@ -174,7 +199,7 @@ describe("the Ticket screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
-    expect(await findField(/^Title/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Sample title" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

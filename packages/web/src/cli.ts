@@ -359,7 +359,7 @@ function childSections(
         action: "edit",
         target: parentPage,
         status: "skipped",
-        detail: `has no section markers; add by hand: ${lines.importLine} with the imports, and ${lines.element} under the detail`,
+        detail: `has no section markers; add by hand: ${lines.importLine} with the imports, and ${lines.related} in the related parts of the RecordSection (or ${lines.element} at the end of a detail that is not one)`,
       });
     }
   }

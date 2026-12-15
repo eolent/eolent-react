@@ -2,22 +2,15 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
-import { Fields, FormActions } from "@eolent/shell/forms";
-import { useValidation } from "@eolent/shell/forms";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useResource } from "@eolent/shell/data";
-import {
-  Button,
-  Dialog,
-  Section,
-  Spinner,
-  Stack,
-} from "@eolent/ui";
+import { useChange } from "@eolent/shell/data";
+import { Button, Dialog, Stack } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
-import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { asText, createBodyOf, textOf } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
 type NoteRecord = operations["trackerNotesGet"]["responses"][200]["content"]["application/json"];
@@ -29,11 +22,7 @@ const converters = {
   body: asText,
 } satisfies Record<string, Converter>;
 
-/** How the value of each field is read back into the text of the form. */
-const kinds = {
-  body: "text",
-} as const;
-
+/** The fields, once for everything that shows them: the form of a new note, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function useNoteSpecs(): readonly FieldSpec[] {
   const t = useT();
   return [
@@ -204,48 +193,16 @@ function NewNote(props: { readonly onCreated: (id: string) => void; readonly onC
   );
 }
 
+/** The open note: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function NoteDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
-  const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/notes/{noteId}", { path: { noteId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const note = result.value;
   return (
-    <Section
-      title={textOf(note.body)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tracker.note.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the note follows the form directly, set apart by its own line. */}
-      <div>
-        <NoteView note={note} />
-      </div>
-    </Section>
-  );
-}
-
-function NoteView(props: { readonly note: NoteRecord }): ReactNode {
-  const specs = useNoteSpecs();
-  return (
-    <Fields
-      prefix="note"
-      columns={2}
-      specs={specs}
-      values={valuesOfRecord(props.note, kinds)}
-      errors={{}}
-      disabled
-      onChange={() => undefined}
+    <RecordSection<NoteRecord>
+      load={(signal) => client.get("/api/v1/notes/{noteId}", { path: { noteId: props.id }, signal })}
+      title={(note) => textOf(note.body)}
+      fields={useNoteSpecs()}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
     />
   );
 }

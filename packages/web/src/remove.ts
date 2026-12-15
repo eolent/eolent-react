@@ -8,79 +8,6 @@ export const removePermission = `
  */
 const removePermission = "@Module@.@Plural@.@DeletePermission@";`;
 
-export const removePanel = `        <@Entity@Remove
-          @entity@={@entity@}
-          onRemoved={() => {
-            props.onChanged();
-            props.onClose();
-          }}
-          onReload={reload}
-        />`;
-
-export const removeComponent = `
-/** Removes the @entityword@ after a question, for a person who holds the permission in \`removePermission\`; the request carries the version that person saw (If-Match). */
-function @Entity@Remove(props: { readonly @entity@: @Entity@Record; readonly onRemoved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  return (
-    <Allowed permission={removePermission}>
-      <Stack separated gap="md">
-        {asking}
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("@modulekey@.@entitykey@.stale.title")}
-          detail={t("@modulekey@.@entitykey@.stale.detail")}
-          reloadLabel={t("@modulekey@.@entitykey@.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Stack direction="horizontal" justify="end">
-          <Button
-            variant="destructive"
-            disabled={change.pending}
-            onClick={() => {
-              ask(
-                {
-                  title: t("@modulekey@.@entitykey@.remove.title"),
-                  detail: t("@modulekey@.@entitykey@.remove.detail"),
-                  confirmLabel: t("@modulekey@.@entitykey@.remove.confirm"),
-                  cancelLabel: t("@modulekey@.@entitykey@.cancel"),
-                  destructive: true,
-                },
-                () => {
-                  void change
-                    .run(
-                      () =>
-                        client
-                          .delete("/api/v1/@plural@/{@idParam@}", {
-                            path: { @idParam@: props.@entity@.id },
-                            headers: { "If-Match": ifMatch(props.@entity@) },
-                          })
-                          .then(() => true as const),
-                      { success: t("@modulekey@.@entitykey@.removed") },
-                    )
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onRemoved();
-                      }
-                    });
-                },
-              );
-            }}
-          >
-            {t("@modulekey@.@entitykey@.remove")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
-  );
-}`;
-
 export const removeTests = `
   it("removes @aentity@ after a question, with the version that was read, and offers the button only to a person who may", async () => {
     const { client, calls } = fakeClient({
@@ -108,6 +35,6 @@ export const removeTests = `
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "@DisplayValue@" }));
-    expect(await screen.findByLabelText(/@DisplayPattern@/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "@DisplayValue@" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });`;

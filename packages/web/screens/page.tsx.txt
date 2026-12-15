@@ -19,14 +19,17 @@ const converters = {
 } satisfies Record<string, Converter>;
 
 @EditEnd@
+@UpdateBegin@
 /** How the value of each field is read back into the text of the form. */
 const kinds = {
 @@KINDS@@
 } as const;
 
-@@REFERENCE_FIELDS@@
+@UpdateEnd@
+/** The fields, once for everything that shows them: the form of a new @entityword@, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function use@Entity@Specs(): readonly FieldSpec[] {
   const t = useT();
+@@READS@@
   return [
 @@SPECS@@
   ];
@@ -165,7 +168,7 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
       <Stack>
         <Fields
           prefix="new-@entitykey@"
-          specs={@@PLAIN_SPECS@@}
+          specs={specs}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
           disabled={change.pending}
@@ -174,7 +177,6 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
             validation.edit(name, { ...values, [name]: value });
           }}
         />
-@@NEW_PICKERS@@
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
         <FormActions>
           <Button variant="outline" onClick={props.onCancel}>
@@ -190,151 +192,60 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
 }
 
 @CreateEnd@
+/** The open @entityword@: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
+@DeleteBegin@
   const t = useT();
+@DeleteEnd@
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/@plural@/{@idParam@}", { path: { @idParam@: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const @entity@ = result.value;
+@@READS@@
   return (
-    <Section
-      title={textOf(@entity@.@display@)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("@modulekey@.@entitykey@.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the @entity@ follows the form directly, set apart by its own line. */}
-      <div>
+    <RecordSection<@Entity@Record@@NAMED_TYPE@@>
+@@LOAD@@
+      title={(@entity@) => textOf(@entity@.@display@)}
+      fields={use@Entity@Specs()}
 @UpdateBegin@
-        <@Entity@Form
-          @entity@={@entity@}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
-          onReload={reload}
-        />
-@UpdateEnd@
-@NoUpdateBegin@
-        <@Entity@View @entity@={@entity@} />
-@NoUpdateEnd@
-@@REMOVE_PANEL@@
-      </div>
-@@SECTIONS@@
-    </Section>
-  );
-}
-@UpdateBegin@
-
-function @Entity@Form(props: { readonly @entity@: @Entity@Record; readonly onSaved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const specs = use@Entity@Specs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const original = valuesOfRecord(props.@entity@, kinds);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("@Module@.@Plural@.Update");
-  const body = patchBodyOf(values, original, converters);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed) {
-          return;
-        }
-        // Only the fields that are sent are checked: a value stored before a rule existed does not block the change of another field.
-        if (!validation.check(values, Object.keys(body))) {
-          return;
-        }
-        // A change says which version it is based on (If-Match); a refusal with 412 means someone changed the @entity@ meanwhile.
-        void change
-          .run(() =>
-            client.patch("/api/v1/@plural@/{@idParam@}", {
-              path: { @idParam@: props.@entity@.id },
-              body: body as PatchBody,
-              headers: { "If-Match": ifMatch(props.@entity@) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+      update={{
+        permission: "@Module@.@Plural@.Update",
+        valuesOf: (@entity@) => valuesOfRecord(@entity@, kinds),
+        // Only the fields that changed, converted; a change says which version it is based on (If-Match), and a refusal with 412 means someone changed the @entity@ meanwhile.
+        save: (@entity@, changes) =>
+          client.patch("/api/v1/@plural@/{@idParam@}", {
+            path: { @idParam@: @entity@.id },
+            body: Object.fromEntries(
+              Object.entries(changes).map(([name, text]) => [name, converters[name as keyof typeof converters](text ?? "")]),
+            ) as PatchBody,
+            headers: { "If-Match": ifMatch(@entity@) },
+          }),
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="@entitykey@"
-          columns={2}
-          specs={@@PLAIN_SPECS@@}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-@@FORM_PICKERS@@
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("@modulekey@.@entitykey@.stale.title")}
-          detail={t("@modulekey@.@entitykey@.stale.detail")}
-          reloadLabel={t("@modulekey@.@entitykey@.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="@Module@.@Plural@.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("@modulekey@.@entitykey@.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
-  );
-}
 @UpdateEnd@
-@NoUpdateBegin@
-
-function @Entity@View(props: { readonly @entity@: @Entity@Record }): ReactNode {
-@@VIEW_T@@
-  const specs = use@Entity@Specs();
-  return (
-@@VIEW_OPEN@@
-    <Fields
-      prefix="@entitykey@"
-      columns={2}
-      specs={@@PLAIN_SPECS@@}
-      values={valuesOfRecord(props.@entity@, kinds)}
-      errors={{}}
-      disabled
-      onChange={() => undefined}
+@DeleteBegin@
+      remove={{
+        id: "remove",
+        label: t("@modulekey@.@entitykey@.remove"),
+        permission: removePermission,
+        ask: {
+          title: t("@modulekey@.@entitykey@.remove.title"),
+          detail: t("@modulekey@.@entitykey@.remove.detail"),
+          confirmLabel: t("@modulekey@.@entitykey@.remove.confirm"),
+        },
+        success: t("@modulekey@.@entitykey@.removed"),
+        // The request carries the version this person saw (If-Match); the answer is 204 with no body, so true says that it went through.
+        run: (@entity@) =>
+          client
+            .delete("/api/v1/@plural@/{@idParam@}", {
+              path: { @idParam@: @entity@.id },
+              headers: { "If-Match": ifMatch(@entity@) },
+            })
+            .then(() => true as const),
+      }}
+@DeleteEnd@
+@@RELATED@@
+      onChanged={props.onChanged}
+@DeleteBegin@
+      onRemoved={props.onClose}
+@DeleteEnd@
+      onClose={props.onClose}
     />
-@@VIEW_PICKERS@@
-@@VIEW_CLOSE@@
   );
 }
-@NoUpdateEnd@
-@@REMOVE_COMPONENT@@

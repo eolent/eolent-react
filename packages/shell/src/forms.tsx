@@ -67,7 +67,8 @@ export interface FieldSpecBase {
   /** For a `badge`: the variant of `Badge` for each value (`{ failed: "destructive", active: "success" }`); a value not listed is `secondary`. */
   readonly tones?: Readonly<Record<string, BadgeTone>>;
   /**
-   * For a reference to another record: draws the picker that chooses it in a form (an `EntityPicker` of that record), in place of an input. The picker draws its own label, hint and error from what it is given. The read view shows the field as its
+   * For a reference to another record: draws the picker that chooses it in a form (an `EntityPicker` of that record), in place of an input. The picker draws its own label, hint and error from what it is given: the `help` and `required` of the spec are not passed on
+   * (validation still checks `required`; a picker says a value is optional with its own choice for none). The read view shows the field as its
    * `display` says (`record` with `labelField` for the name).
    */
   readonly picker?: (field: PickerField) => ReactNode;
@@ -100,7 +101,8 @@ export type FieldDisplay =
       readonly currency?: never;
       readonly currencyField?: never;
       readonly recordBase?: never;
-      readonly labelField?: never;
+      /** For a `text` value: the property of this record holding what is shown in its place (the name of a referred record the person has no page for). */
+      readonly labelField?: string;
     }
   | {
       readonly display: "money";
@@ -800,8 +802,10 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
         </RecordLink>
       );
     }
-    default:
-      return option ?? textOf(value);
+    default: {
+      const label = spec.labelField === undefined ? undefined : record[spec.labelField];
+      return isEmpty(label) ? (option ?? textOf(value)) : textOf(label);
+    }
   }
 }
 

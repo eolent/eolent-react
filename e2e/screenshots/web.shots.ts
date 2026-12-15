@@ -22,13 +22,15 @@ interface Screen {
   readonly path: string;
   /** The name of a record in the list, opened by its link; absent when the list is empty. */
   readonly open?: string;
+  /** Whether the form that _Edit_ opens has an image too. */
+  readonly edit?: boolean;
   /** The button that opens the create dialog; absent when the entity has no create. */
   readonly create?: string;
 }
 
 const screens: readonly Screen[] = [
   { name: "tickets", path: "/tickets", open: "Printer jams on tray 2", create: "New ticket" },
-  { name: "comments", path: "/comments", open: "Checked the rollers", create: "New comment" },
+  { name: "comments", path: "/comments", open: "Checked the rollers", edit: true, create: "New comment" },
   { name: "entries", path: "/entries", open: "Weekly check", create: "New entry" },
   { name: "notes", path: "/notes" },
   { name: "labels", path: "/labels" },
@@ -143,6 +145,11 @@ for (const screen of screens) {
           await page.getByRole("main").getByRole("link", { name: screen.open, exact: true }).first().click();
           await expect(page.getByRole("heading", { level: 2, name: screen.open })).toBeVisible();
           await shot(page, `${screen.name}-record-${at}`);
+          if (screen.edit === true) {
+            await page.getByRole("button", { name: "Edit", exact: true }).click();
+            await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+            await shot(page, `${screen.name}-edit-${at}`);
+          }
         }
         if (screen.create !== undefined) {
           await visit(page, screen.path, theme, width);
