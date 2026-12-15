@@ -146,10 +146,10 @@ const walk = (root: string, folder = root): string[] =>
     return statSync(path).isDirectory() ? walk(root, path) : [relative(root, path).split("\\").join("/")];
   });
 
-/** One file's outcome: written (replaced or added), already the new one, left for a hand merge, or skipped. */
+/** One file's outcome: written (replaced or added), already the new one, edited where the template did not change (kept), left for a hand merge, or skipped. */
 export interface UpgradeStep {
   readonly path: string;
-  readonly status: "replaced" | "added" | "current" | "left" | "skipped";
+  readonly status: "replaced" | "added" | "current" | "kept" | "left" | "skipped";
   readonly detail?: string;
 }
 
@@ -197,6 +197,10 @@ export function planUpgrade(
     if (mine === next) {
       if (mine !== original) writes.set(path, mine);
       steps.push({ path, status: "current" });
+    } else if (old !== undefined && old === next) {
+      // The template did not change this file between the versions: the application's edit stays, nothing to merge.
+      if (mine !== original) writes.set(path, mine);
+      steps.push({ path, status: "kept" });
     } else if (old !== undefined && original === old) {
       writes.set(path, next);
       steps.push({ path, status: "replaced" });

@@ -410,15 +410,17 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
   );
   for (const step of plan.steps) {
     // A file already at the new template is not news, unless it was written (package.json with its pins moved).
-    if (step.status === "current" && !plan.writes.has(step.path)) continue;
+    // A file already at the new template, or edited where the template did not change, is not news, unless it was
+    // written (package.json with its pins moved).
+    const quiet = step.status === "current" || step.status === "kept";
+    if (quiet && !plan.writes.has(step.path)) continue;
     const status =
       step.status === "left" || step.status === "skipped" ? step.status : report.dryRun ? "planned" : "done";
     report.steps.push({
       action: "edit",
       target: join(folder, step.path),
       status,
-      detail:
-        step.detail ?? (step.status === "current" ? `the @eolent/* pins moved to ${version}` : step.status),
+      detail: step.detail ?? (quiet ? `the @eolent/* pins moved to ${version}` : step.status),
     });
   }
   if (!report.dryRun) {

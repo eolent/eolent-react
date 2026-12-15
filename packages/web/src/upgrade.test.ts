@@ -71,8 +71,8 @@ describe("eolent-web upgrade", () => {
   });
 
   it("replaces unchanged files, writes added ones, leaves edited and removed ones, and moves the pins", async () => {
-    const edited = read("vite.config.ts") + "// the application's own line\n";
-    writeFileSync(join(web(), "vite.config.ts"), edited);
+    const edited = read("README.md") + "Our own notes.\n";
+    writeFileSync(join(web(), "README.md"), edited);
     const code = await upgrade("--json");
     const report = JSON.parse(out) as {
       ok: boolean;
@@ -82,19 +82,28 @@ describe("eolent-web upgrade", () => {
     expect(report.ok).toBe(true);
     expect(calls).toEqual([OLD]);
     const fresh = webFiles({ ...settings, eolentVersion: NEW });
-    expect(read("README.md")).toBe(fresh.get("README.md"));
     expect(read("Caddyfile")).toBe(fresh.get("Caddyfile"));
     // The edited file is not touched; the removed one is not deleted; both are listed.
-    expect(read("vite.config.ts")).toBe(edited);
+    expect(read("README.md")).toBe(edited);
     expect(read("src/legacy.ts")).toBe("export const legacy = 1;\n");
     const status = (path: string): string | undefined =>
       report.steps.find((s) => s.target === join(web(), path))?.status;
-    expect(status("vite.config.ts")).toBe("left");
+    expect(status("README.md")).toBe("left");
     expect(status("src/legacy.ts")).toBe("left");
-    expect(status("README.md")).toBe("done");
     expect(status("Caddyfile")).toBe("done");
     expect(pinnedVersion(read("package.json"))).toBe(NEW);
     expect(JSON.parse(read(settingsFile))).toEqual({ ...settings, eolentVersion: NEW });
+  });
+
+  it("keeps, without listing, an edited file the template did not change, and finishes with 0", async () => {
+    rmSync(join(web(), "src/legacy.ts"));
+    const edited = read("vite.config.ts") + "// the application's own line\n";
+    writeFileSync(join(web(), "vite.config.ts"), edited);
+    expect(await upgrade("--json")).toBe(0);
+    const report = JSON.parse(out) as { steps: { target: string }[] };
+    expect(read("vite.config.ts")).toBe(edited);
+    expect(report.steps.some((s) => s.target === join(web(), "vite.config.ts"))).toBe(false);
+    expect(read("README.md")).toBe(webFiles({ ...settings, eolentVersion: NEW }).get("README.md"));
   });
 
   it("lists the template's change to an edited file as a diff", async () => {
