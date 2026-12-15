@@ -4,7 +4,7 @@ import { Button, Inline, Section, Spinner, Stack, Toolbar } from "@eolent/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAsk } from "./ask.tsx";
-import { useChange, useResource } from "./data.tsx";
+import { newIdempotencyKey, useChange, useResource } from "./data.tsx";
 import type { ChangeState } from "./data.tsx";
 import { Fields, RecordFields, RecordValue, StaleNotice, patchBody, useValidation } from "./forms.tsx";
 import type { FieldSpec, Values } from "./forms.tsx";
@@ -17,7 +17,7 @@ export interface RecordAction<R> {
   readonly id: string;
   /** The button's text, already localized. */
   readonly label: string;
-  /** The call. It runs through `useChange`, so one runs at a time and a second press sends nothing; the idempotency key is the change's. */
+  /** The call. It runs through `useChange`, so one runs at a time and a second press sends nothing. The idempotency key belongs to this action: the same for a retry after a failure, a new one after a success (the next press is a new intention). */
   readonly run: (record: R, idempotencyKey: string) => Promise<unknown>;
   /** The permission the action needs; without it the button is not shown. Left out, the action is shown to whoever sees the record. */
   readonly permission?: string;
@@ -213,10 +213,19 @@ function RecordView<R extends object>(
   const stateSpec = stateField === undefined ? undefined : fields.find((spec) => spec.name === stateField);
   const readFields = useMemo(() => fields.filter((spec) => spec.name !== stateField), [fields, stateField]);
 
+  // One idempotency key per action, until it succeeds.
+  const keys = useRef(new Map<string, string>());
   const runAction = (action: RecordAction<R>, removal: boolean): void => {
     const go = (): void => {
+      const key = keys.current.get(action.id) ?? newIdempotencyKey();
+      keys.current.set(action.id, key);
+      const call = async (): Promise<unknown> => {
+        const value = await action.run(record, key);
+        keys.current.delete(action.id);
+        return value;
+      };
       void change
-        .run((key) => action.run(record, key), {
+        .run(call, {
           failure: "toast",
           ...(action.success === undefined ? {} : { success: action.success }),
         })

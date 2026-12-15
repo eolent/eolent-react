@@ -123,6 +123,41 @@ describe("RecordSection", () => {
     expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Id", "Name"]);
   });
 
+  it("gives each action an idempotency key of its own, kept for a retry and renewed after a success", async () => {
+    const keys: string[] = [];
+    let fail = true;
+    const deploy = vi.fn((...[, key]: readonly [Thing, string]) => {
+      keys.push(key);
+      return fail ? Promise.reject(new Error("down")) : Promise.resolve({});
+    });
+    const other = vi.fn<(record: Thing, key: string) => Promise<object>>(() => Promise.resolve({}));
+    setup({
+      actions: [
+        { id: "deploy", label: "Deploy", run: deploy },
+        { id: "other", label: "Other", run: other },
+      ],
+    });
+    const press = async (name: string, mock: { readonly mock: { readonly calls: readonly unknown[] } }) => {
+      const before = mock.mock.calls.length;
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(false);
+      });
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => {
+        expect(mock.mock.calls).toHaveLength(before + 1);
+      });
+    };
+    await screen.findByRole("region");
+    await press("Deploy", deploy);
+    await press("Other", other);
+    fail = false;
+    await press("Deploy", deploy);
+    await press("Deploy", deploy);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(other.mock.calls[0]?.[1]).not.toBe(keys[0]);
+  });
+
   it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],

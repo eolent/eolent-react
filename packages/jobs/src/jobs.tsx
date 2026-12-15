@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Allowed } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, useCulture, useSelectedRecord, useT } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
+import { ApiError } from "@eolent/api-client";
+import { ProblemAlert, RecordLink, RecordSection, useCulture, useSelectedRecord, useT } from "@eolent/shell";
+import { useList, useResource } from "@eolent/shell/data";
+import type { FieldSpec } from "@eolent/shell/forms";
 import {
-  ActionRow,
   Badge,
-  Button,
   Code,
-  Detail,
-  DetailList,
   EmptyState,
-  Heading,
   LoadMore,
   Page,
   Section,
@@ -61,6 +57,13 @@ function useMoment(): (iso: string | null | undefined) => string {
   );
 }
 
+/** The time zone of a schedule, with its calendar when it has one (a backend may leave out a calendar it does not have instead of sending null). */
+function zoneOf(schedule: NonNullable<Job["schedule"]>, t: ReturnType<typeof useT>): string {
+  return none(schedule.calendar) || schedule.calendar === ""
+    ? schedule.timeZone
+    : t("jobs.schedule.calendar", { timeZone: schedule.timeZone, calendar: schedule.calendar });
+}
+
 function Schedule(props: { readonly job: Job }): ReactNode {
   const t = useT();
   const schedule = props.job.schedule;
@@ -75,10 +78,7 @@ function Schedule(props: { readonly job: Job }): ReactNode {
     <Stack direction="horizontal" gap="xs" align="center" wrap>
       <Code size="sm">{schedule.cron}</Code>
       <Text as="span" size="sm" tone="muted">
-        {/* A backend may leave out a calendar it does not have instead of sending null. */}
-        {none(schedule.calendar) || schedule.calendar === ""
-          ? schedule.timeZone
-          : t("jobs.schedule.calendar", { timeZone: schedule.timeZone, calendar: schedule.calendar })}
+        {zoneOf(schedule, t)}
       </Text>
     </Stack>
   );
@@ -196,6 +196,13 @@ export function JobsPage(props: { readonly scope: JobScope }): ReactNode {
   );
 }
 
+/** A job with its schedule as plain properties, which the fields of a `RecordSection` name. */
+type JobRecord = Job & {
+  readonly cron: string;
+  readonly next: string | undefined;
+  readonly state: string;
+};
+
 function JobDetail(props: {
   readonly api: ScopeApi;
   readonly job: Job;
@@ -203,51 +210,114 @@ function JobDetail(props: {
   readonly onClose: () => void;
 }): ReactNode {
   const t = useT();
-  const moment = useMoment();
-  const { api, job } = props;
-  const [status, setStatus] = useState("");
-  const runs = useList(
-    (cursor, signal) => api.runs(job.name, status, cursor, signal),
-    [api, job.name, status],
+  const { api } = props;
+  const { name } = props.job;
+  const fields = useCallback(
+    (job: JobRecord): readonly FieldSpec[] => [
+      ...(job.paused
+        ? [
+            {
+              name: "state",
+              label: t("jobs.field.state"),
+              display: "badge",
+              readOnly: true,
+              options: [{ value: "paused", label: t("jobs.state.paused") }],
+            } as const,
+          ]
+        : []),
+      { name: "name", label: t("jobs.field.id"), display: "code", readOnly: true },
+      none(job.schedule)
+        ? { name: "cron", label: t("jobs.field.schedule"), readOnly: true }
+        : {
+            name: "cron",
+            label: t("jobs.field.schedule"),
+            display: "code",
+            readOnly: true,
+            help: zoneOf(job.schedule, t),
+          },
+      {
+        name: "next",
+        label: t("jobs.field.next"),
+        readOnly: true,
+        ...(job.paused ? {} : { display: "datetime" }),
+      },
+      ...(none(job.description) || job.description === ""
+        ? []
+        : [{ name: "description", label: t("jobs.field.description"), readOnly: true, wide: true }]),
+    ],
+    [t],
   );
   return (
-    <Section
-      title={
-        <>
-          {nameOf(job)} {job.paused ? <Badge variant="secondary">{t("jobs.state.paused")}</Badge> : null}
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("jobs.close")}
-        </Button>
-      }
-    >
-      <DetailList columns={{ sm: 2 }} gap="md">
-        <Detail label={t("jobs.field.id")}>
-          <Code>{job.name}</Code>
-        </Detail>
-        <Detail label={t("jobs.field.schedule")}>
-          <Schedule job={job} />
-        </Detail>
-        <Detail label={t("jobs.field.next")}>
-          {job.paused ? t("jobs.state.paused") : moment(job.nextOccurrenceAt)}
-        </Detail>
-        {none(job.description) || job.description === "" ? null : (
-          <Detail label={t("jobs.field.description")}>{job.description}</Detail>
-        )}
-      </DetailList>
-      <Stack gap="md">
-        {job.canBeStarted ? <RunNow api={api} job={job} onStarted={runs.reload} /> : null}
-        {none(job.schedule) ? null : (
-          <Allowed permission={api.manage}>
-            <PauseResume api={api} job={job} onChanged={props.onChanged} />
-          </Allowed>
-        )}
-      </Stack>
-      <Heading level={3} size="base" weight="semibold">
-        {t("jobs.runs.title")}
-      </Heading>
+    <RecordSection<JobRecord>
+      // A job has no read of one: the list is short, so it is read again and the job taken from it.
+      load={async (signal) => {
+        const job = (await api.jobs(signal)).items.find((candidate) => candidate.name === name);
+        if (job === undefined) {
+          throw new ApiError({
+            type: "about:blank",
+            title: t("jobs.notFound"),
+            status: 404,
+            code: "Eolent.NotFound",
+            traceId: "",
+          });
+        }
+        return {
+          ...job,
+          cron: none(job.schedule) ? t("jobs.schedule.manual") : job.schedule.cron,
+          next: job.paused ? t("jobs.state.paused") : (job.nextOccurrenceAt ?? undefined),
+          state: job.paused ? "paused" : "active",
+        };
+      }}
+      title={nameOf}
+      fields={fields}
+      stateField="state"
+      actions={[
+        {
+          id: "run",
+          label: t("jobs.action.run"),
+          shown: (job) => job.canBeStarted,
+          run: (_, key) => api.run(name, key),
+          success: t("jobs.action.run.done"),
+        },
+        {
+          id: "pause",
+          label: t("jobs.action.pause"),
+          permission: api.manage,
+          shown: (job) => !none(job.schedule) && !job.paused,
+          run: () => api.pause(name),
+          success: t("jobs.action.pause.done"),
+        },
+        {
+          id: "resume",
+          label: t("jobs.action.resume"),
+          permission: api.manage,
+          shown: (job) => !none(job.schedule) && job.paused,
+          run: () => api.resume(name),
+          success: t("jobs.action.resume.done"),
+        },
+      ]}
+      related={[
+        {
+          id: "runs",
+          title: t("jobs.runs.title"),
+          permission: api.read,
+          render: (job) => <Runs api={api} job={job} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
+  );
+}
+
+/** The runs of a job, newest first, with a filter by status; loaded again when the job was read again (after _Run now_ the new run is in it). */
+function Runs(props: { readonly api: ScopeApi; readonly job: Job }): ReactNode {
+  const t = useT();
+  const { api, job } = props;
+  const [status, setStatus] = useState("");
+  const runs = useList((cursor, signal) => api.runs(job.name, status, cursor, signal), [api, job, status]);
+  return (
+    <Stack>
       <Toolbar>
         <Select
           aria-label={t("jobs.runs.filter")}
@@ -297,7 +367,7 @@ function JobDetail(props: {
         label={t("jobs.more")}
         loadingLabel={t("shell.loading")}
       />
-    </Section>
+    </Stack>
   );
 }
 
@@ -346,73 +416,5 @@ function RunRow(props: { readonly api: ScopeApi; readonly run: JobRun }): ReactN
           : (run.error ?? "")}
       </TableCell>
     </TableRow>
-  );
-}
-
-/** _Run now_: one `Idempotency-Key` per intention, the same for a retry of it after a failure, a new one after a success. */
-function RunNow(props: {
-  readonly api: ScopeApi;
-  readonly job: Job;
-  readonly onStarted: () => void;
-}): ReactNode {
-  const t = useT();
-  const change = useChange();
-  return (
-    <Stack gap="sm">
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <ActionRow help={t("jobs.action.run.help")}>
-        <Button
-          disabled={change.pending}
-          onClick={() => {
-            void change
-              .run((key) => props.api.run(props.job.name, key), {
-                create: true,
-                success: t("jobs.action.run.done"),
-              })
-              .then((run) => {
-                if (run !== undefined) {
-                  props.onStarted();
-                }
-              });
-          }}
-        >
-          {t("jobs.action.run")}
-        </Button>
-      </ActionRow>
-    </Stack>
-  );
-}
-
-function PauseResume(props: {
-  readonly api: ScopeApi;
-  readonly job: Job;
-  readonly onChanged: () => void;
-}): ReactNode {
-  const t = useT();
-  const change = useChange();
-  const { paused } = props.job;
-  return (
-    <Stack gap="sm">
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      <ActionRow help={t(paused ? "jobs.action.resume.help" : "jobs.action.pause.help")}>
-        <Button
-          variant="outline"
-          disabled={change.pending}
-          onClick={() => {
-            void change
-              .run(() => (paused ? props.api.resume(props.job.name) : props.api.pause(props.job.name)), {
-                success: t(paused ? "jobs.action.resume.done" : "jobs.action.pause.done"),
-              })
-              .then((job) => {
-                if (job !== undefined) {
-                  props.onChanged();
-                }
-              });
-          }}
-        >
-          {t(paused ? "jobs.action.resume" : "jobs.action.pause")}
-        </Button>
-      </ActionRow>
-    </Stack>
   );
 }
