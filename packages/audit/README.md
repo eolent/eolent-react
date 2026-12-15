@@ -1,6 +1,6 @@
 # @eolent/audit
 
-The screens of the Audit module: the audit log of a tenant (who did what, when, to which record, with what outcome) with its filters, and one entry with its change set. Read-only. It is a frontend module for the Eolent shell: it brings its routes, menu entry and permission (the names of the backend manifest), and its texts in English and Czech.
+The screens of the Audit module: the audit log of a tenant (who did what, when, to which record, with what outcome) with its filters, and one entry with its change set as a related part (a `RecordSection` without _Edit_). Read-only. It is a frontend module for the Eolent shell: it brings its routes, menu entry and permission (the names of the backend manifest), and its texts in English and Czech.
 
 Part of [Eolent](https://github.com/eolent/eolent), the open-source modular framework for multi-tenant business applications. This package is released together with the other `@eolent/*` packages, with one version.
 

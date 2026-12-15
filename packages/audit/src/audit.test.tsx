@@ -314,11 +314,27 @@ describe("the audit screen", () => {
     expect(calls.find((call) => call.path === "/api/v1/audit-logs/{id}")?.options).toMatchObject({
       path: { id: "e1" },
     });
-    const heading = await screen.findByRole("heading", { name: "Changes" });
-    if (heading.parentElement === null) {
-      throw new Error("The heading has no section.");
-    }
-    const changes = within(heading.parentElement);
+    const entry = await screen.findByRole("region", { name: "Audit entry Succeeded" });
+    expect(
+      within(entry)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual([
+      "When",
+      "Who",
+      "On behalf of",
+      "Kind",
+      "Operation",
+      "Record",
+      "Record id",
+      "Trace id",
+      "Tenant id",
+      "Entry id",
+    ]);
+    // Read-only: no Edit, and no link to a user for a viewer who may not read users.
+    expect(within(entry).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(entry).queryByRole("link")).toBeNull();
+    const changes = within(within(entry).getByRole("region", { name: "Changes" }));
     expect(changes.getByText("/title")).toBeTruthy();
     expect(changes.getByText("Printer is on fire")).toBeTruthy();
     expect(changes.getByText("open")).toBeTruthy();
@@ -345,6 +361,30 @@ describe("the audit screen", () => {
     );
     fireEvent.click(await screen.findByRole("link", { name: /2026/ }));
     expect(await screen.findByText("This entry records no change of a property.")).toBeTruthy();
+    expect(screen.queryByText("On behalf of")).toBeNull();
+  });
+
+  it("links the user of an open entry to their page for a viewer who may read users, names an agent by its id and a system by its kind", async () => {
+    for (const [actor, text, href] of [
+      [{ type: "user", id: "u7" }, "u7", "/users/u7"],
+      [{ type: "agent", id: "a7" }, "a7", null],
+      [{ type: "system" }, "System", null],
+    ] as const) {
+      const { client } = fakeClient({
+        "GET /api/v1/audit-logs": () => ({ items: [denied], nextCursor: null }),
+        "GET /api/v1/audit-logs/{id}": () => ({ ...denied, actor }),
+      });
+      render(
+        <Wrapper client={client} permissions={[...reading, "Identity.Users.Read"]}>
+          <AuditPage />
+        </Wrapper>,
+      );
+      fireEvent.click(await screen.findByRole("link", { name: /2026/ }));
+      const entry = within(await screen.findByRole("region", { name: "Audit entry Denied" }));
+      expect(entry.getByText(text)).toBeTruthy();
+      expect(entry.queryByRole("link")?.getAttribute("href") ?? null).toBe(href);
+      cleanup();
+    }
   });
 
   it("renders in Czech", async () => {
