@@ -166,7 +166,8 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
       clearTimeout(timer);
     };
   }, [isMoving, paused, interval, reload, result]);
-  const version = versionOf(record);
+  // Of the record last read, not of the one an open form holds: a timed read that ends under the form still reaches the list.
+  const version = versionOf(latest);
   useEffect(() => {
     if (result.state !== "done") {
       return;

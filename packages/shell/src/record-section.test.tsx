@@ -499,6 +499,34 @@ describe("RecordSection", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Name of v2");
   });
 
+  it("tells the list about a timed read that ends while the form is open", async () => {
+    const answers: ((record: Thing) => void)[] = [];
+    const { onChanged } = setup({
+      moving: () => true,
+      interval: 5,
+      load: () =>
+        new Promise<Thing>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    await act(async () => {
+      answers[0]?.(thing({ version: "v1" }));
+      await Promise.resolve();
+    });
+    // The timed read has started when the form opens.
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onChanged).not.toHaveBeenCalled();
+    await act(async () => {
+      answers[1]?.(thing({ version: "v2" }));
+      await Promise.resolve();
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  });
+
   it("shows no Edit for a record that cannot be edited", async () => {
     setup({ update: { permission: "Things.Update", shown: () => false, save: vi.fn() } });
     await screen.findByRole("region", { name: "Alpha Running" });
