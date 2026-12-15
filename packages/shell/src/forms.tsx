@@ -174,8 +174,8 @@ export function Fields(props: {
             wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
           >
             {spec.readOnly === true ? (
-              // Not a control, so the label's `for` does not reach it: the value is named by the label's id.
-              <Text as="span" id={id} aria-labelledby={`${id}-label`}>
+              // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
+              <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
                 {value === "" ? (
                   <EmptyValue />
                 ) : (

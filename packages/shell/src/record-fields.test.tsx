@@ -221,9 +221,9 @@ describe("Fields with the read side", () => {
     );
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByText("On").tagName).toBe("SPAN");
-    // A read-only value is not a control: its label names it through aria-labelledby.
-    expect(screen.getByText("On").getAttribute("aria-labelledby")).toBe("x-state-label");
-    expect(document.getElementById("x-state-label")?.textContent).toBe("State");
+    // A read-only value is not a control: it is a group named by its label.
+    expect(screen.getByRole("group", { name: "State" }).textContent).toBe("On");
+    expect(screen.getByRole("group", { name: "Id" }).textContent).toBe("—");
     expect(screen.getByRole("img", { name: "Not set" })).toBeTruthy();
     expect(
       validateValues([{ name: "id", label: "Id", readOnly: true, required: true }], { id: "" }, (key) => key),
