@@ -7,28 +7,15 @@ import {
   ListPage,
   ProblemAlert,
   RecordLink,
-  useAsk,
+  RecordSection,
   useCreateRequest,
   useDate,
   useT,
-  useUnsavedChanges,
 } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Fields, FormActions, StaleNotice, patchBody, useValidation, valuesOf } from "@eolent/shell/forms";
+import { useChange, useList } from "@eolent/shell/data";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import {
-  Badge,
-  Button,
-  Choice,
-  Dialog,
-  EmptyState,
-  LoadMore,
-  Section,
-  Spinner,
-  Stack,
-  Tabs,
-  Text,
-} from "@eolent/ui";
+import { Badge, Button, Choice, Dialog, EmptyState, LoadMore, Spinner, Stack, Text } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asInviteBody } from "./types.ts";
@@ -60,32 +47,6 @@ function useInviteSpecs(): readonly FieldSpec[] {
       maxLength: 200,
     },
   ];
-}
-
-function useRenameSpecs(): readonly FieldSpec[] {
-  const t = useT();
-  return [
-    {
-      name: "displayName",
-      label: t("identity.field.displayName"),
-      help: t("identity.help.displayName"),
-      maxLength: 200,
-    },
-  ];
-}
-
-/** The notice of a refused change (`412`) with the texts of this module. */
-function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  return (
-    <StaleNotice
-      stale={props.stale}
-      onReload={props.onReload}
-      title={t("identity.stale.title")}
-      detail={t("identity.stale.detail")}
-      reloadLabel={t("identity.stale.reload")}
-    />
-  );
 }
 
 /** A badge for the state of a user. */
@@ -291,6 +252,34 @@ function InviteUser(props: {
   );
 }
 
+/** A user with the number of roles they hold: shown also to a person who may not read the roles themselves. */
+type UserRecord = UserResponse & { readonly roleCount: number };
+
+function useDetailSpecs(): readonly FieldSpec[] {
+  const t = useT();
+  return [
+    {
+      name: "displayName",
+      label: t("identity.field.displayName"),
+      help: t("identity.help.displayName"),
+      maxLength: 200,
+    },
+    { name: "email", label: t("identity.field.email"), readOnly: true },
+    {
+      name: "status",
+      label: t("identity.field.status"),
+      display: "badge",
+      readOnly: true,
+      options: statuses.map((value) => ({ value, label: t(`identity.status.${value}`) })),
+      tones: { invited: "secondary", active: "default", disabled: "secondary" },
+    },
+    { name: "roleCount", label: t("identity.field.roles"), display: "number", readOnly: true },
+    { name: "lastSeenAt", label: t("identity.field.lastSeenAt"), display: "datetime", readOnly: true },
+    { name: "createdAt", label: t("identity.field.createdAt"), display: "datetime", readOnly: true },
+  ];
+}
+
+/** The open user (`/users/<id>`): a `RecordSection` with the state beside the name, _Disable_ or _Enable_, _Edit_ (the name) and the roles as a related part. */
 function UserDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -298,138 +287,61 @@ function UserDetail(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
-  const [tab, setTab] = useState("details");
   const mayAssign = usePermission("Identity.Users.AssignRoles");
-  const mayReadRoles = usePermission("Identity.Roles.Read");
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/users/{userId}", { path: { userId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const user = result.value;
-  const done = (): void => {
-    reload();
-    props.onChanged();
-  };
+  const fields = useDetailSpecs();
   return (
-    <Section
-      title={
-        <>
-          {user.displayName ?? user.email} <StatusBadge status={user.status} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("identity.close")}
-        </Button>
-      }
-    >
-      <Tabs
-        label={t("identity.users.sections")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "details", label: t("identity.tab.details") },
-          { id: "roles", label: t("identity.tab.roles") },
-          { id: "actions", label: t("identity.tab.actions") },
-        ]}
-      >
-        {tab === "details" ? <UserForm user={user} onSaved={done} onReload={reload} /> : null}
-        {tab === "roles" ? (
-          mayReadRoles ? (
-            <UserRoles user={user} mayAssign={mayAssign} onChanged={done} />
-          ) : (
-            <Text size="base" tone="muted">
-              {t("identity.userRoles.hidden", { count: user.roleIds.length })}
-            </Text>
-          )
-        ) : null}
-        {tab === "actions" ? <UserActions user={user} onChanged={done} /> : null}
-      </Tabs>
-    </Section>
-  );
-}
-
-function UserForm(props: {
-  readonly user: UserResponse;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const specs = useRenameSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const names = ["displayName"] as const;
-  const original = valuesOf(props.user, names);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Identity.Users.Update");
-  const body = patchBody(values, original, names);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed || !validation.check(values, Object.keys(body))) {
-          return;
-        }
-        void change
-          .run(() =>
-            client.patch("/api/v1/users/{userId}", {
-              path: { userId: props.user.id },
-              body,
-              headers: { "If-Match": ifMatch(props.user) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<UserRecord>
+      key={props.id}
+      load={async (signal) => {
+        const user = await client.get("/api/v1/users/{userId}", { path: { userId: props.id }, signal });
+        return { ...user, roleCount: user.roleIds.length };
       }}
-    >
-      <Stack>
-        <Text size="base" tone="muted">
-          {props.user.email}
-        </Text>
-        <Fields
-          prefix="user"
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <Stale
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="Identity.Users.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("identity.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
+      title={(user) => user.displayName ?? user.email}
+      fields={fields}
+      stateField="status"
+      actions={[
+        {
+          id: "disable",
+          label: t("identity.action.disable"),
+          permission: "Identity.Users.Disable",
+          shown: (user) => user.status !== "disabled",
+          ask: (user) => ({
+            title: t("identity.disable.title", { name: user.displayName ?? user.email }),
+            detail: t("identity.disable.detail"),
+            confirmLabel: t("identity.action.disable"),
+          }),
+          success: t("identity.disabled"),
+          run: (user) => client.post("/api/v1/users/{userId}/actions/disable", { path: { userId: user.id } }),
+        },
+        {
+          id: "enable",
+          label: t("identity.action.enable"),
+          permission: "Identity.Users.Disable",
+          shown: (user) => user.status === "disabled",
+          success: t("identity.enabled"),
+          run: (user) => client.post("/api/v1/users/{userId}/actions/enable", { path: { userId: user.id } }),
+        },
+      ]}
+      update={{
+        permission: "Identity.Users.Update",
+        save: (user, changes) =>
+          client.patch("/api/v1/users/{userId}", {
+            path: { userId: user.id },
+            body: changes,
+            headers: { "If-Match": ifMatch(user) },
+          }),
+      }}
+      related={[
+        {
+          id: "roles",
+          title: t("identity.field.roles"),
+          permission: "Identity.Roles.Read",
+          render: (user, changed) => <UserRoles user={user} mayAssign={mayAssign} onChanged={changed} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -524,68 +436,5 @@ function UserRoles(props: {
         loadingLabel={t("shell.loading")}
       />
     </Stack>
-  );
-}
-
-function UserActions(props: { readonly user: UserResponse; readonly onChanged: () => void }): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  const disabled = props.user.status === "disabled";
-  const run = (): void => {
-    void change
-      .run(() =>
-        client.post(
-          disabled ? "/api/v1/users/{userId}/actions/enable" : "/api/v1/users/{userId}/actions/disable",
-          {
-            path: { userId: props.user.id },
-          },
-        ),
-      )
-      .then((done) => {
-        if (done !== undefined) {
-          props.onChanged();
-        }
-      });
-  };
-  return (
-    <Allowed permission="Identity.Users.Disable">
-      {asking}
-      <Stack gap="md">
-        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <Stack
-          direction={{ base: "vertical", sm: "horizontal" }}
-          gap={{ base: "sm", sm: "xl" }}
-          align={{ sm: "center" }}
-          justify={{ sm: "between" }}
-        >
-          <Text size="base" tone="muted">
-            {t(disabled ? "identity.action.enable.help" : "identity.action.disable.help")}
-          </Text>
-          <Button
-            variant={disabled ? "outline" : "destructive"}
-            disabled={change.pending}
-            onClick={() => {
-              if (disabled) {
-                run();
-              } else {
-                ask(
-                  {
-                    title: t("identity.disable.title", { name: props.user.displayName ?? props.user.email }),
-                    detail: t("identity.disable.detail"),
-                    confirmLabel: t("identity.action.disable"),
-                    cancelLabel: t("identity.cancel"),
-                  },
-                  run,
-                );
-              }
-            }}
-          >
-            {t(disabled ? "identity.action.enable" : "identity.action.disable")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
   );
 }

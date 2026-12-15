@@ -25,8 +25,8 @@ catalog.register("identity", identityMessages);
 - `useClient` (function): The client of the nearest provider.
 - `identityMessages` (value): The texts of the Identity screens, by culture; every key starts with `identity.` (register them with `createMessageCatalog().register("identity", identityMessages)`).
 - `identityModule` (function): The frontend module of Identity: the users (the list and `/users/:id`, which opens one) and the roles (`/roles`, `/roles/:id`, with the grid of permissions), their menu entries in the group Administration, the create actions and the searches for the "Go to" palette, with the permissions of the backend manifest (`Identity.*`). Register it with `registry.register(identityModule())`, give the shell an `IdentityClientProvider`, and register `identityMessages` in the message catalog.
-- `RolesPage` (function): The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`) with the grid of its permissions.
-- `UsersPage` (function): The users of the tenant: a searchable list with a state filter, the form that invites one, and the detail of the selected one (`/users/<id>`).
+- `RolesPage` (function): The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`), a `RecordSection` with _Edit_, _Delete role_ and the grid of its permissions as a related part; the tenant administrator role has neither _Edit_ nor _Delete role_.
+- `UsersPage` (function): The users of the tenant: a searchable list with a state filter, the form that invites one, and the detail of the selected one (`/users/<id>`), a `RecordSection` with _Disable user_ (asks first) or _Enable user_, _Edit_ for the name, and the roles as a related part (only their number without the permission to read roles).
 - `PermissionItem` (type): One permission of the catalogue.
 - `RoleResponse` (type): A role as the API shows it (`GET /api/v1/roles/{roleId}`).
 - `UserResponse` (type): A user as the API shows it (`GET /api/v1/users/{userId}`).

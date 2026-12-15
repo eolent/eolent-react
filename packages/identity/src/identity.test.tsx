@@ -373,9 +373,8 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    const name = await screen.findByLabelText("Name");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
-    fireEvent.change(name, { target: { value: "Jana K." } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Jana K." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === "PATCH")).toBe(true);
@@ -387,13 +386,14 @@ describe("the users screen", () => {
       headers: { "If-Match": '"v1"' },
     });
     refuse = true;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Jana Kovaříková" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Someone changed this record")).toBeTruthy();
+    expect(await screen.findByText("This record changed meanwhile")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Jana Kovaříková");
   });
 
-  it("does not show the save button to a person who may not update, and leaves the name read-only", async () => {
+  it("shows no Edit to a person who may not update", async () => {
     const { client } = fakeClient({
       "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
       "GET /api/v1/users/{userId}": () => jana,
@@ -404,8 +404,10 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    expect((await screen.findByLabelText<HTMLInputElement>("Name")).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    const detail = await screen.findByRole("region", { name: "Jana Active" });
+    expect(within(detail).getByText("jana@example.test")).toBeTruthy();
+    expect(within(detail).queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("ticks and unticks the roles of a user with one call each, and not twice for a double click", async () => {
@@ -425,7 +427,6 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Roles" }));
     const readerBox = await screen.findByLabelText<HTMLInputElement>("Ticket reader");
     const clerkBox = screen.getByLabelText<HTMLInputElement>("Clerk");
     expect(readerBox.checked).toBe(true);
@@ -473,7 +474,6 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Roles" }));
     fireEvent.click(await screen.findByLabelText("Clerk"));
     expect(screen.getByLabelText<HTMLInputElement>("Clerk").checked).toBe(true);
     await waitFor(() => {
@@ -494,11 +494,10 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Roles" }));
     expect((await screen.findByLabelText<HTMLInputElement>("Ticket reader")).disabled).toBe(true);
   });
 
-  it("says why there are no role names for a person who may not read roles, and does not ask for them", async () => {
+  it("shows only the number of roles to a person who may not read roles, and does not ask for them", async () => {
     const { client, calls } = fakeClient({
       "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
       "GET /api/v1/users/{userId}": () => jana,
@@ -509,8 +508,9 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Roles" }));
-    expect(await screen.findByText(/This user has 1 roles/)).toBeTruthy();
+    const detail = await screen.findByRole("region", { name: "Jana Active" });
+    expect(within(detail).getByText("Roles").nextElementSibling?.textContent).toBe("1");
+    expect(screen.queryByRole("region", { name: "Roles" })).toBeNull();
     expect(calls.some((call) => call.path === "/api/v1/roles")).toBe(false);
   });
 
@@ -534,7 +534,6 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Disable user" }));
     const question = await screen.findByRole("dialog", { name: "Disable Jana?", hidden: true });
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -562,7 +561,7 @@ describe("the users screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    await screen.findByRole("region", { name: "Jana Active" });
     expect(screen.queryByRole("button", { name: "Disable user" })).toBeNull();
   });
 
@@ -682,6 +681,7 @@ describe("the roles screen", () => {
       "GET /api/v1/roles": () => ({ items: [administrator, reader], nextCursor: null }),
       "GET /api/v1/roles/{roleId}": (options) =>
         (options?.path as { roleId: string }).roleId === "ra" ? administrator : reader,
+      "GET /api/v1/permissions": () => catalogue,
       "PATCH /api/v1/roles/{roleId}": () => ({ ...reader, name: "Reader", version: "v2" }),
     });
     render(
@@ -690,8 +690,8 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    const name = await screen.findByLabelText("Name");
-    fireEvent.change(name, { target: { value: "Reader" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Reader" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === "PATCH")).toBe(true);
@@ -703,11 +703,9 @@ describe("the roles screen", () => {
     });
     fireEvent.click(screen.getByRole("link", { name: "Tenant administrator" }));
     expect(await screen.findByText(/cannot be changed or deleted/)).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Name").disabled).toBe(true);
-    });
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(screen.queryByRole("tab", { name: "Actions" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Tenant administrator Administrator" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
   });
 
   it("shows the catalogue as ticks by module and group, and grants and removes one permission with one call each", async () => {
@@ -731,7 +729,6 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
     const read = await screen.findByLabelText<HTMLInputElement>("Tracker.Tickets.Read");
     const create = screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Create");
     expect(read.checked).toBe(true);
@@ -789,7 +786,6 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
     expect(await screen.findByLabelText("A.B")).toBeTruthy();
     expect(screen.getByLabelText("A.B.C")).toBeTruthy();
     expect(screen.getByLabelText("A.B.C.D")).toBeTruthy();
@@ -810,7 +806,6 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
     fireEvent.click(await screen.findByLabelText("Tracker.Tickets.Create"));
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>("Tracker.Tickets.Create").checked).toBe(false);
@@ -831,10 +826,9 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Tenant administrator" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
-    const boxes = await within(await screen.findByRole("tabpanel")).findAllByRole<HTMLInputElement>(
-      "checkbox",
-    );
+    const boxes = await within(
+      await screen.findByRole("region", { name: "Permissions" }),
+    ).findAllByRole<HTMLInputElement>("checkbox");
     expect(boxes).toHaveLength(catalogue.items.length);
     expect(boxes.every((box) => box.checked && box.disabled)).toBe(true);
     cleanup();
@@ -844,7 +838,6 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
     const reading = await screen.findByLabelText<HTMLInputElement>("Tracker.Tickets.Read");
     expect(reading.checked).toBe(true);
     expect(reading.disabled).toBe(true);
@@ -862,7 +855,6 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete role" }));
     const question = await screen.findByRole("dialog", {
       name: "Delete the role Ticket reader?",
@@ -881,7 +873,7 @@ describe("the roles screen", () => {
       expect(calls.filter((call) => call.method === "GET" && call.path === "/api/v1/roles").length).toBe(2);
     });
     await waitFor(() => {
-      expect(screen.queryByRole("tab", { name: "Actions" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Ticket reader" })).toBeNull();
     });
     cleanup();
     render(
@@ -890,7 +882,7 @@ describe("the roles screen", () => {
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole("link", { name: "Ticket reader" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Actions" }));
+    await screen.findByRole("region", { name: "Ticket reader" });
     expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
   });
 
