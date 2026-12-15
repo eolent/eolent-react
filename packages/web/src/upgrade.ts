@@ -299,3 +299,65 @@ export const renderNew = (
   settings: Omit<WebOptions, "eolentVersion">,
   version: string,
 ): Map<string, string> => webFiles({ ...settings, eolentVersion: version });
+
+/** The screen check of the template (record page plan, decision 8): `npm test` runs it, refusing; `--report` makes it list and pass. */
+const screenCheck = "node scripts/check-screens.mjs";
+
+/**
+ * What the template's `scripts/check-screens.mjs` would refuse in the sources of [folder]/src (tests and src/generated
+ * left out), one line per finding: a class or style attribute, a styling import, a plain description list or table.
+ * The same rules as the script, so `upgrade` can tell before the application's tests run.
+ */
+export function screenFindings(folder: string): string[] {
+  const src = join(folder, "src");
+  if (!existsSync(src)) return [];
+  const found: string[] = [];
+  const names = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !/^generated[\\/]/.test(name))
+    .sort();
+  for (const name of names) {
+    const source = readFileSync(join(src, name), "utf8");
+    const at = `src/${name.replaceAll("\\", "/")}`;
+    for (const match of source.matchAll(/(?<![\w$.-])(className|class|style)=[{"']/g))
+      found.push(`${at}: a ${match[1] ?? ""} attribute`);
+    for (const match of source.matchAll(
+      /(?:from|import)\s+["'](tailwindcss|tailwind-merge|class-variance-authority)(?:\/[^"']*)?["']/g,
+    ))
+      found.push(`${at}: an import of ${match[1] ?? ""}`);
+    for (const match of source.matchAll(/<(dl|dt|dd|table|thead|tbody|tfoot|tr|th|td)(?=[\s>/])/g))
+      found.push(`${at}: a plain <${match[1] ?? ""}>`);
+  }
+  return found;
+}
+
+/** package.json with the screen check of its `test` script in report mode; the text as it was when it has no refusing check. */
+export function reportScreens(packageJson: string): string {
+  return packageJson.replace(
+    new RegExp(`(${screenCheck.replaceAll(".", "\\.")})(?! --report)`),
+    `$1 --report`,
+  );
+}
+
+/**
+ * After the plan: when the new template's package.json has the screen check and the application still has screens it
+ * refuses, the screens are reported (a hand step: exit 3), whether or not the upgrade writes package.json. The
+ * package.json the project ends with (the one the plan writes, else the one on disk, [current]) runs the check with
+ * `--report` when it has the refusing check, so the upgrade does not leave the tests failing; a package.json left for
+ * a hand merge without the check is the person's to merge, with `--report` while screens are listed.
+ */
+export function withScreenCheck(
+  plan: UpgradePlan,
+  findings: readonly string[],
+  templatePackageJson: string | undefined,
+  current: string | undefined,
+): { readonly plan: UpgradePlan; readonly reported: boolean } {
+  if (findings.length === 0 || templatePackageJson?.includes(screenCheck) !== true)
+    return { plan, reported: false };
+  const ending = plan.writes.get("package.json") ?? current;
+  if (ending?.includes(screenCheck) !== true) return { plan, reported: true };
+  const reported = reportScreens(ending);
+  if (reported === ending) return { plan, reported: true };
+  const writes = new Map(plan.writes);
+  writes.set("package.json", reported);
+  return { plan: { steps: plan.steps, writes }, reported: true };
+}

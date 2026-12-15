@@ -31,6 +31,8 @@ import {
   renderWithNpm,
   settingsFile,
   writeSettings,
+  screenFindings,
+  withScreenCheck,
 } from "./upgrade.ts";
 import type { OldRenderer } from "./upgrade.ts";
 
@@ -403,11 +405,20 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
   const settings = { name: checkName(name), auth: checkAuth(auth), apiUrl: checkApiUrl(apiUrl) };
   const before = renderOld(render, from, settings, folder);
   const after = renderNew(settings, version);
-  const plan = planUpgrade(
+  const planned = planUpgrade(
     (path) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8") : undefined),
     before,
     after,
     version,
+  );
+  // The template's screen check would fail the application's tests on every screen it still has to move: until they
+  // are moved, the check runs in report mode and the screens are listed here, as a hand step.
+  const findings = screenFindings(folder);
+  const { plan, reported } = withScreenCheck(
+    planned,
+    findings,
+    after.get("package.json"),
+    existsSync(packagePath) ? readFileSync(packagePath, "utf8") : undefined,
   );
   for (const step of plan.steps) {
     // A file already at the new template, or edited where the template did not change, is not news, unless it was
@@ -423,12 +434,21 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
       detail: step.detail ?? (quiet ? `the @eolent/* pins moved to ${version}` : step.status),
     });
   }
+  if (reported)
+    report.steps.push({
+      action: "check",
+      target: join(folder, "src"),
+      status: "left",
+      detail:
+        "screens to move to the parts of @eolent/ui (the test script runs scripts/check-screens.mjs --report until they are, also in a package.json merged by hand; remove --report after the last one):\n" +
+        findings.join("\n"),
+    });
   if (!report.dryRun) {
     applyUpgrade(folder, plan);
     writeSettings(folder, { ...settings, eolentVersion: version });
   }
   report.next = [`cd ${folder} && npm install`, `cd ${folder} && npm run typecheck`];
-  return plan.steps.some((s) => s.status === "left") ? 3 : 0;
+  return reported || plan.steps.some((s) => s.status === "left") ? 3 : 0;
 }
 
 export async function main(argv: readonly string[], render: OldRenderer = renderWithNpm): Promise<number> {
