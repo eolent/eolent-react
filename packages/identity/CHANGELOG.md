@@ -1,5 +1,16 @@
 # @eolent/identity
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- The details of a user and a role are `RecordSection`s (record page plan, L2d): they open as a read view with _Edit_ in place, _Disable user_, _Enable user_ and _Delete role_ are in the header and report in a toast, and the roles of a user and the permissions of a role are related parts instead of tabs. In `@eolent/shell`, `RelatedPart.render` gets a second argument, `changed`, for a part that changes the record itself; `RecordUpdate.shown` leaves out _Edit_ for a record that cannot be edited; and while the form is open the related parts are not rendered and the actions are disabled, so a read they cause cannot replace what was typed.
+
+### Patch Changes
+
+- `useGridQuery` takes `searchable: true` for a list whose operation takes a search `q`: the search is kept in the address beside the sort and the filters (`?q=...`, typing replaces the history entry), `search` and `onSearchChange` feed the search box, `apiQuery` goes into the `query` option of the call, and `key`, `filtered` and `clear` cover it. The users and tenants lists use it instead of their own `useSearchState({ q })`; their addresses are unchanged.
+- The users and roles screens are `ListPage`s (list page plan L1d). `ListPage` gains `dialogs` (a create form, always mounted), `gridLabels` (a screen's own wording of a grid label, such as "Any state") and `ListPageControls` (`reload`, `setSelected`), which `detail` and `dialogs` receive to change the list after an action. The search box of every `ListPage` is now a plain text box (`type="text"`, as the screens had it), so its role is `textbox`, no longer `searchbox`: a test or a selector that finds it by role looks for `textbox`. (`ListPage` is new in this release, so no released screen had the other role.) The identity screens look the same; their own grid and clear-filters texts are gone, the shell's read the same.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

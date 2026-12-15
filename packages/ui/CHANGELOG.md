@@ -1,5 +1,17 @@
 # @eolent/ui
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- A refusal of a page action can show as an error toast instead of in the page (list page plan L1b). `Toast` of `@eolent/ui` takes `tone="error"` (a contract change: the README, the contract tests and the plain proof kit have it). In `@eolent/shell`, `useToast().problem(refusal)` shows the problem's title, detail and trace id with a copy button; it stays until closed, has `role="alert"`, and outlasts every older success or info toast; only when three refusals are open does the oldest refusal make room (the newest toast is always shown). `notify` takes only `success` or `info` (`NoticeTone`). `useChange().run(call, { failure: "toast" })` sends a refusal there, keeping a `412` and field errors in `problem`. `ProblemAlert` and the toast show the generic title for a title that is its own key (`<code>.Title`), which a backend sends when it has no message for the code.
+- A `Toolbar` that holds a `FormField` lines its controls up by the control (list page plan L1b, decision 6): every field's label on one line, every control and every button beside the fields on the next, and a help or error text below its control without lifting that field's label. A toolbar without a field is unchanged. A contract change: the README, the contract tests and the plain proof kit have it. An application that already puts a `FormField` in a `Toolbar` sees that row line up by the control after the update; its labels stay on one line.
+- The read side of a record (L2a of the record page plan). `FieldSpec` of `@eolent/shell/forms` is now a type that also describes how a record's field is read: `readOnly`, `formOnly`, `secret` with `setField`, `display` (`text`, `date`, `datetime`, `number`, `money`, `boolean`, `badge`, `code`, `link`, `record`), `tones`, and for `money` its `currencyField` or `currency` and for `record` its `recordBase` (a `money` field without its currency or a `record` field without its page no longer compiles). `RecordFields` shows a record with that description: a `DetailList` in the columns of the two-column form, values formatted in the user's culture, an empty value as a dash read as "Not set", a secret only as set or not set. `Fields` shows a `readOnly` field as text and makes a `secret` a password box, and validation skips a `readOnly` field. New `useDateTime` in `@eolent/shell`: date and time in the browser's time zone. New English and Czech texts `shell.record.*`. `Detail` of `@eolent/ui` takes `wide` to take the whole row of its `DetailList`, and the label of `FormField` has the id `${htmlFor}-label`; an implementation of the contract adds both.
+
+### Patch Changes
+
+- `@eolent/ui` uses tailwind-merge 3.7.3, and the lock file a new web project starts with follows it.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes
