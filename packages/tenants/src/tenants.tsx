@@ -1,40 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
+import { Allowed } from "@eolent/core/react";
 import {
+  ListPage,
   ProblemAlert,
   RecordLink,
-  useAsk,
+  RecordSection,
   useCreateRequest,
   useDate,
-  useGridQuery,
-  useSelectedRecord,
   useT,
-  useToast,
-  useUnsavedChanges,
 } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Fields, FormActions, StaleNotice, patchBody, useValidation, valuesOf } from "@eolent/shell/forms";
+import { useChange } from "@eolent/shell/data";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import {
-  Badge,
-  Button,
-  Code,
-  DataGrid,
-  Dialog,
-  EmptyState,
-  Input,
-  LoadMore,
-  Page,
-  Section,
-  Spinner,
-  Stack,
-  Tabs,
-  Text,
-  Toolbar,
-} from "@eolent/ui";
+import { Badge, Button, Dialog, Stack, Text } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import { asCreateBody } from "./types.ts";
@@ -69,18 +50,31 @@ function useRenameSpecs(): readonly FieldSpec[] {
   ];
 }
 
-/** The notice of a refused change (`412`) with the texts of this module. */
-function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
+/** The fields of the open tenant: its id (to copy into the identity provider), slug and name (edited), state, and when it was created and suspended. */
+function useDetailSpecs(): readonly FieldSpec[] {
   const t = useT();
-  return (
-    <StaleNotice
-      stale={props.stale}
-      onReload={props.onReload}
-      title={t("tenants.stale.title")}
-      detail={t("tenants.stale.detail")}
-      reloadLabel={t("tenants.stale.reload")}
-    />
-  );
+  return [
+    ...useRenameSpecs(),
+    {
+      name: "status",
+      label: t("tenants.field.status"),
+      display: "badge",
+      readOnly: true,
+      options: statuses.map((status) => ({ value: status, label: t(`tenants.status.${status}`) })),
+      tones: { active: "default", suspended: "secondary" },
+    },
+    { name: "createdAt", label: t("tenants.field.createdAt"), display: "datetime", readOnly: true },
+    { name: "suspendedAt", label: t("tenants.field.suspendedAt"), display: "datetime", readOnly: true },
+    // The identity provider must put this id into the tokens of the tenant's people, so it is shown with a copy button and the reason.
+    {
+      name: "id",
+      label: t("tenants.field.id"),
+      help: t("tenants.id.help"),
+      display: "code",
+      readOnly: true,
+      wide: true,
+    },
+  ];
 }
 
 /** A badge for the state of a tenant. */
@@ -95,85 +89,19 @@ function StatusBadge(props: { readonly status: string }): ReactNode {
   );
 }
 
-/** The tenant id with a button that copies it: the identity provider must put it into the tokens of the tenant's people, so the person who creates a tenant needs it at hand. */
-function TenantId(props: { readonly id: string }): ReactNode {
-  const t = useT();
-  const toasts = useToast();
-  return (
-    <Stack gap="xs">
-      <Stack direction="horizontal" gap="sm" align="center" wrap>
-        <Text as="span" size="base" weight="medium">
-          {t("tenants.field.id")}
-        </Text>
-        <Code size="base" boxed>
-          {props.id}
-        </Code>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            // Copying can be refused (no secure context, no permission): the id stays on the screen to select by hand.
-            // No Clipboard API outside a secure context (plain http on a LAN address): the click does nothing and the id stays on the screen.
-            if (typeof navigator.clipboard === "undefined") {
-              return;
-            }
-            navigator.clipboard
-              .writeText(props.id)
-              .then(() => {
-                toasts.notify(t("tenants.id.copied"), "success");
-              })
-              .catch(() => undefined);
-          }}
-        >
-          {t("tenants.id.copy")}
-        </Button>
-      </Stack>
-      <Text size="base" tone="muted">
-        {t("tenants.id.help")}
-      </Text>
-    </Stack>
-  );
-}
-
 /** The tenants of the installation (the screen of a host operator): a searchable list with a state filter, the form of a new tenant, and the detail of the selected one (`/tenants/<id>`). */
 export function TenantsPage(): ReactNode {
   const t = useT();
   const date = useDate();
   const client = useClient();
-  // The search is in the address (`?q=acme`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=suspended`), so a filtered list can be linked and reloaded.
-  const grid = useGridQuery<SortableProperties[TenantsPath], FilterableProperties[TenantsPath]>({
-    sortable,
-    filterable,
-    searchable: true,
-  });
-  const status = grid.apiFilter.status;
-  const filtered = grid.filtered;
-  const [selected, setSelected] = useSelectedRecord("/tenants");
   const [creating, setCreating] = useState(false);
   // While the new tenant is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
   const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/tenants", {
-        query: {
-          limit: 25,
-          ...(cursor === undefined ? {} : { cursor }),
-          ...grid.apiQuery,
-        },
-        sort: grid.apiSort,
-        ...(status === undefined || status === "" ? {} : { filter: { status } }),
-        signal,
-      }),
-    [client, grid.key],
-  );
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const columns = useMemo<readonly GridColumn<TenantResponse>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<TenantResponse>[] => [
       {
         id: "name",
         header: t("tenants.field.name"),
@@ -185,7 +113,7 @@ export function TenantsPage(): ReactNode {
             variant="ghost"
             size="sm"
             onSelect={() => {
-              select.current(tenant.id);
+              open(tenant.id);
             }}
           >
             {tenant.name}
@@ -211,20 +139,34 @@ export function TenantsPage(): ReactNode {
     ],
     [t, date],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("tenants.grid.filterBy", { header }),
-      from: (header: string) => t("tenants.grid.from", { header }),
-      to: (header: string) => t("tenants.grid.to", { header }),
-      any: t("tenants.status.any"),
-      columns: t("tenants.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
+  const gridLabels = useMemo(() => ({ any: t("tenants.status.any") }), [t]);
+  // The search is in the address (`?q=acme`); the sort and the column filters are too (`?sort=-createdAt&filter[status]=suspended`), so a filtered list can be linked and reloaded.
   return (
-    <Page
+    <ListPage<TenantResponse, SortableProperties[TenantsPath], FilterableProperties[TenantsPath]>
       title={t("tenants.title")}
+      sortable={sortable}
+      filterable={filterable}
+      searchable
+      searchLabel={t("tenants.search")}
+      base="/tenants"
+      deps={[client]}
+      load={(query, signal) => {
+        const status = query.filter.status;
+        return client.get("/api/v1/tenants", {
+          query: {
+            limit: 25,
+            ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            ...(query.q === undefined ? {} : { q: query.q }),
+          },
+          sort: query.sort,
+          ...(status === undefined || status === "" ? {} : { filter: { status } }),
+          signal,
+        });
+      }}
+      columns={columns}
+      getRowId={(tenant) => tenant.id}
+      gridLabels={gridLabels}
+      empty={{ none: t("tenants.none"), noMatch: t("tenants.empty") }}
       actions={
         <Allowed permission="Tenants.Tenants.Create">
           <Button
@@ -236,83 +178,30 @@ export function TenantsPage(): ReactNode {
           </Button>
         </Allowed>
       }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <TenantDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-              }}
-            />
-          )}
-          <Dialog
-            open={creating}
-            dismissible={!busy}
-            title={t("tenants.new")}
-            onClose={() => {
+      detail={(id, close, page) => <TenantDetail id={id} onChanged={page.reload} onClose={close} />}
+      dialogs={(page) => (
+        <Dialog
+          open={creating}
+          dismissible={!busy}
+          title={t("tenants.new")}
+          onClose={() => {
+            setCreating(false);
+          }}
+        >
+          <NewTenant
+            onPending={setBusy}
+            onCreated={(id) => {
+              setCreating(false);
+              page.setSelected(id);
+              page.reload();
+            }}
+            onCancel={() => {
               setCreating(false);
             }}
-          >
-            <NewTenant
-              onPending={setBusy}
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      <Toolbar>
-        <Input
-          aria-label={t("tenants.search")}
-          placeholder={t("tenants.search")}
-          maxWidth="lg"
-          value={grid.search}
-          onChange={(event) => {
-            grid.onSearchChange(event.target.value);
-          }}
-        />
-        {filtered ? (
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("tenants.filter.clear")}
-          </Button>
-        ) : null}
-      </Toolbar>
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(tenant) => tenant.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState>{t(filtered ? "tenants.empty" : "tenants.none")}</EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("tenants.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+          />
+        </Dialog>
+      )}
+    />
   );
 }
 
@@ -390,6 +279,7 @@ function NewTenant(props: {
   );
 }
 
+/** The open tenant (`/tenants/<id>`): a `RecordSection` with its state beside the name, _Suspend_ or _Reactivate_, _Edit_ (slug and name) and the invitation of administrators as a related part. */
 function TenantDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -397,133 +287,63 @@ function TenantDetail(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
-  const [tab, setTab] = useState("details");
-  const mayInvite = usePermission("Identity.TenantAdministrators.Invite");
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/tenants/{tenantId}", { path: { tenantId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const tenant = result.value;
-  const done = (): void => {
-    reload();
-    props.onChanged();
-  };
+  const fields = useDetailSpecs();
+  const transition = (action: "suspend" | "reactivate") => (tenant: TenantResponse) =>
+    client.post(
+      action === "suspend"
+        ? "/api/v1/tenants/{tenantId}/actions/suspend"
+        : "/api/v1/tenants/{tenantId}/actions/reactivate",
+      { path: { tenantId: tenant.id } },
+    );
   return (
-    <Section
-      title={
-        <>
-          {tenant.name} <StatusBadge status={tenant.status} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tenants.close")}
-        </Button>
-      }
-    >
-      <TenantId id={tenant.id} />
-      <Tabs
-        label={t("tenants.sections")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "details", label: t("tenants.tab.details") },
-          ...(mayInvite ? [{ id: "administrators", label: t("tenants.tab.administrators") }] : []),
-          { id: "actions", label: t("tenants.tab.actions") },
-        ]}
-      >
-        {tab === "details" ? <TenantForm tenant={tenant} onSaved={done} onReload={reload} /> : null}
-        {tab === "administrators" && mayInvite ? <Administrators tenant={tenant} /> : null}
-        {tab === "actions" ? <TenantActions tenant={tenant} onChanged={done} /> : null}
-      </Tabs>
-    </Section>
-  );
-}
-
-function TenantForm(props: {
-  readonly tenant: TenantResponse;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}): ReactNode {
-  const t = useT();
-  const date = useDate();
-  const client = useClient();
-  const specs = useRenameSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const names = ["slug", "name"] as const;
-  const original = valuesOf(props.tenant, names);
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tenants.Tenants.Update");
-  const body = patchBody(values, original, names);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed || !validation.check(values, Object.keys(body))) {
-          return;
-        }
-        void change
-          .run(() =>
-            client.patch("/api/v1/tenants/{tenantId}", {
-              path: { tenantId: props.tenant.id },
-              body,
-              headers: { "If-Match": ifMatch(props.tenant) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<TenantResponse>
+      load={(signal) => client.get("/api/v1/tenants/{tenantId}", { path: { tenantId: props.id }, signal })}
+      title={(tenant) => tenant.name}
+      fields={fields}
+      stateField="status"
+      actions={[
+        {
+          id: "suspend",
+          label: t("tenants.action.suspend"),
+          permission: "Tenants.Tenants.Suspend",
+          shown: (tenant) => tenant.status !== "suspended",
+          ask: (tenant) => ({
+            title: t("tenants.suspend.title", { name: tenant.name }),
+            detail: t("tenants.suspend.detail"),
+            confirmLabel: t("tenants.action.suspend"),
+          }),
+          success: t("tenants.suspended"),
+          run: transition("suspend"),
+        },
+        {
+          id: "reactivate",
+          label: t("tenants.action.reactivate"),
+          permission: "Tenants.Tenants.Suspend",
+          shown: (tenant) => tenant.status === "suspended",
+          success: t("tenants.reactivated"),
+          run: transition("reactivate"),
+        },
+      ]}
+      update={{
+        permission: "Tenants.Tenants.Update",
+        save: (tenant, changes) =>
+          client.patch("/api/v1/tenants/{tenantId}", {
+            path: { tenantId: tenant.id },
+            body: changes,
+            headers: { "If-Match": ifMatch(tenant) },
+          }),
       }}
-    >
-      <Stack>
-        <Text size="base" tone="muted">
-          {t("tenants.field.createdAt")}: {date(props.tenant.createdAt)}
-          {props.tenant.suspendedAt === null
-            ? ""
-            : ` · ${t("tenants.field.suspendedAt")}: ${date(props.tenant.suspendedAt)}`}
-        </Text>
-        <Fields
-          prefix="tenant"
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <Stale
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        {allowed ? (
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tenants.save")}
-            </Button>
-          </Stack>
-        ) : null}
-      </Stack>
-    </form>
+      related={[
+        {
+          id: "administrators",
+          title: t("tenants.tab.administrators"),
+          permission: "Identity.TenantAdministrators.Invite",
+          render: (tenant) => <Administrators tenant={tenant} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -587,71 +407,5 @@ function Administrators(props: { readonly tenant: TenantResponse }): ReactNode {
         </Stack>
       </Stack>
     </form>
-  );
-}
-
-function TenantActions(props: {
-  readonly tenant: TenantResponse;
-  readonly onChanged: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  const suspended = props.tenant.status === "suspended";
-  const run = (): void => {
-    void change
-      .run(() =>
-        client.post(
-          suspended
-            ? "/api/v1/tenants/{tenantId}/actions/reactivate"
-            : "/api/v1/tenants/{tenantId}/actions/suspend",
-          { path: { tenantId: props.tenant.id } },
-        ),
-      )
-      .then((done) => {
-        if (done !== undefined) {
-          props.onChanged();
-        }
-      });
-  };
-  return (
-    <Allowed permission="Tenants.Tenants.Suspend">
-      {asking}
-      <Stack gap="md">
-        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <Stack
-          direction={{ base: "vertical", sm: "horizontal" }}
-          gap={{ base: "sm", sm: "xl" }}
-          align={{ sm: "center" }}
-          justify={{ sm: "between" }}
-        >
-          <Text size="base" tone="muted">
-            {t(suspended ? "tenants.action.reactivate.help" : "tenants.action.suspend.help")}
-          </Text>
-          <Button
-            variant={suspended ? "outline" : "destructive"}
-            disabled={change.pending}
-            onClick={() => {
-              if (suspended) {
-                run();
-              } else {
-                ask(
-                  {
-                    title: t("tenants.suspend.title", { name: props.tenant.name }),
-                    detail: t("tenants.suspend.detail"),
-                    confirmLabel: t("tenants.action.suspend"),
-                    cancelLabel: t("tenants.cancel"),
-                  },
-                  run,
-                );
-              }
-            }}
-          >
-            {t(suspended ? "tenants.action.reactivate" : "tenants.action.suspend")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
   );
 }

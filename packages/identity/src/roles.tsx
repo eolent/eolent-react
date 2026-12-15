@@ -1,38 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { SortableProperties } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import {
+  ListPage,
   ProblemAlert,
   RecordLink,
-  useAsk,
+  RecordSection,
   useCreateRequest,
   useDate,
-  useGridQuery,
-  useSelectedRecord,
   useT,
-  useUnsavedChanges,
 } from "@eolent/shell";
-import { useChange, useList, useResource } from "@eolent/shell/data";
-import { Fields, FormActions, StaleNotice, patchBody, useValidation, valuesOf } from "@eolent/shell/forms";
+import { useChange, useResource } from "@eolent/shell/data";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import {
-  Badge,
-  Button,
-  Choice,
-  DataGrid,
-  Dialog,
-  EmptyState,
-  Fieldset,
-  LoadMore,
-  Page,
-  Section,
-  Spinner,
-  Stack,
-  Tabs,
-  Text,
-} from "@eolent/ui";
+import { Badge, Button, Choice, Dialog, EmptyState, Fieldset, Spinner, Stack, Text } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useClient } from "./client.tsx";
 import type { PermissionItem, RoleResponse } from "./types.ts";
@@ -54,47 +37,19 @@ function useRoleSpecs(): readonly FieldSpec[] {
   ];
 }
 
-/** The notice of a refused change (`412`) with the texts of this module. */
-function Stale(props: { readonly stale: boolean; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  return (
-    <StaleNotice
-      stale={props.stale}
-      onReload={props.onReload}
-      title={t("identity.stale.title")}
-      detail={t("identity.stale.detail")}
-      reloadLabel={t("identity.stale.reload")}
-    />
-  );
-}
-
 /** The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`) with the grid of its permissions. */
 export function RolesPage(): ReactNode {
   const t = useT();
   const date = useDate();
   const client = useClient();
-  const grid = useGridQuery<SortableProperties[RolesPath], never>({ sortable, filterable: [] });
-  const [selected, setSelected] = useSelectedRecord("/roles");
   const [creating, setCreating] = useState(false);
   // While the new role is on its way the dialog cannot be closed: closing it would drop the form's idempotency key.
   const [busy, setBusy] = useState(false);
   useCreateRequest(() => {
     setCreating(true);
   });
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/roles", {
-        query: { limit: 50, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        signal,
-      }),
-    [client, grid.key],
-  );
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const columns = useMemo<readonly GridColumn<RoleResponse>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<RoleResponse>[] => [
       {
         id: "name",
         header: t("identity.field.name"),
@@ -107,7 +62,7 @@ export function RolesPage(): ReactNode {
               variant="ghost"
               size="sm"
               onSelect={() => {
-                select.current(role.id);
+                open(role.id);
               }}
             >
               {role.name}
@@ -131,20 +86,23 @@ export function RolesPage(): ReactNode {
     ],
     [t, date],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("identity.grid.filterBy", { header }),
-      from: (header: string) => t("identity.grid.from", { header }),
-      to: (header: string) => t("identity.grid.to", { header }),
-      any: t("identity.status.any"),
-      columns: t("identity.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
   return (
-    <Page
+    <ListPage<RoleResponse, SortableProperties[RolesPath], never>
       title={t("identity.roles.title")}
+      sortable={sortable}
+      filterable={[]}
+      base="/roles"
+      deps={[client]}
+      load={(query, signal) =>
+        client.get("/api/v1/roles", {
+          query: { limit: 50, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+          sort: query.sort,
+          signal,
+        })
+      }
+      columns={columns}
+      getRowId={(role) => role.id}
+      empty={{ none: t("identity.roles.none") }}
       actions={
         <Allowed permission="Identity.Roles.Create">
           <Button
@@ -156,63 +114,40 @@ export function RolesPage(): ReactNode {
           </Button>
         </Allowed>
       }
-      detail={
-        <>
-          {selected === undefined ? null : (
-            <RoleDetail
-              key={selected}
-              id={selected}
-              onChanged={list.reload}
-              onClose={() => {
-                setSelected(undefined);
-                // A grant or a removal changed the permission count shown in the list: it is read again when the detail closes, not after every tick (which would empty the list and drop its pages).
-                list.reload();
-              }}
-            />
-          )}
-          <Dialog
-            open={creating}
-            dismissible={!busy}
-            title={t("identity.roles.new")}
-            onClose={() => {
+      detail={(id, close, page) => (
+        <RoleDetail
+          id={id}
+          onChanged={page.reload}
+          onClose={() => {
+            close();
+            // A grant or a removal changed the permission count shown in the list: it is read again when the detail closes, not after every tick (which would empty the list and drop its pages).
+            page.reload();
+          }}
+        />
+      )}
+      dialogs={(page) => (
+        <Dialog
+          open={creating}
+          dismissible={!busy}
+          title={t("identity.roles.new")}
+          onClose={() => {
+            setCreating(false);
+          }}
+        >
+          <NewRole
+            onPending={setBusy}
+            onCreated={(id) => {
+              setCreating(false);
+              page.setSelected(id);
+              page.reload();
+            }}
+            onCancel={() => {
               setCreating(false);
             }}
-          >
-            <NewRole
-              onPending={setBusy}
-              onCreated={(id) => {
-                setCreating(false);
-                setSelected(id);
-                list.reload();
-              }}
-              onCancel={() => {
-                setCreating(false);
-              }}
-            />
-          </Dialog>
-        </>
-      }
-    >
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={list.items}
-        getRowId={(role) => role.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={list.problem === undefined ? <EmptyState>{t("identity.roles.none")}</EmptyState> : undefined}
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("identity.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+          />
+        </Dialog>
+      )}
+    />
   );
 }
 
@@ -289,6 +224,7 @@ function NewRole(props: {
   );
 }
 
+/** The open role (`/roles/<id>`): a `RecordSection` with _Edit_ (name and description), _Delete role_ and the grid of its permissions as a related part. The tenant administrator role has neither _Edit_ nor _Delete role_. */
 function RoleDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -296,137 +232,56 @@ function RoleDetail(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
-  const [tab, setTab] = useState("details");
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/roles/{roleId}", { path: { roleId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const role = result.value;
-  const done = (): void => {
-    reload();
-    props.onChanged();
-  };
+  const fields = useRoleSpecs();
   return (
-    <Section
-      title={
+    <RecordSection<RoleResponse>
+      key={props.id}
+      load={(signal) => client.get("/api/v1/roles/{roleId}", { path: { roleId: props.id }, signal })}
+      title={(role) => (
         <>
           {role.name} {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
         </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("identity.close")}
-        </Button>
-      }
-    >
-      {role.isAdministrator ? (
-        <Text size="base" tone="muted">
-          {t("identity.role.admin.note")}
-        </Text>
-      ) : null}
-      <Tabs
-        label={t("identity.roles.sections")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "details", label: t("identity.tab.details") },
-          { id: "permissions", label: t("identity.tab.permissions") },
-          ...(role.isAdministrator ? [] : [{ id: "actions", label: t("identity.tab.actions") }]),
-        ]}
-      >
-        {tab === "details" ? <RoleForm role={role} onSaved={done} onReload={reload} /> : null}
-        {tab === "permissions" ? <PermissionGrid role={role} onChanged={reload} /> : null}
-        {tab === "actions" && !role.isAdministrator ? (
-          <RoleActions
-            role={role}
-            onDeleted={() => {
-              props.onChanged();
-              props.onClose();
-            }}
-          />
-        ) : null}
-      </Tabs>
-    </Section>
-  );
-}
-
-function RoleForm(props: {
-  readonly role: RoleResponse;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const specs = useRoleSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const names = ["name", "description"] as const;
-  const original = valuesOf(props.role, names);
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Identity.Roles.Update") && !props.role.isAdministrator;
-  const body = patchBody(values, original, names);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed || !validation.check(values, Object.keys(body))) {
-          return;
-        }
-        void change
-          .run(() =>
-            client.patch("/api/v1/roles/{roleId}", {
-              path: { roleId: props.role.id },
-              body,
-              headers: { "If-Match": ifMatch(props.role) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+      )}
+      fields={fields}
+      update={{
+        permission: "Identity.Roles.Update",
+        shown: (role) => !role.isAdministrator,
+        save: (role, changes) =>
+          client.patch("/api/v1/roles/{roleId}", {
+            path: { roleId: role.id },
+            body: changes,
+            headers: { "If-Match": ifMatch(role) },
+          }),
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="role"
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <Stale
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        {allowed ? (
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("identity.save")}
-            </Button>
-          </Stack>
-        ) : null}
-      </Stack>
-    </form>
+      remove={{
+        id: "delete",
+        label: t("identity.action.deleteRole"),
+        permission: "Identity.Roles.Delete",
+        shown: (role) => !role.isAdministrator,
+        ask: (role) => ({
+          title: t("identity.deleteRole.title", { name: role.name }),
+          detail: t("identity.deleteRole.detail"),
+          confirmLabel: t("identity.action.deleteRole"),
+        }),
+        success: t("identity.roleDeleted"),
+        run: async (role) => {
+          await client.delete("/api/v1/roles/{roleId}", { path: { roleId: role.id } });
+          // The answer is 204 with no body: this value says that it went through.
+          return true;
+        },
+      }}
+      related={[
+        {
+          id: "permissions",
+          title: t("identity.field.permissions"),
+          permission: "Identity.Roles.Read",
+          render: (role, changed) => <PermissionGrid role={role} onChanged={changed} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onRemoved={props.onClose}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -515,7 +370,7 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   return (
     <Stack>
       <Text size="base" tone="muted">
-        {t(props.role.isAdministrator ? "identity.permissions.admin" : "identity.permissions.help")}
+        {t(props.role.isAdministrator ? "identity.role.admin.note" : "identity.permissions.help")}
       </Text>
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {groups.length === 0 ? <EmptyState>{t("identity.permissions.none")}</EmptyState> : null}
@@ -544,59 +399,5 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
         </Fieldset>
       ))}
     </Stack>
-  );
-}
-
-function RoleActions(props: { readonly role: RoleResponse; readonly onDeleted: () => void }): ReactNode {
-  const t = useT();
-  const client = useClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  return (
-    <Allowed permission="Identity.Roles.Delete">
-      {asking}
-      <Stack gap="md">
-        {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-        <Stack
-          direction={{ base: "vertical", sm: "horizontal" }}
-          gap={{ base: "sm", sm: "xl" }}
-          align={{ sm: "center" }}
-          justify={{ sm: "between" }}
-        >
-          <Text size="base" tone="muted">
-            {t("identity.action.deleteRole.help")}
-          </Text>
-          <Button
-            variant="destructive"
-            disabled={change.pending}
-            onClick={() => {
-              ask(
-                {
-                  title: t("identity.deleteRole.title", { name: props.role.name }),
-                  detail: t("identity.deleteRole.detail"),
-                  confirmLabel: t("identity.action.deleteRole"),
-                  cancelLabel: t("identity.cancel"),
-                },
-                () => {
-                  void change
-                    .run(async () => {
-                      await client.delete("/api/v1/roles/{roleId}", { path: { roleId: props.role.id } });
-                      // The answer is 204 with no body: this value says that it went through.
-                      return true;
-                    })
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onDeleted();
-                      }
-                    });
-                },
-              );
-            }}
-          >
-            {t("identity.action.deleteRole")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
   );
 }

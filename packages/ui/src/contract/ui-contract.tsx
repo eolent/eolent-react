@@ -322,6 +322,17 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("As on the invoice").id).toBe("name-help");
         expect(control.getAttribute("aria-describedby")).toBe("name-help name-error");
       });
+
+      it("a form field's label has an id, so a value that is not a control can be named by it", () => {
+        render(
+          <ui.FormField htmlFor="id" label="Id">
+            <span id="id" role="note" aria-labelledby="id-label">
+              4bf92f35
+            </span>
+          </ui.FormField>,
+        );
+        expect(screen.getByRole("note", { name: "Id" }).textContent).toBe("4bf92f35");
+      });
     });
 
     describe("content", () => {
@@ -727,6 +738,27 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(element.textContent).toBe("questionRemove");
       });
 
+      it("a field in a Toolbar keeps its label, its control and its help text, in order and linked by id", () => {
+        render(
+          <ui.Toolbar data-testid="toolbar" aria-label="Filters">
+            <ui.FormField htmlFor="pr-state" label="State">
+              <ui.Select id="pr-state">
+                <option>Open</option>
+              </ui.Select>
+            </ui.FormField>
+            <ui.FormField htmlFor="pr-q" label="Search" help="Title or author">
+              <ui.Input id="pr-q" aria-describedby="pr-q-help" />
+            </ui.FormField>
+            <ui.Button type="submit">Search</ui.Button>
+          </ui.Toolbar>,
+        );
+        const search = screen.getByRole("textbox", { name: "Search" });
+        expect(document.getElementById("pr-q-help")?.textContent).toBe("Title or author");
+        expect(search.getAttribute("aria-describedby")).toBe("pr-q-help");
+        expect(screen.getByRole("combobox", { name: "State" })).toBeTruthy();
+        expect(screen.getByTestId("toolbar").textContent).toBe("StateOpenSearchTitle or authorSearch");
+      });
+
       it("Stack, Columns and Toolbar are a <div>, Inline a <span>, and they keep their children in order", () => {
         render(
           <>
@@ -821,6 +853,9 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
                 <ui.Code>4bf92f3577b34da6</ui.Code>
               </ui.Detail>
               <ui.Detail label="Outcome">succeeded</ui.Detail>
+              <ui.Detail label="Note" wide data-testid="wide">
+                long
+              </ui.Detail>
             </ui.DetailList>
             <ui.DetailList data-testid="plain">
               <ui.Detail label="Kind">create</ui.Detail>
@@ -832,10 +867,16 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByTestId("plain").tagName).toBe("DL");
         // How the columns look is the implementation's own (the default kit's classes are checked in its ui.test.tsx); the contract only asks that the prop is not left on the element.
         expect(list.getAttribute("columns")).toBeNull();
+        expect(screen.getByTestId("wide").getAttribute("wide")).toBeNull();
         const terms = screen.getAllByRole("term");
         const values = screen.getAllByRole("definition");
-        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Kind"]);
-        expect(values.map((value) => value.textContent)).toEqual(["4bf92f3577b34da6", "succeeded", "create"]);
+        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Note", "Kind"]);
+        expect(values.map((value) => value.textContent)).toEqual([
+          "4bf92f3577b34da6",
+          "succeeded",
+          "long",
+          "create",
+        ]);
         expect(terms.every((term) => term.tagName === "DT")).toBe(true);
         expect(values.every((value) => value.tagName === "DD")).toBe(true);
         expect(screen.getByText("4bf92f3577b34da6").tagName).toBe("CODE");
@@ -1236,11 +1277,16 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             <ui.Toast tone="info">
               <span>Removed</span>
             </ui.Toast>
+            <ui.Toast tone="error" role="alert">
+              <span>Refused</span>
+            </ui.Toast>
           </ui.ToastRegion>,
         );
         const region = screen.getByTestId("region");
         expect(region.getAttribute("aria-live")).toBe("polite");
-        expect(region.textContent).toBe("SavedCloseRemoved");
+        expect(region.textContent).toBe("SavedCloseRemovedRefused");
+        // A failure toast keeps the role its caller gives it, so it is announced at once.
+        expect(screen.getByRole("alert").textContent).toBe("Refused");
         expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
       });
     });

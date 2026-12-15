@@ -1,31 +1,13 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
-import {
-  ProblemAlert,
-  RecordLink,
-  recordPath,
-  useCulture,
-  useGridQuery,
-  useSelectedRecord,
-  useT,
-} from "@eolent/shell";
-import { useList, useResource } from "@eolent/shell/data";
+import { ListPage, RecordLink, RecordSection, recordPath, useCulture, useT } from "@eolent/shell";
+import type { FieldSpec } from "@eolent/shell/forms";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import {
   Badge,
-  Button,
   Code,
-  DataGrid,
-  Detail,
-  DetailList,
-  EmptyState,
-  Heading,
   Link,
-  LoadMore,
-  Page,
-  Section,
-  Spinner,
   Stack,
   Table,
   TableBody,
@@ -168,29 +150,8 @@ export function AuditPage(): ReactNode {
   const t = useT();
   const moment = useMoment();
   const client = useClient();
-  const grid = useGridQuery<SortableProperties[AuditPath], FilterableProperties[AuditPath]>({
-    sortable,
-    filterable,
-    defaultSort: ["-occurredAt"],
-  });
-  const [selected, setSelected] = useSelectedRecord("/audit-logs");
-  // The columns are built once per language, so they call the latest setter (it follows the address) through a ref.
-  const select = useRef(setSelected);
-  select.current = setSelected;
-  const filter = apiFilterOf(grid.apiFilter);
-  const list = useList(
-    (cursor, signal) =>
-      client.get("/api/v1/audit-logs", {
-        query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },
-        sort: grid.apiSort,
-        filter,
-        signal,
-      }),
-    // A new sort or filter starts again from the first page: the key is their content.
-    [client, grid.key],
-  );
-  const columns = useMemo<readonly GridColumn<AuditEntry>[]>(
-    () => [
+  const columns = useCallback(
+    (open: (id: string) => void): readonly GridColumn<AuditEntry>[] => [
       {
         id: "occurredAt",
         header: t("audit.field.occurredAt"),
@@ -204,7 +165,7 @@ export function AuditPage(): ReactNode {
             variant="ghost"
             size="sm"
             onSelect={() => {
-              select.current(entry.id);
+              open(entry.id);
             }}
           >
             {moment(entry.occurredAt)}
@@ -264,134 +225,134 @@ export function AuditPage(): ReactNode {
     ],
     [t, moment],
   );
-  const labels = useMemo(
-    () => ({
-      filterBy: (header: string) => t("audit.grid.filterBy", { header }),
-      from: (header: string) => t("audit.grid.from", { header }),
-      to: (header: string) => t("audit.grid.to", { header }),
-      any: t("audit.filter.any"),
-      columns: t("audit.grid.columns"),
-      loading: t("shell.loading"),
-    }),
-    [t],
-  );
-  const rows = useMemo(() => list.items.map((item) => asEntry(item)), [list.items]);
   return (
-    <Page
+    <ListPage<AuditEntry, SortableProperties[AuditPath], FilterableProperties[AuditPath]>
       title={t("audit.title")}
-      detail={
-        selected === undefined ? null : (
-          <AuditDetail
-            key={selected}
-            id={selected}
-            onClose={() => {
-              setSelected(undefined);
-            }}
-          />
-        )
-      }
-    >
-      <Text size="base" tone="muted">
-        {t("audit.help")}
-      </Text>
-      {grid.filtered ? (
-        <div>
-          <Button variant="ghost" onClick={grid.clear}>
-            {t("audit.filter.clear")}
-          </Button>
-        </div>
-      ) : null}
-      {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
-      <DataGrid
-        columns={columns}
-        rows={rows}
-        getRowId={(entry) => entry.id}
-        labels={labels}
-        sort={grid.sort}
-        onSortChange={grid.onSortChange}
-        filters={grid.filters}
-        onFiltersChange={grid.onFiltersChange}
-        selectedId={selected}
-        loading={list.loading}
-        empty={
-          list.problem === undefined ? (
-            <EmptyState>{t(grid.filtered ? "audit.empty" : "audit.none")}</EmptyState>
-          ) : undefined
-        }
-      />
-      <LoadMore
-        hasMore={list.hasMore}
-        loading={list.loading}
-        onMore={list.more}
-        label={t("audit.more")}
-        loadingLabel={t("shell.loading")}
-      />
-    </Page>
+      description={t("audit.help")}
+      sortable={sortable}
+      filterable={filterable}
+      defaultSort={["-occurredAt"]}
+      base="/audit-logs"
+      deps={[client]}
+      load={async (query, signal) => {
+        const page = await client.get("/api/v1/audit-logs", {
+          query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+          sort: query.sort,
+          filter: apiFilterOf(query.filter),
+          signal,
+        });
+        return { items: page.items.map((item) => asEntry(item)), nextCursor: page.nextCursor };
+      }}
+      columns={columns}
+      getRowId={(entry) => entry.id}
+      empty={{ none: t("audit.none"), noMatch: t("audit.empty") }}
+      detail={(id, close) => <AuditDetail id={id} onClose={close} />}
+    />
+  );
+}
+
+/** An entry with what the API nests or leaves out as plain properties, which the fields of a `RecordSection` name. */
+interface EntryRecord extends AuditEntry {
+  readonly operationName: string | undefined;
+  readonly resourceType: string | undefined;
+  readonly resourceId: string | undefined;
+  readonly actorName: string;
+  readonly onBehalfOfName: string | undefined;
+}
+
+/**
+ * The fields of an entry. An actor is shown by its id, a user's as a link to the user's page when the viewer may read users, with the kind of actor under it; an actor without an id by its kind. _On behalf of_ is there only when someone acted
+ * for another.
+ */
+function useEntryFields(): (entry: EntryRecord) => readonly FieldSpec[] {
+  const t = useT();
+  const mayReadUsers = usePermission("Identity.Users.Read");
+  return useCallback(
+    (entry: EntryRecord): readonly FieldSpec[] => {
+      const actor = (name: string, label: string, who: AuditActor): FieldSpec => {
+        const base = { name, label, readOnly: true, help: who.id === undefined ? undefined : who.type };
+        return who.id === undefined
+          ? base
+          : who.type === "user" && mayReadUsers
+            ? { ...base, display: "record", recordBase: "/users" }
+            : { ...base, display: "code" };
+      };
+      return [
+        {
+          name: "outcome",
+          label: t("audit.field.outcome"),
+          display: "badge",
+          readOnly: true,
+          tones: { succeeded: "default", denied: "destructive" },
+          options: outcomes.map((value) => ({ value, label: t(`audit.outcome.${value}`) })),
+        },
+        { name: "occurredAt", label: t("audit.field.occurredAt"), display: "datetime", readOnly: true },
+        actor("actorName", t("audit.field.actor"), entry.actor),
+        ...(entry.onBehalfOf === undefined
+          ? []
+          : [actor("onBehalfOfName", t("audit.field.onBehalfOf"), entry.onBehalfOf)]),
+        {
+          name: "kind",
+          label: t("audit.field.kind"),
+          readOnly: true,
+          options: kinds.map((value) => ({ value, label: t(`audit.kind.${value}`) })),
+        },
+        { name: "operationName", label: t("audit.field.operation"), readOnly: true },
+        { name: "resourceType", label: t("audit.field.resource"), readOnly: true },
+        { name: "resourceId", label: t("audit.field.resourceId"), display: "code", readOnly: true },
+        { name: "traceId", label: t("audit.field.traceId"), display: "code", readOnly: true },
+        { name: "tenantId", label: t("audit.field.tenantId"), display: "code", readOnly: true },
+        { name: "id", label: t("audit.field.entryId"), display: "code", readOnly: true },
+      ];
+    },
+    [t, mayReadUsers],
   );
 }
 
 function AuditDetail(props: { readonly id: string; readonly onClose: () => void }): ReactNode {
   const t = useT();
-  const moment = useMoment();
   const client = useClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/audit-logs/{id}", { path: { id: props.id }, signal }),
-    [client, props.id],
+  const fields = useEntryFields();
+  const nameOf = (actor: AuditActor): string =>
+    actor.id ?? (actor.type === "system" || actor.type === undefined ? t("audit.actor.system") : actor.type);
+  return (
+    <RecordSection<EntryRecord>
+      load={async (signal) => {
+        const entry = asEntry(
+          await client.get("/api/v1/audit-logs/{id}", { path: { id: props.id }, signal }),
+        );
+        return {
+          ...entry,
+          operationName: entry.operation ?? entry.action,
+          resourceType: entry.resource?.type,
+          resourceId: entry.resource?.id,
+          actorName: nameOf(entry.actor),
+          onBehalfOfName: entry.onBehalfOf === undefined ? undefined : nameOf(entry.onBehalfOf),
+        };
+      }}
+      title={() => t("audit.detail.title")}
+      fields={fields}
+      stateField="outcome"
+      related={[
+        {
+          id: "changes",
+          title: t("audit.changes.title"),
+          permission: "Audit.AuditLogs.Read",
+          render: (entry) => <Changes entry={entry} />,
+        },
+      ]}
+      onClose={props.onClose}
+    />
   );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const entry: AuditEntry = asEntry(result.value);
+}
+
+/** The change set of an entry: each property with its old and new value, or the note that the value was not recorded. */
+function Changes(props: { readonly entry: AuditEntry }): ReactNode {
+  const t = useT();
+  const { entry } = props;
   const changes = entry.changes ?? [];
   return (
-    <Section
-      title={
-        <>
-          {t("audit.detail.title")} <OutcomeBadge outcome={entry.outcome} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("audit.close")}
-        </Button>
-      }
-    >
-      <DetailList columns={{ sm: 2 }} gap="md">
-        <Detail label={t("audit.field.occurredAt")}>{moment(entry.occurredAt)}</Detail>
-        <Detail label={t("audit.field.actor")}>
-          <Actor actor={entry.actor} />
-        </Detail>
-        {entry.onBehalfOf === undefined ? null : (
-          <Detail label={t("audit.field.onBehalfOf")}>
-            <Actor actor={entry.onBehalfOf} />
-          </Detail>
-        )}
-        <Detail label={t("audit.field.kind")}>
-          <KindLabel kind={entry.kind} />
-        </Detail>
-        <Detail label={t("audit.field.operation")}>{entry.operation ?? entry.action ?? ""}</Detail>
-        <Detail label={t("audit.field.resource")}>
-          {entry.resource === undefined
-            ? ""
-            : `${entry.resource.type ?? ""} ${entry.resource.id ?? ""}`.trim()}
-        </Detail>
-        <Detail label={t("audit.field.traceId")}>
-          <Code>{entry.traceId}</Code>
-        </Detail>
-        <Detail label={t("audit.field.tenantId")}>{entry.tenantId ?? ""}</Detail>
-        <Detail label={t("audit.field.entryId")}>{entry.id}</Detail>
-      </DetailList>
-      {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
-        <Text size="base" tone="muted">
-          {t("audit.suppressed", { count: entry.suppressed })}
-        </Text>
-      )}
-      <Heading level={3} size="base" weight="semibold">
-        {t("audit.changes.title")}
-      </Heading>
+    <Stack>
       {changes.length === 0 ? (
         <Text size="base" tone="muted">
           {t("audit.changes.none")}
@@ -435,6 +396,11 @@ function AuditDetail(props: { readonly id: string; readonly onClose: () => void 
           {t("audit.changes.truncated")}
         </Text>
       ) : null}
-    </Section>
+      {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
+        <Text size="base" tone="muted">
+          {t("audit.suppressed", { count: entry.suppressed })}
+        </Text>
+      )}
+    </Stack>
   );
 }

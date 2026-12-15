@@ -249,8 +249,11 @@ describe("the jobs screen", () => {
     const button = within(detail).getByRole("button", { name: "Run now" });
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(await within(detail).findByText(/trace-1/)).toBeTruthy();
+    // A refused action is a toast, not a part of the page.
+    expect(await screen.findByText(/trace-1/)).toBeTruthy();
     const posts = () => calls.filter((call) => call.method === "POST");
+    const lists = () => calls.filter((call) => call.path === "/api/v1/job-runs").length;
+    const listsBefore = lists();
     expect(posts()).toHaveLength(1);
     const header = (call: Call | undefined): string | undefined =>
       (call?.options?.headers as Record<string, string> | undefined)?.["Idempotency-Key"];
@@ -264,6 +267,10 @@ describe("the jobs screen", () => {
     });
     expect(header(posts()[1])).toBe(first);
     expect(await screen.findByText("The job was started")).toBeTruthy();
+    // The new run is in the list: the runs are loaded again after a start, and were not after the refusal.
+    await waitFor(() => {
+      expect(lists()).toBe(listsBefore + 1);
+    });
     await waitFor(() => {
       expect(button.hasAttribute("disabled")).toBe(false);
     });
@@ -296,6 +303,10 @@ describe("the jobs screen", () => {
     const detail = await open("Widgets.Jobs.Daily");
     fireEvent.click(within(detail).getByRole("button", { name: "Pause" }));
     expect(await within(detail).findByRole("button", { name: "Resume" })).toBeTruthy();
+    // The state is the badge of the header, from the same read as the action; the list row shows it too.
+    expect(screen.getByRole("region", { name: "Widgets.Jobs.Daily Paused" })).toBe(detail);
+    expect(within(detail).getByText("Europe/Prague, on workingDays:CZ")).toBeTruthy();
+    expect(screen.getByText("The schedule is paused. A run in progress continues.")).toBeTruthy();
     expect(calls.some((call) => call.path === "/api/v1/jobs/{jobName}/actions/pause")).toBe(true);
     fireEvent.click(within(detail).getByRole("button", { name: "Resume" }));
     expect(await within(detail).findByRole("button", { name: "Pause" })).toBeTruthy();

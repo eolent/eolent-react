@@ -224,9 +224,23 @@ export function Inline({
   );
 }
 
-/** A row of controls above a list, such as its search box and filters, or the buttons of a form: they wrap onto a new row on a narrow screen and line up at their bottom edge (`<div>`). */
+/**
+ * A row of controls above a list, such as its search box and filters, or the buttons of a form: they wrap onto a new row on a narrow screen and line up at their bottom edge (`<div>`). When the row holds a `FormField`, the
+ * controls line up by the control instead: every field's label sits on the same line, every control (and every button or bare control beside them) on the next, and a field's help or error text hangs below its control without
+ * lifting its label.
+ */
 export function Toolbar({ className, ...props }: ComponentProps<"div">): ReactNode {
-  return <div className={cn("flex flex-wrap items-end gap-3", className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-end gap-3",
+        // With a field in the row: tops aligned, and what is not a field starts one label below the top (the label's line, leading-none text-sm, plus the field's gap-1.5), where the fields' controls start. A label stays on one line, so the offset holds.
+        "has-[>[data-form-field]]:items-start [&:has(>[data-form-field])>:not([data-form-field])]:mt-5 [&>[data-form-field]>label]:whitespace-nowrap",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 type ColumnCount = 1 | 2 | 3 | 4 | 5 | 6;
@@ -443,6 +457,8 @@ export type DetailProps = ComponentProps<"div"> & {
   readonly children?: ReactNode;
   /** How it looks; `field` unless given. */
   readonly look?: DetailLook;
+  /** Takes the whole row of its `DetailList` (a long text, a note), as a `wide` `FormField` does in `Columns`. */
+  readonly wide?: boolean | undefined;
 };
 
 const detailClasses: Readonly<Record<DetailLook, { wrapper: string; label: string; value: string }>> = {
@@ -461,10 +477,17 @@ const detailClasses: Readonly<Record<DetailLook, { wrapper: string; label: strin
 };
 
 /** One field of a `DetailList`: its name and its value (`<div>` holding `<dt>` and `<dd>`), as `look` says. A `field`'s long value without spaces (an id) breaks anywhere rather than widen the page. */
-export function Detail({ label, children, look = "field", className, ...props }: DetailProps): ReactNode {
+export function Detail({
+  label,
+  children,
+  look = "field",
+  wide,
+  className,
+  ...props
+}: DetailProps): ReactNode {
   const classes = detailClasses[look];
   return (
-    <div className={cn(classes.wrapper, className) || undefined} {...props}>
+    <div className={cn(classes.wrapper, wide === true && "col-span-full", className) || undefined} {...props}>
       <dt className={classes.label || undefined}>{label}</dt>
       <dd className={classes.value || undefined}>{children}</dd>
     </div>
