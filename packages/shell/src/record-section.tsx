@@ -35,6 +35,8 @@ export interface RecordAction<R> {
 export interface RecordUpdate<R> {
   /** The update permission: _Edit_ is shown only to whoever holds it. */
   readonly permission: string;
+  /** Whether this record can be edited (a built-in role cannot); always when left out. */
+  readonly shown?: (record: R) => boolean;
   /**
    * Saves the merge patch of the changed fields: only the fields that differ from the loaded record, as trimmed text, an emptied one as `null`; a `readOnly` field is never in it and an empty `secret` is never sent. Convert numbers and
    * booleans before sending (`numberOrNull`, `booleanOrNull`) and send `If-Match` with `ifMatch(record)`.
@@ -50,8 +52,8 @@ export interface RelatedPart<R> {
   readonly title: ReactNode;
   /** The read permission of what the part lists; a part whose permission is not held is not rendered and sends no request. */
   readonly permission: string;
-  /** The part's content: a component that loads what it shows and shows its own problem. */
-  readonly render: (record: R) => ReactNode;
+  /** The part's content: a component that loads what it shows and shows its own problem. It calls `changed` after a call that changed the record itself (a role given to a user): the record is read again and `onChanged` is called. Not rendered while the form is open, so that read cannot replace what was typed. */
+  readonly render: (record: R, changed: () => void) => ReactNode;
 }
 
 /** The props of `RecordSection`. */
@@ -249,7 +251,8 @@ function RecordView<R extends object>(
       <Button
         variant={removal ? "destructive" : "outline"}
         size="sm"
-        disabled={change.pending}
+        // An action reads the record again, which would replace what is typed in the open form.
+        disabled={change.pending || editing}
         onClick={() => {
           runAction(action, removal);
         }}
@@ -269,7 +272,7 @@ function RecordView<R extends object>(
   const header = (
     <Inline gap="sm" wrap>
       {(props.actions ?? []).map((action) => button(action, false))}
-      {update === undefined || editing ? null : (
+      {update === undefined || editing || update.shown?.(record) === false ? null : (
         <Guarded permission={update.permission}>
           <Button
             variant="outline"
@@ -334,9 +337,11 @@ function RecordView<R extends object>(
           <RecordFields specs={readFields} record={record} />
         </Stack>
       )}
-      {(props.related ?? []).map((part) => (
-        <Related key={part.id} part={part} record={record} />
-      ))}
+      {editing
+        ? null
+        : (props.related ?? []).map((part) => (
+            <Related key={part.id} part={part} record={record} onChanged={props.onDone} />
+          ))}
     </Section>
   );
 }
@@ -345,14 +350,18 @@ function Guarded(props: { readonly permission: string; readonly children?: React
   return usePermission(props.permission) ? props.children : null;
 }
 
-function Related<R>(props: { readonly part: RelatedPart<R>; readonly record: R }): ReactNode {
+function Related<R>(props: {
+  readonly part: RelatedPart<R>;
+  readonly record: R;
+  readonly onChanged: () => void;
+}): ReactNode {
   const allowed = usePermission(props.part.permission);
   if (!allowed) {
     return null;
   }
   return (
     <Section level={3} title={props.part.title}>
-      <ErrorBoundary>{props.part.render(props.record)}</ErrorBoundary>
+      <ErrorBoundary>{props.part.render(props.record, props.onChanged)}</ErrorBoundary>
     </Section>
   );
 }

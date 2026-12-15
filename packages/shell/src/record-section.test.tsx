@@ -304,6 +304,43 @@ describe("RecordSection", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("reads the record again and calls onChanged when a related part changed it", async () => {
+    const { load, onChanged } = setup({
+      related: [
+        {
+          id: "parts",
+          title: "Parts",
+          permission: "Things.Parts.Read",
+          render: (_record, changed) => <button onClick={changed}>Tick</button>,
+        },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Tick" }));
+    await waitFor(() => {
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers nothing that reads the record again while the form is open, so what was typed stays", async () => {
+    setup({
+      actions: [{ id: "deploy", label: "Deploy", run: vi.fn() }],
+      related: [{ id: "parts", title: "Parts", permission: "Things.Parts.Read", render: () => "wheel" }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Deploy" }).disabled).toBe(true);
+    expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Deploy" }).disabled).toBe(false);
+    expect(screen.getByRole("region", { name: "Parts" })).toBeTruthy();
+  });
+
+  it("shows no Edit for a record that cannot be edited", async () => {
+    setup({ update: { permission: "Things.Update", shown: () => false, save: vi.fn() } });
+    await screen.findByRole("region", { name: "Alpha Running" });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
   it("hides an action the record does not offer now", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: vi.fn(), shown: () => false }],
