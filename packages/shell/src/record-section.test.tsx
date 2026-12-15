@@ -1,0 +1,414 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "@eolent/api-client";
+import { createAccess } from "@eolent/core";
+import { AccessProvider } from "@eolent/core/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { FieldSpec } from "./forms.tsx";
+import { RecordSection } from "./record-section.tsx";
+import type { RecordSectionProps } from "./record-section.tsx";
+
+beforeAll(() => {
+  // jsdom has no showModal and close: the stubs set the `open` attribute like a browser and fire the close event.
+  const proto = HTMLDialogElement.prototype as unknown as { showModal: () => void; close: () => void };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+interface Thing {
+  readonly id: string;
+  readonly name: string;
+  readonly note: string | null;
+  readonly state: string;
+  readonly version: string;
+}
+
+const thing = (patch: Partial<Thing> = {}): Thing => ({
+  id: "t1",
+  name: "Alpha",
+  note: "first",
+  state: "running",
+  version: "v1",
+  ...patch,
+});
+
+const fields: readonly FieldSpec[] = [
+  { name: "id", label: "Id", display: "code", readOnly: true },
+  { name: "name", label: "Name", required: true },
+  { name: "note", label: "Note" },
+  {
+    name: "state",
+    label: "State",
+    display: "badge",
+    readOnly: true,
+    options: [
+      { value: "running", label: "Running" },
+      { value: "deploying", label: "Deploying" },
+    ],
+  },
+];
+
+function stale(): ApiError {
+  return new ApiError({
+    type: "t",
+    title: "Changed",
+    status: 412,
+    code: "Eolent.PreconditionFailed",
+    traceId: "x",
+  });
+}
+
+function setup(
+  props: Partial<RecordSectionProps<Thing>> & { readonly permissions?: readonly string[] } = {},
+) {
+  const load = vi.fn(() => Promise.resolve(thing()));
+  const save = vi.fn<(record: Thing, changes: Readonly<Record<string, string | null>>) => Promise<Thing>>(
+    () => Promise.resolve(thing({ version: "v2" })),
+  );
+  const onChanged = vi.fn();
+  const { permissions = ["Things.Update", "Things.Delete", "Things.Parts.Read"], ...rest } = props;
+  const view = (extra: Partial<RecordSectionProps<Thing>> = {}): ReactNode => (
+    <AccessProvider access={createAccess({ tenantId: "t", permissions: [...permissions], features: {} })}>
+      <RecordSection<Thing>
+        load={load}
+        title={(record) => record.name}
+        fields={fields}
+        stateField="state"
+        update={{ permission: "Things.Update", save }}
+        onChanged={onChanged}
+        {...rest}
+        {...extra}
+      />
+    </AccessProvider>
+  );
+  const rendered = render(view());
+  return { load, save, onChanged, rendered, view };
+}
+
+describe("RecordSection", () => {
+  it("opens as a read view named by the record, with its state as a badge in the header and not among the fields", async () => {
+    setup({ onClose: vi.fn() });
+    const region = await screen.findByRole("region", { name: "Alpha Running" });
+    expect(within(region).getByRole("heading", { level: 2 }).textContent).toBe("Alpha Running");
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Id", "Name", "Note"]);
+    const buttons = within(region)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(buttons).toEqual(expect.arrayContaining(["Edit", "Close"]));
+  });
+
+  it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
+    setup({
+      actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],
+      remove: { id: "delete", label: "Delete", permission: "Things.Delete", run: () => Promise.resolve({}) },
+      onClose: vi.fn(),
+    });
+    await screen.findByRole("region");
+    const labels = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((label) => label !== "Copy Id");
+    expect(labels).toEqual(["Deploy", "Edit", "Delete", "Close"]);
+  });
+
+  it("shows no Edit, no destructive action and no related part without their permissions", async () => {
+    setup({
+      permissions: [],
+      remove: { id: "delete", label: "Delete", permission: "Things.Delete", run: () => Promise.resolve({}) },
+      related: [
+        { id: "parts", title: "Parts", permission: "Things.Parts.Read", render: () => <p>parts list</p> },
+      ],
+    });
+    await screen.findByRole("region");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByText("parts list")).toBeNull();
+  });
+
+  it("shows a related part under the fields as a section of its own", async () => {
+    setup({
+      related: [
+        { id: "parts", title: "Parts", permission: "Things.Parts.Read", render: () => <p>parts list</p> },
+      ],
+    });
+    const part = await screen.findByRole("region", { name: "Parts" });
+    expect(within(part).getByRole("heading", { level: 3 })).toBeTruthy();
+    expect(within(part).getByText("parts list")).toBeTruthy();
+  });
+
+  it("edits in place: the changed fields only, then back to the read view and onChanged", async () => {
+    const { save, onChanged, load } = setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    // A read-only field stays text in the form.
+    expect(screen.getAllByRole("textbox").map((box) => box.id)).toEqual(["record-name", "record-note"]);
+    const save1 = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+    expect(save1.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: "" } });
+    fireEvent.click(save1);
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(save.mock.calls[0]?.[1]).toEqual({ note: null });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends one save however often Save is pressed, and disables Cancel meanwhile", async () => {
+    let finish: (value: Thing) => void = () => undefined;
+    const save = vi.fn(
+      () =>
+        new Promise<Thing>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    setup({ update: { permission: "Things.Update", save } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
+    await act(async () => {
+      finish(thing({ name: "Beta", version: "v2" }));
+      await Promise.resolve();
+    });
+  });
+
+  it("checks the rules of a changed field before sending", async () => {
+    const { save } = setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("This field is required.")).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("shows the backend's field errors at their fields", async () => {
+    const save = vi.fn(() =>
+      Promise.reject(
+        new ApiError({
+          type: "t",
+          title: "Request is not valid",
+          status: 400,
+          code: "Eolent.Validation",
+          traceId: "x",
+          // The generated type of a violation is a free object.
+          errors: [
+            { pointer: "/name", code: "Name.Taken", detail: "That name is taken." },
+          ] as unknown as Record<string, never>[],
+        }),
+      ),
+    );
+    setup({ update: { permission: "Things.Update", save } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("That name is taken.")).toBeTruthy();
+    expect(screen.getByLabelText(/Name/).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("Cancel drops what was typed and returns to the read view", async () => {
+    const { save } = setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(screen.getByText("Alpha", { selector: "dd" })).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("on a 412 keeps what was typed, reads nothing until asked, and loads the current version only after the user agrees", async () => {
+    const save = vi.fn(() => Promise.reject(stale()));
+    const { load } = setup({ update: { permission: "Things.Update", save } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("This record changed meanwhile")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/Name/).value).toBe("Beta");
+    expect(load).toHaveBeenCalledTimes(1);
+    load.mockImplementation(() => Promise.resolve(thing({ name: "Gamma", version: "v3" })));
+    fireEvent.click(screen.getByRole("button", { name: "Load the current version" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText<HTMLInputElement>(/Name/).value).toBe("Beta");
+    fireEvent.click(screen.getByRole("button", { name: "Load the current version" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard and load" }),
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>(/Name/).value).toBe("Gamma");
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("This record changed meanwhile")).toBeNull();
+  });
+
+  it("asks before the destructive action and calls onRemoved, without reading the record again", async () => {
+    const remove = vi.fn(() => Promise.resolve({}));
+    const onRemoved = vi.fn();
+    const { load, onChanged } = setup({
+      remove: {
+        id: "delete",
+        label: "Delete",
+        permission: "Things.Delete",
+        run: remove,
+        ask: (record) => ({
+          title: `Delete ${record.name}?`,
+          detail: "It cannot be undone.",
+          confirmLabel: "Delete",
+        }),
+      },
+      onRemoved,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(remove).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    // The question is built from the loaded record.
+    expect(within(dialog).getByText("Delete Alpha?")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(onRemoved).toHaveBeenCalledTimes(1);
+    });
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs an own action once, reloads and calls onChanged and its then", async () => {
+    const run = vi.fn(() => Promise.resolve({ started: true }));
+    const then = vi.fn();
+    const { load, onChanged } = setup({
+      actions: [{ id: "deploy", label: "Deploy", run, then, shown: (record) => record.state === "running" }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Deploy" }));
+    await waitFor(() => {
+      expect(then).toHaveBeenCalledWith({ started: true }, expect.objectContaining({ id: "t1" }));
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides an action the record does not offer now", async () => {
+    setup({
+      actions: [{ id: "deploy", label: "Deploy", run: vi.fn(), shown: () => false }],
+    });
+    await screen.findByRole("region");
+    expect(screen.queryByRole("button", { name: "Deploy" })).toBeNull();
+  });
+
+  it("reads a moving record again on a timer, calls onChanged when its version changed, and stops when it no longer moves", async () => {
+    vi.useFakeTimers();
+    const load = vi
+      .fn<() => Promise<Thing>>()
+      .mockResolvedValueOnce(thing({ state: "deploying" }))
+      .mockResolvedValueOnce(thing({ state: "deploying" }))
+      .mockResolvedValueOnce(thing({ state: "running", version: "v2" }));
+    const { onChanged } = setup({ load, moving: (record) => record.state === "deploying", interval: 1000 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    // The same version: the list is left alone.
+    expect(onChanged).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("pauses the timed read while the form is open and stops it on unmount", async () => {
+    vi.useFakeTimers();
+    const load = vi.fn(() => Promise.resolve(thing({ state: "deploying" })));
+    const { rendered } = setup({ load, moving: () => true, interval: 1000 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    rendered.unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the last record on screen when a timed read fails, shows the problem above it, and goes on reading", async () => {
+    vi.useFakeTimers();
+    const load = vi
+      .fn<() => Promise<Thing>>()
+      .mockResolvedValueOnce(thing({ state: "deploying" }))
+      .mockRejectedValueOnce(
+        new ApiError({
+          type: "t",
+          title: "Unavailable",
+          status: 503,
+          code: "Eolent.Unavailable",
+          traceId: "x",
+        }),
+      )
+      .mockResolvedValueOnce(thing({ state: "running", version: "v2" }));
+    setup({ load, moving: (record) => record.state === "deploying", interval: 1000 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    // The record, its actions and Edit stay; the problem is shown above the fields.
+    const region = screen.getByRole("region", { name: "Alpha Deploying" });
+    expect(within(region).getByText("Unavailable")).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Edit" })).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("region", { name: "Alpha Running" })).toBeTruthy();
+    expect(screen.queryByText("Unavailable")).toBeNull();
+  });
+
+  it("shows the problem of a failed read with Try again", async () => {
+    const load = vi
+      .fn<() => Promise<Thing>>()
+      .mockRejectedValueOnce(
+        new ApiError({ type: "t", title: "Not found", status: 404, code: "Eolent.NotFound", traceId: "x" }),
+      )
+      .mockResolvedValueOnce(thing());
+    setup({ load });
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("region", { name: "Alpha Running" })).toBeTruthy();
+  });
+});
