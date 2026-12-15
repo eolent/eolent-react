@@ -52,7 +52,7 @@ export interface FieldSpecBase {
   readonly format?: "guid";
   /** In a form of two columns, and in the read view, the field takes the whole row (a textarea always does). */
   readonly wide?: boolean;
-  /** Shown in the read view and in the form, never an input: `Fields` shows its value as text, and validation skips it (it is not sent). */
+  /** Shown in the read view and in the form, never an input: `Fields` shows its value as text and validation skips it. It must not be sent: leave it out of the names given to `createBody` and `patchBody` (`RecordSection` does). */
   readonly readOnly?: boolean;
   /** An input of the form that the read view does not show (a field that only matters while editing). */
   readonly formOnly?: boolean;
@@ -174,7 +174,8 @@ export function Fields(props: {
             wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
           >
             {spec.readOnly === true ? (
-              <Text as="span" id={id}>
+              // Not a control, so the label's `for` does not reach it: the value is named by the label's id.
+              <Text as="span" id={id} aria-labelledby={`${id}-label`}>
                 {value === "" ? (
                   <EmptyValue />
                 ) : (

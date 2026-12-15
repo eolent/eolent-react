@@ -122,7 +122,11 @@ export function FormField({
 }: PropsOf<"FormField">): ReactNode {
   return (
     <div className={cn("plain-field", wide === true && "plain-wide", className)}>
-      <label htmlFor={htmlFor} className={cn("plain-label", required === true && "plain-required")}>
+      <label
+        id={`${htmlFor}-label`}
+        htmlFor={htmlFor}
+        className={cn("plain-label", required === true && "plain-required")}
+      >
         {label}
       </label>
       {children}
