@@ -414,7 +414,12 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
   // The template's screen check would fail the application's tests on every screen it still has to move: until they
   // are moved, the check runs in report mode and the screens are listed here, as a hand step.
   const findings = screenFindings(folder);
-  const { plan, reported } = withScreenCheck(planned, findings);
+  const { plan, reported } = withScreenCheck(
+    planned,
+    findings,
+    after.get("package.json"),
+    existsSync(packagePath) ? readFileSync(packagePath, "utf8") : undefined,
+  );
   for (const step of plan.steps) {
     // A file already at the new template, or edited where the template did not change, is not news, unless it was
     // written (package.json with its pins moved).
@@ -435,7 +440,7 @@ function upgrade(report: Report, options: Map<string, string>, render: OldRender
       target: join(folder, "src"),
       status: "left",
       detail:
-        "screens to move to the parts of @eolent/ui (the test script runs scripts/check-screens.mjs --report until they are; remove --report after the last one):\n" +
+        "screens to move to the parts of @eolent/ui (the test script runs scripts/check-screens.mjs --report until they are, also in a package.json merged by hand; remove --report after the last one):\n" +
         findings.join("\n"),
     });
   if (!report.dryRun) {

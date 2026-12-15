@@ -23,6 +23,7 @@ import {
   reportScreens,
   screenFindings,
   settingsFile,
+  withScreenCheck,
 } from "./upgrade.ts";
 import type { OldRenderer } from "./upgrade.ts";
 
@@ -229,6 +230,42 @@ describe("eolent-web upgrade", () => {
     expect(check?.status).toBe("left");
     expect(check?.detail).toContain("src/modules/envs/detail.tsx: a plain <dl>");
     expect(check?.detail).toContain("src/modules/envs/detail.tsx: a plain <dd>");
+  });
+
+  it("lists the screens and sets report mode in a package.json the upgrade leaves alone", async () => {
+    mkdirSync(join(web(), "src/modules/envs"), { recursive: true });
+    writeFileSync(join(web(), "src/modules/envs/list.tsx"), "export const L = () => <table />;\n");
+    // Edited by hand where the template changes it: the plan leaves it for a merge, with the pins moved.
+    const edited = read("package.json").replace(
+      '"private": true',
+      '"private": true,\n  "description": "ours"',
+    );
+    writeFileSync(join(web(), "package.json"), edited);
+    const code = await upgrade("--json");
+    const report = JSON.parse(out) as { steps: { action: string; detail?: string }[] };
+    expect(code).toBe(3);
+    expect(read("package.json")).toContain("check-screens.mjs --report");
+    expect(read("package.json")).toContain('"description": "ours"');
+    expect(report.steps.find((step) => step.action === "check")?.detail).toContain(
+      "src/modules/envs/list.tsx: a plain <table>",
+    );
+  });
+
+  it("lists the screens even when the package.json the project ends with has no check yet", () => {
+    const plan = { steps: [], writes: new Map<string, string>() };
+    const template = '{ "scripts": { "test": "node scripts/check-screens.mjs && vitest run" } }';
+    const result = withScreenCheck(
+      plan,
+      ["src/a.tsx: a plain <dl>"],
+      template,
+      '{ "scripts": { "test": "vitest run" } }',
+    );
+    expect(result.reported).toBe(true);
+    expect(result.plan.writes.size).toBe(0);
+    expect(withScreenCheck(plan, [], template, undefined).reported).toBe(false);
+    expect(withScreenCheck(plan, ["x"], '{ "scripts": { "test": "vitest run" } }', undefined).reported).toBe(
+      false,
+    );
   });
 
   it("keeps the screen check refusing when every screen uses the parts", async () => {

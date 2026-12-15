@@ -339,17 +339,25 @@ export function reportScreens(packageJson: string): string {
 }
 
 /**
- * After the plan: when the new template brings the screen check and the application still has screens it refuses,
- * the package.json to be written runs the check with `--report` (so the upgrade does not leave the tests failing on a
- * move not done yet). Returns the adjusted plan, and whether it reports screens (a hand step: exit 3).
+ * After the plan: when the new template's package.json has the screen check and the application still has screens it
+ * refuses, the screens are reported (a hand step: exit 3), whether or not the upgrade writes package.json. The
+ * package.json the project ends with (the one the plan writes, else the one on disk, [current]) runs the check with
+ * `--report` when it has the refusing check, so the upgrade does not leave the tests failing; a package.json left for
+ * a hand merge without the check is the person's to merge, with `--report` while screens are listed.
  */
 export function withScreenCheck(
   plan: UpgradePlan,
   findings: readonly string[],
+  templatePackageJson: string | undefined,
+  current: string | undefined,
 ): { readonly plan: UpgradePlan; readonly reported: boolean } {
-  const packageJson = plan.writes.get("package.json");
-  if (findings.length === 0 || packageJson?.includes(screenCheck) !== true) return { plan, reported: false };
+  if (findings.length === 0 || templatePackageJson?.includes(screenCheck) !== true)
+    return { plan, reported: false };
+  const ending = plan.writes.get("package.json") ?? current;
+  if (ending?.includes(screenCheck) !== true) return { plan, reported: true };
+  const reported = reportScreens(ending);
+  if (reported === ending) return { plan, reported: true };
   const writes = new Map(plan.writes);
-  writes.set("package.json", reportScreens(packageJson));
+  writes.set("package.json", reported);
   return { plan: { steps: plan.steps, writes }, reported: true };
 }
