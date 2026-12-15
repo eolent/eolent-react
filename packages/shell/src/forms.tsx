@@ -127,6 +127,8 @@ export function Fields(props: {
   readonly prefix: string;
   readonly specs: readonly FieldSpec[];
   readonly values: Values;
+  /** The loaded record, for the `readOnly` fields: they are shown as the read view shows them, from the record's own values. Without it they are shown from `values`. */
+  readonly record?: object;
   readonly onChange: (name: string, value: string) => void;
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled?: boolean;
@@ -177,11 +179,7 @@ export function Fields(props: {
             {spec.readOnly === true ? (
               // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
               <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
-                {value === "" ? (
-                  <EmptyValue />
-                ) : (
-                  (spec.options?.find((option) => option.value === value)?.label ?? value)
-                )}
+                <RecordValue spec={spec} record={props.record ?? props.values} />
               </Text>
             ) : spec.type === "textarea" ? (
               <Textarea

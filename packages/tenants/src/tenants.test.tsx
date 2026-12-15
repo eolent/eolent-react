@@ -447,6 +447,7 @@ describe("the tenants screen", () => {
     await waitFor(() => {
       expect(calls.some((call) => call.path.endsWith("/reactivate"))).toBe(true);
     });
+    expect(await screen.findByText("The tenant is active again.")).toBeTruthy();
     view.unmount();
     current = initech;
     render(
