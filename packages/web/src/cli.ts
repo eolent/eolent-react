@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // eolent-web: the web project of an Eolent application, for any backend. The .NET and Kotlin command lines call it
 // (`npx @eolent/web@<version> ...`); it works with what every Eolent host publishes, so the screens never depend on the
-// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong. With --json the only output on
+// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong, 3 (upgrade) done but files were
+// left for a hand merge. With --json the only output on
 // stdout is one report: { command, ok, dryRun, steps: [{ action, target, status, detail? }], error, next? }.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -19,6 +20,19 @@ import {
 } from "./screens.ts";
 import { registerSection, sectionFiles, sectionLines, sectionsOf } from "./sections.ts";
 import { addWeb, foreignFolder, webFolderState } from "./template.ts";
+import type { WebOptions } from "./template.ts";
+import {
+  applyUpgrade,
+  pinnedVersion,
+  planUpgrade,
+  readSettings,
+  renderNew,
+  renderOld,
+  renderWithNpm,
+  settingsFile,
+  writeSettings,
+} from "./upgrade.ts";
+import type { OldRenderer } from "./upgrade.ts";
 
 interface Step {
   readonly action: string;
@@ -49,8 +63,15 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       src/modules/index.ts. Never overwrites a file: one with other content stops the command before anything is written.
       With definitionVersion 2 it reads the module's other definitions in the same folder: under the detail of an entity
       go the sections of the entities that refer to it (their list, a form that adds one, Remove), once both have screens.
+  upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name <Name> --auth oidc|own|proxy --api-url <url>]
+      Moves the @eolent/* pins to <version> and brings the template of that version into the web project: a file the
+      project never edited is replaced, a new one is written, an edited one is left and listed with the template's change.
+      The old template is rendered by @eolent/web of the old version through npm (the registry or the .npmrc mirror).
+      The old version is --from, else the one in ${settingsFile}, else the @eolent/* pins. The parameters are read from
+      ${settingsFile} (which add writes); a project made before it passes --name, --auth and --api-url once.
 
-Exit codes: 0 done, 1 a step failed, 2 the command line is wrong.
+Exit codes: 0 done, 1 a step failed, 2 the command line is wrong (or the versions are equal), 3 done but edited files
+were left for a hand merge.
 `;
 
 class UsageError extends Error {}
@@ -80,22 +101,44 @@ const required = (options: Map<string, string>, name: string): string => {
   return value;
 };
 
-function add(report: Report, options: Map<string, string>): void {
-  const folder = resolve(options.get("web") ?? "web");
-  const auth = options.get("auth") ?? "oidc";
+const checkAuth = (auth: string): WebOptions["auth"] => {
   if (auth !== "oidc" && auth !== "own" && auth !== "proxy")
     throw new UsageError("--auth is oidc, own or proxy");
-  const name = required(options, "name");
-  // The name goes into the page title, package.json and TypeScript: an application name, as both command lines make it.
+  return auth;
+};
+
+// The name goes into the page title, package.json and TypeScript: an application name, as both command lines make it.
+const checkName = (name: string): string => {
   if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
     throw new UsageError("--name must be PascalCase (letters and digits, a capital first)");
-  // Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
-  const apiUrl = required(options, "api-url");
-  if (!/^https?:\/\/[^\s"'`]+$/.test(apiUrl)) throw new UsageError("--api-url must be an http or https URL");
-  // The version goes into package.json: a semantic version, nothing that could break the JSON.
-  const eolentVersion = required(options, "eolent-version");
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(eolentVersion))
-    throw new UsageError("--eolent-version must be a version such as 0.2.0-alpha.4");
+  return name;
+};
+
+// Each backend listens on its own port (.NET 5000, Kotlin 8081): the calling command line says which.
+// A host (a name, which may hold `_` as a Compose service does, or an IPv6 address in brackets), a port and a path only:
+// no query and none of the characters a shell gives a meaning to.
+const checkApiUrl = (apiUrl: string): string => {
+  if (!/^https?:\/\/([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(:\d+)?(\/[A-Za-z0-9._~/-]*)?$/.test(apiUrl))
+    throw new UsageError(
+      "--api-url must be an http or https URL of a host, a port and a path (such as http://localhost:5000)",
+    );
+  return apiUrl;
+};
+
+// The version goes into package.json: a semantic version, nothing that could break the JSON.
+const isVersion = (version: string): boolean => /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version);
+
+const checkVersion = (version: string, option = "eolent-version"): string => {
+  if (!isVersion(version)) throw new UsageError(`--${option} must be a version such as 0.2.0-alpha.4`);
+  return version;
+};
+
+function add(report: Report, options: Map<string, string>): void {
+  const folder = resolve(options.get("web") ?? "web");
+  const auth = checkAuth(options.get("auth") ?? "oidc");
+  const name = checkName(required(options, "name"));
+  const apiUrl = checkApiUrl(required(options, "api-url"));
+  const eolentVersion = checkVersion(required(options, "eolent-version"));
   const settings = { name, eolentVersion, apiUrl, auth } as const;
   const next = [`cd ${folder} && npm install`, "eolent-web sync --openapi <the host's /openapi/v1.json>"];
   if (report.dryRun) {
@@ -112,6 +155,8 @@ function add(report: Report, options: Map<string, string>): void {
     return;
   }
   const result = addWeb(folder, settings);
+  // The record of the parameters, so that `upgrade` needs no options later.
+  if (result === "written") writeSettings(folder, settings);
   report.steps.push({
     action: "edit",
     target: folder,
@@ -319,7 +364,74 @@ function childSections(
   return steps;
 }
 
-export async function main(argv: readonly string[]): Promise<number> {
+function upgrade(report: Report, options: Map<string, string>, render: OldRenderer): number {
+  const folder = resolve(options.get("web") ?? "web");
+  const version = checkVersion(required(options, "eolent-version"));
+  const packagePath = join(folder, "package.json");
+  if (!existsSync(packagePath))
+    throw new Error(`there is no web project at ${folder}: write it with eolent-web add first`);
+  const recorded = readSettings(folder) ?? {};
+  // The old version is read before anything changes: the upgrade is the bump.
+  const fromOption = options.get("from");
+  const packageText = readFileSync(packagePath, "utf8");
+  // Whatever its source (the option, the record, a pin), only a version reaches npm: a pin such as `workspace:*` is refused.
+  const fromValue = fromOption ?? recorded.eolentVersion ?? pinnedVersion(packageText);
+  if (fromValue === undefined)
+    throw new UsageError("the old version is not known (no @eolent/* pin): pass --from");
+  if (!isVersion(fromValue))
+    throw new UsageError(
+      `the old version '${fromValue}' is not a version such as 0.2.0-alpha.4: pass --from`,
+    );
+  const from = fromValue;
+  if (from === version)
+    throw new UsageError(
+      `the web project is at ${version} already; if you moved the pins by hand, pass --from <the version before the bump>`,
+    );
+  // The parameters: the options win, then the record; a missing one is named, never asked for.
+  const name = options.get("name") ?? recorded.name;
+  const auth = options.get("auth") ?? recorded.auth;
+  const apiUrl = options.get("api-url") ?? recorded.apiUrl;
+  const missing = [
+    ...(name === undefined ? ["--name"] : []),
+    ...(auth === undefined ? ["--auth"] : []),
+    ...(apiUrl === undefined ? ["--api-url"] : []),
+  ];
+  if (name === undefined || auth === undefined || apiUrl === undefined)
+    throw new UsageError(
+      `${missing.join(", ")} needed: ${settingsFile} does not hold them (a project made before it)`,
+    );
+  const settings = { name: checkName(name), auth: checkAuth(auth), apiUrl: checkApiUrl(apiUrl) };
+  const before = renderOld(render, from, settings, folder);
+  const after = renderNew(settings, version);
+  const plan = planUpgrade(
+    (path) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8") : undefined),
+    before,
+    after,
+    version,
+  );
+  for (const step of plan.steps) {
+    // A file already at the new template, or edited where the template did not change, is not news, unless it was
+    // written (package.json with its pins moved).
+    const quiet = step.status === "current" || step.status === "kept";
+    if (quiet && !plan.writes.has(step.path)) continue;
+    const status =
+      step.status === "left" || step.status === "skipped" ? step.status : report.dryRun ? "planned" : "done";
+    report.steps.push({
+      action: "edit",
+      target: join(folder, step.path),
+      status,
+      detail: step.detail ?? (quiet ? `the @eolent/* pins moved to ${version}` : step.status),
+    });
+  }
+  if (!report.dryRun) {
+    applyUpgrade(folder, plan);
+    writeSettings(folder, { ...settings, eolentVersion: version });
+  }
+  report.next = [`cd ${folder} && npm install`, `cd ${folder} && npm run typecheck`];
+  return plan.steps.some((s) => s.status === "left") ? 3 : 0;
+}
+
+export async function main(argv: readonly string[], render: OldRenderer = renderWithNpm): Promise<number> {
   const json = argv.includes("--json");
   let report: Report = {
     command: argv[0] ?? "",
@@ -336,6 +448,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     } else if (command === "add") add(report, options);
     else if (command === "sync") await sync(report, options);
     else if (command === "screens") screens(report, options);
+    else if (command === "upgrade") code = upgrade(report, options, render);
     else throw new UsageError(`unknown command '${command}'`);
   } catch (error) {
     report = { ...report, ok: false, error: error instanceof Error ? error.message : String(error) };
