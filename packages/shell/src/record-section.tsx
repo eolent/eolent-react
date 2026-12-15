@@ -52,7 +52,7 @@ export interface RelatedPart<R> {
   readonly title: ReactNode;
   /** The read permission of what the part lists; a part whose permission is not held is not rendered and sends no request. */
   readonly permission: string;
-  /** The part's content: a component that loads what it shows and shows its own problem. It calls `changed` after a call that changed the record itself (a role given to a user): the record is read again and `onChanged` is called. Not rendered while the form is open, so that read cannot replace what was typed. */
+  /** The part's content: a component that loads what it shows and shows its own problem. It calls `changed` after a call that changed the record itself (a role given to a user): the record is read again and `onChanged` is called. Not rendered while the form is open, and a call that ends after the form opened does not replace what was typed. */
   readonly render: (record: R, changed: () => void) => ReactNode;
 }
 
@@ -130,13 +130,24 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
   const loadOnce = useRef(load).current;
   const { result, reload } = useResource(loadOnce, [loadOnce]);
   const change = useChange();
-  const [editing, setEditing] = useState(false);
+  // The record the open form edits (undefined: no form is open). A read that answers while it is open (a timed one, one a related part asked for) does not replace it, so what was typed stays; a save of it then meets the stale notice.
+  const [edited, setEdited] = useState<R | undefined>(undefined);
+  const editing = edited !== undefined;
   // The last record read: a timed read that fails keeps it on screen under a notice; only a failed first read replaces the view.
   const [lastGood, setLastGood] = useState<R | undefined>(undefined);
   if (result.state === "done" && result.value !== lastGood) {
     setLastGood(result.value);
   }
-  const record = result.state === "done" ? result.value : result.state === "failed" ? lastGood : undefined;
+  // Only the reload the person asks for in the stale notice gives the form a new record: the first read that answers after the one known then.
+  const [reloadedFrom, setReloadedFrom] = useState<unknown>(undefined);
+  if (reloadedFrom !== undefined && result !== reloadedFrom && result.state === "done") {
+    setReloadedFrom(undefined);
+    if (editing) {
+      setEdited(result.value);
+    }
+  }
+  const latest = result.state === "done" ? result.value : result.state === "failed" ? lastGood : undefined;
+  const record = edited ?? latest;
 
   // A record in a moving state is read again on a timer, paused while the form or the stale notice is open.
   const timed = useRef(false);
@@ -186,8 +197,15 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
       record={record}
       change={change}
       editing={editing}
-      setEditing={setEditing}
+      setEditing={(open) => {
+        setReloadedFrom(undefined);
+        setEdited(open ? record : undefined);
+      }}
       onReload={reload}
+      onReloadForm={() => {
+        setReloadedFrom(result);
+        reload();
+      }}
       onDone={changed}
     />
   );
@@ -202,6 +220,7 @@ function RecordView<R extends object>(
     readonly editing: boolean;
     readonly setEditing: (editing: boolean) => void;
     readonly onReload: () => void;
+    readonly onReloadForm: () => void;
     readonly onDone: () => void;
   },
 ): ReactNode {
@@ -321,7 +340,7 @@ function RecordView<R extends object>(
           record={record}
           update={update}
           change={change}
-          onReload={props.onReload}
+          onReload={props.onReloadForm}
           onSaved={() => {
             setEditing(false);
             props.onDone();

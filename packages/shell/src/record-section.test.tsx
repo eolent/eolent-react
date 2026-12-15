@@ -358,6 +358,52 @@ describe("RecordSection", () => {
     expect(screen.getByRole("region", { name: "Parts" })).toBeTruthy();
   });
 
+  it("keeps what was typed when a related part's call, or a read under way, ends after Edit was pressed", async () => {
+    let tick: () => void = () => undefined;
+    const answers: ((record: Thing) => void)[] = [];
+    const load = vi.fn(
+      () =>
+        new Promise<Thing>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const answer = async (index: number, version: string): Promise<void> => {
+      await waitFor(() => {
+        expect(answers.length).toBeGreaterThan(index);
+      });
+      await act(async () => {
+        answers[index]?.(thing({ version, name: `Name of ${version}` }));
+        await Promise.resolve();
+      });
+    };
+    const { onChanged } = setup({
+      load,
+      related: [
+        {
+          id: "parts",
+          title: "Parts",
+          permission: "Things.Parts.Read",
+          render: (_record, changed) => {
+            tick = changed;
+            return "wheel";
+          },
+        },
+      ],
+    });
+    await answer(0, "v1");
+    const pending = tick;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Typed" } });
+    // The part's call ends now: the record is read again, under the open form.
+    act(pending);
+    await answer(1, "v2");
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Typed");
+    // Closing the form shows what was read meanwhile.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Name of v2");
+  });
+
   it("shows no Edit for a record that cannot be edited", async () => {
     setup({ update: { permission: "Things.Update", shown: () => false, save: vi.fn() } });
     await screen.findByRole("region", { name: "Alpha Running" });
