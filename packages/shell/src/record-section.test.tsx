@@ -109,6 +109,20 @@ describe("RecordSection", () => {
     expect(buttons).toEqual(expect.arrayContaining(["Edit", "Close"]));
   });
 
+  it("builds the fields from the record when they are a function, for the read view, the badge and the form", async () => {
+    const of = (record: Thing): readonly FieldSpec[] =>
+      record.state === "running" ? fields : fields.filter((spec) => spec.name !== "note");
+    setup({ fields: of });
+    await screen.findByRole("region", { name: "Alpha Running" });
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Id", "Name", "Note"]);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Note")).toBeTruthy();
+    cleanup();
+    setup({ fields: of, load: () => Promise.resolve(thing({ state: "stopped" })) });
+    await screen.findByRole("region");
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Id", "Name"]);
+  });
+
   it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],

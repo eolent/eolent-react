@@ -1,19 +1,13 @@
 import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
-import { ListPage, ProblemAlert, RecordLink, recordPath, useCulture, useT } from "@eolent/shell";
-import { useResource } from "@eolent/shell/data";
+import { ListPage, RecordLink, RecordSection, recordPath, useCulture, useT } from "@eolent/shell";
+import type { FieldSpec } from "@eolent/shell/forms";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import {
   Badge,
-  Button,
   Code,
-  Detail,
-  DetailList,
-  Heading,
   Link,
-  Section,
-  Spinner,
   Stack,
   Table,
   TableBody,
@@ -257,68 +251,108 @@ export function AuditPage(): ReactNode {
   );
 }
 
+/** An entry with what the API nests or leaves out as plain properties, which the fields of a `RecordSection` name. */
+interface EntryRecord extends AuditEntry {
+  readonly operationName: string | undefined;
+  readonly resourceType: string | undefined;
+  readonly resourceId: string | undefined;
+  readonly actorName: string;
+  readonly onBehalfOfName: string | undefined;
+}
+
+/**
+ * The fields of an entry. An actor is shown by its id, a user's as a link to the user's page when the viewer may read users, with the kind of actor under it; an actor without an id by its kind. _On behalf of_ is there only when someone acted
+ * for another.
+ */
+function useEntryFields(): (entry: EntryRecord) => readonly FieldSpec[] {
+  const t = useT();
+  const mayReadUsers = usePermission("Identity.Users.Read");
+  return useCallback(
+    (entry: EntryRecord): readonly FieldSpec[] => {
+      const actor = (name: string, label: string, who: AuditActor): FieldSpec => {
+        const base = { name, label, readOnly: true, help: who.id === undefined ? undefined : who.type };
+        return who.id === undefined
+          ? base
+          : who.type === "user" && mayReadUsers
+            ? { ...base, display: "record", recordBase: "/users" }
+            : { ...base, display: "code" };
+      };
+      return [
+        {
+          name: "outcome",
+          label: t("audit.field.outcome"),
+          display: "badge",
+          readOnly: true,
+          tones: { succeeded: "default", denied: "destructive" },
+          options: outcomes.map((value) => ({ value, label: t(`audit.outcome.${value}`) })),
+        },
+        { name: "occurredAt", label: t("audit.field.occurredAt"), display: "datetime", readOnly: true },
+        actor("actorName", t("audit.field.actor"), entry.actor),
+        ...(entry.onBehalfOf === undefined
+          ? []
+          : [actor("onBehalfOfName", t("audit.field.onBehalfOf"), entry.onBehalfOf)]),
+        {
+          name: "kind",
+          label: t("audit.field.kind"),
+          readOnly: true,
+          options: kinds.map((value) => ({ value, label: t(`audit.kind.${value}`) })),
+        },
+        { name: "operationName", label: t("audit.field.operation"), readOnly: true },
+        { name: "resourceType", label: t("audit.field.resource"), readOnly: true },
+        { name: "resourceId", label: t("audit.field.resourceId"), display: "code", readOnly: true },
+        { name: "traceId", label: t("audit.field.traceId"), display: "code", readOnly: true },
+        { name: "tenantId", label: t("audit.field.tenantId"), display: "code", readOnly: true },
+        { name: "id", label: t("audit.field.entryId"), display: "code", readOnly: true },
+      ];
+    },
+    [t, mayReadUsers],
+  );
+}
+
 function AuditDetail(props: { readonly id: string; readonly onClose: () => void }): ReactNode {
   const t = useT();
-  const moment = useMoment();
   const client = useClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/audit-logs/{id}", { path: { id: props.id }, signal }),
-    [client, props.id],
+  const fields = useEntryFields();
+  const nameOf = (actor: AuditActor): string =>
+    actor.id ?? (actor.type === "system" || actor.type === undefined ? t("audit.actor.system") : actor.type);
+  return (
+    <RecordSection<EntryRecord>
+      load={async (signal) => {
+        const entry = asEntry(
+          await client.get("/api/v1/audit-logs/{id}", { path: { id: props.id }, signal }),
+        );
+        return {
+          ...entry,
+          operationName: entry.operation ?? entry.action,
+          resourceType: entry.resource?.type,
+          resourceId: entry.resource?.id,
+          actorName: nameOf(entry.actor),
+          onBehalfOfName: entry.onBehalfOf === undefined ? undefined : nameOf(entry.onBehalfOf),
+        };
+      }}
+      title={() => t("audit.detail.title")}
+      fields={fields}
+      stateField="outcome"
+      related={[
+        {
+          id: "changes",
+          title: t("audit.changes.title"),
+          permission: "Audit.AuditLogs.Read",
+          render: (entry) => <Changes entry={entry} />,
+        },
+      ]}
+      onClose={props.onClose}
+    />
   );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const entry: AuditEntry = asEntry(result.value);
+}
+
+/** The change set of an entry: each property with its old and new value, or the note that the value was not recorded. */
+function Changes(props: { readonly entry: AuditEntry }): ReactNode {
+  const t = useT();
+  const { entry } = props;
   const changes = entry.changes ?? [];
   return (
-    <Section
-      title={
-        <>
-          {t("audit.detail.title")} <OutcomeBadge outcome={entry.outcome} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("audit.close")}
-        </Button>
-      }
-    >
-      <DetailList columns={{ sm: 2 }} gap="md">
-        <Detail label={t("audit.field.occurredAt")}>{moment(entry.occurredAt)}</Detail>
-        <Detail label={t("audit.field.actor")}>
-          <Actor actor={entry.actor} />
-        </Detail>
-        {entry.onBehalfOf === undefined ? null : (
-          <Detail label={t("audit.field.onBehalfOf")}>
-            <Actor actor={entry.onBehalfOf} />
-          </Detail>
-        )}
-        <Detail label={t("audit.field.kind")}>
-          <KindLabel kind={entry.kind} />
-        </Detail>
-        <Detail label={t("audit.field.operation")}>{entry.operation ?? entry.action ?? ""}</Detail>
-        <Detail label={t("audit.field.resource")}>
-          {entry.resource === undefined
-            ? ""
-            : `${entry.resource.type ?? ""} ${entry.resource.id ?? ""}`.trim()}
-        </Detail>
-        <Detail label={t("audit.field.traceId")}>
-          <Code>{entry.traceId}</Code>
-        </Detail>
-        <Detail label={t("audit.field.tenantId")}>{entry.tenantId ?? ""}</Detail>
-        <Detail label={t("audit.field.entryId")}>{entry.id}</Detail>
-      </DetailList>
-      {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
-        <Text size="base" tone="muted">
-          {t("audit.suppressed", { count: entry.suppressed })}
-        </Text>
-      )}
-      <Heading level={3} size="base" weight="semibold">
-        {t("audit.changes.title")}
-      </Heading>
+    <Stack>
       {changes.length === 0 ? (
         <Text size="base" tone="muted">
           {t("audit.changes.none")}
@@ -362,6 +396,11 @@ function AuditDetail(props: { readonly id: string; readonly onClose: () => void 
           {t("audit.changes.truncated")}
         </Text>
       ) : null}
-    </Section>
+      {entry.suppressed === undefined || entry.suppressed === 0 ? null : (
+        <Text size="base" tone="muted">
+          {t("audit.suppressed", { count: entry.suppressed })}
+        </Text>
+      )}
+    </Stack>
   );
 }
