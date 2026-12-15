@@ -4,34 +4,43 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  Badge,
   Button,
   Checkbox,
+  Code,
   Columns,
+  Detail,
+  DetailList,
   DialogFooter,
   FormField,
+  Inline,
   Input,
+  Link,
   Listbox,
   ListboxOption,
   Popover,
   Select,
   Stack,
+  Text,
   Textarea,
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
-import { useT } from "./i18n.tsx";
+import { useCulture, useDate, useDateTime, useT } from "./i18n.tsx";
+import { RecordLink } from "./router.tsx";
 import type { Translator } from "./translator.ts";
-import { ProblemAlert } from "./problem.tsx";
+import { ProblemAlert, useCopy } from "./problem.tsx";
 
 /**
  * One field of a form: its name is the property of the request body and the key of the message `parties.field.<name>` unless a label is given. The value of every field is text: a `checkbox` holds `"true"` or
  * `"false"` (empty is unset: it shows as unchecked and `booleanOrNull` turns it into `null`, so a form for a create starts a checkbox at `"false"` when the API wants a boolean, as the generated screens do; a change sends only the fields the user touched), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
  */
-export interface FieldSpec {
+export interface FieldSpecBase {
   readonly name: string;
   readonly label: string;
   /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
   readonly type?:
     "text" | "email" | "textarea" | "select" | "date" | "datetime" | "decimal" | "integer" | "checkbox";
+  /** For a `select`: its choices. The read view (`RecordFields`) shows the label of the value too, for any display kind but `secret`. */
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
@@ -41,9 +50,74 @@ export interface FieldSpec {
   readonly maxLength?: number;
   /** A format the value must have: `guid` is the textual form of a UUID. The types `email`, `integer` and `decimal` have their own formats. */
   readonly format?: "guid";
-  /** In a form of two columns the field takes the whole row (a textarea always does). */
+  /** In a form of two columns, and in the read view, the field takes the whole row (a textarea always does). */
   readonly wide?: boolean;
+  /** Shown in the read view and in the form, never an input: `Fields` shows its value as text, and validation skips it (it is not sent). */
+  readonly readOnly?: boolean;
+  /** An input of the form that the read view does not show (a field that only matters while editing). */
+  readonly formOnly?: boolean;
+  /**
+   * A value that is never shown back. The read view shows only whether it is set, read from the boolean property `setField` names (such as `hasSecret`; the record never holds the value itself) and _Not set_ without one; it never reads the property of
+   * the field. In `Fields` it is a password box (`autocomplete="new-password"`) that shows only what the caller passes, which should start empty every time; an empty value is not to be sent.
+   */
+  readonly secret?: boolean;
+  /** For a `secret`: the boolean property of the record that says whether it is set. */
+  readonly setField?: string;
+  /** For a `badge`: the variant of `Badge` for each value (`{ failed: "destructive", active: "success" }`); a value not listed is `secondary`. */
+  readonly tones?: Readonly<Record<string, BadgeTone>>;
 }
+
+/** The look of a `badge` value: a variant of `Badge` of the `@eolent/ui` contract. */
+export type BadgeTone = "default" | "secondary" | "destructive" | "success" | "outline";
+
+/**
+ * How the read view (`RecordFields`) shows a value: `text` (the default), `date` (`useDate`, the day only), `datetime` (`useDateTime`, the user's culture and the browser's time zone, with the exact moment in UTC as its title), `number` and `money` (the culture's separators), `boolean` (_Yes_ or _No_),
+ * `badge` (a `Badge`, see `tones`), `code` (an id in a fixed-width font with a copy button where the Clipboard API exists), `link` (an `http` or `https` address as a link; anything else stays text) or `record` (a reference shown as a `RecordLink` to the page of that record).
+ */
+export type DisplayKind =
+  "text" | "date" | "datetime" | "number" | "money" | "boolean" | "badge" | "code" | "link" | "record";
+
+/** The parts of a `FieldSpec` that depend on its display kind: a `money` field names its currency, a `record` field the page of the record it refers to. */
+export type FieldDisplay =
+  | {
+      readonly display?: Exclude<DisplayKind, "money" | "record">;
+      readonly currency?: never;
+      readonly currencyField?: never;
+      readonly recordBase?: never;
+      readonly labelField?: never;
+    }
+  | {
+      readonly display: "money";
+      /** The property of the record holding the ISO 4217 code of the amount (the usual case). */
+      readonly currencyField: string;
+      readonly currency?: never;
+      readonly recordBase?: never;
+      readonly labelField?: never;
+    }
+  | {
+      readonly display: "money";
+      /** A fixed ISO 4217 code, when every amount of the field is in one currency. */
+      readonly currency: string;
+      readonly currencyField?: never;
+      readonly recordBase?: never;
+      readonly labelField?: never;
+    }
+  | {
+      readonly display: "record";
+      /** The list page of the record the value refers to (`/tickets`): the value is its id and the link goes to `/tickets/<id>`. */
+      readonly recordBase: string;
+      /** The property of this record holding the name of the referred record, shown as the link's text; without one the id is shown. */
+      readonly labelField?: string;
+      readonly currency?: never;
+      readonly currencyField?: never;
+    };
+
+/**
+ * One field of a form and of a record's read view: its name is the property of the request body and of the record, and the key of the message `parties.field.<name>` unless a label is given. The value of every form field is text: a `checkbox` holds `"true"` or
+ * `"false"` (empty is unset: it shows as unchecked and `booleanOrNull` turns it into `null`, so a form for a create starts a checkbox at `"false"` when the API wants a boolean, as the generated screens do; a change sends only the fields the user touched), a `datetime` the value of a `datetime-local` input (`2026-11-26T10:30`).
+ * The read view (`RecordFields`) reads the record's own values and shows them as `display` says; a `money` field without its currency or a `record` field without its page is a compile error.
+ */
+export type FieldSpec = FieldSpecBase & FieldDisplay;
 
 export type Values = Readonly<Record<string, string>>;
 
@@ -99,7 +173,15 @@ export function Fields(props: {
             required={spec.required}
             wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
           >
-            {spec.type === "textarea" ? (
+            {spec.readOnly === true ? (
+              <Text as="span" id={id}>
+                {value === "" ? (
+                  <EmptyValue />
+                ) : (
+                  (spec.options?.find((option) => option.value === value)?.label ?? value)
+                )}
+              </Text>
+            ) : spec.type === "textarea" ? (
               <Textarea
                 {...common}
                 onChange={(event) => {
@@ -133,14 +215,17 @@ export function Fields(props: {
             ) : (
               <Input
                 {...common}
+                {...(spec.secret === true ? { autoComplete: "new-password" } : {})}
                 type={
-                  spec.type === "email"
-                    ? "email"
-                    : spec.type === "date"
-                      ? "date"
-                      : spec.type === "datetime"
-                        ? "datetime-local"
-                        : "text"
+                  spec.secret === true
+                    ? "password"
+                    : spec.type === "email"
+                      ? "email"
+                      : spec.type === "date"
+                        ? "date"
+                        : spec.type === "datetime"
+                          ? "datetime-local"
+                          : "text"
                 }
                 {...(spec.suggestions === undefined
                   ? {}
@@ -209,7 +294,7 @@ export function validateValues(
       continue;
     }
     const type = spec.type ?? "text";
-    if (type === "checkbox") {
+    if (type === "checkbox" || spec.readOnly === true) {
       continue;
     }
     const value = (values[spec.name] ?? "").trim();
@@ -529,4 +614,189 @@ export function booleanOrNull(text: string | undefined): boolean | string | null
     return null;
   }
   return value === "true" ? true : value === "false" ? false : value;
+}
+
+/**
+ * The read view of a record (decision 4 of the record page plan): a `DetailList` with one `Detail` per field of `specs` but the `formOnly` ones, in their order, in the same columns as `Fields` with `columns={2}` (one below the small breakpoint, two from it up; a `wide`
+ * field or a textarea takes the row). Each value is formatted as its `display` says, in the culture of the translator; an empty value (missing, null or empty text) is a dash that a screen reader reads as "not set". A `secret` field shows only whether it is set.
+ */
+export function RecordFields(props: {
+  readonly specs: readonly FieldSpec[];
+  /** The record as the backend sent it: its own values, not the text values of a form. */
+  readonly record: object;
+  /** One column for a narrow place (a side panel); two unless given. */
+  readonly columns?: 1 | 2;
+}): ReactNode {
+  const record = props.record as Readonly<Record<string, unknown>>;
+  return (
+    <DetailList columns={props.columns === 1 ? 1 : { sm: 2 }}>
+      {props.specs
+        .filter((spec) => spec.formOnly !== true)
+        .map((spec) => (
+          <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
+            <FieldValue spec={spec} record={record} />
+          </Detail>
+        ))}
+    </DetailList>
+  );
+}
+
+/** The dash of an empty value, read as "not set" (`shell.record.empty`). */
+function EmptyValue(): ReactNode {
+  const t = useT();
+  return (
+    <Text as="span" tone="muted" role="img" aria-label={t("shell.record.empty")}>
+      —
+    </Text>
+  );
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+}
+
+function textOf(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return value.toString();
+  }
+  // An object (a backend that sends a structure) is shown as JSON; a function or a symbol cannot come from JSON.
+  return typeof value === "object" ? JSON.stringify(value) : "";
+}
+
+// A decimal the backend sent as text is formatted from the text, so no digit is lost to a double.
+const numericText = /^-?\d+(\.\d+)?$/;
+
+function numberValue(value: unknown): number | `${number}` | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === "string" && numericText.test(value.trim())) {
+    return value.trim() as `${number}`;
+  }
+  return undefined;
+}
+
+const currencyCode = /^[A-Z]{3}$/;
+
+function FieldValue(props: {
+  readonly spec: FieldSpec;
+  readonly record: Readonly<Record<string, unknown>>;
+}): ReactNode {
+  const t = useT();
+  const culture = useCulture();
+  const date = useDate();
+  const dateTime = useDateTime();
+  const { spec, record } = props;
+  if (spec.secret === true) {
+    // The value itself is never read: only the flag the record sends beside it.
+    const set = spec.setField !== undefined && record[spec.setField] === true;
+    return t(set ? "shell.record.set" : "shell.record.notSet");
+  }
+  const value = record[spec.name];
+  if (isEmpty(value)) {
+    return <EmptyValue />;
+  }
+  const option = spec.options?.find((candidate) => candidate.value === textOf(value))?.label;
+  switch (spec.display ?? "text") {
+    case "date":
+      return date(textOf(value));
+    case "datetime": {
+      const text = textOf(value);
+      const moment = new Date(text);
+      return Number.isNaN(moment.getTime()) ? (
+        text
+      ) : (
+        <time dateTime={moment.toISOString()} title={moment.toISOString()}>
+          {dateTime(text)}
+        </time>
+      );
+    }
+    case "number": {
+      const amount = numberValue(value);
+      return amount === undefined ? textOf(value) : formatNumber(culture, amount);
+    }
+    case "money": {
+      const amount = numberValue(value);
+      const code =
+        spec.currency ?? (spec.currencyField === undefined ? undefined : record[spec.currencyField]);
+      if (amount === undefined) {
+        return textOf(value);
+      }
+      return typeof code === "string" && currencyCode.test(code)
+        ? formatNumber(culture, amount, code)
+        : formatNumber(culture, amount);
+    }
+    case "boolean":
+      return value === true || value === "true"
+        ? t("shell.record.yes")
+        : value === false || value === "false"
+          ? t("shell.record.no")
+          : textOf(value);
+    case "badge":
+      return <Badge variant={spec.tones?.[textOf(value)] ?? "secondary"}>{option ?? textOf(value)}</Badge>;
+    case "code":
+      return <CodeValue label={spec.label} text={textOf(value)} />;
+    case "link": {
+      const text = textOf(value);
+      return isWebAddress(text) ? <Link href={text}>{text}</Link> : text;
+    }
+    case "record": {
+      const label = spec.labelField === undefined ? undefined : record[spec.labelField];
+      return spec.recordBase === undefined ? (
+        textOf(value)
+      ) : (
+        <RecordLink base={spec.recordBase} id={textOf(value)}>
+          {isEmpty(label) ? textOf(value) : textOf(label)}
+        </RecordLink>
+      );
+    }
+    default:
+      return option ?? textOf(value);
+  }
+}
+
+function formatNumber(culture: string, amount: number | `${number}`, currency?: string): string {
+  try {
+    return new Intl.NumberFormat(
+      culture,
+      currency === undefined ? {} : { style: "currency", currency },
+    ).format(amount);
+  } catch {
+    return currency === undefined ? String(amount) : `${String(amount)} ${currency}`;
+  }
+}
+
+function isWebAddress(text: string): boolean {
+  try {
+    const url = new URL(text);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** An id in a fixed-width font, with a copy button where the Clipboard API exists (not in an insecure context); without it the value stays selectable text. */
+function CodeValue(props: { readonly label: string; readonly text: string }): ReactNode {
+  const t = useT();
+  const { canCopy, copied, copy } = useCopy(props.text);
+  return (
+    <Inline gap="sm" wrap>
+      <Code>{props.text}</Code>
+      {canCopy ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={t(copied ? "shell.record.copiedLabel" : "shell.record.copyLabel", {
+            label: props.label,
+          })}
+          onClick={copy}
+        >
+          {t(copied ? "shell.record.copied" : "shell.record.copy")}
+        </Button>
+      ) : null}
+    </Inline>
+  );
 }

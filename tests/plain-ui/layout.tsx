@@ -247,11 +247,15 @@ export function Detail({
   label,
   children,
   look: detailLook = "field",
+  wide,
   className,
   ...props
 }: DetailProps): ReactNode {
   return (
-    <div className={cn("plain-detail", `plain-detail-${detailLook}`, className)} {...props}>
+    <div
+      className={cn("plain-detail", `plain-detail-${detailLook}`, wide === true && "plain-wide", className)}
+      {...props}
+    >
       <dt className={cn("plain-muted", detailLook === "field" && "plain-small plain-caps")}>{label}</dt>
       <dd>{children}</dd>
     </div>

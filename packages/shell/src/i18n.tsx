@@ -49,3 +49,32 @@ export function useDate(): (date: string | null | undefined) => string {
     [culture],
   );
 }
+
+/**
+ * A moment written for the reader's culture, date and time (`2026-12-15T09:30:00Z` as `Dec 15, 2026, 10:30 AM` in Prague): `dateStyle` and `timeStyle` `medium`, in the browser's time zone (the kit has no time-zone setting of the user; `timeZone` sets one, for a test or
+ * a later setting). A value that is not a moment is returned as it is, an empty one as an empty text. For a calendar date without a time use `useDate`, which keeps the day.
+ */
+export function useDateTime(timeZone?: string): (value: string | null | undefined) => string {
+  const culture = useCulture();
+  return useCallback(
+    (value: string | null | undefined) => {
+      if (value === null || value === undefined || value === "") {
+        return "";
+      }
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) {
+        return value;
+      }
+      try {
+        return new Intl.DateTimeFormat(culture, {
+          dateStyle: "medium",
+          timeStyle: "medium",
+          ...(timeZone === undefined ? {} : { timeZone }),
+        }).format(parsed);
+      } catch {
+        return value;
+      }
+    },
+    [culture, timeZone],
+  );
+}
