@@ -44,6 +44,7 @@ export interface FieldSpecBase {
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
   readonly suggestions?: readonly { readonly value: string; readonly label: string }[];
+  /** Shown under the input; in the read view only for a `readOnly` field, which has no input (why a value matters, what to do with it). */
   readonly help?: string | undefined;
   readonly required?: boolean;
   /** For a text field: the longest value, counted in UTF-16 code units like the backend's `MaximumLength` (an emoji counts two), so a value the client accepts is not refused by the server for its length. */
@@ -636,6 +637,12 @@ export function RecordFields(props: {
         .map((spec) => (
           <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
             <RecordValue spec={spec} record={record} />
+            {/* A read-only field has no input to carry its help, so the read view shows it under the value (why a tenant's id matters). */}
+            {spec.readOnly === true && spec.help !== undefined ? (
+              <Text size="sm" tone="muted">
+                {spec.help}
+              </Text>
+            ) : null}
           </Detail>
         ))}
     </DetailList>
