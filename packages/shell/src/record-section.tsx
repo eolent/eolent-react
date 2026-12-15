@@ -60,8 +60,8 @@ export interface RecordSectionProps<R extends object> {
   readonly load: (signal: AbortSignal) => Promise<R>;
   /** The record's name in the header (an `h2`, the region's name). */
   readonly title: (record: R) => ReactNode;
-  /** The fields of the record, for the read view and the form (`FieldSpec` with its read side). */
-  readonly fields: readonly FieldSpec[];
+  /** The fields of the record, for the read view and the form (`FieldSpec` with its read side). A function builds them from the loaded record, when the record decides which fields it has or how one is shown (the actor of an audit entry, a user or a system); keep its identity stable (`useCallback`). */
+  readonly fields: readonly FieldSpec[] | ((record: R) => readonly FieldSpec[]);
   /** The field of `fields` that is the record's state: shown as a badge beside the name (from the same property as the list's state column), not among the fields of the read view; the form still has it unless it is `readOnly`. */
   readonly stateField?: string;
   /** The record's own actions, first in the header. */
@@ -204,14 +204,14 @@ function RecordView<R extends object>(
   },
 ): ReactNode {
   const t = useT();
-  const { record, change, editing, setEditing, update, stateField } = props;
+  const { record, change, editing, setEditing, update, stateField, fields: described } = props;
   const [ask, asking] = useAsk();
-  const stateSpec =
-    stateField === undefined ? undefined : props.fields.find((spec) => spec.name === stateField);
-  const readFields = useMemo(
-    () => props.fields.filter((spec) => spec.name !== stateField),
-    [props.fields, stateField],
+  const fields = useMemo(
+    () => (typeof described === "function" ? described(record) : described),
+    [described, record],
   );
+  const stateSpec = stateField === undefined ? undefined : fields.find((spec) => spec.name === stateField);
+  const readFields = useMemo(() => fields.filter((spec) => spec.name !== stateField), [fields, stateField]);
 
   const runAction = (action: RecordAction<R>, removal: boolean): void => {
     const go = (): void => {
@@ -314,7 +314,7 @@ function RecordView<R extends object>(
         <RecordForm
           // A new version (loaded after a 412) starts the form again from it; the same version keeps what was typed.
           key={keyOf(versionOf(record))}
-          fields={props.fields}
+          fields={fields}
           record={record}
           update={update}
           change={change}
