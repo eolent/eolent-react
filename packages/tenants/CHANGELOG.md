@@ -1,5 +1,17 @@
 # @eolent/tenants
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- The tenant detail is a `RecordSection` (record page plan, L2d): it opens as a read view with the state beside the name, _Suspend tenant_ (asks first) or _Reactivate tenant_ in the header with a toast, _Edit_ for the slug and the name in place, and _Invite administrator_ as a related part instead of the three tabs. The tenant id keeps its copy button and the reason it matters: in `@eolent/shell`, the read view now shows a `readOnly` field's `help` under its value. While the form is open, a `readOnly` field is shown as the read view shows it (a date in the user's culture), no longer as the raw value; `Fields` takes the loaded `record` for that.
+
+### Patch Changes
+
+- One web build works against single-tenant and multi-tenant deployments (hub ADR 0017). `Access` has `tenancy` (`single` or `multi`, read from `GET /api/v1/me/access`; a missing or unknown value is `multi`, so older backends behave as before) and `isSingleTenant`, and a route, menu item, create entry or search can say `multiTenantOnly: true`: a `single` deployment never shows it. The host screens (tenants, host jobs, host settings, host webhooks) are marked, and the shell shows no tenant name in a single-tenant deployment.
+- `useGridQuery` takes `searchable: true` for a list whose operation takes a search `q`: the search is kept in the address beside the sort and the filters (`?q=...`, typing replaces the history entry), `search` and `onSearchChange` feed the search box, `apiQuery` goes into the `query` option of the call, and `key`, `filtered` and `clear` cover it. The users and tenants lists use it instead of their own `useSearchState({ q })`; their addresses are unchanged.
+- The tenants screen is a `ListPage` (list page plan L1d). It looks the same; its own grid, clear-filters and load-more texts are gone, the shell's read the same. The search now waits for a pause in typing (300 ms) before it reaches the address and the list, instead of sending every keystroke.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

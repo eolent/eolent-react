@@ -1,5 +1,23 @@
 # @eolent/web
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- The list screens that `entity add --ui` writes are `ListPage`s (list page plan L1e): `useListPage` with the declared sort and filters, the columns, the create button in the empty state, the open record and the create dialog, instead of their own composition. A screen written before keeps its code until it is moved (the `update-screens` skill). `ListPage` takes `empty.action`, a create button shown beside the "nothing yet" text only.
+- `eolent-web upgrade` (list page plan L1g) moves the `@eolent/*` pins and brings the template of the new version into a web project. Files the project never edited are replaced and new ones are written. Edited files and files the new template removed are listed, the edited ones with the template's change as a diff, and exit code 3 says some were left. The old template is rendered by the old `@eolent/web` through npm. `add` now records its parameters in `eolent-web.json`, so a later upgrade needs no options. The npm call never goes through a shell (on Windows npm's `npm-cli.js` runs under the same Node), every value read from `eolent-web.json` or the pins is checked first, and `--api-url` (of `add` too) takes a host, a port and a path only.
+- The screen rule of the record page plan (L2c, decision 8). A web project's `npm test` now first runs `scripts/check-screens.mjs`, which refuses in `src/` a plain description list or table (`dl`, `dt`, `dd`, `table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`), which the kit does not style, as well as a `className`, `class` or `style` attribute and a styling import. `eolent-web upgrade` brings the script in; when the project still has such screens it writes the check with `--report` (it lists them and passes), lists the screens to move and exits 3. In this repository the same elements fail the lint of every screen package and application.
+- The detail that `eolent-web screens` writes is a `RecordSection` (record page plan, L2e): the record as text, _Edit_ in place, _Remove_ in the header, the sections of the children as related parts. It replaces the form that was always open and, for an entity without an update, the disabled form. References are `picker` fields, so one field description serves every form and the read view. Screens written earlier are not changed. The section of children that are only read no longer imports what it does not use, which failed the type check.
+
+  In `@eolent/shell`, the `title` of a `RelatedPart` is optional (leave it out when the content is a section of its own), and `labelField` works for a `text` field: the name of a referred record that has no page.
+
+### Patch Changes
+
+- The generated web project's `Caddyfile` no longer compresses `/api/*`. Caddy changes the ETag of a response it compresses (`"…-gzip"`), and the host refused that tag when the browser sent it back in `If-Match` (412), so no record could be changed through the proxy. Projects generated earlier: replace `encode zstd gzip` with `@compress not path /api/*` and `encode @compress zstd gzip`.
+- The web template's README tells an agent that a list screen is a `ListPage` (list page plan L1f): column filters on declared properties, `toolbar` filters, page actions with their outcome in a toast.
+- The web template's README tells an agent that the open record of a list is a `RecordSection` (record page plan, L2f): one description per field for the text and the form, actions in the header, related lists under the fields.
+- `@eolent/ui` uses tailwind-merge 3.7.3, and the lock file a new web project starts with follows it.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

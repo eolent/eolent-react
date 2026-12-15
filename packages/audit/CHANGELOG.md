@@ -1,5 +1,15 @@
 # @eolent/audit
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- The open audit entry is a `RecordSection` (record page plan, L2d): the outcome beside the title, the ids with a copy button, the record's type and id as two fields, and the change set as a related part. The text `audit.close` is gone (the button is the shell's). In `@eolent/shell`, `fields` of `RecordSection` may be a function of the loaded record, for a record that decides which fields it has or how one is shown.
+
+### Patch Changes
+
+- `ListPage` and `useListPage` (list page plan L1c): a list page in one fixed layout (title and page actions, search box, toolbar filters and _Clear filters_, the list's problem, the grid, _Load more_, the open record), with the sort, the filters, the search and the open record in the address. New shell texts `shell.list.search` and `shell.list.more` (English and Czech). The audit log is the first screen built on it; its own grid and load-more texts are gone, the shell's are used.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

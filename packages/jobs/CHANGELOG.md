@@ -1,5 +1,15 @@
 # @eolent/jobs
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- The open job is a `RecordSection` (record page plan, L2d), for the tenant's and the host's jobs: _Paused_ beside the name, _Run now_, _Pause_ and _Resume_ in the header, the runs as a related part. A refused action is an error toast, and what pausing and resuming do is said in their toasts instead of beside the buttons; the texts `jobs.close` and `jobs.action.*.help` are gone. In `@eolent/shell`, each action of a `RecordSection` has an idempotency key of its own, kept for a retry after a failure and renewed after a success: before, a second press after a success sent the key of the first, so the backend answered with the first result and did nothing.
+
+### Patch Changes
+
+- One web build works against single-tenant and multi-tenant deployments (hub ADR 0017). `Access` has `tenancy` (`single` or `multi`, read from `GET /api/v1/me/access`; a missing or unknown value is `multi`, so older backends behave as before) and `isSingleTenant`, and a route, menu item, create entry or search can say `multiTenantOnly: true`: a `single` deployment never shows it. The host screens (tenants, host jobs, host settings, host webhooks) are marked, and the shell shows no tenant name in a single-tenant deployment.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

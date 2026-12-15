@@ -1,5 +1,15 @@
 # @eolent/webhooks
 
+## 0.2.0-alpha.10
+
+### Minor Changes
+
+- `RecordSection` in `@eolent/shell` (L2b of the record page plan): the open record of a list page in one fixed layout. The record's name with its state as a badge; its own actions, _Edit_, the destructive action and _Close_ in that order; the fields as a read view that _Edit_ turns into a form in place (only the changed fields sent, one save at a time, field errors at their fields, a move away with unsaved changes asks first); the related parts under the fields, each with its own permission. On a `412` the form keeps what was typed until the person agrees to load the current version. A record in a moving state is read again on a timer, paused while editing, and a change it sees calls `onChanged`, so the list and the record never disagree. `RecordValue` of `@eolent/shell/forms` shows one formatted value. The webhook subscriptions detail is the first screen built with it: it opens as a read view, and the subscription is changed with _Edit_.
+
+### Patch Changes
+
+- One web build works against single-tenant and multi-tenant deployments (hub ADR 0017). `Access` has `tenancy` (`single` or `multi`, read from `GET /api/v1/me/access`; a missing or unknown value is `multi`, so older backends behave as before) and `isSingleTenant`, and a route, menu item, create entry or search can say `multiTenantOnly: true`: a `single` deployment never shows it. The host screens (tenants, host jobs, host settings, host webhooks) are marked, and the shell shows no tenant name in a single-tenant deployment.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes
