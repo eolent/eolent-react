@@ -72,6 +72,10 @@ function sourceProblems(source: string): string[] {
   )) {
     problems.push(`import of "${match[1] ?? ""}"`);
   }
+  // Record page plan, decision 8: the kit does not style plain description lists and tables.
+  for (const match of source.matchAll(/<(dl|dt|dd|table|thead|tbody|tfoot|tr|th|td)(?=[\s>/])/g)) {
+    problems.push(`<${match[1] ?? ""}>`);
+  }
   return problems;
 }
 
@@ -130,6 +134,17 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
         "no-restricted-imports",
       ]);
       expect(lint('import "tailwindcss";')).toEqual(["no-restricted-imports"]);
+      expect(lint("export const a = <dl><dt>a</dt><dd>b</dd></dl>;")).toEqual([
+        "no-restricted-syntax",
+        "no-restricted-syntax",
+        "no-restricted-syntax",
+      ]);
+      expect(lint("export const a = <table><tbody><tr><td>a</td></tr></tbody></table>;")).toHaveLength(4);
+      expect(
+        lint(
+          'import { Detail, DetailList } from "@eolent/ui";\nexport const a = <DetailList><Detail label="a">b</Detail></DetailList>;',
+        ),
+      ).toEqual([]);
       expect(lint('import { Stack } from "@eolent/ui";\nexport const a = <Stack gap="sm" />;')).toEqual([]);
       const test = join(root, folder, "probe.test.tsx");
       const testConfig = (await eslint.calculateConfigForFile(test)) as
@@ -173,6 +188,17 @@ describe("screens that use only the contract (DS1, decision 3)", () => {
       'import of "tailwindcss"',
     ]);
     expect(sourceProblems('import { Stack } from "@eolent/ui";\nconst a = <Stack gap="sm" />;')).toEqual([]);
+    // A plain description list or table is found; a part whose name starts the same (Table, DetailList) or a type argument is not.
+    expect(
+      sourceProblems(
+        'const a = <dl>\n<dt>a</dt><dd>b</dd></dl>;\nconst b = <table><tr><th scope="col">x</th></tr></table>;',
+      ),
+    ).toEqual(["<dl>", "<dt>", "<dd>", "<table>", "<tr>", "<th>"]);
+    expect(
+      sourceProblems(
+        "const a = <Table><TableRow /></Table>;\nconst b = <DetailList />;\nconst c = f<td_x>(1);",
+      ),
+    ).toEqual([]);
   });
 
   it("the stylesheet check allows the contract's entry point and refuses Tailwind and !important", () => {

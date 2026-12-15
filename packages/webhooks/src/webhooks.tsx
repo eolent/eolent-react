@@ -473,6 +473,9 @@ function SubscriptionDetail(props: {
   }
   return (
     <RecordSection<Subscription>
+      // The section takes its load once per mount. The host scope shows the list's row, so a reloaded list with a changed row
+      // (after a rotation, or a change made elsewhere) mounts it anew; the host has no edit form, so nothing typed is lost.
+      key={get === undefined ? JSON.stringify(fromList) : props.id}
       load={(signal) =>
         get !== undefined
           ? get(props.id, signal)

@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 // Decision 3 of docs/plans/design-system-seam.md: every screen outside @eolent/ui takes its look from the parts of its contract only, so a company's implementation of the contract restyles them all.
-// In the sources of every package but packages/ui and of every application, a className, class or style attribute and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests
+// In the sources of every package but packages/ui and of every application, a className, class or style attribute, a plain description list or table element and an import of Tailwind, tailwind-merge or class-variance-authority fail; tests
 // are exempt. The web template (packages/web/template, which is not linted: its template conditions are lines of its own) and what the generator writes are held to the same rule by
 // tests/screen-styles.test.ts, which also checks the stylesheets of all these folders.
 export const contractOnlyFiles = ["packages/*/src/**/*.{ts,tsx}", "apps/*/src/**/*.{ts,tsx}"];
@@ -68,6 +68,11 @@ export default defineConfig(
           selector: "JSXAttribute[name.name=/^(className|class|style)$/]",
           message:
             "Screens take their look from the parts of @eolent/ui (plan DS1, decision 3): use a part or a prop of one instead of a class or an inline style.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name=/^(dl|dt|dd|table|thead|tbody|tfoot|tr|th|td)$/]",
+          message:
+            "The kit does not style plain description lists and tables (record page plan, decision 8): use DetailList and Detail, RecordFields or RecordSection for a record, DataGrid or the Table parts for a table.",
         },
       ],
       "no-restricted-imports": [

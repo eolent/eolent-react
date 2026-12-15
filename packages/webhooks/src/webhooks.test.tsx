@@ -463,6 +463,41 @@ describe("the webhooks screen", () => {
     expect(calls.every((call) => call.path.startsWith("/api/v1/host-webhook"))).toBe(true);
   });
 
+  it("shows the host subscription the list reloaded, not the row it opened with", async () => {
+    let rotated = false;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/host-webhook-subscriptions": () => ({
+        items: [rotated ? { ...subscription("v2"), eventTypes: ["gadgets.*"] } : subscription()],
+      }),
+      "GET /api/v1/host-webhook-deliveries": () => ({ items: [], nextCursor: null }),
+      "POST /api/v1/host-webhook-subscriptions/{hostWebhookSubscriptionId}/actions/rotate-secret": () => {
+        rotated = true;
+        return { ...subscription("v2"), eventTypes: ["gadgets.*"], secret: "whsec_test" };
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={["Webhooks.HostSubscriptions.Manage"]}>
+        <HostWebhooksPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "https://receiver.example/hooks" }));
+    expect(await screen.findByText("widgets.*")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+    const ask = await screen.findByRole("dialog", { name: "Rotate the signing secret?", hidden: true });
+    fireEvent.click(within(ask).getByRole("button", { name: "Rotate secret", hidden: true }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path.endsWith("/rotate-secret"))).toBe(true);
+    });
+    await waitFor(() => {
+      expect(
+        calls.filter((call) => call.path === "/api/v1/host-webhook-subscriptions").length,
+      ).toBeGreaterThan(1);
+    });
+    const region = await screen.findByRole("region", { name: /receiver\.example/ });
+    expect(await within(region).findByText("gadgets.*")).toBeTruthy();
+    expect(within(region).queryByText("widgets.*")).toBeNull();
+  });
+
   it("renders in Czech", async () => {
     const { client } = tenantBackend();
     render(

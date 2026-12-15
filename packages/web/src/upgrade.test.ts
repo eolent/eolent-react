@@ -1,11 +1,30 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
 import { webFiles } from "./template.ts";
 import type { WebOptions } from "./template.ts";
-import { lineDiff, movePins, npmCommand, pinnedVersion, settingsFile } from "./upgrade.ts";
+import {
+  lineDiff,
+  movePins,
+  npmCommand,
+  pinnedVersion,
+  reportScreens,
+  screenFindings,
+  settingsFile,
+  withScreenCheck,
+} from "./upgrade.ts";
 import type { OldRenderer } from "./upgrade.ts";
 
 const OLD = "0.2.0-alpha.8";
@@ -197,6 +216,64 @@ describe("eolent-web upgrade", () => {
     expect(read("README.md")).toBe(before);
     expect(pinnedVersion(read("package.json"))).toBe(OLD);
   });
+  it("runs the screen check in report mode and lists the screens to move while the application still has plain lists or tables", async () => {
+    mkdirSync(join(web(), "src/modules/envs"), { recursive: true });
+    writeFileSync(
+      join(web(), "src/modules/envs/detail.tsx"),
+      "export const Detail = () => <dl><dt>Name</dt><dd>a</dd></dl>;\n",
+    );
+    const code = await upgrade("--json");
+    const report = JSON.parse(out) as { steps: { action: string; status: string; detail?: string }[] };
+    expect(code).toBe(3);
+    expect(read("package.json")).toContain('"test": "node scripts/check-screens.mjs --report && vitest run"');
+    const check = report.steps.find((step) => step.action === "check");
+    expect(check?.status).toBe("left");
+    expect(check?.detail).toContain("src/modules/envs/detail.tsx: a plain <dl>");
+    expect(check?.detail).toContain("src/modules/envs/detail.tsx: a plain <dd>");
+  });
+
+  it("lists the screens and sets report mode in a package.json the upgrade leaves alone", async () => {
+    mkdirSync(join(web(), "src/modules/envs"), { recursive: true });
+    writeFileSync(join(web(), "src/modules/envs/list.tsx"), "export const L = () => <table />;\n");
+    // Edited by hand where the template changes it: the plan leaves it for a merge, with the pins moved.
+    const edited = read("package.json").replace(
+      '"private": true',
+      '"private": true,\n  "description": "ours"',
+    );
+    writeFileSync(join(web(), "package.json"), edited);
+    const code = await upgrade("--json");
+    const report = JSON.parse(out) as { steps: { action: string; detail?: string }[] };
+    expect(code).toBe(3);
+    expect(read("package.json")).toContain("check-screens.mjs --report");
+    expect(read("package.json")).toContain('"description": "ours"');
+    expect(report.steps.find((step) => step.action === "check")?.detail).toContain(
+      "src/modules/envs/list.tsx: a plain <table>",
+    );
+  });
+
+  it("lists the screens even when the package.json the project ends with has no check yet", () => {
+    const plan = { steps: [], writes: new Map<string, string>() };
+    const template = '{ "scripts": { "test": "node scripts/check-screens.mjs && vitest run" } }';
+    const result = withScreenCheck(
+      plan,
+      ["src/a.tsx: a plain <dl>"],
+      template,
+      '{ "scripts": { "test": "vitest run" } }',
+    );
+    expect(result.reported).toBe(true);
+    expect(result.plan.writes.size).toBe(0);
+    expect(withScreenCheck(plan, [], template, undefined).reported).toBe(false);
+    expect(withScreenCheck(plan, ["x"], '{ "scripts": { "test": "vitest run" } }', undefined).reported).toBe(
+      false,
+    );
+  });
+
+  it("keeps the screen check refusing when every screen uses the parts", async () => {
+    await upgrade("--json");
+    const report = JSON.parse(out) as { steps: { action: string }[] };
+    expect(read("package.json")).toContain('"test": "node scripts/check-screens.mjs && vitest run"');
+    expect(report.steps.some((step) => step.action === "check")).toBe(false);
+  });
 });
 
 describe("eolent-web add", () => {
@@ -226,6 +303,78 @@ describe("eolent-web add", () => {
       vi.restoreAllMocks();
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the screen check", () => {
+  const script = fileURLToPath(new URL("../template/scripts/check-screens.mjs", import.meta.url));
+  let root = "";
+  const write = (path: string, text: string): void => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const run = (...args: string[]): { code: number; out: string } => {
+    try {
+      const out = execFileSync(process.execPath, [join(root, "scripts/check-screens.mjs"), ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { code: 0, out };
+    } catch (error) {
+      const failed = error as { status: number; stdout: string };
+      return { code: failed.status, out: failed.stdout };
+    }
+  };
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "eolent-web-screens-test-"));
+    mkdirSync(join(root, "scripts"));
+    copyFileSync(script, join(root, "scripts/check-screens.mjs"));
+    write(
+      "src/ok.tsx",
+      'import { Detail, DetailList } from "@eolent/ui";\nexport const A = () => <DetailList><Detail label="a">b</Detail></DetailList>;\n',
+    );
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("passes screens that use the parts, and leaves tests and generated files alone", () => {
+    write("src/a.test.tsx", "export const t = <table />;\n");
+    write("src/generated/x.ts", "export const g = '<td>';\n");
+    expect(run()).toEqual({ code: 0, out: "" });
+  });
+
+  it("refuses a plain description list, a table, a class and a styling import, naming each", () => {
+    write(
+      "src/bad.tsx",
+      'import { cva } from "class-variance-authority";\nexport const B = () => <dl className="x"><dt>a</dt></dl>;\n',
+    );
+    const { code, out } = run();
+    expect(code).toBe(1);
+    expect(out.trim().split("\n")).toEqual([
+      "src/bad.tsx: a className attribute",
+      "src/bad.tsx: an import of class-variance-authority",
+      "src/bad.tsx: a plain <dl>",
+      "src/bad.tsx: a plain <dt>",
+    ]);
+  });
+
+  it("lists and passes with --report", () => {
+    write("src/bad.tsx", "export const B = () => <table><tr><td>a</td></tr></table>;\n");
+    const { code, out } = run("--report");
+    expect(code).toBe(0);
+    expect(out).toContain("src/bad.tsx: a plain <table>");
+    expect(out).toContain("reported, not failed");
+  });
+
+  it("finds what upgrade finds, and report mode is set once", () => {
+    write("src/bad.tsx", "export const B = () => <dl />;\n");
+    expect(screenFindings(root)).toEqual(["src/bad.tsx: a plain <dl>"]);
+    const json = '{ "scripts": { "test": "node scripts/check-screens.mjs && vitest run" } }';
+    expect(reportScreens(json)).toBe(
+      '{ "scripts": { "test": "node scripts/check-screens.mjs --report && vitest run" } }',
+    );
+    expect(reportScreens(reportScreens(json))).toBe(reportScreens(json));
   });
 });
 
