@@ -211,6 +211,11 @@ function RecordView<R extends object>(
     [described, record],
   );
   const stateSpec = stateField === undefined ? undefined : fields.find((spec) => spec.name === stateField);
+  // The badge in the header shows the state already: the form has it only when it can be changed there.
+  const formFields = useMemo(
+    () => fields.filter((spec) => spec.name !== stateField || spec.readOnly !== true),
+    [fields, stateField],
+  );
   const readFields = useMemo(() => fields.filter((spec) => spec.name !== stateField), [fields, stateField]);
 
   // One idempotency key per action, until it succeeds.
@@ -323,7 +328,7 @@ function RecordView<R extends object>(
         <RecordForm
           // A new version (loaded after a 412) starts the form again from it; the same version keeps what was typed.
           key={keyOf(versionOf(record))}
-          fields={fields}
+          fields={formFields}
           record={record}
           update={update}
           change={change}

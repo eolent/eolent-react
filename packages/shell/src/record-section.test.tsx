@@ -196,6 +196,14 @@ describe("RecordSection", () => {
     });
   });
 
+  it("leaves a read-only state out of the form too: the badge in the header shows it", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.queryByRole("group", { name: "State" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Alpha Running");
+    expect(screen.getByLabelText("Name")).toBeTruthy();
+  });
+
   it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],
