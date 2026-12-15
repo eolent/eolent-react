@@ -1,21 +1,24 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Allowed } from "@eolent/core/react";
+import { ifMatch } from "@eolent/api-client";
 import {
-  ProblemAlert,
   RecordLink,
+  RecordSection,
   useCreateRequest,
   useListPage,
   useSelectedRecord,
   useT,
 } from "@eolent/shell";
-import { useNamesById, useResource } from "@eolent/shell/data";
-import { Badge, Button, Dialog, Page, Section, Spinner, Tabs } from "@eolent/ui";
+import { hasErrorCode, problemOf, useNamesById } from "@eolent/shell/data";
+import type { FieldSpec } from "@eolent/shell/forms";
+import { Badge, Button, Dialog, Page } from "@eolent/ui";
 import type { GridColumn } from "@eolent/ui";
 import { useBenchClient } from "./client.tsx";
-import type { Gadget, GadgetFilterable, GadgetSortable } from "./client.tsx";
-import { NewGadgetForm, NewLinkForm } from "./forms.tsx";
-import { DetailsTab, HierarchyTab, LinksTab } from "./tabs.tsx";
+import type { Gadget, GadgetFilterable, GadgetSortable, NewGadget } from "./client.tsx";
+import { NewGadgetForm, NewLinkForm, nameTaken, useGadgetSpecs } from "./forms.tsx";
+import { GadgetPicker } from "./pickers.tsx";
+import { Hierarchy, Links } from "./related.tsx";
 
 const sortable: readonly GadgetSortable[] = ["name"];
 const filterable: readonly GadgetFilterable[] = ["active"];
@@ -147,6 +150,9 @@ function State(props: { readonly active: boolean }): ReactNode {
   );
 }
 
+/** A gadget with the name of its parent, which the API gives only by its id. */
+type GadgetRecord = Gadget & { readonly parentName: string | undefined };
+
 function GadgetDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -154,55 +160,128 @@ function GadgetDetail(props: {
 }): ReactNode {
   const t = useT();
   const client = useBenchClient();
-  const [tab, setTab] = useState("details");
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/gadgets/{gadgetId}", { path: { gadgetId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const gadget = result.value;
+  const texts = useGadgetSpecs();
+  // The name the backend refused because another gadget has it: the form then asks whether this is a different one, and the answer is sent only for that name.
+  const [taken, setTaken] = useState<string | undefined>(undefined);
+  const fields: readonly FieldSpec[] = [
+    {
+      name: "active",
+      label: t("sample.gadgets.state"),
+      display: "badge",
+      readOnly: true,
+      tones: { true: "default" },
+      options: [
+        { value: "true", label: t("sample.gadgets.active") },
+        { value: "false", label: t("sample.gadgets.inactive") },
+      ],
+    },
+    ...texts,
+    {
+      name: "parentId",
+      label: t("sample.gadgets.parent"),
+      display: "record",
+      recordBase: "/gadgets",
+      labelField: "parentName",
+      picker: (field) => (
+        <GadgetPicker {...field} emptyLabel={t("sample.gadgets.noParent")} except={props.id} />
+      ),
+    },
+    ...(taken === undefined
+      ? []
+      : [
+          {
+            name: "confirmDistinct",
+            label: t("sample.gadgets.distinct"),
+            type: "checkbox",
+            formOnly: true,
+          } as const,
+        ]),
+  ];
+  const act = (action: "deactivate" | "reactivate") => (gadget: Gadget) =>
+    client.post(`/api/v1/gadgets/{gadgetId}/actions/${action}`, {
+      path: { gadgetId: gadget.id },
+      headers: { "If-Match": ifMatch(gadget) },
+    });
   return (
-    <Section
-      title={
-        <>
-          {gadget.name} <State active={gadget.active} />
-        </>
-      }
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("sample.gadgets.close")}
-        </Button>
-      }
-    >
-      <Tabs
-        label={t("sample.gadgets.sections")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "details", label: t("sample.gadgets.tab.details") },
-          { id: "links", label: t("sample.gadgets.tab.links") },
-          { id: "hierarchy", label: t("sample.gadgets.tab.hierarchy") },
-        ]}
-      >
-        {tab === "details" ? (
-          <DetailsTab
-            gadget={gadget}
-            onReload={reload}
-            onSaved={() => {
-              reload();
-              props.onChanged();
-            }}
-          />
-        ) : null}
-        {tab === "links" ? <LinksTab gadget={gadget} /> : null}
-        {tab === "hierarchy" ? <HierarchyTab gadget={gadget} /> : null}
-      </Tabs>
-    </Section>
+    <RecordSection<GadgetRecord>
+      load={async (signal) => {
+        const read = (gadgetId: string) =>
+          client.get("/api/v1/gadgets/{gadgetId}", { path: { gadgetId }, signal });
+        const gadget = await read(props.id);
+        // A parent that cannot be read is shown by its id.
+        const parentName =
+          gadget.parentId === null
+            ? undefined
+            : await read(gadget.parentId).then(
+                (parent) => parent.name,
+                () => undefined,
+              );
+        return { ...gadget, parentName };
+      }}
+      title={(gadget) => gadget.name}
+      fields={fields}
+      stateField="active"
+      actions={[
+        {
+          id: "deactivate",
+          label: t("sample.gadgets.deactivate"),
+          permission: "Gadgets.Gadgets.Deactivate",
+          shown: (gadget) => gadget.active,
+          ask: (gadget) => ({
+            title: t("sample.gadgets.deactivate.title", { name: gadget.name }),
+            detail: t("sample.gadgets.deactivate.detail"),
+            confirmLabel: t("sample.gadgets.deactivate"),
+          }),
+          run: act("deactivate"),
+        },
+        {
+          id: "reactivate",
+          label: t("sample.gadgets.reactivate"),
+          permission: "Gadgets.Gadgets.Deactivate",
+          shown: (gadget) => !gadget.active,
+          run: act("reactivate"),
+        },
+      ]}
+      update={{
+        permission: "Gadgets.Gadgets.Update",
+        save: async (gadget, { confirmDistinct, ...changes }) => {
+          const name = changes.name ?? gadget.name;
+          try {
+            const saved = await client.patch("/api/v1/gadgets/{gadgetId}", {
+              path: { gadgetId: gadget.id },
+              body: {
+                ...(changes as unknown as Partial<NewGadget>),
+                ...(confirmDistinct === "true" && name === taken ? { confirmDistinct: true } : {}),
+              },
+              headers: { "If-Match": ifMatch(gadget) },
+            });
+            setTaken(undefined);
+            return saved;
+          } catch (error) {
+            if (hasErrorCode(problemOf(error), nameTaken)) {
+              setTaken(name);
+            }
+            throw error;
+          }
+        },
+      }}
+      related={[
+        {
+          id: "links",
+          title: t("sample.gadgets.links"),
+          permission: "Gadgets.Links.Read",
+          render: (gadget) => <Links gadget={gadget} />,
+        },
+        {
+          id: "hierarchy",
+          title: t("sample.gadgets.hierarchy"),
+          permission: "Gadgets.Gadgets.Read",
+          render: (gadget) => <Hierarchy gadget={gadget} />,
+        },
+      ]}
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
   );
 }
 

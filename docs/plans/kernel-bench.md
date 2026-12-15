@@ -43,7 +43,7 @@ Generic names, no business meaning.
 
 | Shape (parent plan 4.2)                  | In the bench                                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| record route                             | a gadget has its own address, `/gadgets/:id`, with tabs                                                              |
+| record route                             | a gadget has its own address, `/gadgets/:id`, with its links and its tree under its fields                           |
 | two-column form                          | the gadget's edit form                                                                                               |
 | entity picker                            | choosing a gadget's parent, and the widget of a link                                                                 |
 | hierarchy tab                            | gadgets have a parent; the tab shows the tree; a cycle is refused                                                    |

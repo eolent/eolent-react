@@ -158,6 +158,52 @@ describe("RecordSection", () => {
     expect(other.mock.calls[0]?.[1]).not.toBe(keys[0]);
   });
 
+  it("draws a field with a picker as that picker in the form, saves what it chose", async () => {
+    const save = vi.fn((_record: Thing, changes: Readonly<Record<string, string | null>>) =>
+      Promise.resolve(changes),
+    );
+    setup({
+      load: () => Promise.resolve({ ...thing(), ownerId: "u1", ownerName: "Ann Example" }),
+      fields: [
+        ...fields,
+        {
+          name: "ownerId",
+          label: "Owner",
+          display: "record",
+          recordBase: "/people",
+          labelField: "ownerName",
+          picker: (field) => (
+            <button
+              id={field.id}
+              onClick={() => {
+                field.onChange("u2");
+              }}
+            >
+              {`${field.label}: ${field.value}`}
+            </button>
+          ),
+        },
+      ],
+      update: { permission: "Things.Update", save },
+    });
+    expect(await screen.findByRole("link", { name: "Ann Example" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Owner: u1" }));
+    expect(screen.getByRole("button", { name: "Owner: u2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(save.mock.calls[0]?.[1]).toEqual({ ownerId: "u2" });
+    });
+  });
+
+  it("leaves a read-only state out of the form too: the badge in the header shows it", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.queryByRole("group", { name: "State" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Alpha Running");
+    expect(screen.getByLabelText("Name")).toBeTruthy();
+  });
+
   it("puts the record's own actions first, then Edit, then the destructive action, then Close", async () => {
     setup({
       actions: [{ id: "deploy", label: "Deploy", run: () => Promise.resolve({}) }],
@@ -451,6 +497,34 @@ describe("RecordSection", () => {
     // Closing the form shows what was read meanwhile.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Name of v2");
+  });
+
+  it("tells the list about a timed read that ends while the form is open", async () => {
+    const answers: ((record: Thing) => void)[] = [];
+    const { onChanged } = setup({
+      moving: () => true,
+      interval: 5,
+      load: () =>
+        new Promise<Thing>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    await act(async () => {
+      answers[0]?.(thing({ version: "v1" }));
+      await Promise.resolve();
+    });
+    // The timed read has started when the form opens.
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onChanged).not.toHaveBeenCalled();
+    await act(async () => {
+      answers[1]?.(thing({ version: "v2" }));
+      await Promise.resolve();
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
   });
 
   it("shows no Edit for a record that cannot be edited", async () => {

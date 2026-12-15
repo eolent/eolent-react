@@ -493,9 +493,12 @@ describe("the webhooks screen", () => {
         calls.filter((call) => call.path === "/api/v1/host-webhook-subscriptions").length,
       ).toBeGreaterThan(1);
     });
-    const region = await screen.findByRole("region", { name: /receiver\.example/ });
-    expect(await within(region).findByText("gadgets.*")).toBeTruthy();
-    expect(within(region).queryByText("widgets.*")).toBeNull();
+    // The section is replaced when the list answers, so it is looked up again each time.
+    await waitFor(() => {
+      const region = within(screen.getByRole("region", { name: /receiver\.example/ }));
+      expect(region.getByText("gadgets.*")).toBeTruthy();
+      expect(region.queryByText("widgets.*")).toBeNull();
+    });
   });
 
   it("renders in Czech", async () => {
