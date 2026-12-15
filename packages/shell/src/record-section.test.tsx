@@ -267,13 +267,19 @@ describe("RecordSection", () => {
         label: "Delete",
         permission: "Things.Delete",
         run: remove,
-        ask: { title: "Delete Alpha?", detail: "It cannot be undone.", confirmLabel: "Delete" },
+        ask: (record) => ({
+          title: `Delete ${record.name}?`,
+          detail: "It cannot be undone.",
+          confirmLabel: "Delete",
+        }),
       },
       onRemoved,
     });
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(remove).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
+    // The question is built from the loaded record.
+    expect(within(dialog).getByText("Delete Alpha?")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {
       expect(onRemoved).toHaveBeenCalledTimes(1);
@@ -357,6 +363,41 @@ describe("RecordSection", () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the last record on screen when a timed read fails, shows the problem above it, and goes on reading", async () => {
+    vi.useFakeTimers();
+    const load = vi
+      .fn<() => Promise<Thing>>()
+      .mockResolvedValueOnce(thing({ state: "deploying" }))
+      .mockRejectedValueOnce(
+        new ApiError({
+          type: "t",
+          title: "Unavailable",
+          status: 503,
+          code: "Eolent.Unavailable",
+          traceId: "x",
+        }),
+      )
+      .mockResolvedValueOnce(thing({ state: "running", version: "v2" }));
+    setup({ load, moving: (record) => record.state === "deploying", interval: 1000 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    // The record, its actions and Edit stay; the problem is shown above the fields.
+    const region = screen.getByRole("region", { name: "Alpha Deploying" });
+    expect(within(region).getByText("Unavailable")).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Edit" })).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("region", { name: "Alpha Running" })).toBeTruthy();
+    expect(screen.queryByText("Unavailable")).toBeNull();
   });
 
   it("shows the problem of a failed read with Try again", async () => {

@@ -1,3 +1,4 @@
+import type { Problem } from "@eolent/api-client";
 import { usePermission } from "@eolent/core/react";
 import { Button, Inline, Section, Spinner, Stack, Toolbar } from "@eolent/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,8 +23,8 @@ export interface RecordAction<R> {
   readonly permission?: string;
   /** Whether the record offers the action now (a job that `canBeStarted`); shown always when left out. */
   readonly shown?: (record: R) => boolean;
-  /** A question before the action (a removal that cannot be taken back must ask, unless its toast offers _Undo_); the cancel text is the shell's. */
-  readonly ask?: { readonly title: string; readonly detail: ReactNode; readonly confirmLabel: string };
+  /** A question before the action (a removal that cannot be taken back must ask, unless its toast offers _Undo_); the cancel text is the shell's. A function builds it from the loaded record (to name it in the title). */
+  readonly ask?: RecordAsk | ((record: R) => RecordAsk);
   /** The toast after a success (already localized); `null` shows none; the shell's _Saved_ when left out. */
   readonly success?: string | null;
   /** What to do with the result after a success (show a secret the call returned once), besides the reload. */
@@ -113,6 +114,13 @@ function defaultValues(record: object, fields: readonly FieldSpec[]): Values {
  * The open record of a list page (plan `docs/plans/record-page.md`): a section named by the record's name, its state as a badge beside it, then in a fixed order its own actions, _Edit_, the destructive action and _Close_; the fields as a read view
  * (`RecordFields`), which _Edit_ turns into a form in place; the related parts under them. Drawn only with the parts of the `@eolent/ui` contract.
  */
+/** The question before a record action. */
+export interface RecordAsk {
+  readonly title: string;
+  readonly detail: ReactNode;
+  readonly confirmLabel: string;
+}
+
 export function RecordSection<R extends object>(props: RecordSectionProps<R>): ReactNode {
   const t = useT();
   const { load, onChanged, moving, interval = 3000 } = props;
@@ -121,7 +129,12 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
   const { result, reload } = useResource(loadOnce, [loadOnce]);
   const change = useChange();
   const [editing, setEditing] = useState(false);
-  const record = result.state === "done" ? result.value : undefined;
+  // The last record read: a timed read that fails keeps it on screen under a notice; only a failed first read replaces the view.
+  const [lastGood, setLastGood] = useState<R | undefined>(undefined);
+  if (result.state === "done" && result.value !== lastGood) {
+    setLastGood(result.value);
+  }
+  const record = result.state === "done" ? result.value : result.state === "failed" ? lastGood : undefined;
 
   // A record in a moving state is read again on a timer, paused while the form or the stale notice is open.
   const timed = useRef(false);
@@ -157,16 +170,18 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
     onChanged?.();
   }, [reload, onChanged]);
 
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
+  if (record === undefined) {
+    return result.state === "failed" ? (
+      <ProblemAlert problem={result.problem} onRetry={reload} />
+    ) : (
+      <Spinner label={t("shell.loading")} />
+    );
   }
   return (
     <RecordView
       {...props}
-      record={result.value}
+      problem={result.state === "failed" ? result.problem : undefined}
+      record={record}
       change={change}
       editing={editing}
       setEditing={setEditing}
@@ -179,6 +194,8 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
 function RecordView<R extends object>(
   props: RecordSectionProps<R> & {
     readonly record: R;
+    /** Why the last timed read failed; the record shown is the one read before it. */
+    readonly problem: Problem | undefined;
     readonly change: ChangeState;
     readonly editing: boolean;
     readonly setEditing: (editing: boolean) => void;
@@ -220,7 +237,8 @@ function RecordView<R extends object>(
       go();
       return;
     }
-    ask({ ...action.ask, cancelLabel: t("shell.record.cancel"), destructive: removal }, go);
+    const question = typeof action.ask === "function" ? action.ask(record) : action.ask;
+    ask({ ...question, cancelLabel: t("shell.record.cancel"), destructive: removal }, go);
   };
 
   const button = (action: RecordAction<R>, removal: boolean): ReactNode => {
@@ -291,6 +309,7 @@ function RecordView<R extends object>(
       actions={header}
     >
       {asking}
+      {props.problem === undefined ? null : <ProblemAlert problem={props.problem} onRetry={props.onReload} />}
       {editing && update !== undefined ? (
         <RecordForm
           // A new version (loaded after a 412) starts the form again from it; the same version keeps what was typed.

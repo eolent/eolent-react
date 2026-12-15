@@ -524,11 +524,12 @@ function SubscriptionDetail(props: {
         id: "delete",
         label: t("webhooks.delete"),
         permission: api.manage,
-        ask: {
-          title: t("webhooks.delete.title", { url: fromList?.url ?? props.id }),
+        // Named from the loaded record, which a direct link or a row outside the loaded page has too.
+        ask: (subscription) => ({
+          title: t("webhooks.delete.title", { url: subscription.url }),
           detail: t("webhooks.delete.detail"),
           confirmLabel: t("webhooks.delete"),
-        },
+        }),
         success: t("webhooks.deleted"),
         run: (subscription) => api.remove(subscription.id),
       }}
