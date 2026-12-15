@@ -322,6 +322,17 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByText("As on the invoice").id).toBe("name-help");
         expect(control.getAttribute("aria-describedby")).toBe("name-help name-error");
       });
+
+      it("a form field's label has an id, so a value that is not a control can be named by it", () => {
+        render(
+          <ui.FormField htmlFor="id" label="Id">
+            <span id="id" role="note" aria-labelledby="id-label">
+              4bf92f35
+            </span>
+          </ui.FormField>,
+        );
+        expect(screen.getByRole("note", { name: "Id" }).textContent).toBe("4bf92f35");
+      });
     });
 
     describe("content", () => {
@@ -842,6 +853,9 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
                 <ui.Code>4bf92f3577b34da6</ui.Code>
               </ui.Detail>
               <ui.Detail label="Outcome">succeeded</ui.Detail>
+              <ui.Detail label="Note" wide data-testid="wide">
+                long
+              </ui.Detail>
             </ui.DetailList>
             <ui.DetailList data-testid="plain">
               <ui.Detail label="Kind">create</ui.Detail>
@@ -853,10 +867,16 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByTestId("plain").tagName).toBe("DL");
         // How the columns look is the implementation's own (the default kit's classes are checked in its ui.test.tsx); the contract only asks that the prop is not left on the element.
         expect(list.getAttribute("columns")).toBeNull();
+        expect(screen.getByTestId("wide").getAttribute("wide")).toBeNull();
         const terms = screen.getAllByRole("term");
         const values = screen.getAllByRole("definition");
-        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Kind"]);
-        expect(values.map((value) => value.textContent)).toEqual(["4bf92f3577b34da6", "succeeded", "create"]);
+        expect(terms.map((term) => term.textContent)).toEqual(["Trace id", "Outcome", "Note", "Kind"]);
+        expect(values.map((value) => value.textContent)).toEqual([
+          "4bf92f3577b34da6",
+          "succeeded",
+          "long",
+          "create",
+        ]);
         expect(terms.every((term) => term.tagName === "DT")).toBe(true);
         expect(values.every((value) => value.tagName === "DD")).toBe(true);
         expect(screen.getByText("4bf92f3577b34da6").tagName).toBe("CODE");

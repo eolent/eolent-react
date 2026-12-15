@@ -333,7 +333,7 @@ export function Select({ maxWidth, className, ...props }: SelectProps): ReactNod
 }
 
 /**
- * A labelled form field: the label, the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. The error is announced (`role="alert"`) and
+ * A labelled form field: the label (with the id `${htmlFor}-label`, for a value that is not a control to name itself with `aria-labelledby`), the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. The error is announced (`role="alert"`) and
  * linked to the control through `aria-describedby` by the caller (`${htmlFor}-error`, `${htmlFor}-help`). Texts are passed in already localized.
  */
 export function FormField({
@@ -364,6 +364,7 @@ export function FormField({
       data-form-field=""
     >
       <Label
+        id={`${htmlFor}-label`}
         htmlFor={htmlFor}
         className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
       >

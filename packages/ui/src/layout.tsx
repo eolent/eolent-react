@@ -457,6 +457,8 @@ export type DetailProps = ComponentProps<"div"> & {
   readonly children?: ReactNode;
   /** How it looks; `field` unless given. */
   readonly look?: DetailLook;
+  /** Takes the whole row of its `DetailList` (a long text, a note), as a `wide` `FormField` does in `Columns`. */
+  readonly wide?: boolean | undefined;
 };
 
 const detailClasses: Readonly<Record<DetailLook, { wrapper: string; label: string; value: string }>> = {
@@ -475,10 +477,17 @@ const detailClasses: Readonly<Record<DetailLook, { wrapper: string; label: strin
 };
 
 /** One field of a `DetailList`: its name and its value (`<div>` holding `<dt>` and `<dd>`), as `look` says. A `field`'s long value without spaces (an id) breaks anywhere rather than widen the page. */
-export function Detail({ label, children, look = "field", className, ...props }: DetailProps): ReactNode {
+export function Detail({
+  label,
+  children,
+  look = "field",
+  wide,
+  className,
+  ...props
+}: DetailProps): ReactNode {
   const classes = detailClasses[look];
   return (
-    <div className={cn(classes.wrapper, className) || undefined} {...props}>
+    <div className={cn(classes.wrapper, wide === true && "col-span-full", className) || undefined} {...props}>
       <dt className={classes.label || undefined}>{label}</dt>
       <dd className={classes.value || undefined}>{children}</dd>
     </div>
