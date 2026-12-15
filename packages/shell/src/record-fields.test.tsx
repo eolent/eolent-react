@@ -124,6 +124,20 @@ describe("RecordFields", () => {
     expect(valueOf("Whole").textContent).toBe("1,000");
   });
 
+  it("shows the help of a read-only field under its value, and not the help of an editable one", () => {
+    render(
+      <RecordFields
+        specs={[
+          { name: "id", label: "Id", readOnly: true, help: "Put it into the tokens." },
+          { name: "name", label: "Name", help: "How it is shown." },
+        ]}
+        record={{ id: "t1", name: "Alpha" }}
+      />,
+    );
+    expect(screen.getByText("Put it into the tokens.")).toBeTruthy();
+    expect(screen.queryByText("How it is shown.")).toBeNull();
+  });
+
   it("shows an empty value as a dash read as not set, never a blank line", () => {
     render(<RecordFields specs={specs} record={{ ...record, name: "  ", ownerId: undefined }} />);
     for (const label of ["Name", "Note", "Owner"]) {

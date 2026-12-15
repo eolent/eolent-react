@@ -168,6 +168,26 @@ describe("RecordSection", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("shows a read-only field in the form as the read view does, not as the raw value", async () => {
+    setup({
+      fields: [
+        ...fields,
+        { name: "createdAt", label: "Created", display: "datetime", readOnly: true },
+        { name: "size", label: "Size", display: "number", readOnly: true },
+        { name: "tags", label: "Tags", readOnly: true },
+      ],
+      load: () =>
+        Promise.resolve({ ...thing(), createdAt: "2026-11-01T10:00:00Z", size: 12345.5, tags: ["a", "b"] }),
+    });
+    const read = (await screen.findByText("Created")).nextElementSibling?.textContent ?? "";
+    expect(read).toContain("2026");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("group", { name: "Created" }).textContent).toBe(read);
+    expect(screen.getByRole("group", { name: "Size" }).textContent).toBe("12,345.5");
+    expect(screen.getByRole("group", { name: "Tags" }).textContent).toBe("a, b");
+    expect(screen.queryByText("2026-11-01T10:00:00Z")).toBeNull();
+  });
+
   it("sends one save however often Save is pressed, and disables Cancel meanwhile", async () => {
     let finish: (value: Thing) => void = () => undefined;
     const save = vi.fn(

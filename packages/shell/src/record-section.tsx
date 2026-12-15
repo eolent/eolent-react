@@ -414,6 +414,7 @@ function RecordForm<R extends object>(props: {
           columns={2}
           specs={fields}
           values={values}
+          record={record}
           errors={errors}
           disabled={change.pending}
           onChange={(name, value) => {
