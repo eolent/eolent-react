@@ -49,7 +49,8 @@ export interface RecordUpdate<R> {
 /** A related part of a record under its fields (the deliveries of a subscription, the roles of a user): its own section, permission, loading and problem. */
 export interface RelatedPart<R> {
   readonly id: string;
-  readonly title: ReactNode;
+  /** The heading of the part's section. Left out when the content is a `Section level={3}` of its own (a component that is also used elsewhere): it is then not framed twice. */
+  readonly title?: ReactNode;
   /** The read permission of what the part lists; a part whose permission is not held is not rendered and sends no request. */
   readonly permission: string;
   /** The part's content: a component that loads what it shows and shows its own problem. It calls `changed` after a call that changed the record itself (a role given to a user): the record is read again and `onChanged` is called. Not rendered while the form is open, and a call that ends after the form opened does not replace what was typed. */
@@ -393,9 +394,12 @@ function Related<R>(props: {
   if (!allowed) {
     return null;
   }
-  return (
+  const content = <ErrorBoundary>{props.part.render(props.record, props.onChanged)}</ErrorBoundary>;
+  return props.part.title === undefined ? (
+    content
+  ) : (
     <Section level={3} title={props.part.title}>
-      <ErrorBoundary>{props.part.render(props.record, props.onChanged)}</ErrorBoundary>
+      {content}
     </Section>
   );
 }

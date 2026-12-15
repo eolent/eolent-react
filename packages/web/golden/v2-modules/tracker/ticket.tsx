@@ -3,22 +3,15 @@ import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
-import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
-import { useValidation } from "@eolent/shell/forms";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useResource } from "@eolent/shell/data";
-import {
-  Button,
-  Dialog,
-  Section,
-  Spinner,
-  Stack,
-} from "@eolent/ui";
+import { useChange } from "@eolent/shell/data";
+import { Button, Dialog, Stack } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
-import { asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import { CategoryPicker, useCategoryNames, useCategoryOptions } from "./category-picker.tsx";
 import type { Converter } from "../fields.ts";
 import { TicketComments } from "./ticket-comments.tsx";
@@ -51,16 +44,19 @@ const kinds = {
   categoryId: "text",
 } as const;
 
-/** The fields that hold the id of another record: each has a picker of that record, not a text box. */
-const referenceFields: ReadonlySet<string> = new Set(["categoryId"]);
-
+/** The fields, once for everything that shows them: the form of a new ticket, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function useTicketSpecs(): readonly FieldSpec[] {
   const t = useT();
+  const readsCategories = usePermission("Tracker.Categories.Read");
   return [
     { name: "title", label: t("tracker.ticket.field.title"), required: true, maxLength: 200 },
     { name: "status", label: t("tracker.ticket.field.status"), type: "select", required: true, options: [{ value: "Open", label: t("tracker.ticket.value.status.Open") }, { value: "InProgress", label: t("tracker.ticket.value.status.InProgress") }, { value: "Closed", label: t("tracker.ticket.value.status.Closed") }] },
     { name: "priority", label: t("tracker.ticket.field.priority"), type: "select", options: [{ value: "", label: t("tracker.ticket.noValue") }, { value: "Low", label: t("tracker.ticket.value.priority.Low") }, { value: "High", label: t("tracker.ticket.value.priority.High") }] },
-    { name: "categoryId", label: t("tracker.ticket.field.categoryId"), required: true, format: "guid" },
+    { name: "categoryId", label: t("tracker.ticket.field.categoryId"), required: true, format: "guid",
+      labelField: "categoryIdName",
+      ...(readsCategories ? ({ display: "record", recordBase: "/categories" } as const) : {}),
+      picker: (field) => <CategoryPicker {...field} />,
+    },
   ];
 }
 
@@ -233,24 +229,13 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
       <Stack>
         <Fields
           prefix="new-ticket"
-          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
+          specs={specs}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
           disabled={change.pending}
           onChange={(name, value) => {
             setValues((previous) => ({ ...previous, [name]: value }));
             validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <CategoryPicker
-          id="new-ticket-categoryId"
-          label={t("tracker.ticket.field.categoryId")}
-          value={values.categoryId ?? ""}
-          error={change.fields.categoryId ?? validation.errors.categoryId}
-          disabled={change.pending}
-          onChange={(id) => {
-            setValues((previous) => ({ ...previous, categoryId: id }));
-            validation.edit("categoryId", { ...values, categoryId: id });
           }}
         />
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
@@ -267,203 +252,67 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
   );
 }
 
+/** The open ticket: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function TicketDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/tickets/{ticketId}", { path: { ticketId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const ticket = result.value;
+  const readsCategories = usePermission("Tracker.Categories.Read");
   return (
-    <Section
-      title={textOf(ticket.title)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tracker.ticket.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the ticket follows the form directly, set apart by its own line. */}
-      <div>
-        <TicketForm
-          ticket={ticket}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
-          onReload={reload}
-        />
-        <TicketRemove
-          ticket={ticket}
-          onRemoved={() => {
-            props.onChanged();
-            props.onClose();
-          }}
-          onReload={reload}
-        />
-      </div>
-      <TicketComments ticketId={ticket.id} />
-      {/* eolent:sections (the sections of the entities that refer to this one go above this line) */}
-    </Section>
-  );
-}
-
-function TicketForm(props: { readonly ticket: TicketRecord; readonly onSaved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const specs = useTicketSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const original = valuesOfRecord(props.ticket, kinds);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tracker.Tickets.Update");
-  const body = patchBodyOf(values, original, converters);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed) {
-          return;
-        }
-        // Only the fields that are sent are checked: a value stored before a rule existed does not block the change of another field.
-        if (!validation.check(values, Object.keys(body))) {
-          return;
-        }
-        // A change says which version it is based on (If-Match); a refusal with 412 means someone changed the ticket meanwhile.
-        void change
-          .run(() =>
-            client.patch("/api/v1/tickets/{ticketId}", {
-              path: { ticketId: props.ticket.id },
-              body: body as PatchBody,
-              headers: { "If-Match": ifMatch(props.ticket) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<TicketRecord & { readonly categoryIdName?: string | undefined }>
+      load={async (signal) => {
+        const ticket = await client.get("/api/v1/tickets/{ticketId}", { path: { ticketId: props.id }, signal });
+        // The names of the records it refers to; one that cannot be read is shown by its id.
+        const [categoryIdName] = await Promise.all([
+          !readsCategories || textOf(ticket.categoryId) === ""
+            ? undefined
+            : client.get("/api/v1/categories/{categoryId}", { path: { categoryId: textOf(ticket.categoryId) }, signal }).then(
+                (found) => textOf(found.name),
+                () => undefined,
+              ),
+        ]);
+        return { ...ticket, categoryIdName };
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="ticket"
-          columns={2}
-          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <CategoryPicker
-          id="ticket-categoryId"
-          label={t("tracker.ticket.field.categoryId")}
-          value={values.categoryId ?? ""}
-          error={change.fields.categoryId ?? validation.errors.categoryId}
-          disabled={change.pending || !allowed}
-          onChange={(id) => {
-            setEdits((previous) => ({ ...previous, categoryId: id }));
-            validation.edit("categoryId", { ...values, categoryId: id });
-          }}
-        />
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.ticket.stale.title")}
-          detail={t("tracker.ticket.stale.detail")}
-          reloadLabel={t("tracker.ticket.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="Tracker.Tickets.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tracker.ticket.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
-  );
-}
-
-/** Removes the ticket after a question, for a person who holds the permission in `removePermission`; the request carries the version that person saw (If-Match). */
-function TicketRemove(props: { readonly ticket: TicketRecord; readonly onRemoved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  return (
-    <Allowed permission={removePermission}>
-      <Stack separated gap="md">
-        {asking}
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.ticket.stale.title")}
-          detail={t("tracker.ticket.stale.detail")}
-          reloadLabel={t("tracker.ticket.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Stack direction="horizontal" justify="end">
-          <Button
-            variant="destructive"
-            disabled={change.pending}
-            onClick={() => {
-              ask(
-                {
-                  title: t("tracker.ticket.remove.title"),
-                  detail: t("tracker.ticket.remove.detail"),
-                  confirmLabel: t("tracker.ticket.remove.confirm"),
-                  cancelLabel: t("tracker.ticket.cancel"),
-                  destructive: true,
-                },
-                () => {
-                  void change
-                    .run(
-                      () =>
-                        client
-                          .delete("/api/v1/tickets/{ticketId}", {
-                            path: { ticketId: props.ticket.id },
-                            headers: { "If-Match": ifMatch(props.ticket) },
-                          })
-                          .then(() => true as const),
-                      { success: t("tracker.ticket.removed") },
-                    )
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onRemoved();
-                      }
-                    });
-                },
-              );
-            }}
-          >
-            {t("tracker.ticket.remove")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
+      title={(ticket) => textOf(ticket.title)}
+      fields={useTicketSpecs()}
+      update={{
+        permission: "Tracker.Tickets.Update",
+        valuesOf: (ticket) => valuesOfRecord(ticket, kinds),
+        // Only the fields that changed, converted; a change says which version it is based on (If-Match), and a refusal with 412 means someone changed the ticket meanwhile.
+        save: (ticket, changes) =>
+          client.patch("/api/v1/tickets/{ticketId}", {
+            path: { ticketId: ticket.id },
+            body: Object.fromEntries(
+              Object.entries(changes).map(([name, text]) => [name, converters[name as keyof typeof converters](text ?? "")]),
+            ) as PatchBody,
+            headers: { "If-Match": ifMatch(ticket) },
+          }),
+      }}
+      remove={{
+        id: "remove",
+        label: t("tracker.ticket.remove"),
+        permission: removePermission,
+        ask: {
+          title: t("tracker.ticket.remove.title"),
+          detail: t("tracker.ticket.remove.detail"),
+          confirmLabel: t("tracker.ticket.remove.confirm"),
+        },
+        success: t("tracker.ticket.removed"),
+        // The request carries the version this person saw (If-Match); the answer is 204 with no body, so true says that it went through.
+        run: (ticket) =>
+          client
+            .delete("/api/v1/tickets/{ticketId}", {
+              path: { ticketId: ticket.id },
+              headers: { "If-Match": ifMatch(ticket) },
+            })
+            .then(() => true as const),
+      }}
+      related={[
+        { id: "ticket-comments", permission: "Tracker.Comments.Read", render: (ticket) => <TicketComments ticketId={ticket.id} /> },
+        // eolent:related (the sections of the entities that refer to this one go above this line)
+      ]}
+      onChanged={props.onChanged}
+      onRemoved={props.onClose}
+      onClose={props.onClose}
+    />
   );
 }

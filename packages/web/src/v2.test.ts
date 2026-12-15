@@ -15,7 +15,13 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
 import { displayOf, parseDefinition } from "./definition.ts";
-import { moduleIndex, registerInModule, screenFiles } from "./screens.ts";
+import {
+  moduleIndex,
+  registerInModule,
+  screenFiles,
+  sectionImportsMarker,
+  sectionsMarker,
+} from "./screens.ts";
 import { registerSection, sectionFiles, sectionsOf } from "./sections.ts";
 import type { EntityDefinition } from "./definition.ts";
 
@@ -148,6 +154,17 @@ describe("the screens of version 2, against golden/v2-modules", () => {
     expect(registerSection(page, section)).toBe(page);
   });
 
+  it("places a section in a page written before the detail was a RecordSection, at that page's marker", () => {
+    const [section] = sectionsOf(ticketV2, [commentV2]);
+    expect(section).toBeDefined();
+    if (section === undefined) return;
+    const old = `${sectionImportsMarker}\n      </div>\n      ${sectionsMarker}\n    </Section>\n`;
+    const page = registerSection(old, section);
+    expect(page).toContain(`      <TicketComments ticketId={ticket.id} />\n      ${sectionsMarker}`);
+    expect(page).not.toContain("permission:");
+    expect(registerSection(page, section)).toBe(page);
+  });
+
   it("writes reference tests that hold when a row names two records (the sample gives both the same id)", () => {
     const twice: EntityDefinition = {
       ...commentV2,
@@ -171,6 +188,15 @@ describe("the screens of version 2, against golden/v2-modules", () => {
     expect(text).toContain("reads no category for a person who may not read them");
     expect(text).toContain("reads no ticket for a person who may not read them");
     expect(text).not.toMatch(/findByText\("11111111-/);
+  });
+
+  it("imports nothing it does not use in the section of records that are only read", () => {
+    const [section] = sectionsOf(ticketV2, [{ ...commentV2, create: false, update: false, delete: false }]);
+    expect(section).toBeDefined();
+    if (section === undefined) return;
+    const text = sectionFiles(section)[0]?.text ?? "";
+    expect(text).not.toContain("Button");
+    expect(text).not.toContain("operations");
   });
 
   it("gives a lookup's page no section of the records that name it", () => {
@@ -327,7 +353,7 @@ describe("eolent-web screens with version 2", () => {
     write("Comment.json", commentV2);
     await run("screens", "--definition", join(entities(), "Ticket.json"));
     const path = join(web(), "src/modules/tracker/ticket.tsx");
-    const edited = readFileSync(path, "utf8").replace(/^.*eolent:section.*\n/gm, "");
+    const edited = readFileSync(path, "utf8").replace(/^.*eolent:(section|related).*\n/gm, "");
     writeFileSync(path, edited);
     out = "";
     expect(await run("screens", "--definition", join(entities(), "Comment.json"), "--json")).toBe(0);

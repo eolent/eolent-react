@@ -243,6 +243,14 @@ describe("RecordSection", () => {
     expect(within(part).getByText("parts list")).toBeTruthy();
   });
 
+  it("does not frame a related part without a title: its content is a section of its own", async () => {
+    setup({
+      related: [{ id: "parts", permission: "Things.Parts.Read", render: () => <p>parts list</p> }],
+    });
+    expect(await screen.findByText("parts list")).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+  });
+
   it("edits in place: the changed fields only, then back to the read view and onChanged", async () => {
     const { save, onChanged, load } = setup();
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));

@@ -2,23 +2,16 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
-import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
-import { useValidation } from "@eolent/shell/forms";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useResource } from "@eolent/shell/data";
-import {
-  Button,
-  Dialog,
-  Section,
-  Spinner,
-  Stack,
-} from "@eolent/ui";
+import { useChange } from "@eolent/shell/data";
+import { Button, Dialog, Stack } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
-import { asInteger, asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { asInteger, asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 // eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)
 
@@ -47,12 +40,13 @@ const kinds = {
   sortOrder: "text",
 } as const;
 
+/** The fields, once for everything that shows them: the form of a new category, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function useCategorySpecs(): readonly FieldSpec[] {
   const t = useT();
   return [
     { name: "code", label: t("tracker.category.field.code"), required: true, maxLength: 40 },
     { name: "name", label: t("tracker.category.field.name"), required: true, maxLength: 200 },
-    { name: "sortOrder", label: t("tracker.category.field.sortOrder"), type: "integer", required: true },
+    { name: "sortOrder", label: t("tracker.category.field.sortOrder"), type: "integer", required: true, display: "number" },
   ];
 }
 
@@ -230,191 +224,53 @@ function NewCategory(props: { readonly onCreated: (id: string) => void; readonly
   );
 }
 
+/** The open category: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function CategoryDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/categories/{categoryId}", { path: { categoryId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const category = result.value;
   return (
-    <Section
-      title={textOf(category.name)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tracker.category.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the category follows the form directly, set apart by its own line. */}
-      <div>
-        <CategoryForm
-          category={category}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
-          onReload={reload}
-        />
-        <CategoryRemove
-          category={category}
-          onRemoved={() => {
-            props.onChanged();
-            props.onClose();
-          }}
-          onReload={reload}
-        />
-      </div>
-      {/* eolent:sections (the sections of the entities that refer to this one go above this line) */}
-    </Section>
-  );
-}
-
-function CategoryForm(props: { readonly category: CategoryRecord; readonly onSaved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const specs = useCategorySpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const original = valuesOfRecord(props.category, kinds);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tracker.Categories.Update");
-  const body = patchBodyOf(values, original, converters);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed) {
-          return;
-        }
-        // Only the fields that are sent are checked: a value stored before a rule existed does not block the change of another field.
-        if (!validation.check(values, Object.keys(body))) {
-          return;
-        }
-        // A change says which version it is based on (If-Match); a refusal with 412 means someone changed the category meanwhile.
-        void change
-          .run(() =>
-            client.patch("/api/v1/categories/{categoryId}", {
-              path: { categoryId: props.category.id },
-              body: body as PatchBody,
-              headers: { "If-Match": ifMatch(props.category) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<CategoryRecord>
+      load={(signal) => client.get("/api/v1/categories/{categoryId}", { path: { categoryId: props.id }, signal })}
+      title={(category) => textOf(category.name)}
+      fields={useCategorySpecs()}
+      update={{
+        permission: "Tracker.Categories.Update",
+        valuesOf: (category) => valuesOfRecord(category, kinds),
+        // Only the fields that changed, converted; a change says which version it is based on (If-Match), and a refusal with 412 means someone changed the category meanwhile.
+        save: (category, changes) =>
+          client.patch("/api/v1/categories/{categoryId}", {
+            path: { categoryId: category.id },
+            body: Object.fromEntries(
+              Object.entries(changes).map(([name, text]) => [name, converters[name as keyof typeof converters](text ?? "")]),
+            ) as PatchBody,
+            headers: { "If-Match": ifMatch(category) },
+          }),
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="category"
-          columns={2}
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.category.stale.title")}
-          detail={t("tracker.category.stale.detail")}
-          reloadLabel={t("tracker.category.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="Tracker.Categories.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tracker.category.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
-  );
-}
-
-/** Removes the category after a question, for a person who holds the permission in `removePermission`; the request carries the version that person saw (If-Match). */
-function CategoryRemove(props: { readonly category: CategoryRecord; readonly onRemoved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  return (
-    <Allowed permission={removePermission}>
-      <Stack separated gap="md">
-        {asking}
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.category.stale.title")}
-          detail={t("tracker.category.stale.detail")}
-          reloadLabel={t("tracker.category.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Stack direction="horizontal" justify="end">
-          <Button
-            variant="destructive"
-            disabled={change.pending}
-            onClick={() => {
-              ask(
-                {
-                  title: t("tracker.category.remove.title"),
-                  detail: t("tracker.category.remove.detail"),
-                  confirmLabel: t("tracker.category.remove.confirm"),
-                  cancelLabel: t("tracker.category.cancel"),
-                  destructive: true,
-                },
-                () => {
-                  void change
-                    .run(
-                      () =>
-                        client
-                          .delete("/api/v1/categories/{categoryId}", {
-                            path: { categoryId: props.category.id },
-                            headers: { "If-Match": ifMatch(props.category) },
-                          })
-                          .then(() => true as const),
-                      { success: t("tracker.category.removed") },
-                    )
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onRemoved();
-                      }
-                    });
-                },
-              );
-            }}
-          >
-            {t("tracker.category.remove")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
+      remove={{
+        id: "remove",
+        label: t("tracker.category.remove"),
+        permission: removePermission,
+        ask: {
+          title: t("tracker.category.remove.title"),
+          detail: t("tracker.category.remove.detail"),
+          confirmLabel: t("tracker.category.remove.confirm"),
+        },
+        success: t("tracker.category.removed"),
+        // The request carries the version this person saw (If-Match); the answer is 204 with no body, so true says that it went through.
+        run: (category) =>
+          client
+            .delete("/api/v1/categories/{categoryId}", {
+              path: { categoryId: category.id },
+              headers: { "If-Match": ifMatch(category) },
+            })
+            .then(() => true as const),
+      }}
+      related={[
+        // eolent:related (the sections of the entities that refer to this one go above this line)
+      ]}
+      onChanged={props.onChanged}
+      onRemoved={props.onClose}
+      onClose={props.onClose}
+    />
   );
 }

@@ -19,6 +19,7 @@ import {
   ordinal,
   pickStep,
   plainCell,
+  relatedMarker,
   sectionImportsMarker,
   sectionsMarker,
   spec,
@@ -82,15 +83,21 @@ export function sectionNames(section: ChildSection): {
   };
 }
 
-/** The lines that place the section in the parent's page: the import above one marker, the component above the other. */
+/** The lines that place the section in the parent's page: the import above one marker, the related part that shows the component above the other (`element` is the component alone, for a page written before the detail was a `RecordSection`). */
 export function sectionLines(section: ChildSection): {
   readonly importLine: string;
   readonly element: string;
+  readonly related: string;
 } {
   const { file, component, prop } = sectionNames(section);
+  const parent = camelOf(section.parent.entity);
+  const element = `<${component} ${prop}={${parent}.id} />`;
+  const permission = `${section.child.module}.${section.child.plural}.Read`;
   return {
     importLine: importLine(component, `./${file}`),
-    element: `<${component} ${prop}={${camelOf(section.parent.entity)}.id} />`,
+    element,
+    // The component is a section of its own, so the part has no title.
+    related: `{ id: "${file.replace(/\.tsx$/, "")}", permission: "${permission}", render: (${parent}) => ${element} },`,
   };
 }
 
@@ -98,7 +105,9 @@ export function sectionLines(section: ChildSection): {
 export function registerSection(page: string, section: ChildSection): string {
   const lines = sectionLines(section);
   return insertBefore(
-    insertBefore(page, sectionsMarker, lines.element),
+    page.includes(relatedMarker)
+      ? insertBefore(page, relatedMarker, lines.related)
+      : insertBefore(page, sectionsMarker, lines.element),
     sectionImportsMarker,
     lines.importLine,
   );
@@ -143,7 +152,7 @@ function sectionText(section: ChildSection): string {
   if (remove) shell.push("useAsk");
   shell.push("useT");
   const ui = [
-    "Button",
+    ...(child.create || child.delete ? ["Button"] : []),
     "EmptyState",
     "LoadMore",
     "Section",
@@ -175,7 +184,8 @@ function sectionText(section: ChildSection): string {
   );
   lines.push("import {\n" + ui.map((n) => `  ${n},`).join("\n") + '\n} from "@eolent/ui";');
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
-  lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
+  if (child.create || child.delete)
+    lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
   lines.push(importLine([...used].sort(ordinal).join(", "), "../fields.ts"));
   const pickerImports = new Map<string, string[]>();
   for (const t of distinctTargets(targets)) {

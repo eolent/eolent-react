@@ -59,6 +59,18 @@ describe("the Comment screens", () => {
     });
   });
 
+  it("shows the ticket of the open record by its name, as a link to its page", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/comments": list([comment]),
+      "GET /api/v1/comments/{commentId}": () => comment,
+    });
+    page(client, readAndCreate);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
+    const record = await screen.findByRole("region", { name: "Sample body" });
+    const link = [...record.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/tickets/11111111-1111-4111-8111-111111111111");
+    expect(link?.textContent).toBe("Sample title");
+  });
+
   it("reads no ticket for a person who may not read them, and shows the id", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/comments": list([comment]) });
     page(client, readAndCreate.filter((p) => p !== "Tracker.Tickets.Read"));
@@ -125,6 +137,7 @@ describe("the Comment screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const text = await findField(/^Body/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -134,6 +147,18 @@ describe("the Comment screens", () => {
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     expect(patch.body).toEqual({ body: "Edited" });
     expect(patch.headers["If-Match"]).toBe('"v1"');
+  });
+
+  it("shows the open comment as text, with no way to change it for a person who may only read", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/comments": list([comment]),
+      "GET /api/v1/comments/{commentId}": () => comment,
+    });
+    page(client, ["Tracker.Comments.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
+    const record = await screen.findByRole("region", { name: "Sample body" });
+    expect(record.querySelector("input, select, textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("offers no create button to a person who may only read", async () => {
@@ -169,7 +194,7 @@ describe("the Comment screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample body" }));
-    expect(await findField(/^Body/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Sample body" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

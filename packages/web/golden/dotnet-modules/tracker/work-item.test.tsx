@@ -115,6 +115,7 @@ describe("the WorkItem screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const text = await findField(/^Title/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -124,6 +125,18 @@ describe("the WorkItem screens", () => {
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     expect(patch.body).toEqual({ title: "Edited" });
     expect(patch.headers["If-Match"]).toBe('"v1"');
+  });
+
+  it("shows the open work item as text, with no way to change it for a person who may only read", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/workitems": list([workItem]),
+      "GET /api/v1/workitems/{workitemId}": () => workItem,
+    });
+    page(client, ["Tracker.WorkItems.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
+    const record = await screen.findByRole("region", { name: "Sample title" });
+    expect(record.querySelector("input, select, textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("offers no create button to a person who may only read", async () => {
@@ -159,7 +172,7 @@ describe("the WorkItem screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample title" }));
-    expect(await findField(/^Title/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Sample title" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });

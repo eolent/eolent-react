@@ -98,6 +98,7 @@ describe("the Ticket screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample name" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const text = await findField(/^Name/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -107,6 +108,18 @@ describe("the Ticket screens", () => {
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     expect(patch.body).toEqual({ name: "Edited" });
     expect(patch.headers["If-Match"]).toBe('"v1"');
+  });
+
+  it("shows the open ticket as text, with no way to change it for a person who may only read", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/tickets": list([ticket]),
+      "GET /api/v1/tickets/{ticketId}": () => ticket,
+    });
+    page(client, ["Tracker.Tickets.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample name" }));
+    const record = await screen.findByRole("region", { name: "Sample name" });
+    expect(record.querySelector("input, select, textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("offers no create button to a person who may only read", async () => {

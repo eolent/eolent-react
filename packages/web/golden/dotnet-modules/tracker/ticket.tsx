@@ -2,23 +2,16 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useCreateRequest, useDate, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
-import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
-import { useValidation } from "@eolent/shell/forms";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useResource } from "@eolent/shell/data";
-import {
-  Button,
-  Dialog,
-  Section,
-  Spinner,
-  Stack,
-} from "@eolent/ui";
+import { useChange } from "@eolent/shell/data";
+import { Button, Dialog, Stack } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
-import { asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
 type TicketRecord = operations["trackerTicketsGet"]["responses"][200]["content"]["application/json"];
@@ -36,6 +29,7 @@ const kinds = {
   name: "text",
 } as const;
 
+/** The fields, once for everything that shows them: the form of a new ticket, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function useTicketSpecs(): readonly FieldSpec[] {
   const t = useT();
   return [
@@ -206,119 +200,29 @@ function NewTicket(props: { readonly onCreated: (id: string) => void; readonly o
   );
 }
 
+/** The open ticket: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function TicketDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
-  const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/tickets/{ticketId}", { path: { ticketId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const ticket = result.value;
   return (
-    <Section
-      title={textOf(ticket.name)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tracker.ticket.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the ticket follows the form directly, set apart by its own line. */}
-      <div>
-        <TicketForm
-          ticket={ticket}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
-          onReload={reload}
-        />
-      </div>
-    </Section>
-  );
-}
-
-function TicketForm(props: { readonly ticket: TicketRecord; readonly onSaved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const specs = useTicketSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const original = valuesOfRecord(props.ticket, kinds);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tracker.Tickets.Update");
-  const body = patchBodyOf(values, original, converters);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed) {
-          return;
-        }
-        // Only the fields that are sent are checked: a value stored before a rule existed does not block the change of another field.
-        if (!validation.check(values, Object.keys(body))) {
-          return;
-        }
-        // A change says which version it is based on (If-Match); a refusal with 412 means someone changed the ticket meanwhile.
-        void change
-          .run(() =>
-            client.patch("/api/v1/tickets/{ticketId}", {
-              path: { ticketId: props.ticket.id },
-              body: body as PatchBody,
-              headers: { "If-Match": ifMatch(props.ticket) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<TicketRecord>
+      load={(signal) => client.get("/api/v1/tickets/{ticketId}", { path: { ticketId: props.id }, signal })}
+      title={(ticket) => textOf(ticket.name)}
+      fields={useTicketSpecs()}
+      update={{
+        permission: "Tracker.Tickets.Update",
+        valuesOf: (ticket) => valuesOfRecord(ticket, kinds),
+        // Only the fields that changed, converted; a change says which version it is based on (If-Match), and a refusal with 412 means someone changed the ticket meanwhile.
+        save: (ticket, changes) =>
+          client.patch("/api/v1/tickets/{ticketId}", {
+            path: { ticketId: ticket.id },
+            body: Object.fromEntries(
+              Object.entries(changes).map(([name, text]) => [name, converters[name as keyof typeof converters](text ?? "")]),
+            ) as PatchBody,
+            headers: { "If-Match": ifMatch(ticket) },
+          }),
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="ticket"
-          columns={2}
-          specs={specs}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.ticket.stale.title")}
-          detail={t("tracker.ticket.stale.detail")}
-          reloadLabel={t("tracker.ticket.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="Tracker.Tickets.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tracker.ticket.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
+      onChanged={props.onChanged}
+      onClose={props.onClose}
+    />
   );
 }

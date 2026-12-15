@@ -6,12 +6,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { displayOf } from "./definition.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
-import { removeComponent, removePanel, removePermission, removeTests } from "./remove.ts";
+import { removePermission, removeTests } from "./remove.ts";
 
 /** The line above which the imports of the children sections go in a page of version 2. */
 export const sectionImportsMarker =
   "// eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)";
-/** The line above which the children sections go in the detail of a page of version 2. */
+/** The line above which the children sections go among the related parts of the record in a page of version 2. */
+export const relatedMarker =
+  "// eolent:related (the sections of the entities that refer to this one go above this line)";
+/** The same line in a page written before the detail was a `RecordSection`: such a page still gets its sections there. */
 export const sectionsMarker =
   "{/* eolent:sections (the sections of the entities that refer to this one go above this line) */}";
 
@@ -292,14 +295,15 @@ const valueKey = (key: string, field: FieldDefinition, value: string): string =>
 /** A field of fixed values starts empty unless it is required and has a default: the empty choice is then never right. */
 const hasEmptyChoice = (field: FieldDefinition): boolean => !(field.required && field.default !== undefined);
 
-export function spec(field: FieldDefinition, key: string): string {
+/** One field of a form; `read` is how the open record shows it (`readSide`), left out where there is only a form. */
+export function spec(field: FieldDefinition, key: string, read = ""): string {
   if (field.values !== undefined) {
     const options = [
       ...(hasEmptyChoice(field) ? [`{ value: "", label: t("${key}.noValue") }`] : []),
       ...field.values.map((v) => `{ value: "${v}", label: t("${valueKey(key, field, v)}") }`),
     ];
     const required = field.required ? ", required: true" : "";
-    return `{ name: "${field.name}", label: t("${key}.field.${field.name}"), type: "select"${required}, options: [${options.join(", ")}] },`;
+    return `{ name: "${field.name}", label: t("${key}.field.${field.name}"), type: "select"${required}, options: [${options.join(", ")}]${read} },`;
   }
   let type: string | undefined;
   switch (field.type) {
@@ -329,7 +333,94 @@ export function spec(field: FieldDefinition, key: string): string {
   const maxLength =
     field.type === "string" && lengthOf(field) > 0 ? `, maxLength: ${String(lengthOf(field))}` : "";
   const format = field.type === "guid" ? ', format: "guid"' : "";
-  return `{ name: "${field.name}", label: t("${key}.field.${field.name}")${type === undefined ? "" : `, type: "${type}"`}${required}${maxLength}${format} },`;
+  return `{ name: "${field.name}", label: t("${key}.field.${field.name}")${type === undefined ? "" : `, type: "${type}"`}${required}${maxLength}${format}${read} },`;
+}
+
+/** The name of the loaded record's property that holds the name of the record a reference points at (`ticketIdName`). */
+const nameProperty = (field: FieldDefinition): string => `${field.name}Name`;
+
+/** The variable that says whether the person may read the records of a target (`readsTickets`); version 2, where the permission is known. */
+const readsOf = (target: Target): string => `reads${target.plural ?? ""}`;
+
+/** How the open record shows a field, and for a reference the picker that the forms draw. */
+function readSide(names: Names, field: FieldDefinition, target: Target | undefined): string {
+  if (target === undefined) {
+    if (field.values !== undefined) return "";
+    switch (field.type) {
+      case "int":
+      case "long":
+      case "decimal":
+        return ', display: "number"';
+      case "bool":
+        return ', display: "boolean"';
+      case "date":
+        return ', display: "date"';
+      case "datetime":
+        return ', display: "datetime"';
+      case "guid":
+        return ', display: "code"';
+      default:
+        return "";
+    }
+  }
+  const key = `${names.moduleKey}.${names.camel}`;
+  const e = names.definition;
+  // Version 1 does not say where the page of the record is: its name is shown as text.
+  const link =
+    target.plural === undefined
+      ? ""
+      : `\n      ...(${readsOf(target)} ? ({ display: "record", recordBase: "/${kebab(target.plural)}" } as const) : {}),`;
+  const alone = target.lookup === true && field.required;
+  const picker = !(e.create || e.update)
+    ? ""
+    : alone
+      ? `\n      picker: (field) => <${target.component} {...field} />,`
+      : [
+          "",
+          "      picker: (field) => (",
+          `        <${target.component}`,
+          "          {...field}",
+          ...(target.lookup === true
+            ? []
+            : [
+                `          searchLabel={t("${key}.find.${field.name}")}`,
+                `          moreLabel={t("${key}.pickMore")}`,
+              ]),
+          ...(field.required ? [] : [`          emptyLabel={t("${key}.pickNone")}`]),
+          "        />",
+          "      ),",
+        ].join("\n");
+  return `,\n      labelField: "${nameProperty(field)}",${link}${picker}\n   `;
+}
+
+/** The `load` of the open record: its read, and the names of the records it refers to. */
+function load(names: Names, targets: ReadonlyMap<string, Target>): string {
+  const e = names.definition;
+  const row = names.camel;
+  const read = (apiPath: string, idParam: string, id: string): string =>
+    `client.get("/api/v1/${apiPath}/{${idParam}}", { path: { ${idParam}: ${id} }, signal })`;
+  if (targets.size === 0) return `      load={(signal) => ${read(e.apiPath, e.idParam, "props.id")}}`;
+  const properties = [...targets.keys()].map((field) => `${field}Name`).join(", ");
+  return [
+    "      load={async (signal) => {",
+    `        const ${row} = await ${read(e.apiPath, e.idParam, "props.id")};`,
+    "        // The names of the records it refers to; one that cannot be read is shown by its id.",
+    `        const [${properties}] = await Promise.all([`,
+    ...[...targets].flatMap(([field, target]) => {
+      const id = `textOf(${row}.${field})`;
+      return [
+        `          ${target.plural === undefined ? "" : `!${readsOf(target)} || `}${id} === ""`,
+        "            ? undefined",
+        `            : ${read(target.apiPath, target.idParam, id)}.then(`,
+        `                (found) => textOf(found.${target.display}),`,
+        "                () => undefined,",
+        "              ),",
+      ];
+    }),
+    "        ]);",
+    `        return { ...${row}, ${properties} };`,
+    "      }}",
+  ].join("\n");
 }
 
 /** One column of the list: the row's name is the link to its record, a lookup's and a fixed list's values and a text can be filtered where the backend declares it (`declaredColumns` drops the rest). */
@@ -451,9 +542,9 @@ function page(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
   const fields = e.fields;
   const display = displayOf(e);
-  const used = new Set<string>(["textOf", "valuesOfRecord"]);
+  const used = new Set<string>(["textOf"]);
   if (e.create) used.add("createBodyOf");
-  if (e.update) used.add("patchBodyOf");
+  if (e.update) used.add("valuesOfRecord");
   if (e.create || e.update) {
     for (const field of fields) used.add(converter(field));
   }
@@ -483,6 +574,11 @@ function page(names: Names, targets: Map<string, Target>): string {
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
     return `  ${namesOf(t)}Ref.current = ${t.namesHook}(page.items.flatMap((${names.camel}) => [${ids}]).filter((id) => id !== ""));`;
   });
+  // Version 2: whether the person may read the records it refers to; their names are read and link to their pages only then.
+  const reads = distinctTargets(targets)
+    .filter((t) => t.plural !== undefined)
+    .sort(byEntity)
+    .map((t) => `  const ${readsOf(t)} = usePermission("${e.module}.${t.plural ?? ""}.Read");`);
   const tokens = new Map<string, string>([
     ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups)],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
@@ -493,28 +589,15 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
-    ["@@SECTIONS@@", e.definitionVersion === 2 ? `      ${sectionsMarker}` : ""],
+    ["@@RELATED@@", e.definitionVersion === 2 ? `      related={[\n        ${relatedMarker}\n      ]}` : ""],
+    ["@@READS@@", reads.join("\n")],
+    ["@@LOAD@@", load(names, targets)],
     [
-      "@@REFERENCE_FIELDS@@",
+      "@@NAMED_TYPE@@",
       targets.size === 0
         ? ""
-        : "/** The fields that hold the id of another record: each has a picker of that record, not a text box. */\nconst referenceFields: ReadonlySet<string> = new Set([" +
-          fields
-            .filter((f) => targets.has(f.name))
-            .map((f) => `"${f.name}"`)
-            .join(", ") +
-          "]);\n",
+        : ` & { ${[...targets.keys()].map((field) => `readonly ${field}Name?: string | undefined`).join("; ")} }`,
     ],
-    [
-      "@@PLAIN_SPECS@@",
-      targets.size === 0 ? "specs" : "specs.filter((spec) => !referenceFields.has(spec.name))",
-    ],
-    ["@@NEW_PICKERS@@", pickers(names, targets, "new")],
-    ["@@FORM_PICKERS@@", pickers(names, targets, "form")],
-    ["@@VIEW_PICKERS@@", pickers(names, targets, "view")],
-    ["@@VIEW_T@@", targets.size === 0 ? "" : "  const t = useT();"],
-    ["@@VIEW_OPEN@@", targets.size === 0 ? "" : "    <>"],
-    ["@@VIEW_CLOSE@@", targets.size === 0 ? "" : "    </>"],
     ["@@A_FORM@@", e.create ? "a form to create one, " : ""],
     ["@@THE_FORM@@", e.create ? "the form of a new one, " : ""],
     ["@@CONVERTERS@@", fields.map((f) => `  ${f.name}: ${converter(f)},`).join("\n")],
@@ -522,12 +605,13 @@ function page(names: Names, targets: Map<string, Target>): string {
       "@@KINDS@@",
       fields.map((f) => `  ${f.name}: "${f.type === "datetime" ? "datetime" : "text"}",`).join("\n"),
     ],
-    ["@@SPECS@@", fields.map((f) => "    " + spec(f, key)).join("\n")],
+    [
+      "@@SPECS@@",
+      fields.map((f) => "    " + spec(f, key, readSide(names, f, targets.get(f.name)))).join("\n"),
+    ],
     ["@@COLUMNS@@", columns],
     ["@@DEFAULTS@@", defaultsOf(fields)],
     ["@@REMOVE_PERMISSION@@", removePermission],
-    ["@@REMOVE_PANEL@@", removePanel],
-    ["@@REMOVE_COMPONENT@@", removeComponent],
   ]);
   return fill(resource("page.tsx"), names, tokens);
 }
@@ -554,42 +638,25 @@ function imports(
   const react = [
     "useCallback",
     ...(namedTargets.length > 0 ? ["useRef"] : []),
-    ...(edit ? ["useState"] : []),
+    ...(e.create ? ["useState"] : []),
   ];
-  if (react.length > 0) lines.push(`import { ${react.join(", ")} } from "react";`);
+  lines.push(`import { ${react.join(", ")} } from "react";`);
   lines.push('import type { ReactNode } from "react";');
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
   const core: string[] = [];
-  if (edit || e.delete || namedTargets.length > 0) core.push("Allowed");
-  if (e.update) core.push("usePermission");
+  if (e.create || namedTargets.length > 0) core.push("Allowed");
+  if ([...targets.values()].some((t) => t.plural !== undefined)) core.push("usePermission");
   if (core.length > 0) lines.push(`import { ${core.join(", ")} } from "@eolent/core/react";`);
-  const shell = ["ProblemAlert", "RecordLink"];
-  if (e.delete) shell.push("useAsk");
-  if (e.create) shell.push("useCreateRequest");
-  shell.push("useDate", "useListPage", "useT");
-  if (e.update) shell.push("useUnsavedChanges");
-  shell.push("declaredColumns");
+  const shell = ["RecordLink", "RecordSection", "declaredColumns", "useDate", "useListPage", "useT"];
+  if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
-  const forms = ["Fields"];
-  if (e.create) forms.push("FormActions");
-  if (e.update || e.delete) forms.push("StaleNotice");
-  lines.push(`import { ${forms.join(", ")} } from "@eolent/shell/forms";`);
-  if (edit) lines.push('import { useValidation } from "@eolent/shell/forms";');
-  lines.push(
-    edit
-      ? 'import type { FieldSpec, Values } from "@eolent/shell/forms";'
-      : 'import type { FieldSpec } from "@eolent/shell/forms";',
-  );
-  lines.push(
-    edit || e.delete
-      ? 'import { useChange, useResource } from "@eolent/shell/data";'
-      : 'import { useResource } from "@eolent/shell/data";',
-  );
-  const ui = ["Button"];
-  if (e.create) ui.push("Dialog");
-  ui.push("Section", "Spinner", ...(e.create || e.update || e.delete ? ["Stack"] : []));
-  lines.push("import {\n" + ui.map((n) => `  ${n},`).join("\n") + '\n} from "@eolent/ui";');
+  if (e.create) lines.push('import { Fields, FormActions, useValidation } from "@eolent/shell/forms";');
+  lines.push(`import type { ${e.create ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
+  if (e.create) {
+    lines.push('import { useChange } from "@eolent/shell/data";');
+    lines.push('import { Button, Dialog, Stack } from "@eolent/ui";');
+  }
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
   lines.push(importLine("lists", "../../generated/lists.ts"));
@@ -597,55 +664,16 @@ function imports(
   lines.push(
     ...distinctTargets(targets)
       .sort(byEntity)
-      .map((t) =>
-        importLine(
-          [
-            t.component,
-            ...(namedTargets.some((n) => n.entity === t.entity) ? [t.namesHook] : []),
-            ...(filterLookups.some((n) => n.entity === t.entity) ? [t.optionsHook] : []),
-          ].join(", "),
-          `./${t.pickerFile}`,
-        ),
-      ),
+      .flatMap((t) => {
+        const used = [
+          ...(edit ? [t.component] : []),
+          ...(namedTargets.some((n) => n.entity === t.entity) ? [t.namesHook] : []),
+          ...(filterLookups.some((n) => n.entity === t.entity) ? [t.optionsHook] : []),
+        ];
+        return used.length === 0 ? [] : [importLine(used.join(", "), `./${t.pickerFile}`)];
+      }),
   );
   if (edit) lines.push(importLine("Converter", "../fields.ts", "type"));
-  return lines.join("\n");
-}
-
-function pickers(names: Names, targets: Map<string, Target>, mode: "new" | "form" | "view"): string {
-  const key = `${names.moduleKey}.${names.camel}`;
-  // The forms hold their fields in a Stack, a level deeper than the view's fragment.
-  const indent = mode === "view" ? "      " : "        ";
-  const lines: string[] = [];
-  for (const field of names.definition.fields) {
-    const target = targets.get(field.name);
-    if (target === undefined) continue;
-    const wire = field.name;
-    const prefix = mode === "new" ? "new-" + names.camel : names.camel;
-    lines.push(`${indent}<${target.component}`);
-    lines.push(`${indent}  id="${prefix}-${wire}"`);
-    lines.push(`${indent}  label={t("${key}.field.${wire}")}`);
-    if (target.lookup !== true) {
-      lines.push(`${indent}  searchLabel={t("${key}.find.${wire}")}`);
-      lines.push(`${indent}  moreLabel={t("${key}.pickMore")}`);
-    }
-    if (!field.required) lines.push(`${indent}  emptyLabel={t("${key}.pickNone")}`);
-    if (mode === "view") {
-      lines.push(`${indent}  value={valuesOfRecord(props.${names.camel}, kinds).${wire} ?? ""}`);
-      lines.push(`${indent}  disabled`);
-      lines.push(`${indent}  onChange={() => undefined}`);
-    } else {
-      const set = mode === "new" ? "setValues" : "setEdits";
-      lines.push(`${indent}  value={values.${wire} ?? ""}`);
-      lines.push(`${indent}  error={change.fields.${wire} ?? validation.errors.${wire}}`);
-      lines.push(`${indent}  disabled={${mode === "new" ? "change.pending" : "change.pending || !allowed"}}`);
-      lines.push(`${indent}  onChange={(id) => {`);
-      lines.push(`${indent}    ${set}((previous) => ({ ...previous, ${wire}: id }));`);
-      lines.push(`${indent}    validation.edit("${wire}", { ...values, ${wire}: id });`);
-      lines.push(`${indent}  }}`);
-    }
-    lines.push(`${indent}/>`);
-  }
   return lines.join("\n");
 }
 
@@ -854,20 +882,12 @@ function messages(names: Names): string {
   if (references.some((f) => !f.required)) en.push([`${key}.pickNone`, "None"]);
   en.push(
     [`${key}.cancel`, "Cancel"],
-    [`${key}.close`, "Close"],
     [`${key}.more`, "Load more"],
     [`${key}.yes`, "Yes"],
     [`${key}.no`, "No"],
-    [`${key}.stale.title`, `This ${names.words} changed meanwhile`],
-    [
-      `${key}.stale.detail`,
-      "Someone saved a newer version. Load it to see what changed; what you typed stays in the form.",
-    ],
-    [`${key}.stale.reload`, "Load the current version"],
   );
   const cancelAt = (): number => en.findIndex(([k]) => k === `${key}.cancel`);
   if (e.create) en.splice(cancelAt(), 0, [`${key}.create`, "Create"]);
-  if (e.update) en.splice(cancelAt(), 0, [`${key}.save`, "Save"]);
   if (e.delete) {
     en.push(
       [`${key}.remove`, "Remove"],
@@ -892,19 +912,11 @@ function messages(names: Names): string {
     cs.push([`${key}.pickMore`, "Zobrazí se jen první shody: pište dál a seznam se zúží."]);
   if (references.some((f) => !f.required)) cs.push([`${key}.pickNone`, "Žádný"]);
   if (e.create) cs.push([`${key}.new`, "Nový záznam"], [`${key}.create`, "Vytvořit"]);
-  if (e.update) cs.push([`${key}.save`, "Uložit"]);
   cs.push(
     [`${key}.cancel`, "Zrušit"],
-    [`${key}.close`, "Zavřít"],
     [`${key}.more`, "Načíst další"],
     [`${key}.yes`, "Ano"],
     [`${key}.no`, "Ne"],
-    [`${key}.stale.title`, "Záznam se mezitím změnil"],
-    [
-      `${key}.stale.detail`,
-      "Někdo uložil novější verzi. Načtěte ji, abyste viděli, co se změnilo; to, co jste napsali, ve formuláři zůstane.",
-    ],
-    [`${key}.stale.reload`, "Načíst aktuální verzi"],
   );
   if (e.delete) {
     cs.push(
@@ -1058,6 +1070,18 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
       "    });",
       "  });",
       "",
+      `  it("shows the ${words} of the open record by its name, as a link to its page", async () => {`,
+      "    const { client } = fakeClient({",
+      '      "GET /api/v1/@plural@": list([@entity@]),',
+      '      "GET /api/v1/@plural@/{@idParam@}": () => @entity@,',
+      "    });",
+      "    page(client, readAndCreate);",
+      `    fireEvent.click(await screen.findByRole("link", { name: "@DisplayValue@" }));`,
+      `    const record = await screen.findByRole("region", { name: "@DisplayValue@" });`,
+      `    const link = [...record.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/${kebab(t.plural ?? "")}/${targetId}");`,
+      `    expect(link?.textContent).toBe("${targetName(t)}");`,
+      "  });",
+      "",
       `  it("reads no ${words} for a person who may not read them, and shows the id", async () => {`,
       `    const { client, calls } = fakeClient({ "GET /api/v1/@plural@": list([@entity@]) });`,
       `    page(client, readAndCreate.filter((p) => p !== ${read}));`,
@@ -1137,7 +1161,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       e.create || e.update || e.delete
         ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
         : referenceTests(names, targets) !== ""
-          ? 'import { cleanup, render, screen, waitFor } from "@testing-library/react";'
+          ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
           : 'import { cleanup, render, screen } from "@testing-library/react";',
     ],
     [
@@ -1158,19 +1182,13 @@ function test(names: Names, targets: Map<string, Target>): string {
   return scopedToFields(fill(resource("test.tsx"), names, tokens));
 }
 
-/** The tokens of the reference pickers: the only ones whose line goes away when they are empty. */
+/** The tokens whose line goes away when they are empty. */
 const lineTokens = new Set([
   "@@NAMES_BEFORE@@",
   "@@NAMES_AFTER@@",
   "@@SECTION_IMPORTS@@",
-  "@@SECTIONS@@",
-  "@@REFERENCE_FIELDS@@",
-  "@@NEW_PICKERS@@",
-  "@@FORM_PICKERS@@",
-  "@@VIEW_PICKERS@@",
-  "@@VIEW_T@@",
-  "@@VIEW_OPEN@@",
-  "@@VIEW_CLOSE@@",
+  "@@RELATED@@",
+  "@@READS@@",
   "@@PICKER_ANSWERS@@",
 ]);
 
@@ -1181,13 +1199,15 @@ const keeps = (block: string, e: EntityDefinition): boolean =>
       ? e.update
       : block === "Edit"
         ? e.create || e.update
-        : !e.update;
+        : block === "Delete"
+          ? e.delete
+          : !e.update;
 
 function fill(template: string, names: Names, tokens: Map<string, string>): string {
   const e = names.definition;
-  // A block between @CreateBegin@ and @CreateEnd@ (and Update, Edit, NoUpdate) stays only for an entity that has that operation.
+  // A block between @CreateBegin@ and @CreateEnd@ (and Update, Edit, Delete, NoUpdate) stays only for an entity that has that operation.
   let text = template.replace(
-    /^@(Create|Update|Edit|NoUpdate)Begin@\n([\s\S]*?)^@\1End@\n/gm,
+    /^@(Create|Update|Edit|Delete|NoUpdate)Begin@\n([\s\S]*?)^@\1End@\n/gm,
     (_, block: string, body: string) => (keeps(block, e) ? body : ""),
   );
   text = text.replace(/^[ \t]*@@(REMOVE_\w+)@@\n/gm, (_, name: string) => {

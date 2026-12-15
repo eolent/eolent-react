@@ -49,6 +49,7 @@ describe("the Entry screens", () => {
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "Sample label" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const text = await findField(/^Label/);
     fireEvent.change(text, { target: { value: "Edited" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -58,5 +59,17 @@ describe("the Entry screens", () => {
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
     expect(patch.body).toEqual({ label: "Edited" });
     expect(patch.headers["If-Match"]).toBe('"v1"');
+  });
+
+  it("shows the open entry as text, with no way to change it for a person who may only read", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/entrys": list([entry]),
+      "GET /api/v1/entrys/{entryId}": () => entry,
+    });
+    page(client, ["Tracker.Entrys.Read"]);
+    fireEvent.click(await screen.findByRole("link", { name: "Sample label" }));
+    const record = await screen.findByRole("region", { name: "Sample label" });
+    expect(record.querySelector("input, select, textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });

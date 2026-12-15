@@ -194,6 +194,16 @@ describe("RecordFields", () => {
     expect(valueOf("State").textContent).toBe("running");
   });
 
+  it("shows the name of a referred record as text when the field names no page for it, and the value without a name", () => {
+    const spec: FieldSpec = { name: "ownerId", label: "Owner", labelField: "ownerName" };
+    render(<RecordFields specs={[spec]} record={{ ownerId: "o1", ownerName: "Ada" }} />);
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    cleanup();
+    render(<RecordFields specs={[spec]} record={{ ownerId: "o1" }} />);
+    expect(screen.getByText("o1")).toBeTruthy();
+  });
+
   it("offers a copy button for a code only where the Clipboard API exists", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

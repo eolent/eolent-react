@@ -2,23 +2,16 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, declaredColumns, useAsk, useCreateRequest, useDate, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
-import { Fields, FormActions, StaleNotice } from "@eolent/shell/forms";
-import { useValidation } from "@eolent/shell/forms";
+import { Allowed } from "@eolent/core/react";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
-import { useChange, useResource } from "@eolent/shell/data";
-import {
-  Button,
-  Dialog,
-  Section,
-  Spinner,
-  Stack,
-} from "@eolent/ui";
+import { useChange } from "@eolent/shell/data";
+import { Button, Dialog, Stack } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
-import { asBoolean, asDateTime, asInteger, asNumber, asText, createBodyOf, patchBodyOf, textOf, valuesOfRecord } from "../fields.ts";
+import { asBoolean, asDateTime, asInteger, asNumber, asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import { TicketPicker } from "./ticket-picker.tsx";
 import type { Converter } from "../fields.ts";
 
@@ -59,19 +52,27 @@ const kinds = {
   email: "text",
 } as const;
 
-/** The fields that hold the id of another record: each has a picker of that record, not a text box. */
-const referenceFields: ReadonlySet<string> = new Set(["ticketId"]);
-
+/** The fields, once for everything that shows them: the form of a new work item, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function useWorkItemSpecs(): readonly FieldSpec[] {
   const t = useT();
   return [
     { name: "title", label: t("tracker.workItem.field.title"), required: true, maxLength: 120 },
-    { name: "estimate", label: t("tracker.workItem.field.estimate"), type: "integer" },
-    { name: "cost", label: t("tracker.workItem.field.cost"), type: "decimal" },
-    { name: "done", label: t("tracker.workItem.field.done"), type: "checkbox" },
-    { name: "due", label: t("tracker.workItem.field.due"), type: "date" },
-    { name: "closedAt", label: t("tracker.workItem.field.closedAt"), type: "datetime" },
-    { name: "ticketId", label: t("tracker.workItem.field.ticketId"), format: "guid" },
+    { name: "estimate", label: t("tracker.workItem.field.estimate"), type: "integer", display: "number" },
+    { name: "cost", label: t("tracker.workItem.field.cost"), type: "decimal", display: "number" },
+    { name: "done", label: t("tracker.workItem.field.done"), type: "checkbox", display: "boolean" },
+    { name: "due", label: t("tracker.workItem.field.due"), type: "date", display: "date" },
+    { name: "closedAt", label: t("tracker.workItem.field.closedAt"), type: "datetime", display: "datetime" },
+    { name: "ticketId", label: t("tracker.workItem.field.ticketId"), format: "guid",
+      labelField: "ticketIdName",
+      picker: (field) => (
+        <TicketPicker
+          {...field}
+          searchLabel={t("tracker.workItem.find.ticketId")}
+          moreLabel={t("tracker.workItem.pickMore")}
+          emptyLabel={t("tracker.workItem.pickNone")}
+        />
+      ),
+    },
     { name: "notes", label: t("tracker.workItem.field.notes"), type: "textarea", maxLength: 500 },
     { name: "email", label: t("tracker.workItem.field.email"), type: "email", maxLength: 100 },
   ];
@@ -237,27 +238,13 @@ function NewWorkItem(props: { readonly onCreated: (id: string) => void; readonly
       <Stack>
         <Fields
           prefix="new-workItem"
-          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
+          specs={specs}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
           disabled={change.pending}
           onChange={(name, value) => {
             setValues((previous) => ({ ...previous, [name]: value }));
             validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <TicketPicker
-          id="new-workItem-ticketId"
-          label={t("tracker.workItem.field.ticketId")}
-          searchLabel={t("tracker.workItem.find.ticketId")}
-          moreLabel={t("tracker.workItem.pickMore")}
-          emptyLabel={t("tracker.workItem.pickNone")}
-          value={values.ticketId ?? ""}
-          error={change.fields.ticketId ?? validation.errors.ticketId}
-          disabled={change.pending}
-          onChange={(id) => {
-            setValues((previous) => ({ ...previous, ticketId: id }));
-            validation.edit("ticketId", { ...values, ticketId: id });
           }}
         />
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
@@ -274,204 +261,62 @@ function NewWorkItem(props: { readonly onCreated: (id: string) => void; readonly
   );
 }
 
+/** The open work item: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function WorkItemDetail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const { result, reload } = useResource(
-    (signal) => client.get("/api/v1/workitems/{workitemId}", { path: { workitemId: props.id }, signal }),
-    [client, props.id],
-  );
-  if (result.state === "loading") {
-    return <Spinner label={t("shell.loading")} />;
-  }
-  if (result.state === "failed") {
-    return <ProblemAlert problem={result.problem} onRetry={reload} />;
-  }
-  const workItem = result.value;
   return (
-    <Section
-      title={textOf(workItem.title)}
-      actions={
-        <Button variant="outline" size="sm" onClick={props.onClose}>
-          {t("tracker.workItem.close")}
-        </Button>
-      }
-    >
-      {/* One block: the part that removes the workItem follows the form directly, set apart by its own line. */}
-      <div>
-        <WorkItemForm
-          workItem={workItem}
-          onSaved={() => {
-            reload();
-            props.onChanged();
-          }}
-          onReload={reload}
-        />
-        <WorkItemRemove
-          workItem={workItem}
-          onRemoved={() => {
-            props.onChanged();
-            props.onClose();
-          }}
-          onReload={reload}
-        />
-      </div>
-    </Section>
-  );
-}
-
-function WorkItemForm(props: { readonly workItem: WorkItemRecord; readonly onSaved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const specs = useWorkItemSpecs();
-  const change = useChange();
-  const validation = useValidation(specs);
-  const original = valuesOfRecord(props.workItem, kinds);
-  // What the user typed, field by field; every other field shows the loaded record, so a reload brings in what someone else changed in a field this user left alone.
-  const [edits, setEdits] = useState<Values>({});
-  const values: Values = { ...original, ...edits };
-  const allowed = usePermission("Tracker.WorkItems.Update");
-  const body = patchBodyOf(values, original, converters);
-  const unchanged = Object.keys(body).length === 0;
-  useUnsavedChanges(!unchanged);
-  return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!allowed) {
-          return;
-        }
-        // Only the fields that are sent are checked: a value stored before a rule existed does not block the change of another field.
-        if (!validation.check(values, Object.keys(body))) {
-          return;
-        }
-        // A change says which version it is based on (If-Match); a refusal with 412 means someone changed the workItem meanwhile.
-        void change
-          .run(() =>
-            client.patch("/api/v1/workitems/{workitemId}", {
-              path: { workitemId: props.workItem.id },
-              body: body as PatchBody,
-              headers: { "If-Match": ifMatch(props.workItem) },
-            }),
-          )
-          .then((saved) => {
-            if (saved !== undefined) {
-              setEdits({});
-              props.onSaved();
-            }
-          });
+    <RecordSection<WorkItemRecord & { readonly ticketIdName?: string | undefined }>
+      load={async (signal) => {
+        const workItem = await client.get("/api/v1/workitems/{workitemId}", { path: { workitemId: props.id }, signal });
+        // The names of the records it refers to; one that cannot be read is shown by its id.
+        const [ticketIdName] = await Promise.all([
+          textOf(workItem.ticketId) === ""
+            ? undefined
+            : client.get("/api/v1/tickets/{ticketId}", { path: { ticketId: textOf(workItem.ticketId) }, signal }).then(
+                (found) => textOf(found.name),
+                () => undefined,
+              ),
+        ]);
+        return { ...workItem, ticketIdName };
       }}
-    >
-      <Stack>
-        <Fields
-          prefix="workItem"
-          columns={2}
-          specs={specs.filter((spec) => !referenceFields.has(spec.name))}
-          values={values}
-          errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending || !allowed}
-          onChange={(name, value) => {
-            setEdits((previous) => ({ ...previous, [name]: value }));
-            validation.edit(name, { ...values, [name]: value });
-          }}
-        />
-        <TicketPicker
-          id="workItem-ticketId"
-          label={t("tracker.workItem.field.ticketId")}
-          searchLabel={t("tracker.workItem.find.ticketId")}
-          moreLabel={t("tracker.workItem.pickMore")}
-          emptyLabel={t("tracker.workItem.pickNone")}
-          value={values.ticketId ?? ""}
-          error={change.fields.ticketId ?? validation.errors.ticketId}
-          disabled={change.pending || !allowed}
-          onChange={(id) => {
-            setEdits((previous) => ({ ...previous, ticketId: id }));
-            validation.edit("ticketId", { ...values, ticketId: id });
-          }}
-        />
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.workItem.stale.title")}
-          detail={t("tracker.workItem.stale.detail")}
-          reloadLabel={t("tracker.workItem.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Allowed permission="Tracker.WorkItems.Update">
-          <Stack direction="horizontal" justify="end">
-            <Button type="submit" disabled={change.pending || unchanged}>
-              {t("tracker.workItem.save")}
-            </Button>
-          </Stack>
-        </Allowed>
-      </Stack>
-    </form>
-  );
-}
-
-/** Removes the work item after a question, for a person who holds the permission in `removePermission`; the request carries the version that person saw (If-Match). */
-function WorkItemRemove(props: { readonly workItem: WorkItemRecord; readonly onRemoved: () => void; readonly onReload: () => void }): ReactNode {
-  const t = useT();
-  const client = useAppClient();
-  const change = useChange();
-  const [ask, asking] = useAsk();
-  return (
-    <Allowed permission={removePermission}>
-      <Stack separated gap="md">
-        {asking}
-        <StaleNotice
-          stale={change.stale}
-          onReload={() => {
-            change.clear();
-            props.onReload();
-          }}
-          title={t("tracker.workItem.stale.title")}
-          detail={t("tracker.workItem.stale.detail")}
-          reloadLabel={t("tracker.workItem.stale.reload")}
-        />
-        {change.problem === undefined || change.stale ? null : <ProblemAlert problem={change.problem} />}
-        <Stack direction="horizontal" justify="end">
-          <Button
-            variant="destructive"
-            disabled={change.pending}
-            onClick={() => {
-              ask(
-                {
-                  title: t("tracker.workItem.remove.title"),
-                  detail: t("tracker.workItem.remove.detail"),
-                  confirmLabel: t("tracker.workItem.remove.confirm"),
-                  cancelLabel: t("tracker.workItem.cancel"),
-                  destructive: true,
-                },
-                () => {
-                  void change
-                    .run(
-                      () =>
-                        client
-                          .delete("/api/v1/workitems/{workitemId}", {
-                            path: { workitemId: props.workItem.id },
-                            headers: { "If-Match": ifMatch(props.workItem) },
-                          })
-                          .then(() => true as const),
-                      { success: t("tracker.workItem.removed") },
-                    )
-                    .then((done) => {
-                      if (done !== undefined) {
-                        props.onRemoved();
-                      }
-                    });
-                },
-              );
-            }}
-          >
-            {t("tracker.workItem.remove")}
-          </Button>
-        </Stack>
-      </Stack>
-    </Allowed>
+      title={(workItem) => textOf(workItem.title)}
+      fields={useWorkItemSpecs()}
+      update={{
+        permission: "Tracker.WorkItems.Update",
+        valuesOf: (workItem) => valuesOfRecord(workItem, kinds),
+        // Only the fields that changed, converted; a change says which version it is based on (If-Match), and a refusal with 412 means someone changed the workItem meanwhile.
+        save: (workItem, changes) =>
+          client.patch("/api/v1/workitems/{workitemId}", {
+            path: { workitemId: workItem.id },
+            body: Object.fromEntries(
+              Object.entries(changes).map(([name, text]) => [name, converters[name as keyof typeof converters](text ?? "")]),
+            ) as PatchBody,
+            headers: { "If-Match": ifMatch(workItem) },
+          }),
+      }}
+      remove={{
+        id: "remove",
+        label: t("tracker.workItem.remove"),
+        permission: removePermission,
+        ask: {
+          title: t("tracker.workItem.remove.title"),
+          detail: t("tracker.workItem.remove.detail"),
+          confirmLabel: t("tracker.workItem.remove.confirm"),
+        },
+        success: t("tracker.workItem.removed"),
+        // The request carries the version this person saw (If-Match); the answer is 204 with no body, so true says that it went through.
+        run: (workItem) =>
+          client
+            .delete("/api/v1/workitems/{workitemId}", {
+              path: { workitemId: workItem.id },
+              headers: { "If-Match": ifMatch(workItem) },
+            })
+            .then(() => true as const),
+      }}
+      onChanged={props.onChanged}
+      onRemoved={props.onClose}
+      onClose={props.onClose}
+    />
   );
 }
