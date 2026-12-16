@@ -36,6 +36,8 @@ describe("writeXlsx", () => {
     ]);
     expect(files.get("xl/worksheets/sheet1.xml")).toContain("Žluťoučký kůň");
     expect(files.get("xl/workbook.xml")).toContain('name="Smlouvy"');
+    // The view of the sheet (its frozen header) refers to this one.
+    expect(files.get("xl/workbook.xml")).toContain("<bookViews><workbookView/></bookViews>");
     // The checksum of the first file, against Node's own.
     const bytes = Buffer.from(await blob.arrayBuffer());
     expect(bytes.readUInt32LE(14)).toBe(crc32(files.get("[Content_Types].xml") ?? ""));
