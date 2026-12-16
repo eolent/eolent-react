@@ -164,7 +164,7 @@ function sheetName(name: string): string {
   return clean === "" || clean.toLowerCase() === "history" ? "Export" : clean;
 }
 
-// The family (2, sans serif) is what a viewer without Calibri goes by: Excel for the web drew the text with serifs without it.
+// The family (2, sans serif) is what a viewer without Calibri can go by.
 const stylesXml = [
   head,
   `<styleSheet xmlns="${main}">`,
