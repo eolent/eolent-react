@@ -7,6 +7,8 @@ import { useAsk } from "./ask.tsx";
 import { problemOf } from "./data.tsx";
 import type { Page } from "./data.tsx";
 import { useCulture, useT } from "./i18n.tsx";
+import { readNames } from "./names.ts";
+import type { NamesReader } from "./names.ts";
 import { useToast, useToastsShown } from "./toast.tsx";
 
 /** How many rows an export holds unless the list sets its own `exportLimit`. */
@@ -97,6 +99,8 @@ export interface ListExportOptions<T extends object> {
   /** Loads a page of the list as it is shown now; called once when an export starts, so a filter changed meanwhile does not mix two lists. */
   readonly loader: () => (query: ExportPageQuery, signal: AbortSignal) => Promise<Page<T>>;
   readonly limit: number;
+  /** The columns whose property is the id of another record, by the column's id, and how its name is read. */
+  readonly names?: Readonly<Record<string, NamesReader | undefined>> | undefined;
   /** True when there is nothing to export. */
   readonly empty: boolean;
 }
@@ -131,6 +135,43 @@ export function useListExport<T extends object>(options: ListExportOptions<T>): 
   const { title, columns, loader, limit } = options;
   const number = (value: number): string => new Intl.NumberFormat(culture).format(value);
 
+  /** The names of the records the rows point at, for the columns that are in the file; `missing` counts the records whose id stays. */
+  const linkedNames = async (
+    rows: readonly T[],
+    signal: AbortSignal,
+  ): Promise<{
+    readonly byColumn: ReadonlyMap<string, ReadonlyMap<string, string>>;
+    readonly missing: number;
+  }> => {
+    // Two columns can point at the same kind of record (a customer and a payer): they share a reader, and a record is read once.
+    const wanted = new Map<NamesReader, { readonly columns: string[]; readonly ids: Set<string> }>();
+    for (const { id: column } of columns) {
+      const reader = options.names?.[column];
+      if (reader === undefined) {
+        continue;
+      }
+      const entry = wanted.get(reader) ?? { columns: [], ids: new Set<string>() };
+      wanted.set(reader, entry);
+      entry.columns.push(column);
+      for (const row of rows) {
+        const id = propertyOf(row, column);
+        if (typeof id === "string" && id !== "") {
+          entry.ids.add(id);
+        }
+      }
+    }
+    const byColumn = new Map<string, ReadonlyMap<string, string>>();
+    let missing = 0;
+    for (const [reader, entry] of wanted) {
+      const names = await readNames(reader, [...entry.ids], signal);
+      missing += [...entry.ids].filter((id) => !names.has(id)).length;
+      for (const column of entry.columns) {
+        byColumn.set(column, names);
+      }
+    }
+    return { byColumn, missing };
+  };
+
   /** Runs one piece of the export: shows the progress meanwhile, says nothing when the person cancelled, and why when it failed. */
   const run = async (work: (signal: AbortSignal) => Promise<void>): Promise<void> => {
     if (running.current !== undefined) {
@@ -160,16 +201,27 @@ export function useListExport<T extends object>(options: ListExportOptions<T>): 
   };
 
   const save = async (rows: readonly T[], signal: AbortSignal): Promise<void> => {
+    const { byColumn, missing } = await linkedNames(rows, signal);
+    const cellOf = (column: GridColumn<T>, row: T): GridValue => {
+      const names = byColumn.get(column.id);
+      const id = names === undefined ? undefined : propertyOf(row, column.id);
+      return typeof id === "string" ? (names?.get(id) ?? id) : exportValueOf(column, row);
+    };
     // Loaded now, so a page costs nothing more until somebody exports.
     const { writeXlsx } = await import("./xlsx.ts");
     const file = await writeXlsx({
       name: title,
       headers: columns.map((column) => column.header),
-      rows: rows.map((row) => columns.map((column) => exportValueOf(column, row))),
+      rows: rows.map((row) => columns.map((column) => cellOf(column, row))),
     });
     if (!signal.aborted) {
       download(file, fileNameOf(title, new Date()));
-      toasts.notify(t("shell.export.done", { count: number(rows.length) }), "success");
+      const done = t("shell.export.done", { count: number(rows.length) });
+      if (missing === 0) {
+        toasts.notify(done, "success");
+      } else {
+        toasts.notify(`${done}. ${t("shell.export.ids", { count: number(missing) })}`, "info");
+      }
     }
   };
 

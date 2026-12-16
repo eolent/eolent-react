@@ -13,6 +13,7 @@ import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
 import { asText, createBodyOf, textOf, valuesOfRecord } from "../fields.ts";
 import { CategoryPicker, useCategoryNames, useCategoryOptions } from "./category-picker.tsx";
+import { useCategoryNamesReader } from "./category-names.ts";
 import type { Converter } from "../fields.ts";
 import { TicketComments } from "./ticket-comments.tsx";
 // eolent:section-imports (the imports of the sections of the entities that refer to this one go above this line)
@@ -72,6 +73,7 @@ export function TicketPage(): ReactNode {
   const declared = lists["/api/v1/tickets"];
   const categoryNamesRef = useRef<(id: string) => string>(() => "");
   const categoryNames = useCallback((id: string): string => categoryNamesRef.current(id), []);
+  const categoryNamesReader = useCategoryNamesReader();
   const categoryOptions = useCategoryOptions();
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
@@ -141,6 +143,7 @@ export function TicketPage(): ReactNode {
         signal,
       }),
     columns,
+    exportNames: { categoryId: categoryNamesReader },
     getRowId: (ticket) => ticket.id,
     empty: {
       none: t("tracker.ticket.none"),

@@ -73,6 +73,7 @@ export function @Entity@Page(): ReactNode {
         signal,
       }),
     columns,
+@@EXPORT_NAMES@@
     getRowId: (@entity@) => @entity@.id,
     empty: {
       none: t("@modulekey@.@entitykey@.none"),
