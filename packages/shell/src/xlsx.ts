@@ -24,7 +24,7 @@ export const xlsxType = "application/vnd.openxmlformats-officedocument.spreadshe
 // Excel's own limits: a longer text makes it offer to repair the file.
 const maxText = 32_767;
 const maxSheetName = 31;
-// Excel keeps 15 digits of a number and changes the rest.
+// Excel keeps 15 digits. A longer whole number (an account, a card) would become another one, so it is written as text; a decimal only loses what is past its 15th digit, and stays a number that can be added.
 const maxSafe = 999_999_999_999_999;
 
 // The cell formats of styles.xml below, by position.
@@ -40,7 +40,10 @@ const xml = (text: string): string =>
 
 // Excel reads `_x0041_` in a text as the character with that code, so an underscore that starts such a sequence is written as its own code.
 const cellText = (text: string): string =>
-  xml(text.slice(0, maxText)).replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_");
+  xml(text.length > maxText ? `${text.slice(0, maxText - 1)}…` : text).replace(
+    /_(?=x[0-9A-Fa-f]{4}_)/g,
+    "_x005F_",
+  );
 
 /** The letters of a column: 0 is A, 26 is AA. */
 function columnName(index: number): string {
@@ -61,6 +64,10 @@ function serialOf(value: { readonly date: string } | { readonly dateTime: string
   let time: number;
   if ("date" in value) {
     time = /^\d{4}-\d{2}-\d{2}$/.test(value.date) ? Date.parse(`${value.date}T00:00:00Z`) : Number.NaN;
+    // Some engines read 30 February as 2 March.
+    if (!Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) !== value.date) {
+      time = Number.NaN;
+    }
   } else {
     const moment = new Date(value.dateTime);
     // The clock the reader sees, as if it were UTC; whole seconds, which is what the format shows.

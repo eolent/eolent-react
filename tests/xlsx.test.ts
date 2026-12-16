@@ -109,8 +109,8 @@ describe("writeXlsx", () => {
     expect(await cellOf("_x0041_")).toBe(text("_x005F_x0041_"));
   });
 
-  it("cuts a text at the longest Excel opens", async () => {
-    expect(await cellOf("x".repeat(40_000))).toBe(text("x".repeat(32_767)));
+  it("cuts a text at the longest Excel opens, and shows that it did", async () => {
+    expect(await cellOf("x".repeat(40_000))).toBe(text(`${"x".repeat(32_766)}…`));
   });
 
   it("writes numbers and yes or no as such, and a number Excel would change as text", async () => {
@@ -118,6 +118,7 @@ describe("writeXlsx", () => {
     expect(await cellOf(-0.000_000_1)).toBe('<c r="A2"><v>-1e-7</v></c>');
     expect(await cellOf(true)).toBe('<c r="A2" t="b"><v>1</v></c>');
     expect(await cellOf(1_234_567_890_123_456)).toBe(text("1234567890123456"));
+    expect(await cellOf(0.1 + 0.2)).toBe('<c r="A2"><v>0.30000000000000004</v></c>');
     expect(await cellOf(Number.NaN)).toBe(text("NaN"));
   });
 
@@ -134,6 +135,7 @@ describe("writeXlsx", () => {
   it("writes a date Excel cannot count, and what is no date, as text", async () => {
     expect(await cellOf({ date: "1899-05-01" })).toBe(text("1899-05-01"));
     expect(await cellOf({ date: "2026-13-45" })).toBe(text("2026-13-45"));
+    expect(await cellOf({ date: "2026-02-30" })).toBe(text("2026-02-30"));
     expect(await cellOf({ dateTime: "soon" })).toBe(text("soon"));
   });
 
