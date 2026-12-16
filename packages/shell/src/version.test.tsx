@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Suspense, lazy, useState } from "react";
 import type { ComponentType } from "react";
 import { createAccess, createModuleRegistry } from "@eolent/core";
-import { I18nProvider, Shell, createTranslator, shellMessages, useUnsavedChanges } from "./index.ts";
+import {
+  ErrorBoundary,
+  I18nProvider,
+  Shell,
+  createTranslator,
+  shellMessages,
+  useUnsavedChanges,
+} from "./index.ts";
 
 afterEach(() => {
   cleanup();
@@ -187,20 +194,26 @@ describe("the new version notice", () => {
             open
           </button>
           {open ? (
-            <Suspense fallback={null}>
-              <Lazy />
-            </Suspense>
+            <ErrorBoundary resetKey="part">
+              <Suspense fallback={null}>
+                <Lazy />
+              </Suspense>
+            </ErrorBoundary>
           ) : null}
         </>
       );
     }
+    // React logs the error of the failed part; the test expects it.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     shellWith(PageWithDialog, { current: "b1", reload: vi.fn(), intervalSeconds: 60 });
     fireEvent.change(screen.getByLabelText("text"), { target: { value: "draft" } });
-    // Vite fires this event for a failed file before the error reaches React: the notice is the answer.
+    // The part is opened: its file fails to load. Vite fires this event for a failed file before the error reaches React; the part's own boundary shows its message.
     await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "open" }));
       window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(0);
     });
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(screen.getByText("A new version of this application is available.")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("text").value).toBe("draft");
     const ask = new Event("beforeunload", { cancelable: true });
