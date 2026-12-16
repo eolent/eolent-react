@@ -12,10 +12,17 @@ describe("the new version notice of the web project", () => {
 
     it(`revalidates everything but /assets/ and keeps the hashed files (${auth})`, () => {
       const caddyfile = text("Caddyfile");
-      expect(caddyfile).toMatch(/^\t\t@hashed path \/assets\/\*$/m);
-      expect(caddyfile).toMatch(/^\t\t@revalidate not path \/assets\/\*$/m);
-      expect(caddyfile).toMatch(/^\t\theader @revalidate Cache-Control "no-cache"$/m);
-      expect(caddyfile).toMatch(/^\t\theader @hashed Cache-Control "public, max-age=31536000, immutable"$/m);
+      // The hashed files have a handler of their own without try_files: a missing one is a 404, never index.html under an immutable header.
+      const assets = caddyfile.slice(caddyfile.indexOf("handle /assets/*"), caddyfile.indexOf("\thandle {"));
+      expect(assets).toContain('header Cache-Control "public, max-age=31536000, immutable"');
+      expect(assets).not.toContain("try_files");
+      const rest = caddyfile.slice(caddyfile.indexOf("\thandle {"), caddyfile.indexOf("handle_errors"));
+      expect(rest).toContain('header Cache-Control "no-cache"');
+      expect(rest).toContain("try_files {path} /index.html");
+      expect(rest).not.toContain("immutable");
+      expect(caddyfile).toMatch(
+        /handle_errors \{\n\t\t@assets path \/assets\/\*\n\t\theader @assets Cache-Control "no-store"/,
+      );
       // Only the static handler: the API handler sets no cache header of its own.
       const api = caddyfile.slice(caddyfile.indexOf("handle @api"), caddyfile.indexOf("handle @health"));
       expect(api).not.toContain("Cache-Control");
