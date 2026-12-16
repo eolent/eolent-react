@@ -166,6 +166,7 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.export.progressOf": "Exporting… {count} of {total} rows",
   "shell.export.cancel": "Cancel export",
   "shell.export.done": "Exported rows: {count}",
+  "shell.export.ids": "Linked records left as an id, because their name could not be read: {count}",
   "shell.export.limit.title": "This list is too long for one export",
   "shell.export.limit.total":
     "It has {total} rows and an export holds at most {limit}. Filter the list to export less, or export the first {limit} in the order shown.",
@@ -274,6 +275,8 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.export.progressOf": "Exportuje se… řádků: {count} z {total}",
   "shell.export.cancel": "Zrušit export",
   "shell.export.done": "Exportováno řádků: {count}",
+  "shell.export.ids":
+    "Propojené záznamy, u kterých zůstalo id, protože se jejich název nepodařilo načíst: {count}",
   "shell.export.limit.title": "Seznam je pro jeden export příliš dlouhý",
   "shell.export.limit.total":
     "Řádků je {total} a do exportu se jich vejde nejvýše {limit}. Seznam můžete zúžit filtrem, nebo exportovat prvních {limit} v zobrazeném pořadí.",

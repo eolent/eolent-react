@@ -37,6 +37,8 @@ export function GadgetsPage(): ReactNode {
       (await client.get("/api/v1/gadgets/{gadgetId}", { path: { gadgetId: id }, signal })).name,
     [client],
   );
+  // The bench's list has no filter[id], so an export reads the names one by one, like the screen.
+  const parentNames = useMemo(() => ({ one: readName }), [readName]);
   // The cells read the parents' names through a ref: the names come from the rows the page loaded, after the columns are made.
   const parentName = useRef<(id: string) => string>(() => "");
   const columns = useCallback(
@@ -101,6 +103,7 @@ export function GadgetsPage(): ReactNode {
         signal,
       }),
     columns,
+    exportNames: { parentId: parentNames },
     getRowId: (gadget) => gadget.id,
     empty: { none: t("sample.gadgets.none") },
     actions: (

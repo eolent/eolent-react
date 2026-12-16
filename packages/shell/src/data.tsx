@@ -5,6 +5,9 @@ import { useT } from "./i18n.tsx";
 import { useToast, useToastsShown } from "./toast.tsx";
 import type { ToastAction } from "./toast.tsx";
 
+export { byIds, takesIds } from "./names.ts";
+export type { NamesReader } from "./names.ts";
+
 /**
  * The data helpers of the screens (`@eolent/shell/data`): loading a resource, a keyset-paged list, a change with its precondition and idempotency key, and the field errors of a problem. They know
  * no client and no path: a screen passes the function that calls the API (`() => client.get(...)`), so they work with any typed client.

@@ -9,6 +9,7 @@ import { useGridLabels, useGridQuery } from "./grid.ts";
 import type { GridFilterKey, GridQuery } from "./grid.ts";
 import { useT } from "./i18n.tsx";
 import { defaultExportLimit, useListExport } from "./list-export.tsx";
+import type { NamesReader } from "./names.ts";
 import { ProblemAlert } from "./problem.tsx";
 import { useSelectedRecord } from "./router.tsx";
 
@@ -80,6 +81,11 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly exportable?: boolean;
   /** How many rows an export holds at most (default 10,000); for a longer list the page asks before it exports the first ones. */
   readonly exportLimit?: number;
+  /**
+   * For each column whose property is the id of another record, by the column's id: how the export reads the names, so that the file has the name and not the id. It comes before the column's `value`. Leave a column out, or give
+   * `undefined`, when the person may not read those records.
+   */
+  readonly exportNames?: Readonly<Record<string, NamesReader | undefined>>;
   /** Filters that are not a column (a date range the API names `issuedFrom`/`issuedTo`), in the toolbar after the search box. */
   readonly toolbar?: ReactNode;
   /** The open record, under the list: given its id, a function that closes it, and the page's controls. It is mounted afresh for each id. */
@@ -200,6 +206,7 @@ export function useListPage<T extends object, const S extends string, const F ex
     title: options.title,
     columns: visible === undefined ? columns : columns.filter((column) => visible.includes(column.id)),
     limit: options.exportLimit ?? defaultExportLimit,
+    names: options.exportNames,
     empty: list.items.length === 0,
     loader: () => {
       const { load, grid: current } = latest.current;

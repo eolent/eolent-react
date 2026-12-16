@@ -347,3 +347,59 @@ describe("exportValueOf", () => {
     expect(value({ a: "raw" }, { cell })).toBe("raw");
   });
 });
+
+describe("the names of linked records in an export", () => {
+  interface Order {
+    readonly id: string;
+    readonly customerId: string | null;
+    readonly payerId: string | null;
+  }
+  const orders: readonly Order[] = [
+    { id: "1", customerId: "a", payerId: "b" },
+    { id: "2", customerId: "b", payerId: null },
+    { id: "3", customerId: "gone", payerId: "a" },
+  ];
+  const orderColumns: readonly GridColumn<Order>[] = [
+    { id: "customerId", header: "Customer", cell: (row) => <a href="/x">{row.customerId}</a> },
+    { id: "payerId", header: "Payer", cell: (row) => <a href="/x">{row.payerId}</a> },
+  ];
+  const names = new Map([
+    ["a", "Alpha"],
+    ["b", "Beta"],
+  ]);
+
+  it("writes names for ids, reads a record once for two columns, and says how many ids stayed", async () => {
+    const many = vi.fn((ids: readonly string[]) =>
+      Promise.resolve(new Map([...names].filter(([id]) => ids.includes(id)))),
+    );
+    const reader = { one: () => Promise.reject(new Error("not used")), many };
+    render(
+      <ToastProvider>
+        <ListPage<Order, never, never>
+          title="Orders"
+          sortable={[]}
+          filterable={[]}
+          base="/orders"
+          columns={orderColumns}
+          exportNames={{ customerId: reader, payerId: reader }}
+          getRowId={(row) => row.id}
+          empty={{ none: "No orders." }}
+          load={() => Promise.resolve({ items: orders, nextCursor: null })}
+        />
+      </ToastProvider>,
+    );
+    await ready();
+    fireEvent.click(button());
+    await waitFor(() => {
+      expect(downloads).toHaveLength(1);
+    });
+    expect(written[0]?.rows).toEqual([
+      ["Alpha", "Beta"],
+      ["Beta", undefined],
+      ["gone", "Alpha"],
+    ]);
+    expect(many).toHaveBeenCalledTimes(1);
+    expect([...(many.mock.calls[0]?.[0] ?? [])].sort()).toEqual(["a", "b", "gone"]);
+    await screen.findByText(/Linked records left as an id.*: 1$/);
+  });
+});
