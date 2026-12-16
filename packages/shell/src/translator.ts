@@ -205,6 +205,9 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.group.administration": "Administration",
   "shell.group.host": "Host",
   "shell.skipToContent": "Skip to content",
+  "shell.version.available": "A new version of this application is available.",
+  "shell.version.reload": "Reload",
+  "shell.version.dismiss": "Not now",
   "shell.notFound.title": "Page not found",
   "shell.notFound.detail": "There is nothing at {path}.",
   "shell.forbidden.title": "No access",
@@ -221,6 +224,9 @@ export const shellMessages: Readonly<Record<string, string>> = {
  * fallback of its translator for the culture `cs` (`{ ...shellMessages, ...shellMessagesCs, ...modules }`). Every key is a key of {@link shellMessages}.
  */
 export const shellMessagesCs: Readonly<Record<string, string>> = {
+  "shell.version.available": "Je k dispozici nová verze aplikace.",
+  "shell.version.reload": "Načíst znovu",
+  "shell.version.dismiss": "Teď ne",
   "shell.grid.filterBy": "Filtrovat podle: {header}",
   "shell.grid.from": "{header}: od",
   "shell.grid.to": "{header}: do",
