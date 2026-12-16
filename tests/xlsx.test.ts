@@ -1,35 +1,14 @@
-import { crc32, inflateRawSync } from "node:zlib";
+import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { writeXlsx, xlsxType } from "../packages/shell/src/xlsx.ts";
 import type { ExportSheet, ExportValue } from "../packages/shell/src/xlsx.ts";
+import { unzip } from "./unzip.ts";
 
-/** Reads the ZIP back through its directory, as Excel does, with Node's own inflate. */
-async function unzip(blob: Blob): Promise<ReadonlyMap<string, string>> {
-  const bytes = Buffer.from(await blob.arrayBuffer());
-  const end = bytes.length - 22;
-  expect(bytes.readUInt32LE(end)).toBe(0x06054b50);
-  const files = new Map<string, string>();
-  let at = bytes.readUInt32LE(end + 16);
-  for (let left = bytes.readUInt16LE(end + 10); left > 0; left -= 1) {
-    expect(bytes.readUInt32LE(at)).toBe(0x02014b50);
-    const packed = bytes.readUInt32LE(at + 20);
-    const size = bytes.readUInt32LE(at + 24);
-    const nameLength = bytes.readUInt16LE(at + 28);
-    const header = bytes.readUInt32LE(at + 42);
-    const name = bytes.toString("utf8", at + 46, at + 46 + nameLength);
-    expect(bytes.readUInt32LE(header)).toBe(0x04034b50);
-    const start = header + 30 + nameLength;
-    const content = inflateRawSync(bytes.subarray(start, start + packed));
-    expect(content.length).toBe(size);
-    files.set(name, content.toString("utf8"));
-    at += 46 + nameLength;
-  }
-  expect(at).toBe(end);
-  return files;
-}
+const filesOf = async (blob: Blob): Promise<ReadonlyMap<string, string>> =>
+  unzip(Buffer.from(await blob.arrayBuffer()));
 
 async function partOf(sheet: Partial<ExportSheet>, path: string): Promise<string> {
-  const files = await unzip(await writeXlsx({ name: "List", headers: ["A"], rows: [], ...sheet }));
+  const files = await filesOf(await writeXlsx({ name: "List", headers: ["A"], rows: [], ...sheet }));
   return files.get(path) ?? "";
 }
 
@@ -46,7 +25,7 @@ describe("writeXlsx", () => {
   it("writes the parts of a workbook, with checksums a ZIP reader accepts", async () => {
     const blob = await writeXlsx({ name: "Smlouvy", headers: ["Název"], rows: [["Žluťoučký kůň"]] });
     expect(blob.type).toBe(xlsxType);
-    const files = await unzip(blob);
+    const files = await filesOf(blob);
     expect([...files.keys()]).toEqual([
       "[Content_Types].xml",
       "_rels/.rels",
@@ -57,6 +36,8 @@ describe("writeXlsx", () => {
     ]);
     expect(files.get("xl/worksheets/sheet1.xml")).toContain("Žluťoučký kůň");
     expect(files.get("xl/workbook.xml")).toContain('name="Smlouvy"');
+    // The view of the sheet (its frozen header) refers to this one.
+    expect(files.get("xl/workbook.xml")).toContain("<bookViews><workbookView/></bookViews>");
     // The checksum of the first file, against Node's own.
     const bytes = Buffer.from(await blob.arrayBuffer());
     expect(bytes.readUInt32LE(14)).toBe(crc32(files.get("[Content_Types].xml") ?? ""));

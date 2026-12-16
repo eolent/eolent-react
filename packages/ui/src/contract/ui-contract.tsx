@@ -1648,6 +1648,29 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(screen.getByLabelText("Filter Status")).toBeTruthy();
       });
 
+      it("tells which columns are shown, when it appears and when the columns menu changes them", () => {
+        const onVisibleColumnsChange = vi.fn<(ids: readonly string[]) => void>();
+        const three: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
+          { id: "note", header: "Note", cell: () => "n", initiallyHidden: true },
+          { id: "status", header: "Status", cell: () => "x" },
+        ];
+        render(
+          <ui.DataGrid
+            columns={three}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            onVisibleColumnsChange={onVisibleColumnsChange}
+          />,
+        );
+        expect(onVisibleColumnsChange.mock.calls).toEqual([[["name", "status"]]]);
+        fireEvent.click(screen.getByLabelText("Note"));
+        expect(onVisibleColumnsChange).toHaveBeenLastCalledWith(["name", "note", "status"]);
+        fireEvent.click(screen.getByLabelText("Status"));
+        expect(onVisibleColumnsChange).toHaveBeenLastCalledWith(["name", "note"]);
+      });
+
       it("keeps what is in a cell when the columns are built anew on a render", () => {
         const built = (): readonly GridColumn<(typeof rows)[number]>[] => [
           { id: "name", header: "Name", cell: () => <input aria-label="note" defaultValue="" /> },

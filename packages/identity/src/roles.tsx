@@ -8,6 +8,7 @@ import {
   ProblemAlert,
   RecordLink,
   RecordSection,
+  pageParameters,
   useCreateRequest,
   useDate,
   useT,
@@ -95,7 +96,7 @@ export function RolesPage(): ReactNode {
       deps={[client]}
       load={(query, signal) =>
         client.get("/api/v1/roles", {
-          query: { limit: 50, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+          query: pageParameters(query, 50),
           sort: query.sort,
           signal,
         })

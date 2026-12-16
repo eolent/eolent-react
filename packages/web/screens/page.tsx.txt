@@ -67,7 +67,7 @@ export function @Entity@Page(): ReactNode {
     // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
     load: (query, signal) =>
       client.get("/api/v1/@plural@", {
-        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        query: pageParameters(query, 25),
         sort: query.sort,
         ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,

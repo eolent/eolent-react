@@ -8,6 +8,7 @@ import {
   ProblemAlert,
   RecordLink,
   RecordSection,
+  pageParameters,
   useCreateRequest,
   useDate,
   useT,
@@ -91,6 +92,7 @@ export function UsersPage(): ReactNode {
             {user.displayName ?? user.email}
           </RecordLink>
         ),
+        value: (user) => user.displayName ?? user.email,
       },
       { id: "email", header: t("identity.field.email"), cell: (user) => user.email },
       {
@@ -101,6 +103,10 @@ export function UsersPage(): ReactNode {
           options: statuses.map((value) => ({ value, label: t(`identity.status.${value}`) })),
         },
         cell: (user) => <StatusBadge status={user.status} />,
+        value: (user) =>
+          (statuses as readonly string[]).includes(user.status)
+            ? t(`identity.status.${user.status}`)
+            : user.status,
       },
       { id: "roles", header: t("identity.field.roles"), cell: (user) => user.roleIds.length },
       { id: "lastSeenAt", header: t("identity.field.lastSeenAt"), cell: (user) => date(user.lastSeenAt) },
@@ -128,8 +134,7 @@ export function UsersPage(): ReactNode {
         const status = query.filter.status;
         return client.get("/api/v1/users", {
           query: {
-            limit: 25,
-            ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            ...pageParameters(query, 25),
             ...(query.q === undefined ? {} : { q: query.q }),
           },
           sort: query.sort,

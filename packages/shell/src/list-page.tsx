@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { SortKey } from "@eolent/api-client";
-import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Text, Toolbar } from "@eolent/ui";
+import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Stack, Text, Toolbar } from "@eolent/ui";
 import type { DataGridLabels, GridColumn } from "@eolent/ui";
 import { useList } from "./data.tsx";
 import type { Page as ListPageOfItems } from "./data.tsx";
 import { useGridLabels, useGridQuery } from "./grid.ts";
 import type { GridFilterKey, GridQuery } from "./grid.ts";
 import { useT } from "./i18n.tsx";
+import { defaultExportLimit, useListExport } from "./list-export.tsx";
 import { ProblemAlert } from "./problem.tsx";
 import { useSelectedRecord } from "./router.tsx";
 
@@ -18,6 +19,25 @@ export interface ListQuery<S extends string, F extends string> {
   /** The search, trimmed; absent when the box is empty or the list is not `searchable`. */
   readonly q?: string;
   readonly cursor?: string;
+  /** Set by an export: how many rows to ask for instead of the page's own number. `pageParameters` passes it on. */
+  readonly limit?: number;
+  /** Set by an export: ask for `totalCount` too. `pageParameters` passes it on. */
+  readonly includeTotal?: true;
+}
+
+/**
+ * The paging parameters of a list call, for its `query` option: `limit` (the page's own number of rows, or more when an export asks), `cursor` and `includeTotal`. A `load` that writes `limit` and `cursor` by hand works too, but an
+ * export of it goes by the page's own number of rows and cannot say how many there are.
+ */
+export function pageParameters(
+  query: Pick<ListQuery<string, string>, "cursor" | "limit" | "includeTotal">,
+  pageSize: number,
+): { readonly limit: number; readonly cursor?: string; readonly includeTotal?: true } {
+  return {
+    limit: query.limit ?? pageSize,
+    ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+    ...(query.includeTotal === undefined ? {} : { includeTotal: query.includeTotal }),
+  };
 }
 
 /** What the open record and the dialogs of a list page get, to change the list after an action: load it again, open or close a record. */
@@ -39,7 +59,7 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly defaultSort?: readonly SortKey<S>[];
   /** True when the operation takes a search `q`: the page then shows a search box, kept in the address. */
   readonly searchable?: boolean;
-  /** Loads one page: call the client with the query's `sort`, `filter`, `q` and `cursor`. A new sort, filter or search starts again from the first page. */
+  /** Loads one page: call the client with the query's `sort`, `filter` and `q`, and with `pageParameters(query, 25)`. A new sort, filter or search starts again from the first page. */
   readonly load: (query: ListQuery<S, F>, signal: AbortSignal) => Promise<ListPageOfItems<T>>;
   /** What else the list depends on (the client, a scope): a change starts again from the first page. Keep the same length on every render, as the deps of a hook. */
   readonly deps?: readonly unknown[];
@@ -56,6 +76,10 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly gridLabels?: Partial<DataGridLabels>;
   /** The page's actions, beside the title. Their outcome goes to a toast (`useChange`, `failure: "toast"`), never into the page. */
   readonly actions?: ReactNode;
+  /** `false` takes _Export to Excel_ away. It is a matter of layout, not of protection: who may read the list can read all of it. */
+  readonly exportable?: boolean;
+  /** How many rows an export holds at most (default 10,000); for a longer list the page asks before it exports the first ones. */
+  readonly exportLimit?: number;
   /** Filters that are not a column (a date range the API names `issuedFrom`/`issuedTo`), in the toolbar after the search box. */
   readonly toolbar?: ReactNode;
   /** The open record, under the list: given its id, a function that closes it, and the page's controls. It is mounted afresh for each id. */
@@ -171,6 +195,19 @@ export function useListPage<T extends object, const S extends string, const F ex
         : given,
     [given],
   );
+  const [visible, setVisible] = useState<readonly string[] | undefined>(undefined);
+  const exported = useListExport<T>({
+    title: options.title,
+    columns: visible === undefined ? columns : columns.filter((column) => visible.includes(column.id)),
+    limit: options.exportLimit ?? defaultExportLimit,
+    empty: list.items.length === 0,
+    loader: () => {
+      const { load, grid: current } = latest.current;
+      const query = { sort: current.apiSort, filter: current.apiFilter, ...current.apiQuery };
+      return (page, signal) => load({ ...query, ...page }, signal);
+    },
+  });
+  const exportable = options.exportable !== false;
   // Clear filters also drops a search typed but not yet sent: the box is mounted afresh, so its pending text and its timer go with it.
   const [clears, setClears] = useState(0);
   const { clear: clearGrid } = grid;
@@ -206,13 +243,23 @@ export function useListPage<T extends object, const S extends string, const F ex
   const element = (
     <Page
       title={options.title}
-      actions={options.actions}
+      actions={
+        exportable ? (
+          <Stack direction="horizontal" gap="sm" align="center" wrap>
+            {exported.actions}
+            {options.actions}
+          </Stack>
+        ) : (
+          options.actions
+        )
+      }
       detail={
         <>
           {selected === undefined || options.detail === undefined ? null : (
             <PageDetail key={selected}>{options.detail(selected, close, controls)}</PageDetail>
           )}
           {options.dialogs?.(controls)}
+          {exportable ? exported.dialog : null}
         </>
       }
     >
@@ -223,8 +270,10 @@ export function useListPage<T extends object, const S extends string, const F ex
       )}
       {toolbar}
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
+      {exported.problem === undefined ? null : <ProblemAlert problem={exported.problem} />}
       <DataGrid
         columns={columns}
+        onVisibleColumnsChange={setVisible}
         rows={list.items}
         getRowId={options.getRowId}
         labels={labels}

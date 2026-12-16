@@ -161,6 +161,18 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Discard and load",
   "shell.list.search": "Search",
   "shell.list.more": "Load more",
+  "shell.export.button": "Export to Excel",
+  "shell.export.progress": "Exporting… {count} rows",
+  "shell.export.progressOf": "Exporting… {count} of {total} rows",
+  "shell.export.cancel": "Cancel export",
+  "shell.export.done": "Exported rows: {count}",
+  "shell.export.limit.title": "This list is too long for one export",
+  "shell.export.limit.total":
+    "It has {total} rows and an export holds at most {limit}. Filter the list to export less, or export the first {limit} in the order shown.",
+  "shell.export.limit.more":
+    "It has more than {limit} rows, the most an export holds. Filter the list to export less, or export the first {limit} in the order shown.",
+  "shell.export.limit.confirm": "Export the first {limit}",
+  "shell.export.limit.cancel": "Cancel",
   "shell.signOut": "Sign out",
   "shell.signedInAs": "Signed in as {name}",
   "shell.user.menu": "Account menu: {name}",
@@ -257,6 +269,18 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Zahodit a načíst",
   "shell.list.search": "Hledat",
   "shell.list.more": "Načíst další",
+  "shell.export.button": "Exportovat do Excelu",
+  "shell.export.progress": "Exportuje se… řádků: {count}",
+  "shell.export.progressOf": "Exportuje se… řádků: {count} z {total}",
+  "shell.export.cancel": "Zrušit export",
+  "shell.export.done": "Exportováno řádků: {count}",
+  "shell.export.limit.title": "Seznam je pro jeden export příliš dlouhý",
+  "shell.export.limit.total":
+    "Řádků je {total} a do exportu se jich vejde nejvýše {limit}. Seznam můžete zúžit filtrem, nebo exportovat prvních {limit} v zobrazeném pořadí.",
+  "shell.export.limit.more":
+    "Řádků je víc než {limit}, což je nejvíc, kolik se do exportu vejde. Seznam můžete zúžit filtrem, nebo exportovat prvních {limit} v zobrazeném pořadí.",
+  "shell.export.limit.confirm": "Exportovat prvních {limit}",
+  "shell.export.limit.cancel": "Zrušit",
   "shell.session.ended.title": "Vaše přihlášení skončilo",
   "shell.session.ended.detail":
     "Byli jste odhlášeni, protože přihlášení vypršelo a nešlo obnovit. Přihlaste se znovu a budete pokračovat tam, kde jste skončili.",

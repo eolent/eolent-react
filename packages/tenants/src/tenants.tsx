@@ -8,6 +8,7 @@ import {
   ProblemAlert,
   RecordLink,
   RecordSection,
+  pageParameters,
   useCreateRequest,
   useDate,
   useT,
@@ -129,6 +130,10 @@ export function TenantsPage(): ReactNode {
           options: statuses.map((value) => ({ value, label: t(`tenants.status.${value}`) })),
         },
         cell: (tenant) => <StatusBadge status={tenant.status} />,
+        value: (tenant) =>
+          (statuses as readonly string[]).includes(tenant.status)
+            ? t(`tenants.status.${tenant.status}`)
+            : tenant.status,
       },
       {
         id: "createdAt",
@@ -154,8 +159,7 @@ export function TenantsPage(): ReactNode {
         const status = query.filter.status;
         return client.get("/api/v1/tenants", {
           query: {
-            limit: 25,
-            ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            ...pageParameters(query, 25),
             ...(query.q === undefined ? {} : { q: query.q }),
           },
           sort: query.sort,

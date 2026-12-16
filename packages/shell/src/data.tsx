@@ -102,6 +102,8 @@ export function useResource<T>(
 export interface Page<T> {
   readonly items: readonly T[];
   readonly nextCursor?: string | null | undefined;
+  /** How many there are in all, when the request asked (`includeTotal`). */
+  readonly totalCount?: number | null | undefined;
 }
 
 /** The state of a keyset-paged list. */
