@@ -28,6 +28,8 @@ import type { NavigateOptions } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
 import { useUnsavedRegistry } from "./unsaved.tsx";
 import { UserMenu } from "./user-menu.tsx";
+import { NewVersionNotice, useNewVersion } from "./version.tsx";
+import type { VersionCheck } from "./version.tsx";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -48,6 +50,8 @@ export interface ShellProps {
   readonly title: string;
   /** Called with every error the page's error boundary catches. */
   readonly onError?: ((error: unknown) => void) | undefined;
+  /** Tells a person with the page open that a new version was deployed (a notice with Reload, never a reload by itself). The web template passes its build id; without it nothing is checked. */
+  readonly versionCheck?: VersionCheck | undefined;
 }
 
 interface MenuSection {
@@ -112,6 +116,7 @@ export function Shell(props: ShellProps): ReactNode {
   const { registry, access, path, onNavigate } = props;
   // A move that would leave a page with unsaved input asks first (`useUnsavedChanges`); typing into a filter replaces the entry and is never held.
   const unsaved = useUnsavedRegistry();
+  const newVersion = useNewVersion(props.versionCheck);
   const [leaving, setLeaving] = useState<
     { readonly path: string; readonly options?: NavigateOptions } | undefined
   >(undefined);
@@ -402,6 +407,17 @@ export function Shell(props: ShellProps): ReactNode {
               ))}
             </AppNav>
             <AppMain id="main" tabIndex={-1} inert={menuOpen}>
+              {newVersion.available ? (
+                <NewVersionNotice
+                  onReload={
+                    props.versionCheck?.reload ??
+                    (() => {
+                      window.location.reload();
+                    })
+                  }
+                  onDismiss={newVersion.dismiss}
+                />
+              ) : null}
               {page}
             </AppMain>
           </AppBody>

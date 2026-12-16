@@ -40,3 +40,5 @@ export {
   shellMessagesCs,
 } from "./translator.ts";
 export type { LocalizationResources, MessageValues, Translator, TranslatorOptions } from "./translator.ts";
+export { useNewVersion } from "./version.tsx";
+export type { VersionCheck } from "./version.tsx";
