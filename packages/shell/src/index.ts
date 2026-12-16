@@ -16,7 +16,7 @@ export { useIsoSuggestions } from "./iso.ts";
 export type { Suggestion } from "./iso.ts";
 export { declaredColumns, useGridLabels, useGridQuery } from "./grid.ts";
 export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
-export { ListPage, useListPage } from "./list-page.tsx";
+export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {

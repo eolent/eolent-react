@@ -165,6 +165,7 @@ export function DataGrid<T extends object>({
   empty,
   filterDelay = 300,
   className,
+  onVisibleColumnsChange,
 }: DataGridProps<T>): ReactNode {
   // A column that starts hidden starts visible when its filter is already set (a linked address), so no filter applies without its control.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(
@@ -181,6 +182,14 @@ export function DataGrid<T extends object>({
       ),
   );
   const visible = columns.filter((column) => !hidden.has(column.id));
+  const shown = JSON.stringify(visible.map((column) => column.id));
+  const report = useRef(onVisibleColumnsChange);
+  useEffect(() => {
+    report.current = onVisibleColumnsChange;
+  });
+  useEffect(() => {
+    report.current?.(JSON.parse(shown) as readonly string[]);
+  }, [shown]);
   const hideable = columns.filter((column) => column.hideable !== false);
   const setVisible = (id: string, on: boolean): void => {
     setHidden((previous) => {

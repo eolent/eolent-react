@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
-import { ProblemAlert, RecordLink, RecordSection, declaredColumns, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
+import { ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
 import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
@@ -135,7 +135,7 @@ export function TicketPage(): ReactNode {
     // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
     load: (query, signal) =>
       client.get("/api/v1/tickets", {
-        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        query: pageParameters(query, 25),
         sort: query.sort,
         ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,

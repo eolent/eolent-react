@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { unzip } from "../tests/unzip.ts";
 
 // The shapes of an application with relationships between records (docs/plans/kernel-bench.md), one test each, on the gadgets of the sample backend (EOLENT_SAMPLE_BENCH). The session lives in memory, so a test moves by clicking, not by loading an address.
 
@@ -193,4 +195,32 @@ test("a second gadget of the same name asks whether it is a different one", asyn
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name, exact: true })).toHaveCount(2);
+});
+
+test("the list goes to Excel: every gadget, not only the loaded page, with the columns shown", async ({
+  page,
+}) => {
+  await signIn(page);
+  const name = `=A1 Žluťoučký ${stamp()}`;
+  await newGadget(page, name);
+  await openGadgets(page);
+  await page.getByText("Columns", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Country" }).uncheck();
+  // How many there are, asked of the backend the way the export asks.
+  const counted = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/gadgets?") && response.url().includes("includeTotal=true"),
+  );
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export to Excel", exact: true }).click();
+  const { totalCount } = (await (await counted).json()) as { totalCount: number };
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^Gadgets \d{4}-\d{2}-\d{2}\.xlsx$/);
+  const sheet = unzip(readFileSync(await download.path())).get("xl/worksheets/sheet1.xml") ?? "";
+  expect(sheet.match(/<row /g)).toHaveLength(totalCount + 1);
+  // A name that looks like a formula is text.
+  expect(sheet).toContain(`t="inlineStr"><is><t xml:space="preserve">${name}</t>`);
+  expect(sheet).not.toContain("<f>");
+  expect(sheet).toContain(">Currency</t>");
+  expect(sheet).not.toContain(">Country</t>");
+  await expect(page.getByText(`Exported rows: ${String(totalCount)}`)).toBeVisible();
 });

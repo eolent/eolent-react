@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
-import { ListPage, RecordLink, RecordSection, recordPath, useCulture, useT } from "@eolent/shell";
+import {
+  ListPage,
+  RecordLink,
+  RecordSection,
+  pageParameters,
+  recordPath,
+  useCulture,
+  useT,
+} from "@eolent/shell";
 import type { FieldSpec } from "@eolent/shell/forms";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
 import {
@@ -177,6 +185,11 @@ export function AuditPage(): ReactNode {
         header: t("audit.field.actor"),
         filter: { kind: "text" },
         cell: (entry) => <Actor actor={entry.actor} />,
+        value: (entry) =>
+          entry.actor.id ??
+          (entry.actor.type === undefined || entry.actor.type === "system"
+            ? t("audit.actor.system")
+            : entry.actor.type),
       },
       {
         id: "kind",
@@ -186,6 +199,8 @@ export function AuditPage(): ReactNode {
           options: kinds.map((value) => ({ value, label: t(`audit.kind.${value}`) })),
         },
         cell: (entry) => <KindLabel kind={entry.kind} />,
+        value: (entry) =>
+          (kinds as readonly string[]).includes(entry.kind) ? t(`audit.kind.${entry.kind}`) : entry.kind,
       },
       {
         id: "outcome",
@@ -195,6 +210,10 @@ export function AuditPage(): ReactNode {
           options: outcomes.map((value) => ({ value, label: t(`audit.outcome.${value}`) })),
         },
         cell: (entry) => <OutcomeBadge outcome={entry.outcome} />,
+        value: (entry) =>
+          (outcomes as readonly string[]).includes(entry.outcome)
+            ? t(`audit.outcome.${entry.outcome}`)
+            : entry.outcome,
       },
       {
         id: "operation",
@@ -236,12 +255,16 @@ export function AuditPage(): ReactNode {
       deps={[client]}
       load={async (query, signal) => {
         const page = await client.get("/api/v1/audit-logs", {
-          query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+          query: pageParameters(query, 25),
           sort: query.sort,
           filter: apiFilterOf(query.filter),
           signal,
         });
-        return { items: page.items.map((item) => asEntry(item)), nextCursor: page.nextCursor };
+        return {
+          items: page.items.map((item) => asEntry(item)),
+          nextCursor: page.nextCursor,
+          totalCount: page.totalCount,
+        };
       }}
       columns={columns}
       getRowId={(entry) => entry.id}

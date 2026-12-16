@@ -647,7 +647,15 @@ function imports(
   if (e.create || namedTargets.length > 0) core.push("Allowed");
   if ([...targets.values()].some((t) => t.plural !== undefined)) core.push("usePermission");
   if (core.length > 0) lines.push(`import { ${core.join(", ")} } from "@eolent/core/react";`);
-  const shell = ["RecordLink", "RecordSection", "declaredColumns", "useDate", "useListPage", "useT"];
+  const shell = [
+    "RecordLink",
+    "RecordSection",
+    "declaredColumns",
+    "pageParameters",
+    "useDate",
+    "useListPage",
+    "useT",
+  ];
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);

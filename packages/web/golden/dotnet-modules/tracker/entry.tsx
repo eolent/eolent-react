@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
-import { RecordLink, RecordSection, declaredColumns, useDate, useListPage, useT } from "@eolent/shell";
+import { RecordLink, RecordSection, declaredColumns, pageParameters, useDate, useListPage, useT } from "@eolent/shell";
 import type { FieldSpec } from "@eolent/shell/forms";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
@@ -75,7 +75,7 @@ export function EntryPage(): ReactNode {
     // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
     load: (query, signal) =>
       client.get("/api/v1/entrys", {
-        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        query: pageParameters(query, 25),
         sort: query.sort,
         ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,

@@ -2,13 +2,13 @@
  * A writer of one-sheet Excel files (hub strategy: "take any list to Excel", step E1). An `.xlsx` is a ZIP of a few XML files; a list needs one sheet, a header row and five kinds of value, so it is
  * written here without a library: the platform compresses (`CompressionStream`), and the ZIP around it is a few headers. Loaded only when a person exports, never with a page.
  */
+import type { GridValue } from "@eolent/ui";
 
 /**
- * A value of a cell. A string is always text, also when it looks like a formula. `date` is a calendar date (`2026-12-16`) and `dateTime` a moment (`2026-12-16T09:30:00Z`), as the API writes them; a
- * moment is written in the reader's time zone, because Excel has none. A value that is not a date is written as the text it is.
+ * A value of a cell. A string is always text, also when it looks like a formula. A moment is written in the reader's time zone, because Excel has none. A value that is not a date is written as the text
+ * it is.
  */
-export type ExportValue =
-  string | number | boolean | null | undefined | { readonly date: string } | { readonly dateTime: string };
+export type ExportValue = GridValue;
 
 /** What the file holds: the texts are already localized. */
 export interface ExportSheet {

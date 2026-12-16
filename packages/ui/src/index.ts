@@ -61,6 +61,7 @@ export type {
   GridFilter,
   GridFilters,
   GridSort,
+  GridValue,
 } from "./data-grid.tsx";
 export {
   ActionRow,

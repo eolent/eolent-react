@@ -6,6 +6,7 @@ import {
   RecordLink,
   RecordSection,
   useCreateRequest,
+  pageParameters,
   useListPage,
   useSelectedRecord,
   useT,
@@ -81,6 +82,7 @@ export function GadgetsPage(): ReactNode {
           ],
         },
         cell: (gadget) => <State active={gadget.active} />,
+        value: (gadget) => t(gadget.active ? "sample.gadgets.active" : "sample.gadgets.inactive"),
       },
     ],
     [t],
@@ -93,7 +95,7 @@ export function GadgetsPage(): ReactNode {
     deps: [client],
     load: (query, signal) =>
       client.get("/api/v1/gadgets", {
-        query: { limit: 25, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) },
+        query: pageParameters(query, 25),
         sort: query.sort,
         filter: query.filter,
         signal,

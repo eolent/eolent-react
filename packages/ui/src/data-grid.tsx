@@ -35,12 +35,20 @@ export type GridFilter =
     }
   | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" };
 
+/**
+ * A value of a column for a program instead of a person: what a list writes into a file. `date` is a calendar date (`2026-12-16`) and `dateTime` a moment (`2026-12-16T09:30:00Z`), as the API writes them.
+ */
+export type GridValue =
+  string | number | boolean | null | undefined | { readonly date: string } | { readonly dateTime: string };
+
 /** One column. `id` is the property the API names (`createdAt`, `actor.id`): it keys the sort and the filter. A column offers a sort control only with `sortable` and a filter control only with `filter`: the caller sets them from what the operation declares. */
 export interface GridColumn<T extends object> {
   readonly id: string;
   /** The header text, already localized. */
   readonly header: string;
   readonly cell: (row: T) => ReactNode;
+  /** The value of the cell for an export of the list, when it is not the property named by `id` or the plain text of `cell` (a badge, a linked record). The grid itself never reads it. */
+  readonly value?: (row: T) => GridValue;
   readonly sortable?: boolean;
   readonly filter?: GridFilter;
   /** A column the user may switch off in the columns menu (default true); the one that names the record should be `false`. */
@@ -92,6 +100,8 @@ export interface DataGridProps<T extends object> {
   /** The delay of a text filter after the last key, in milliseconds (default 300). */
   readonly filterDelay?: number;
   readonly className?: string;
+  /** Called with the ids of the columns shown, in order: once when the grid appears and after every change in the columns menu. Optional for an implementation: a list whose grid does not call it exports every column. */
+  readonly onVisibleColumnsChange?: (ids: readonly string[]) => void;
 }
 
 const features = tableFeatures({ columnVisibilityFeature, rowSortingFeature });
@@ -246,6 +256,7 @@ export function DataGrid<T extends object>({
   empty,
   filterDelay = 300,
   className,
+  onVisibleColumnsChange,
 }: DataGridProps<T>): ReactNode {
   const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>(() =>
     Object.fromEntries(
@@ -293,6 +304,14 @@ export function DataGrid<T extends object>({
   });
   const byId = new Map(columns.map((column) => [column.id, column] as const));
   const visible = table.getVisibleLeafColumns();
+  const shown = JSON.stringify(visible.map((column) => column.id));
+  const report = useRef(onVisibleColumnsChange);
+  useEffect(() => {
+    report.current = onVisibleColumnsChange;
+  });
+  useEffect(() => {
+    report.current?.(JSON.parse(shown) as readonly string[]);
+  }, [shown]);
   const filterable = visible.some((column) => byId.get(column.id)?.filter !== undefined);
   const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide());
   // A column that is hidden has no control left to undo its filter or its sort, so hiding it drops both: what the list shows must be what the visible controls say.
