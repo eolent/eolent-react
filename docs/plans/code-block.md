@@ -29,6 +29,8 @@ Branchyard wrote a local `CodeBlock` (`code-block.tsx`, labels passed in, writte
 
 **C1c, the kit's own screens.** The ones with a long text move to it: the webhook delivery payloads and the audit entry's changes, where they use a plain box today. Listed in the pull request; a screen that cannot move says why here.
 
+_Result (2026-12-17):_ nothing to move. The webhook screens show the secret and the event id as short `Code`, and the audit screen shows each change as one short value per path (`Code`); neither draws a long text in a plain box. The first screen that shows one is Branchyard's template version, which is C1e.
+
 **C1d, agents.** Decision 7.
 
 **C1e, release and consumption.** Cut the next alpha. eolent-branchyard raises its pin, deletes its local `code-block.tsx` and imports the kit's; the pin of eolent-dotnet and eolent-kotlin's web templates follows with the usual release.
