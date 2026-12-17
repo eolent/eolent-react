@@ -737,6 +737,21 @@ textarea.plain-control {
   color: var(--card-foreground);
 }
 
+.plain-dialog-wide {
+  width: min(64rem, calc(100vw - 2rem));
+}
+
+.plain-code-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.plain-code-block-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .plain-dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }

@@ -15,6 +15,7 @@ export {
   CardTitle,
   Checkbox,
   Choice,
+  CodeBlock,
   ConfirmDialog,
   Dialog,
   DialogFooter,
