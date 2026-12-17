@@ -1,5 +1,5 @@
 // The controls and content parts of the plain kit: the browser's own elements with a class of the kit each, styled by styles.css. Behaviour (roles, names, keyboard, focus) is the contract's.
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cn, shows, space } from "./base.ts";
 import type {
@@ -321,7 +321,14 @@ export function Tabs({ tabs, value, onValueChange, label, children }: PropsOf<"T
   );
 }
 
-export function Dialog({ open, onClose, title, dismissible = true, children }: PropsOf<"Dialog">): ReactNode {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  dismissible = true,
+  wide = false,
+  children,
+}: PropsOf<"Dialog">): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   // A close the caller causes (open set to false) is not reported: onClose is for the user's closes only.
   // The contract's Dialog test covers both cases: the user's close (Escape) is reported, a close the caller causes (open set to false) is not. The browser fires `close` after the
@@ -344,7 +351,7 @@ export function Dialog({ open, onClose, title, dismissible = true, children }: P
     <dialog
       ref={ref}
       aria-label={title}
-      className="plain-dialog"
+      className={cn("plain-dialog", wide && "plain-dialog-wide")}
       onCancel={(event) => {
         if (!dismissible) {
           event.preventDefault();
@@ -405,5 +412,84 @@ export function LoadMore({ hasMore, loading, onMore, label, loadingLabel }: Prop
     <Button variant="outline" onClick={onMore}>
       {label}
     </Button>
+  );
+}
+
+export function CodeBlock({
+  id,
+  label,
+  title,
+  value,
+  labels,
+  onChange,
+  previewLines = 12,
+}: PropsOf<"CodeBlock">): ReactNode {
+  const [expanded, setExpanded] = useState(false);
+  const [copiedValue, setCopiedValue] = useState<string | undefined>(undefined);
+  const lines = value.split("\n").length;
+  const canCopy =
+    typeof navigator !== "undefined" &&
+    (navigator as { readonly clipboard?: unknown }).clipboard !== undefined;
+  const copy = (): void => {
+    const text = value;
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setCopiedValue(text);
+      },
+      () => {
+        setCopiedValue(undefined);
+      },
+    );
+  };
+  return (
+    <div className="plain-code-block">
+      <FormField htmlFor={id} label={label}>
+        <Textarea id={id} mono readOnly rows={Math.min(previewLines, Math.max(3, lines))} value={value} />
+      </FormField>
+      <div className="plain-code-block-actions">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setExpanded(true);
+          }}
+        >
+          {labels.expand}
+        </Button>
+        {canCopy ? (
+          <Button variant="ghost" size="sm" onClick={copy}>
+            {copiedValue === value ? labels.copied : labels.copy}
+          </Button>
+        ) : null}
+      </div>
+      <Dialog
+        open={expanded}
+        wide
+        title={title}
+        onClose={() => {
+          setExpanded(false);
+        }}
+      >
+        <Textarea
+          aria-label={label}
+          mono
+          readOnly={onChange === undefined}
+          rows={Math.min(40, Math.max(20, lines + 1))}
+          value={value}
+          onChange={(event) => {
+            onChange?.(event.target.value);
+          }}
+        />
+        <DialogFooter>
+          <Button
+            onClick={() => {
+              setExpanded(false);
+            }}
+          >
+            {labels.done}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </div>
   );
 }

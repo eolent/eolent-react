@@ -509,6 +509,84 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
       });
     });
 
+    describe("CodeBlock", () => {
+      const labels = { expand: "Expand", copy: "Copy", copied: "Copied", done: "Done" };
+      const long = Array.from({ length: 30 }, (_, index) => `line ${String(index + 1)}`).join("\n");
+
+      it("shows a read-only preview named by its label, and opens the whole text in a dialog named by its title", () => {
+        render(
+          <ui.CodeBlock
+            id="cb"
+            label="Compose file"
+            title="Version 1"
+            value={long}
+            labels={labels}
+            previewLines={10}
+          />,
+        );
+        const preview = screen.getByLabelText<HTMLTextAreaElement>("Compose file");
+        expect(preview.readOnly).toBe(true);
+        expect(preview.value).toBe(long);
+        expect(preview.rows).toBe(10);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+        const dialog = screen.getByRole("dialog", { name: "Version 1" });
+        expect(within(dialog).getByLabelText<HTMLTextAreaElement>("Compose file").readOnly).toBe(true); // no onChange: read-only everywhere
+        fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+        expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(false);
+      });
+
+      it("edits in the dialog through onChange, never in the preview, and keeps a short text to a few rows", () => {
+        const seen: string[] = [];
+        render(
+          <ui.CodeBlock
+            id="cb"
+            label="Text"
+            title="Edit"
+            value={"a\nb"}
+            labels={labels}
+            onChange={(value) => seen.push(value)}
+          />,
+        );
+        expect(screen.getByLabelText<HTMLTextAreaElement>("Text").rows).toBe(3);
+        fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+        const box = within(screen.getByRole("dialog")).getByLabelText<HTMLTextAreaElement>("Text");
+        expect(box.readOnly).toBe(false);
+        fireEvent.change(box, { target: { value: "a\nb\nc" } });
+        expect(seen).toEqual(["a\nb\nc"]);
+      });
+
+      it("copies the text, says so only while the text is the same, and leaves the button out without a clipboard", async () => {
+        const written: string[] = [];
+        const clipboard = {
+          writeText: (text: string) => {
+            written.push(text);
+            return Promise.resolve();
+          },
+        };
+        Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+        const view = render(<ui.CodeBlock id="cb" label="Text" title="T" value="one" labels={labels} />);
+        fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+        expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+        expect(written).toEqual(["one"]);
+        view.rerender(<ui.CodeBlock id="cb" label="Text" title="T" value="two" labels={labels} />);
+        expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+        // A refused write leaves the label as it was.
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: () => Promise.reject(new Error("denied")) },
+          configurable: true,
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+        Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+        view.rerender(<ui.CodeBlock id="cb" label="Text" title="T" value="three" labels={labels} />);
+        expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+      });
+    });
+
     describe("Dialog", () => {
       it("opens the native dialog modally when open, names it by its title, renders the content only while open, and reports the user's close but not the caller's", () => {
         const closed: string[] = [];
