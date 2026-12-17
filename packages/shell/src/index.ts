@@ -18,6 +18,8 @@ export { declaredColumns, useGridLabels, useGridQuery } from "./grid.ts";
 export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
+export { RecordFiles } from "./record-files.tsx";
+export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {
   RecordAction,
