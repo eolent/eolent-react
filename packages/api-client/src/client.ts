@@ -331,7 +331,8 @@ function sendWithProgress(
     };
     if (given.signal) {
       if (given.signal.aborted) {
-        request.abort();
+        // abort() on a request that was never sent fires no event, so the promise is settled here.
+        reject(new DOMException("The upload was cancelled.", "AbortError"));
         return;
       }
       given.signal.addEventListener("abort", () => {

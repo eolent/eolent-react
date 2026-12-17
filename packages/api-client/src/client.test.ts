@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { ApiError, createClient, dispositionName, ifMatch } from "./index.ts";
 import type { Problem, RequestOptions } from "./index.ts";
 
@@ -503,6 +503,34 @@ describe("files: upload and download", () => {
     expect(request.headers.authorization).toBe("Bearer t0ken");
     expect(request.headers["content-type"]).toBeUndefined();
     expect(request.sent).toBeInstanceOf(FormData);
+  });
+
+  it("rejects at once when the signal is already aborted on the progress path (a request never sent fires no event)", async () => {
+    const sent = vi.fn();
+    const request = {
+      upload: {},
+      open: () => undefined,
+      setRequestHeader: () => undefined,
+      abort: vi.fn(),
+      send: sent,
+    };
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      getToken: () => "t0ken",
+      xhr: () => request as unknown as XMLHttpRequest,
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      client.upload("/api/v1/widgets/{widgetId}/files", {
+        path: { widgetId: record },
+        file: new File(["hello"], "note.txt"),
+        onProgress: () => undefined,
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it("downloads the bytes with the token and reads the name from the header", async () => {
