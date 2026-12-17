@@ -35,6 +35,25 @@ await client.patch("/api/v1/widgets/{widgetId}", {
 
 A response that is not a success throws `ApiError` (`error.problem` has `code`, `status`, `title`, `detail`, `traceId`; branch on `code`, never on the text). A change of a versioned resource sends `If-Match` (`ifMatch(resource)` builds it from `version`); a create that may be repeated sends an `Idempotency-Key`.
 
+### Files: `upload` and `download`
+
+A file on a record (hub `spec/files.md`) is not JSON, so it has two calls of its own. Both send the token, the tenant and the language as every call does, stay on the origin of `baseUrl`, and throw an `ApiError` for a refusal (a file over the limit is `413`).
+
+```ts
+const stored = await client.upload("/api/v1/contracts/{contractId}/files", {
+  path: { contractId },
+  file, // a File from an <input type="file">; a plain Blob also needs `name`
+  onProgress: ({ loaded, total }) => setPercent((loaded / total) * 100), // optional; goes through XMLHttpRequest
+  signal: controller.signal, // aborts the upload
+});
+
+const { blob, name } = await client.download("/api/v1/contracts/{contractId}/files/{fileId}/content", {
+  path: { contractId, fileId },
+});
+```
+
+A download is a `fetch` with the bearer token and not a link, because a browser sends no `Authorization` header with a link. Save it with an object URL (the shell's `RecordFiles` does).
+
 ### Outside services: `createServiceClient`
 
 The Eolent client sends requests only to the origin of its `baseUrl`: a path that would leave it (`//other.example/...` after a relative base, `@other.example/...` after an absolute one) throws a `TypeError` before the token is read, so the Eolent token never reaches another service (hub ADR 0022). An outside service is called through an operation of your module by default. A screen calls one from the browser only when it needs no secret, the server does not trust the answer and the service accepts the application's origin; then with its own client:
@@ -85,6 +104,7 @@ The client sends `Authorization: Bearer <token>` whenever `getToken` returns a t
 - `ApiError` (class): A response that was not a success: the problem details the backend sent, or a synthetic one when the body was not problem details.
 - `createClient` (function): Creates the client of the default description (the sample's description); a backend with other modules makes its own with `createClientFor`.
 - `createClientFor` (function): Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an `ApiError`; a `204` returns `undefined`.
+- `dispositionName` (function): The file name in a `Content-Disposition` header (`filename*` in UTF-8 first, then `filename`), or `undefined`; `download` uses it.
 - `ifMatch` (function): The `If-Match` value for a change of a versioned resource: its `version` in double quotes, the same as the `ETag` the backend sent (spec/api-conventions.md section 7). The client returns response bodies and not headers, so this is how a caller gets the value: `headers: { "If-Match": ifMatch(widget) }`.
 - `createServiceClient` (function): Creates a client for an outside service that a screen calls from the browser (hub ADR 0022, route A): `get`, `post`, `put`, `patch`, `delete` of a path under `baseUrl`, returning the parsed JSON. No Eolent session, no cookies (`credentials: "omit"`), only the origin of `baseUrl`, a timeout (`timeoutMs`, 10 seconds).
 - `ServiceError` (class): A response of an outside service that was not a success, or a success that was not JSON: `status` and `body` (at most 200 characters, for a log; never shown to the user as it is).
@@ -94,6 +114,9 @@ The client sends `Authorization: Bearer <token>` whenever `getToken` returns a t
 - `Client` (type): The client of the default description (the sample's description, `openapi/v1.json` in the kit's source repository; the file is not in the package).
 - `ClientOf` (interface): The client of a description: `Ps` is the `paths` interface that openapi-typescript generated, `F` the filterable properties by path (`generated/filterable.ts`). `Client` is the one of the default description; a backend with other modules builds its own with `createClientFor`.
 - `ClientOptions` (interface): The options of `createClient` and `createClientFor`: `baseUrl` (requests never leave its origin), `getToken`, `getTenant`, `getLanguage`, `fetch`, `credentials` (`fetch`'s own, `include` behind a proxy that signs people in with a cookie), `onUnauthorized` (called on a `401` with `{ sentToken }`, whether the call carried a token; the application ends its session there) and `parseError` (see the section above).
+- `Downloaded` (interface): A file that `download` read: `blob`, `type` (the media type the backend gave it) and `name` (from its `Content-Disposition`, when it had one).
+- `DownloadOptions` (type): The options of `download`: `path` when the operation has path parameters, `headers` and `signal`.
+- `UploadOptions` (type): The options of `upload`: `path` when the operation has path parameters, `file`, `name` (needed for a plain `Blob`), `headers`, `signal` and `onProgress`.
 - `Method` (type): `"get" | "post" | "put" | "patch" | "delete"`, the methods of the client.
 - `PathsFor` (type): The paths of the default description (the sample's) that have an operation for the method.
 - `PathsOf` (type): The paths of a description (the `paths` interface that openapi-typescript generates) that have an operation for the method.
