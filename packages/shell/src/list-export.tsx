@@ -9,6 +9,7 @@ import type { Page } from "./data.tsx";
 import { useCulture, useT } from "./i18n.tsx";
 import { readNames } from "./names.ts";
 import type { NamesReader } from "./names.ts";
+import { saveFile } from "./save-file.ts";
 import { useToast, useToastsShown } from "./toast.tsx";
 
 /** How many rows an export holds unless the list sets its own `exportLimit`. */
@@ -76,20 +77,6 @@ function fileNameOf(title: string, now: Date): string {
   // eslint-disable-next-line no-control-regex -- a control character is one of the things a file name cannot hold
   const name = title.replace(/[\s\\/:*?"<>|\u0000-\u001F]+/g, " ").trim();
   return `${name === "" ? "" : `${name} `}${day}.xlsx`;
-}
-
-function download(file: Blob, name: string): void {
-  const address = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = address;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // The browser reads the file after the click returns.
-  setTimeout(() => {
-    URL.revokeObjectURL(address);
-  }, 60_000);
 }
 
 export interface ListExportOptions<T extends object> {
@@ -215,7 +202,7 @@ export function useListExport<T extends object>(options: ListExportOptions<T>): 
       rows: rows.map((row) => columns.map((column) => cellOf(column, row))),
     });
     if (!signal.aborted) {
-      download(file, fileNameOf(title, new Date()));
+      saveFile(file, fileNameOf(title, new Date()));
       const done = t("shell.export.done", { count: number(rows.length) });
       if (missing === 0) {
         toasts.notify(done, "success");

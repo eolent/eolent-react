@@ -200,6 +200,7 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
 @DeleteEnd@
   const client = useAppClient();
 @@READS@@
+@@FILES_PERMISSIONS@@
   return (
     <RecordSection<@Entity@Record@@NAMED_TYPE@@>
 @@LOAD@@
