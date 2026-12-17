@@ -110,4 +110,55 @@ describe("files while a record is created", () => {
     expect(seen[0]?.aborted).toBe(true);
     expect(await screen.findByText(/these files were not added: one\.pdf, two\.pdf/)).toBeDefined();
   });
+
+  it("says the form is gone when it closed while the files were on their way", async () => {
+    let release: () => void = () => undefined;
+    const add = vi.fn<(file: File, signal: AbortSignal) => Promise<unknown>>(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve({});
+          };
+        }),
+    );
+    const answers: boolean[] = [];
+    function Sender() {
+      const at = useFilesAtCreation();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              at.setFiles([text("late.pdf")]);
+            }}
+          >
+            Pick
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void at.send(add).then((open) => answers.push(open));
+            }}
+          >
+            Send
+          </button>
+        </>
+      );
+    }
+    const view = render(
+      <ToastProvider>
+        <Sender />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(add).toHaveBeenCalledTimes(1);
+    });
+    view.unmount();
+    release();
+    await waitFor(() => {
+      expect(answers).toEqual([false]);
+    });
+  });
 });

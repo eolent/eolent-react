@@ -16,9 +16,9 @@ export interface FilesAtCreation {
   readonly sending: boolean;
   /**
    * Sends the chosen files to the record just created, one after the other, and tells the person which ones were not added (the record stays; they add those from its page). Resolves when all were tried, and
-   * never rejects: a refused file is a notice, not a failed create.
+   * never rejects: a refused file is a notice, not a failed create. It resolves `false` when the form was closed while the files were on their way: the page must then not move to the new record.
    */
-  readonly send: (add: (file: File, signal: AbortSignal) => Promise<unknown>) => Promise<void>;
+  readonly send: (add: (file: File, signal: AbortSignal) => Promise<unknown>) => Promise<boolean>;
 }
 
 /**
@@ -33,6 +33,7 @@ export function useFilesAtCreation(): FilesAtCreation {
   latest.current = { t, toasts };
   const running = useRef<AbortController | undefined>(undefined);
   const cancelled = useRef(false);
+  const mounted = useRef(true);
   // Read through a function: the value changes while an upload is awaited, which a flow analysis of one function cannot see.
   const stopped = (): boolean => cancelled.current;
   const cancel = useCallback((): void => {
@@ -40,9 +41,15 @@ export function useFilesAtCreation(): FilesAtCreation {
     running.current?.abort();
   }, []);
   // A form that is closed while files are on their way stops them: nothing is sent behind the person's back.
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      cancel();
+    };
+  }, [cancel]);
   const send = useCallback(
-    async (add: (file: File, signal: AbortSignal) => Promise<unknown>): Promise<void> => {
+    async (add: (file: File, signal: AbortSignal) => Promise<unknown>): Promise<boolean> => {
       const refused: string[] = [];
       let last: unknown;
       cancelled.current = false;
@@ -75,6 +82,7 @@ export function useFilesAtCreation(): FilesAtCreation {
           latest.current.toasts.problem(problemOf(last));
         }
       }
+      return mounted.current;
     },
     [files],
   );

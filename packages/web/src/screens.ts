@@ -664,10 +664,14 @@ function newFilesTokens(e: EntityDefinition): [string, string][] {
       "@@NEW_FILES_SEND@@",
       on
         ? [
+            "              // A form closed while the files were on their way does not move the page to the new record.",
             "              if (canAddFiles) {",
-            "                await newFiles.send((file, signal) =>",
+            "                const open = await newFiles.send((file, signal) =>",
             `                  client.upload("/api/v1/${e.apiPath}/{${e.idParam}}/files", { path: { ${e.idParam}: ${record}.id }, file, signal }),`,
             "                );",
+            "                if (!open) {",
+            "                  return;",
+            "                }",
             "              }",
           ].join("\n")
         : "",
