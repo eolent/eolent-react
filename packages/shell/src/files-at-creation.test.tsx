@@ -34,7 +34,7 @@ const text = (name: string) => new File(["x"], name, { type: "text/plain" });
 
 describe("files while a record is created", () => {
   it("keeps the chosen files, lets one be dropped, and sends the rest one after the other", async () => {
-    const add = vi.fn(() => Promise.resolve({}));
+    const add = vi.fn<(file: File, signal: AbortSignal) => Promise<unknown>>(() => Promise.resolve({}));
     render(
       <ToastProvider>
         <Form add={add} />
@@ -51,12 +51,12 @@ describe("files while a record is created", () => {
     await waitFor(() => {
       expect(add).toHaveBeenCalledTimes(2);
     });
-    expect(add.mock.calls.map(([file]) => (file as File).name)).toEqual(["a.pdf", "c.pdf"]);
+    expect(add.mock.calls.map(([file]) => file.name)).toEqual(["a.pdf", "c.pdf"]);
   });
 
   it("names the files that were refused, tries the others, and never fails the save", async () => {
     const done = vi.fn();
-    const add = vi.fn((file: File) =>
+    const add = vi.fn<(file: File, signal: AbortSignal) => Promise<unknown>>((file) =>
       file.name === "big.zip"
         ? Promise.reject(
             new ApiError({
