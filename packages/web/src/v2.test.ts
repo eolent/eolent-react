@@ -398,6 +398,29 @@ describe("the Files part of a record's page (attachments)", () => {
     expect(text.indexOf('id: "files"')).toBeLessThan(text.indexOf("// eolent:related"));
   });
 
+  it("lets files be chosen in the create form, sent after the record is saved, only for who may update", () => {
+    const text = page(withFiles);
+    expect(text).toContain("FilesToAdd,");
+    expect(text).toContain("useFilesAtCreation,");
+    expect(text).toContain("const newFiles = useFilesAtCreation();");
+    expect(text).toContain('const canAddFiles = usePermission("Tracker.Comments.Update");');
+    expect(text).toContain("<FilesToAdd files={newFiles.files}");
+    expect(text).toContain("const open = await newFiles.send((file, signal) =>");
+    expect(text).toContain("if (!open) {");
+    expect(text).toContain(
+      'client.upload("/api/v1/comments/{commentId}/files", { path: { commentId: comment.id }, file, signal })',
+    );
+    expect(text).toContain("change.pending || newFiles.sending");
+    // The record is created first: the files follow the create, never precede it.
+    expect(text.indexOf("client.post(")).toBeLessThan(text.indexOf("newFiles.send("));
+  });
+
+  it("changes nothing in the create form of an entity without attachments", () => {
+    expect(page(commentV2)).not.toContain("FilesToAdd");
+    expect(page(commentV2)).not.toContain("newFiles");
+    expect(page(commentV2)).not.toContain(".then(async");
+  });
+
   it("changes nothing for an entity without attachments", () => {
     expect(page(commentV2)).not.toContain("RecordFiles");
     expect(page(commentV2)).not.toContain("canChangeFiles");

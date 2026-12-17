@@ -605,6 +605,7 @@ function page(names: Names, targets: Map<string, Target>): string {
       "@@RELATED@@",
       e.definitionVersion === 2 ? `      related={[\n${filesPart(e)}        ${relatedMarker}\n      ]}` : "",
     ],
+    ...newFilesTokens(e),
     [
       "@@FILES_PERMISSIONS@@",
       e.attachments === true
@@ -645,6 +646,44 @@ export function defaultsOf(fields: readonly FieldDefinition[]): string {
     f.type === "bool" ? [`${f.name}: "false"`] : f.default === undefined ? [] : [`${f.name}: "${f.default}"`],
   );
   return starts.length === 0 ? "" : " " + starts.join(", ") + " ";
+}
+
+/** The create form of an entity with `attachments`: a chooser for files that follow the record once it is saved (decision FA4), only for a person who may update the entity. */
+function newFilesTokens(e: EntityDefinition): [string, string][] {
+  const on = e.create && e.attachments === true;
+  const record = e.entity.charAt(0).toLowerCase() + e.entity.slice(1);
+  return [
+    [
+      "@@NEW_FILES_STATE@@",
+      on
+        ? `  const newFiles = useFilesAtCreation();\n  const canAddFiles = usePermission("${e.module}.${e.plural}.Update");`
+        : "",
+    ],
+    ["@@NEW_FILES_ASYNC@@", on ? "async " : ""],
+    [
+      "@@NEW_FILES_SEND@@",
+      on
+        ? [
+            "              // A form closed while the files were on their way does not move the page to the new record.",
+            "              if (canAddFiles) {",
+            "                const open = await newFiles.send((file, signal) =>",
+            `                  client.upload("/api/v1/${e.apiPath}/{${e.idParam}}/files", { path: { ${e.idParam}: ${record}.id }, file, signal }),`,
+            "                );",
+            "                if (!open) {",
+            "                  return;",
+            "                }",
+            "              }",
+          ].join("\n")
+        : "",
+    ],
+    ["@@NEW_FILES_BUSY@@", on ? " || newFiles.sending" : ""],
+    [
+      "@@NEW_FILES_FIELD@@",
+      on
+        ? "        {canAddFiles && <FilesToAdd files={newFiles.files} onChange={newFiles.setFiles} disabled={change.pending || newFiles.sending} sending={newFiles.sending} onCancel={newFiles.cancel} />}"
+        : "",
+    ],
+  ];
 }
 
 /** Version 2 with `attachments`: the part of the record's page that shows its files; the calls are typed from the entity's own operations. */
@@ -718,6 +757,7 @@ function imports(
     "RecordLink",
     "RecordSection",
     ...(e.attachments === true ? ["RecordFiles"] : []),
+    ...(e.attachments === true && e.create ? ["FilesToAdd", "useFilesAtCreation"] : []),
     "declaredColumns",
     "pageParameters",
     "useDate",
@@ -1309,6 +1349,9 @@ const lineTokens = new Set([
   "@@SECTION_IMPORTS@@",
   "@@RELATED@@",
   "@@FILES_PERMISSIONS@@",
+  "@@NEW_FILES_STATE@@",
+  "@@NEW_FILES_SEND@@",
+  "@@NEW_FILES_FIELD@@",
   "@@READS@@",
   "@@PICKER_ANSWERS@@",
 ]);

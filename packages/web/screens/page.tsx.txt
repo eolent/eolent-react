@@ -140,6 +140,7 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({@@DEFAULTS@@});
+@@NEW_FILES_STATE@@
   return (
     <form
       noValidate
@@ -159,8 +160,9 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
               }),
             { create: true },
           )
-          .then((@entity@) => {
+          .then(@@NEW_FILES_ASYNC@@(@entity@) => {
             if (@entity@ !== undefined) {
+@@NEW_FILES_SEND@@
               props.onCreated(@entity@.id);
             }
           });
@@ -172,18 +174,19 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
           specs={specs}
           values={values}
           errors={{ ...validation.errors, ...change.fields }}
-          disabled={change.pending}
+          disabled={change.pending@@NEW_FILES_BUSY@@}
           onChange={(name, value) => {
             setValues((previous) => ({ ...previous, [name]: value }));
             validation.edit(name, { ...values, [name]: value });
           }}
         />
+@@NEW_FILES_FIELD@@
         {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
         <FormActions>
           <Button variant="outline" onClick={props.onCancel}>
             {t("@modulekey@.@entitykey@.cancel")}
           </Button>
-          <Button type="submit" disabled={change.pending}>
+          <Button type="submit" disabled={change.pending@@NEW_FILES_BUSY@@}>
             {t("@modulekey@.@entitykey@.create")}
           </Button>
         </FormActions>
