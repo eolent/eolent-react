@@ -14,7 +14,7 @@ function Form(props: {
   const at = useFilesAtCreation();
   return (
     <>
-      <FilesToAdd files={at.files} onChange={at.setFiles} />
+      <FilesToAdd files={at.files} onChange={at.setFiles} sending={at.sending} onCancel={at.cancel} />
       <button
         type="button"
         onClick={() => {
@@ -81,5 +81,33 @@ describe("files while a record is created", () => {
     });
     expect(add).toHaveBeenCalledTimes(2);
     expect(await screen.findByText(/these files were not added: big\.zip/)).toBeDefined();
+  });
+
+  it("stops the file on its way and the rest when Cancel is pressed, and still names them", async () => {
+    const seen: AbortSignal[] = [];
+    const add = vi.fn<(file: File, signal: AbortSignal) => Promise<unknown>>(
+      (_file, signal) =>
+        new Promise((_resolve, reject) => {
+          seen.push(signal);
+          signal.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "AbortError"));
+          });
+        }),
+    );
+    const done = vi.fn();
+    render(
+      <ToastProvider>
+        <Form add={add} done={done} />
+      </ToastProvider>,
+    );
+    chosen(text("one.pdf"), text("two.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(done).toHaveBeenCalled();
+    });
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(seen[0]?.aborted).toBe(true);
+    expect(await screen.findByText(/these files were not added: one\.pdf, two\.pdf/)).toBeDefined();
   });
 });

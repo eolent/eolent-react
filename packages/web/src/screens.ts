@@ -676,7 +676,7 @@ function newFilesTokens(e: EntityDefinition): [string, string][] {
     [
       "@@NEW_FILES_FIELD@@",
       on
-        ? "        {canAddFiles && <FilesToAdd files={newFiles.files} onChange={newFiles.setFiles} disabled={change.pending || newFiles.sending} />}"
+        ? "        {canAddFiles && <FilesToAdd files={newFiles.files} onChange={newFiles.setFiles} disabled={change.pending || newFiles.sending} sending={newFiles.sending} onCancel={newFiles.cancel} />}"
         : "",
     ],
   ];

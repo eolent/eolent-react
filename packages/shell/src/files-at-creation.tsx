@@ -1,5 +1,5 @@
 import { Button, Inline, Input, Stack, Text } from "@eolent/ui";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { problemOf } from "./data.tsx";
 import { useT } from "./i18n.tsx";
@@ -10,6 +10,8 @@ export interface FilesAtCreation {
   /** The files chosen so far; nothing is sent until the record is saved. */
   readonly files: readonly File[];
   readonly setFiles: (files: readonly File[]) => void;
+  /** Stops the file being sent and the ones after it; the record stays and the notice names every file that was not added. */
+  readonly cancel: () => void;
   /** True while the files are being sent: the form keeps its buttons off so the record is not created twice. */
   readonly sending: boolean;
   /**
@@ -29,32 +31,54 @@ export function useFilesAtCreation(): FilesAtCreation {
   const [sending, setSending] = useState(false);
   const latest = useRef({ t, toasts });
   latest.current = { t, toasts };
+  const running = useRef<AbortController | undefined>(undefined);
+  const cancelled = useRef(false);
+  // Read through a function: the value changes while an upload is awaited, which a flow analysis of one function cannot see.
+  const stopped = (): boolean => cancelled.current;
+  const cancel = useCallback((): void => {
+    cancelled.current = true;
+    running.current?.abort();
+  }, []);
+  // A form that is closed while files are on their way stops them: nothing is sent behind the person's back.
+  useEffect(() => cancel, [cancel]);
   const send = useCallback(
     async (add: (file: File, signal: AbortSignal) => Promise<unknown>): Promise<void> => {
       const refused: string[] = [];
       let last: unknown;
+      cancelled.current = false;
       setSending(true);
       for (const file of files) {
+        if (stopped()) {
+          refused.push(file.name);
+          continue;
+        }
+        const controller = new AbortController();
+        running.current = controller;
         try {
-          await add(file, new AbortController().signal);
+          await add(file, controller.signal);
         } catch (error) {
           refused.push(file.name);
-          last = error;
+          // A file the person stopped is only named; a refusal is also explained.
+          if (!controller.signal.aborted) {
+            last = error;
+          }
         }
       }
+      running.current = undefined;
       setSending(false);
       if (refused.length > 0) {
         latest.current.toasts.notify(
           latest.current.t("shell.files.createdWithout", { names: refused.join(", ") }),
           "info",
         );
-        latest.current.toasts.problem(problemOf(last));
+        if (last !== undefined) {
+          latest.current.toasts.problem(problemOf(last));
+        }
       }
-      // `files` is the list of this render: the form that is closed after a create does not send twice.
     },
     [files],
   );
-  return { files, setFiles, sending, send };
+  return { files, setFiles, sending, cancel, send };
 }
 
 /** The chooser of the create form: the files to add after the record is saved, each with _Remove_. */
@@ -63,6 +87,9 @@ export function FilesToAdd(props: {
   readonly onChange: (files: readonly File[]) => void;
   readonly accept?: string;
   readonly disabled?: boolean;
+  /** True while the files are being sent: the chooser is off and _Cancel_ shows. */
+  readonly sending?: boolean;
+  readonly onCancel?: () => void;
 }): ReactNode {
   const t = useT();
   const choose = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -86,6 +113,18 @@ export function FilesToAdd(props: {
         disabled={props.disabled === true}
         onChange={choose}
       />
+      {props.sending === true && (
+        <Inline gap="md" wrap>
+          <Text as="span" size="sm" tone="muted" role="status">
+            {t("shell.files.sendingAtCreation")}
+          </Text>
+          {props.onCancel !== undefined && (
+            <Button variant="outline" size="sm" onClick={props.onCancel}>
+              {t("shell.files.cancel")}
+            </Button>
+          )}
+        </Inline>
+      )}
       {props.files.map((file, index) => (
         <Inline key={`${file.name}-${String(index)}`} gap="md" wrap>
           <Text as="span" size="sm">
