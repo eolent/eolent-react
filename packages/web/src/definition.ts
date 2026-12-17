@@ -63,6 +63,8 @@ export interface EntityDefinition {
    * required; `name` names a row) and `sortOrder` (a whole number, required, the order of the select that picks one).
    */
   readonly lookup?: boolean;
+  /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
+  readonly attachments?: boolean;
 }
 
 const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
@@ -159,6 +161,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
       !(has("code", ["string"]) && has("name", ["string"]) && has("sortOrder", ["int", "long"]))
     )
       problem("a lookup needs the required fields code and name (string) and sortOrder (int)");
+  }
+  if (d.attachments !== undefined) {
+    if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
+    if (!v2) problem("attachments needs definitionVersion 2");
   }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");

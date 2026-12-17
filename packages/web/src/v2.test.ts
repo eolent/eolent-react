@@ -378,3 +378,44 @@ describe("eolent-web screens with version 2", () => {
     expect(existsSync(join(web(), "src/modules/tracker/ticket.tsx"))).toBe(true);
   });
 });
+
+describe("the Files part of a record's page (attachments)", () => {
+  const withFiles: EntityDefinition = { ...commentV2, attachments: true };
+  const page = (e: EntityDefinition): string =>
+    screenFiles(e).find((f) => f.path === "comment.tsx")?.text ?? "";
+
+  it("adds the part with the entity's own file operations, and sends and removes only for who may update", () => {
+    const text = page(withFiles);
+    expect(text).toContain("RecordFiles,");
+    expect(text).toContain('id: "files"');
+    expect(text).toContain('permission: "Tracker.Comments.Read"');
+    expect(text).toContain('client.get("/api/v1/comments/{commentId}/files"');
+    expect(text).toContain('client.download("/api/v1/comments/{commentId}/files/{fileId}/content"');
+    expect(text).toContain('client.upload("/api/v1/comments/{commentId}/files"');
+    expect(text).toContain('client.delete("/api/v1/comments/{commentId}/files/{fileId}"');
+    expect(text).toContain('const canChangeFiles = usePermission("Tracker.Comments.Update");');
+    // The marker for the sections of other entities stays below it.
+    expect(text.indexOf('id: "files"')).toBeLessThan(text.indexOf("// eolent:related"));
+  });
+
+  it("changes nothing for an entity without attachments", () => {
+    expect(page(commentV2)).not.toContain("RecordFiles");
+    expect(page(commentV2)).not.toContain("canChangeFiles");
+  });
+
+  it("is read from the definition and needs version 2", () => {
+    expect(parseDefinition(JSON.parse(JSON.stringify(withFiles))).attachments).toBe(true);
+    const v1 = {
+      ...withFiles,
+      definitionVersion: 1,
+      fields: [{ name: "body", type: "string", required: true }],
+      references: {},
+    };
+    expect(() => parseDefinition(JSON.parse(JSON.stringify(v1)))).toThrow(
+      /attachments needs definitionVersion 2/,
+    );
+    expect(() => parseDefinition({ ...withFiles, attachments: "yes" })).toThrow(
+      /attachments must be true or false/,
+    );
+  });
+});

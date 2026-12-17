@@ -286,8 +286,10 @@ describe("definition.schema.json", () => {
     properties: Record<string, unknown>;
   };
 
-  it("describes every property of a definition, all of them required but lookup", () => {
-    expect(Object.keys(schema.properties).sort()).toEqual([...Object.keys(definition), "lookup"].sort());
+  it("describes every property of a definition, all of them required but lookup and attachments", () => {
+    expect(Object.keys(schema.properties).sort()).toEqual(
+      [...Object.keys(definition), "attachments", "lookup"].sort(),
+    );
     expect([...schema.required].sort()).toEqual(Object.keys(definition).sort());
   });
 });

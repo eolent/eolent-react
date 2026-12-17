@@ -63,6 +63,10 @@
       "type": "boolean",
       "description": "Version 2: a lookup, a short list a tenant manages (a category, a priority), with the required fields code and name (string; name names a row) and sortOrder (int). A reference to it is picked with a select of all its rows, by sortOrder."
     },
+    "attachments": {
+      "type": "boolean",
+      "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
+    },
     "create": {
       "type": "boolean"
     },

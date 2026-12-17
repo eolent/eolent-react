@@ -601,7 +601,16 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
-    ["@@RELATED@@", e.definitionVersion === 2 ? `      related={[\n        ${relatedMarker}\n      ]}` : ""],
+    [
+      "@@RELATED@@",
+      e.definitionVersion === 2 ? `      related={[\n${filesPart(e)}        ${relatedMarker}\n      ]}` : "",
+    ],
+    [
+      "@@FILES_PERMISSIONS@@",
+      e.attachments === true
+        ? `  const canChangeFiles = usePermission("${e.module}.${e.plural}.Update");`
+        : "",
+    ],
     ["@@READS@@", reads.join("\n")],
     ["@@LOAD@@", load(names, targets)],
     [
@@ -638,6 +647,51 @@ export function defaultsOf(fields: readonly FieldDefinition[]): string {
   return starts.length === 0 ? "" : " " + starts.join(", ") + " ";
 }
 
+/** Version 2 with `attachments`: the part of the record's page that shows its files; the calls are typed from the entity's own operations. */
+function filesPart(e: EntityDefinition): string {
+  if (e.attachments !== true) return "";
+  const base = `/api/v1/${e.apiPath}/{${e.idParam}}/files`;
+  const path = (id: string, extra = ""): string => `{ ${e.idParam}: ${id}${extra} }`;
+  const row = e.entity.charAt(0).toLowerCase() + e.entity.slice(1);
+  return [
+    "        {",
+    '          id: "files",',
+    '          title: t("shell.files.title"),',
+    `          permission: "${e.module}.${e.plural}.Read",`,
+    `          render: (${row}) => (`,
+    "            <RecordFiles",
+    `              list={(cursor, signal) =>`,
+    `                client.get("${base}", {`,
+    `                  path: ${path(`${row}.id`)},`,
+    "                  query: { limit: 25, ...(cursor === undefined ? {} : { cursor }) },",
+    "                  signal,",
+    "                })",
+    "              }",
+    "              download={(file, signal) =>",
+    `                client.download("${base}/{fileId}/content", { path: ${path(`${row}.id`, ", fileId: file.id")}, signal })`,
+    "              }",
+    "              {...(canChangeFiles",
+    "                ? {",
+    "                    upload: (file, progress, signal) =>",
+    `                      client.upload("${base}", {`,
+    `                        path: ${path(`${row}.id`)},`,
+    "                        file,",
+    "                        signal,",
+    "                        onProgress: ({ loaded, total }) => {",
+    "                          progress(loaded, total);",
+    "                        },",
+    "                      }),",
+    "                    remove: (file) =>",
+    `                      client.delete("${base}/{fileId}", { path: ${path(`${row}.id`, ", fileId: file.id")} }),`,
+    "                  }",
+    "                : {})}",
+    "            />",
+    "          ),",
+    "        },",
+    "",
+  ].join("\n");
+}
+
 function imports(
   e: EntityDefinition,
   used: string[],
@@ -657,11 +711,13 @@ function imports(
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
   const core: string[] = [];
   if (e.create || namedTargets.length > 0) core.push("Allowed");
-  if ([...targets.values()].some((t) => t.plural !== undefined)) core.push("usePermission");
+  if ([...targets.values()].some((t) => t.plural !== undefined) || e.attachments === true)
+    core.push("usePermission");
   if (core.length > 0) lines.push(`import { ${core.join(", ")} } from "@eolent/core/react";`);
   const shell = [
     "RecordLink",
     "RecordSection",
+    ...(e.attachments === true ? ["RecordFiles"] : []),
     "declaredColumns",
     "pageParameters",
     "useDate",
@@ -1252,6 +1308,7 @@ const lineTokens = new Set([
   "@@EXPORT_NAMES@@",
   "@@SECTION_IMPORTS@@",
   "@@RELATED@@",
+  "@@FILES_PERMISSIONS@@",
   "@@READS@@",
   "@@PICKER_ANSWERS@@",
 ]);
