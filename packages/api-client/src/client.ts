@@ -231,7 +231,7 @@ interface Untyped {
 }
 
 function fill(template: string, parameters: Untyped["path"]): string {
-  return template.replace(/\{([^}]+)\}/g, (_match, name: string) => {
+  return template.replace(/\{([^{}]+)\}/g, (_match, name: string) => {
     const value = parameters?.[name];
     if (value === undefined || value === null) {
       throw new TypeError(`The path ${template} needs the parameter ${name}.`);
