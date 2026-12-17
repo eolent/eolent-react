@@ -612,6 +612,8 @@ function page(names: Names, targets: Map<string, Target>): string {
         ? `  const canChangeFiles = usePermission("${e.module}.${e.plural}.Update");`
         : "",
     ],
+    // The detail uses `t` for its remove question and for the title of its files part.
+    ["@@DETAIL_T@@", e.delete || e.attachments === true ? "  const t = useT();" : ""],
     ["@@READS@@", reads.join("\n")],
     ["@@LOAD@@", load(names, targets)],
     [
@@ -1352,6 +1354,7 @@ const lineTokens = new Set([
   "@@NEW_FILES_STATE@@",
   "@@NEW_FILES_SEND@@",
   "@@NEW_FILES_FIELD@@",
+  "@@DETAIL_T@@",
   "@@READS@@",
   "@@PICKER_ANSWERS@@",
 ]);

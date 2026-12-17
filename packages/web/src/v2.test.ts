@@ -398,6 +398,19 @@ describe("the Files part of a record's page (attachments)", () => {
     expect(text.indexOf('id: "files"')).toBeLessThan(text.indexOf("// eolent:related"));
   });
 
+  it("defines t in the detail, which the title of the files part uses, also for an entity that cannot be removed", () => {
+    const detail = (text: string): string =>
+      text.slice(
+        text.indexOf("function CommentDetail("),
+        text.indexOf("return (", text.indexOf("function CommentDetail(")),
+      );
+    const noDelete: EntityDefinition = { ...withFiles, delete: false };
+    expect(detail(page(noDelete))).toContain("const t = useT();");
+    expect(page(noDelete)).toContain('title: t("shell.files.title")');
+    expect(detail(page({ ...noDelete, attachments: false }))).not.toContain("const t = useT();");
+    expect(detail(page({ ...withFiles, delete: true }))).toContain("const t = useT();");
+  });
+
   it("lets files be chosen in the create form, sent after the record is saved, only for who may update", () => {
     const text = page(withFiles);
     expect(text).toContain("FilesToAdd,");

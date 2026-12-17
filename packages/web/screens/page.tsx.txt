@@ -198,9 +198,7 @@ function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly
 @CreateEnd@
 /** The open @entityword@: shown as text, changed in place after _Edit_; the buttons, the form, the notice of a change by someone else and the guard against leaving with unsaved changes are the section's. */
 function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => void; readonly onClose: () => void }): ReactNode {
-@DeleteBegin@
-  const t = useT();
-@DeleteEnd@
+@@DETAIL_T@@
   const client = useAppClient();
 @@READS@@
 @@FILES_PERMISSIONS@@
