@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import type { Gap } from "./layout.tsx";
@@ -305,7 +305,7 @@ export function Textarea({ mono, className, ...props }: TextareaProps): ReactNod
     <textarea
       className={cn(
         `flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive ${focusRing}`,
-        mono === true ? "h-24 p-2 font-mono text-xs" : "",
+        mono === true ? "min-h-24 p-2 font-mono text-xs" : "",
         className,
       )}
       {...props}
@@ -473,11 +473,14 @@ export function Dialog({
   onClose,
   title,
   dismissible = true,
+  wide = false,
   children,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
+  /** A dialog for a long text or a wide table: up to the width of a large screen's content instead of a form's. */
+  readonly wide?: boolean;
   /** False while the dialog must not be closed (a request is running): the Escape key is ignored. */
   readonly dismissible?: boolean;
   readonly children?: ReactNode;
@@ -515,7 +518,10 @@ export function Dialog({
           onClose();
         }
       }}
-      className="m-auto w-full max-w-lg rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/40"
+      className={cn(
+        "m-auto w-full rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/40",
+        wide ? "max-w-5xl" : "max-w-lg",
+      )}
     >
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       {open ? children : null}
@@ -679,5 +685,105 @@ export function Link({ variant, size, inline, className, ...props }: LinkProps):
       }
       {...props}
     />
+  );
+}
+
+/** The words of a `CodeBlock`, already localized (the kit has no strings of its own). */
+export interface CodeBlockLabels {
+  readonly expand: string;
+  readonly copy: string;
+  readonly copied: string;
+  readonly done: string;
+}
+
+/**
+ * A long text (a compose file, a payload, a log) the way a chat shows a snippet: a read-only preview of its first `previewLines` lines in a labelled box, a button that opens the whole text in a large
+ * `Dialog` (named by `title`), and a button that copies it. With `onChange` the dialog's box is editable (the preview never is, so a page never holds a half-edited long text); without it the text is
+ * read-only everywhere. The copy button is left out where the browser has no clipboard (an insecure context) and says `copied` only while the text is still the one that was copied.
+ */
+export function CodeBlock({
+  id,
+  label,
+  title,
+  value,
+  labels,
+  onChange,
+  previewLines = 12,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly title: string;
+  readonly value: string;
+  readonly labels: CodeBlockLabels;
+  readonly onChange?: ((value: string) => void) | undefined;
+  readonly previewLines?: number | undefined;
+}): ReactNode {
+  const [expanded, setExpanded] = useState(false);
+  const [copiedValue, setCopiedValue] = useState<string | undefined>(undefined);
+  const lines = value.split("\n").length;
+  const canCopy =
+    typeof navigator !== "undefined" &&
+    (navigator as { readonly clipboard?: unknown }).clipboard !== undefined;
+  const copy = (): void => {
+    const text = value;
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setCopiedValue(text);
+      },
+      () => {
+        setCopiedValue(undefined);
+      },
+    );
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <FormField htmlFor={id} label={label}>
+        <Textarea id={id} mono readOnly rows={Math.min(previewLines, Math.max(3, lines))} value={value} />
+      </FormField>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setExpanded(true);
+          }}
+        >
+          {labels.expand}
+        </Button>
+        {canCopy ? (
+          <Button variant="ghost" size="sm" onClick={copy}>
+            {copiedValue === value ? labels.copied : labels.copy}
+          </Button>
+        ) : null}
+      </div>
+      <Dialog
+        open={expanded}
+        wide
+        title={title}
+        onClose={() => {
+          setExpanded(false);
+        }}
+      >
+        <Textarea
+          aria-label={label}
+          mono
+          readOnly={onChange === undefined}
+          rows={Math.min(40, Math.max(20, lines + 1))}
+          value={value}
+          onChange={(event) => {
+            onChange?.(event.target.value);
+          }}
+        />
+        <DialogFooter>
+          <Button
+            onClick={() => {
+              setExpanded(false);
+            }}
+          >
+            {labels.done}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </div>
   );
 }

@@ -217,8 +217,8 @@ describe("the default kit's scales", () => {
       expect.arrayContaining(["fixed", "bottom-3", "right-3", "flex", "gap-2"]),
     );
     expect(classesOf("remove")).toEqual(expect.arrayContaining(["border-t", "pt-4", "gap-3", "flex-col"]));
-    // The token box of the samples: h-24 p-2 font-mono text-xs over the kit's box (its px-3 py-2 and text-sm give way).
-    expect(classesOf("token")).toEqual(expect.arrayContaining(["h-24", "p-2", "font-mono", "text-xs"]));
+    // The token box of the samples: min-h-24 (no fixed height, so `rows` takes effect) p-2 font-mono text-xs over the kit's box (its px-3 py-2 and text-sm give way).
+    expect(classesOf("token")).toEqual(expect.arrayContaining(["min-h-24", "p-2", "font-mono", "text-xs"]));
     expect(classesOf("token")).not.toEqual(expect.arrayContaining(["px-3"]));
     expect(classesOf("token")).not.toEqual(expect.arrayContaining(["text-sm"]));
   });
