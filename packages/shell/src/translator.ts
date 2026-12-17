@@ -157,6 +157,10 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.files.cancel": "Cancel",
   "shell.files.failed": "{name} was not added",
   "shell.files.dismiss": "Dismiss",
+  "shell.files.atCreation": "Files to add once the record is saved (optional)",
+  "shell.files.removeChosenLabel": "Do not add {name}",
+  "shell.files.createdWithout":
+    "The record was created, but these files were not added: {names}. Open the record to add them again.",
   "shell.record.empty": "Not set",
   "shell.record.yes": "Yes",
   "shell.record.no": "No",
@@ -284,6 +288,10 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.files.cancel": "Zrušit",
   "shell.files.failed": "{name} se nepodařilo přidat",
   "shell.files.dismiss": "Zavřít",
+  "shell.files.atCreation": "Soubory, které se přidají po uložení záznamu (nepovinné)",
+  "shell.files.removeChosenLabel": "Nepřidávat {name}",
+  "shell.files.createdWithout":
+    "Záznam byl vytvořen, ale tyto soubory se nepřidaly: {names}. Otevřete záznam a přidejte je znovu.",
   "shell.record.empty": "Nevyplněno",
   "shell.record.yes": "Ano",
   "shell.record.no": "Ne",
