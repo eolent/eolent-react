@@ -14,4 +14,5 @@ export interface SortableProperties {
   "/api/v1/users": "createdAt";
   "/api/v1/webhook-deliveries": "createdAt";
   "/api/v1/widgets": "name" | "createdAt";
+  "/api/v1/widgets/{widgetId}/files": "createdAt" | "name" | "size";
 }
