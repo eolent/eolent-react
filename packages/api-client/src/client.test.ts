@@ -1,5 +1,5 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
-import { ApiError, createClient, ifMatch } from "./index.ts";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { ApiError, createClient, dispositionName, ifMatch } from "./index.ts";
 import type { Problem, RequestOptions } from "./index.ts";
 
 interface Seen {
@@ -376,5 +376,218 @@ describe("the typed client", () => {
       void client.delete("/api/v1/widgets/{widgetId}", { path: { widgetId: "x" } });
     };
     expect(never).toBeTypeOf("function");
+  });
+});
+
+describe("files: upload and download", () => {
+  const record = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  const stored = {
+    id: "1b2c3d4e-0000-4000-8000-000000000001",
+    name: "note.txt",
+    contentType: "text/plain",
+    size: 5,
+    createdAt: "2026-12-17T10:00:00Z",
+    updatedAt: "2026-12-17T10:00:00Z",
+  };
+
+  it("sends the file as the part `file` of a multipart form, with the token and no content type of its own", async () => {
+    let form: FormData | undefined;
+    let headers = new Headers();
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      getToken: () => "t0ken",
+      fetch: (_input, init) => {
+        form = init?.body as FormData;
+        headers = new Headers(init?.headers);
+        return Promise.resolve(json(stored, 201));
+      },
+    });
+
+    const result = await client.upload("/api/v1/widgets/{widgetId}/files", {
+      path: { widgetId: record },
+      file: new File(["hello"], "note.txt", { type: "text/plain" }),
+    });
+
+    expect(result).toEqual(stored);
+    const part = form?.get("file");
+    expect(part).toBeInstanceOf(File);
+    expect((part as File).name).toBe("note.txt");
+    expect(headers.get("authorization")).toBe("Bearer t0ken");
+    expect(headers.has("content-type")).toBe(false);
+  });
+
+  it("needs a name for a plain Blob and takes the one it is given", async () => {
+    const names: string[] = [];
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      fetch: (_input, init) => {
+        names.push(((init?.body as FormData).get("file") as File).name);
+        return Promise.resolve(json(stored, 201));
+      },
+    });
+    const path = { widgetId: record };
+
+    await expect(
+      client.upload("/api/v1/widgets/{widgetId}/files", { path, file: new Blob(["x"]) }),
+    ).rejects.toThrow(/pass `name`/);
+    await client.upload("/api/v1/widgets/{widgetId}/files", { path, file: new Blob(["x"]), name: "a.txt" });
+    expect(names).toEqual(["a.txt"]);
+  });
+
+  it("throws an ApiError for a refusal, such as a file over the limit", async () => {
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      fetch: () =>
+        Promise.resolve(
+          json(
+            { type: "about:blank", title: "Too large", status: 413, code: "Eolent.PayloadTooLarge" },
+            413,
+            "application/problem+json",
+          ),
+        ),
+    });
+
+    const error = await client
+      .upload("/api/v1/widgets/{widgetId}/files", {
+        path: { widgetId: record },
+        file: new File(["x"], "a.txt"),
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).problem.code).toBe("Eolent.PayloadTooLarge");
+  });
+
+  it("reports progress through XMLHttpRequest and reads the answer", async () => {
+    class FakeRequest {
+      upload: { onprogress?: (event: { lengthComputable: boolean; loaded: number; total: number }) => void } =
+        {};
+      onload?: () => void;
+      onerror?: () => void;
+      onabort?: () => void;
+      status = 201;
+      responseText = JSON.stringify(stored);
+      withCredentials = false;
+      sent: unknown;
+      headers: Record<string, string> = {};
+      open = (): void => undefined;
+      setRequestHeader = (name: string, value: string): void => {
+        this.headers[name.toLowerCase()] = value;
+      };
+      getResponseHeader = (): string => "application/json";
+      abort = (): void => undefined;
+      send = (body: unknown): void => {
+        this.sent = body;
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 });
+        this.upload.onprogress?.({ lengthComputable: false, loaded: 0, total: 0 });
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 10, total: 10 });
+        this.onload?.();
+      };
+    }
+    const request = new FakeRequest();
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      getToken: () => "t0ken",
+      xhr: () => request as unknown as XMLHttpRequest,
+    });
+    const progress: number[] = [];
+
+    const result = await client.upload("/api/v1/widgets/{widgetId}/files", {
+      path: { widgetId: record },
+      file: new File(["hello"], "note.txt"),
+      onProgress: ({ loaded, total }) => progress.push(loaded / total),
+    });
+
+    expect(result).toEqual(stored);
+    expect(progress).toEqual([0.5, 1]);
+    expect(request.headers.authorization).toBe("Bearer t0ken");
+    expect(request.headers["content-type"]).toBeUndefined();
+    expect(request.sent).toBeInstanceOf(FormData);
+  });
+
+  it("rejects at once when the signal is already aborted on the progress path (a request never sent fires no event)", async () => {
+    const sent = vi.fn();
+    const request = {
+      upload: {},
+      open: () => undefined,
+      setRequestHeader: () => undefined,
+      abort: vi.fn(),
+      send: sent,
+    };
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      getToken: () => "t0ken",
+      xhr: () => request as unknown as XMLHttpRequest,
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      client.upload("/api/v1/widgets/{widgetId}/files", {
+        path: { widgetId: record },
+        file: new File(["hello"], "note.txt"),
+        onProgress: () => undefined,
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("downloads the bytes with the token and reads the name from the header", async () => {
+    let headers = new Headers();
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      getToken: () => "t0ken",
+      fetch: (_input, init) => {
+        headers = new Headers(init?.headers);
+        return Promise.resolve(
+          new Response("hello", {
+            status: 200,
+            headers: {
+              "content-type": "text/plain",
+              "content-disposition": `attachment; filename="note.txt"; filename*=UTF-8''pozn%C3%A1mka.txt`,
+            },
+          }),
+        );
+      },
+    });
+
+    const file = await client.download("/api/v1/widgets/{widgetId}/files/{fileId}/content", {
+      path: { widgetId: record, fileId: stored.id },
+    });
+
+    expect(await file.blob.text()).toBe("hello");
+    expect(file.type).toBe("text/plain");
+    expect(file.name).toBe("poznámka.txt");
+    expect(headers.get("authorization")).toBe("Bearer t0ken");
+  });
+
+  it("throws an ApiError when the download is refused", async () => {
+    const client = createClient({
+      baseUrl: "https://api.example.com",
+      fetch: () =>
+        Promise.resolve(
+          json(
+            { type: "about:blank", title: "Not found", status: 404, code: "Eolent.NotFound" },
+            404,
+            "application/problem+json",
+          ),
+        ),
+    });
+    const error = await client
+      .download("/api/v1/widgets/{widgetId}/files/{fileId}/content", {
+        path: { widgetId: record, fileId: stored.id },
+      })
+      .catch((e: unknown) => e);
+    expect((error as ApiError).problem.status).toBe(404);
+  });
+
+  it("reads a content disposition: the extended name first, then the quoted and the bare one", () => {
+    expect(dispositionName(null)).toBeUndefined();
+    expect(dispositionName(`attachment; filename="a b.txt"`)).toBe("a b.txt");
+    expect(dispositionName(`attachment; filename="say \\"hi\\".txt"`)).toBe(`say "hi".txt`);
+    expect(dispositionName("attachment; filename=plain.txt")).toBe("plain.txt");
+    expect(dispositionName(`attachment; filename*=UTF-8''%E2%82%AC.txt`)).toBe("€.txt");
+    expect(dispositionName("attachment")).toBeUndefined();
   });
 });

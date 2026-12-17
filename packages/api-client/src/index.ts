@@ -1,14 +1,17 @@
-export { ApiError, createClient, createClientFor, ifMatch } from "./client.ts";
+export { ApiError, createClient, createClientFor, dispositionName, ifMatch } from "./client.ts";
 export type {
   Client,
   ClientOf,
   ClientOptions,
+  DownloadOptions,
+  Downloaded,
   Method,
   PathsFor,
   PathsOf,
   Problem,
   RequestOptions,
   SortKey,
+  UploadOptions,
 } from "./client.ts";
 export { createServiceClient, ServiceError } from "./service.ts";
 export type { ServiceClient, ServiceClientOptions, ServiceRequest } from "./service.ts";

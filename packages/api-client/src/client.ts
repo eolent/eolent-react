@@ -105,6 +105,33 @@ type SortOption<P extends string, S> = P extends keyof S
     : unknown
   : unknown;
 
+/**
+ * What `upload` takes: the path parameters the operation has, the `file`, and optionally the name it gets on the record, extra headers, a signal and a function that is told how much has been sent.
+ */
+export type UploadOptions<O> = Required_<"path", PathParameters<O>> & {
+  /** The file to send. */
+  file: Blob;
+  /** The name the file has on the record; the file's own name (`File.name`) when left out. A plain `Blob` has none, so it needs this. */
+  name?: string;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+  /** Called while the bytes go (not for a body the browser sends in one piece without telling): how many bytes of the request have gone and how many there are. */
+  onProgress?: (progress: { readonly loaded: number; readonly total: number }) => void;
+};
+
+/** What `download` takes: the path parameters the operation has, extra headers and a signal. */
+export type DownloadOptions<O> = Required_<"path", PathParameters<O>> & {
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+};
+
+/** A file that `download` read: its bytes, the media type the backend gave it and the name its `Content-Disposition` header carried, when it did. */
+export interface Downloaded {
+  readonly blob: Blob;
+  readonly type: string;
+  readonly name: string | undefined;
+}
+
 export interface ClientOptions {
   /** The base URL of the backend, for example `https://api.example.com`. */
   baseUrl: string;
@@ -116,6 +143,8 @@ export interface ClientOptions {
   getLanguage?: () => string | undefined;
   /** The `fetch` to use; the global one by default. */
   fetch?: typeof fetch;
+  /** The `XMLHttpRequest` to use for an upload that reports its progress (`fetch` cannot); the global one by default. */
+  xhr?: () => XMLHttpRequest;
   /**
    * Whether the browser sends its cookies with each request (`fetch`'s `credentials`); `fetch`'s own default (`same-origin`) when left out. An application behind a proxy that signs people in and adds the bearer
    * token (`@eolent/core/proxy`) passes `include`, so the proxy's session cookie goes with each request. The API is expected on the same origin; one on another origin must also answer CORS with `Access-Control-Allow-Credentials: true` and the exact origin, or the browser withholds its answers.
@@ -169,6 +198,21 @@ export interface ClientOf<Ps, F, S = unknown> {
     path: P,
     ...args: Args<Ps, F, S, "delete", P>
   ) => Promise<ResponseBody<OperationOf<Ps, P, "delete">>>;
+  /**
+   * Sends one file as `multipart/form-data` (the part is named `file`, as the operation of a file on a record wants it) and returns the answer's body. The bearer token, tenant and language are sent as for every call, and an answer that is not a success is an `ApiError`.
+   * With `onProgress` the bytes go through `XMLHttpRequest`, because `fetch` cannot tell how far an upload has got.
+   */
+  upload: <P extends PathsOf<Ps, "post"> & keyof Ps & string>(
+    path: P,
+    options: UploadOptions<OperationOf<Ps, P, "post">>,
+  ) => Promise<ResponseBody<OperationOf<Ps, P, "post">>>;
+  /** Reads a file: the answer of a `GET` that is not JSON, with the bearer token the browser cannot add to a plain link. */
+  download: <P extends PathsOf<Ps, "get"> & keyof Ps & string>(
+    path: P,
+    ...args: object extends DownloadOptions<OperationOf<Ps, P, "get">>
+      ? [options?: DownloadOptions<OperationOf<Ps, P, "get">>]
+      : [options: DownloadOptions<OperationOf<Ps, P, "get">>]
+  ) => Promise<Downloaded>;
 }
 
 /** The client of the default description (the sample's golden file, `openapi/v1.json`). */
@@ -187,7 +231,7 @@ interface Untyped {
 }
 
 function fill(template: string, parameters: Untyped["path"]): string {
-  return template.replace(/\{([^}]+)\}/g, (_match, name: string) => {
+  return template.replace(/\{([^{}]+)\}/g, (_match, name: string) => {
     const value = parameters?.[name];
     if (value === undefined || value === null) {
       throw new TypeError(`The path ${template} needs the parameter ${name}.`);
@@ -225,6 +269,78 @@ function queryString(query: Untyped["query"], filter: Untyped["filter"], sort: U
     );
   }
   return pairs.length === 0 ? "" : `?${pairs.join("&")}`;
+}
+
+interface UntypedUpload extends Untyped {
+  file: Blob;
+  name?: string | undefined;
+  onProgress?: ((progress: { readonly loaded: number; readonly total: number }) => void) | undefined;
+}
+
+/** The name in a `Content-Disposition` header: `filename*` (RFC 6266, UTF-8) when it is there, otherwise `filename`. */
+export function dispositionName(value: string | null): string | undefined {
+  if (value === null) {
+    return undefined;
+  }
+  const extended = /filename\*=UTF-8''([^;]+)/i.exec(value)?.[1];
+  if (extended !== undefined) {
+    try {
+      return decodeURIComponent(extended);
+    } catch {
+      // A name that is not valid percent-encoding falls back to the plain one.
+    }
+  }
+  const quoted = /filename="((?:[^"\\]|\\.)*)"/i.exec(value)?.[1];
+  return quoted === undefined ? /filename=([^;]+)/i.exec(value)?.[1]?.trim() : quoted.replace(/\\(.)/g, "$1");
+}
+
+// The request of an upload that reports its progress: `fetch` cannot, `XMLHttpRequest` can.
+function sendWithProgress(
+  options: ClientOptions,
+  url: string,
+  headers: Record<string, string>,
+  form: FormData,
+  given: UntypedUpload,
+): Promise<{ status: number; text: string; contentType: string }> {
+  return new Promise((resolve, reject) => {
+    const request = options.xhr?.() ?? new XMLHttpRequest();
+    request.open("POST", url);
+    for (const [name, value] of Object.entries(headers)) {
+      request.setRequestHeader(name, value);
+    }
+    if (options.credentials === "include") {
+      request.withCredentials = true;
+    }
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        given.onProgress?.({ loaded: event.loaded, total: event.total });
+      }
+    };
+    request.onload = () => {
+      resolve({
+        status: request.status,
+        text: request.responseText,
+        contentType: request.getResponseHeader("content-type") ?? "",
+      });
+    };
+    request.onerror = () => {
+      reject(new TypeError("The upload failed: the request did not reach the server."));
+    };
+    request.onabort = () => {
+      reject(new DOMException("The upload was cancelled.", "AbortError"));
+    };
+    if (given.signal) {
+      if (given.signal.aborted) {
+        // abort() on a request that was never sent fires no event, so the promise is settled here.
+        reject(new DOMException("The upload was cancelled.", "AbortError"));
+        return;
+      }
+      given.signal.addEventListener("abort", () => {
+        request.abort();
+      });
+    }
+    request.send(form);
+  });
 }
 
 // A relative base URL is resolved against this placeholder, so the same comparison serves an absolute and a relative one.
@@ -284,18 +400,25 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     base = base.slice(0, -1);
   }
 
-  const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
-    const url = `${base}${fill(template, given?.path)}${queryString(given?.query, given?.filter, given?.sort)}`;
+  // The address and the headers every call has: the origin check comes first, so that the token is never read for a request that leaves the origin.
+  const prepare = async (
+    template: string,
+    given: Untyped | undefined,
+    accept: string,
+    query = "",
+  ): Promise<{
+    readonly url: string;
+    readonly headers: Record<string, string>;
+    readonly token: string | undefined;
+  }> => {
+    const url = `${base}${fill(template, given?.path)}${query}`;
     // Checked before the token is read: the token never reaches a request to another origin (hub ADR 0022). An outside service is called with createServiceClient.
     if (!sameOrigin(base, url)) {
       throw new TypeError(
         `The Eolent client sends requests only to the origin of its baseUrl, and ${template} leaves it. Call an outside service through an operation of your module, or with createServiceClient.`,
       );
     }
-    const headers: Record<string, string> = {
-      accept: "application/json, application/problem+json",
-      ...given?.headers,
-    };
+    const headers: Record<string, string> = { accept, ...given?.headers };
     const token = await options.getToken?.();
     if (token) {
       headers.authorization = `Bearer ${token}`;
@@ -308,6 +431,39 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     if (language) {
       headers["accept-language"] = language;
     }
+    return { url, headers, token };
+  };
+
+  // What a response that is not a success becomes: the callback for a 401, then the parser of the backend's errors, then the default reading.
+  const reject = (status: number, text: string, contentType: string, token: string | undefined): never => {
+    if (status === 401) {
+      try {
+        // An async callback (one that calls `invalidate`, say) must not leave a rejection unhandled, and must not hide the 401.
+        void Promise.resolve(options.onUnauthorized?.({ sentToken: Boolean(token) })).catch(() => undefined);
+      } catch {
+        // The callback must not hide the 401 that the caller gets.
+      }
+    }
+    let custom: Problem | undefined;
+    try {
+      const candidate = options.parseError?.({ status, text, contentType });
+      // What a parser returns is checked for the two members that callers branch on: a value without them is a refusal to read, not an error to throw. The HTTP status is the authority, as in the default reading.
+      if (candidate && typeof candidate.code === "string" && typeof candidate.status === "number") {
+        custom = { ...candidate, status };
+      }
+    } catch {
+      // A failing parser must not hide the error: the default reading applies.
+    }
+    throw new ApiError(custom ?? problemOf(status, text, contentType));
+  };
+
+  const call = async (method: Method, template: string, given: Untyped | undefined): Promise<unknown> => {
+    const { url, headers, token } = await prepare(
+      template,
+      given,
+      "application/json, application/problem+json",
+      queryString(given?.query, given?.filter, given?.sort),
+    );
     const init: RequestInit = { method: method.toUpperCase(), headers };
     if (options.credentials !== undefined) {
       init.credentials = options.credentials;
@@ -327,28 +483,7 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     }
     const text = await response.text();
     if (!response.ok) {
-      if (response.status === 401) {
-        try {
-          // An async callback (one that calls `invalidate`, say) must not leave a rejection unhandled, and must not hide the 401.
-          void Promise.resolve(options.onUnauthorized?.({ sentToken: Boolean(token) })).catch(
-            () => undefined,
-          );
-        } catch {
-          // The callback must not hide the 401 that the caller gets.
-        }
-      }
-      const contentType = response.headers.get("content-type") ?? "";
-      let custom: Problem | undefined;
-      try {
-        const candidate = options.parseError?.({ status: response.status, text, contentType });
-        // What a parser returns is checked for the two members that callers branch on: a value without them is a refusal to read, not an error to throw. The HTTP status is the authority, as in the default reading.
-        if (candidate && typeof candidate.code === "string" && typeof candidate.status === "number") {
-          custom = { ...candidate, status: response.status };
-        }
-      } catch {
-        // A failing parser must not hide the error: the default reading applies.
-      }
-      throw new ApiError(custom ?? problemOf(response.status, text, contentType));
+      return reject(response.status, text, response.headers.get("content-type") ?? "", token);
     }
     if (text.length === 0) {
       return undefined;
@@ -361,8 +496,79 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     }
   };
 
+  const upload = async (template: string, given: UntypedUpload): Promise<unknown> => {
+    const { url, headers, token } = await prepare(
+      template,
+      given,
+      "application/json, application/problem+json",
+    );
+    const form = new FormData();
+    const name = given.name ?? (given.file instanceof File ? given.file.name : undefined);
+    if (name === undefined) {
+      throw new TypeError("A Blob has no name: pass `name` to upload it.");
+    }
+    form.append("file", given.file, name);
+    // The content type is the browser's: it adds the boundary of the form.
+    let status: number;
+    let text: string;
+    let contentType: string;
+    if (given.onProgress === undefined) {
+      const init: RequestInit = { method: "POST", headers, body: form };
+      if (options.credentials !== undefined) {
+        init.credentials = options.credentials;
+      }
+      if (given.signal) {
+        init.signal = given.signal;
+      }
+      const response = await (options.fetch ?? fetch)(url, init);
+      status = response.status;
+      text = await response.text();
+      contentType = response.headers.get("content-type") ?? "";
+    } else {
+      ({ status, text, contentType } = await sendWithProgress(options, url, headers, form, given));
+    }
+    if (status < 200 || status >= 300) {
+      return reject(status, text, contentType, token);
+    }
+    if (text.length === 0) {
+      return undefined;
+    }
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new ApiError(problemOf(status, text, "text/plain"));
+    }
+  };
+
+  const download = async (template: string, given?: Untyped): Promise<Downloaded> => {
+    const { url, headers, token } = await prepare(template, given, "*/*, application/problem+json");
+    const init: RequestInit = { method: "GET", headers };
+    if (options.credentials !== undefined) {
+      init.credentials = options.credentials;
+    }
+    if (given?.signal) {
+      init.signal = given.signal;
+    }
+    const response = await (options.fetch ?? fetch)(url, init);
+    if (!response.ok) {
+      return reject(
+        response.status,
+        await response.text(),
+        response.headers.get("content-type") ?? "",
+        token,
+      );
+    }
+    return {
+      blob: await response.blob(),
+      type: response.headers.get("content-type") ?? "application/octet-stream",
+      name: dispositionName(response.headers.get("content-disposition")),
+    };
+  };
+
   const on = (method: Method) => (path: string, given?: Untyped) => call(method, path, given);
   return {
+    upload,
+    download,
     get: on("get"),
     post: on("post"),
     put: on("put"),
