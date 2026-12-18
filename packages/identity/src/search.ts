@@ -49,6 +49,32 @@ function useRoleSearch(): RecordSearch {
   );
 }
 
+/** Searches the departments for the "Go to" palette. The list has no search parameter and a tenant has a handful of departments, so its pages are filtered here. */
+function useDepartmentSearch(): RecordSearch {
+  const client = useClient();
+  return useCallback(
+    async (query, signal) => {
+      const needle = query.trim().toLowerCase();
+      const found: { id: string; label: string; path: string }[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await client.get("/api/v1/departments", {
+          query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+          signal,
+        });
+        for (const department of page.items) {
+          if (department.name.toLowerCase().includes(needle)) {
+            found.push({ id: department.id, label: department.name, path: `/departments/${department.id}` });
+          }
+        }
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined && found.length < shown);
+      return found.slice(0, shown);
+    },
+    [client],
+  );
+}
+
 /** The record searches of the Identity module. */
 export const identitySearches: readonly SearchDefinition[] = [
   {
@@ -62,5 +88,11 @@ export const identitySearches: readonly SearchDefinition[] = [
     label: "identity.search.roles",
     permission: "Identity.Roles.Read",
     useSearch: useRoleSearch,
+  },
+  {
+    id: "identity.search.departments",
+    label: "identity.search.departments",
+    permission: "Identity.Departments.Read",
+    useSearch: useDepartmentSearch,
   },
 ];

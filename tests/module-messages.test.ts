@@ -11,7 +11,7 @@ const modules = [
   {
     name: "identity",
     messages: identityMessages,
-    labels: 4,
+    labels: 6,
     dynamic: ["status.invited", "status.active", "status.disabled"],
   },
   {
