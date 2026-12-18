@@ -67,6 +67,25 @@
       "type": "boolean",
       "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
     },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "readAllPermission"],
+      "description": "Version 2: the entity's records are owned (`eolent entity add --owned`, hub ADR 0034): by a person (the server sets `ownerUserId`, read-only) or by a department (the client names `departmentId`). The owner's property may stay among `fields` or be left out; the screens take it from here. The list gets an owner column, a person who holds the ReadAll permission gets a Mine or All choice, and a department-owned entity's forms get a department picker.",
+      "properties": {
+        "rule": {
+          "enum": ["person", "department"]
+        },
+        "readAllPermission": {
+          "$ref": "#/$defs/pascal",
+          "description": "The last part of the permission that lifts the rule for reading (ReadAll): <Module>.<Plural>.ReadAll."
+        },
+        "writeAllPermission": {
+          "$ref": "#/$defs/pascal",
+          "description": "The last part of the permission that lifts the rule for writing (WriteAll, the default): a person who holds it may name any department and give a record away."
+        }
+      }
+    },
     "create": {
       "type": "boolean"
     },
@@ -185,7 +204,14 @@
       },
       "else": {
         "not": {
-          "required": ["lookup"]
+          "anyOf": [
+            {
+              "required": ["lookup"]
+            },
+            {
+              "required": ["owner"]
+            }
+          ]
         },
         "properties": {
           "references": {

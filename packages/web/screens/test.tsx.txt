@@ -7,6 +7,7 @@ import { ApiError } from "@eolent/api-client";
 import { Providers, @@FAKE_CLIENT_IMPORT@@, stubDialogs } from "../../test-support.tsx";
 import { @Entity@Page } from "./@file@.tsx";
 import { @modulekey@Messages } from "./index.ts";
+@@OWNER_TEST_IMPORTS@@
 
 afterEach(cleanup);
 stubDialogs();

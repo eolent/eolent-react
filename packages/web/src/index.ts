@@ -3,6 +3,8 @@ export type {
   EntityDefinition,
   FieldDefinition,
   FieldType,
+  OwnerDefinition,
+  OwnerRule,
   ReferenceTargetDefinition,
 } from "./definition.ts";
 export { displayOf, parseDefinition } from "./definition.ts";

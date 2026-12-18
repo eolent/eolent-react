@@ -7,6 +7,17 @@ import { fileURLToPath } from "node:url";
 import { displayOf } from "./definition.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
 import { removePermission, removeTests } from "./remove.ts";
+import {
+  ownDepartmentId,
+  ownerFieldOf,
+  ownerLabels,
+  ownerParts,
+  ownerTests,
+  ownerUserId,
+  ownersFile,
+  withoutOwnerColumn,
+} from "./owner.ts";
+import type { OwnerParts } from "./owner.ts";
 
 /** The line above which the imports of the children sections go in a page of version 2. */
 export const sectionImportsMarker =
@@ -98,7 +109,7 @@ class Names {
   readonly definition: EntityDefinition;
 
   constructor(definition: EntityDefinition) {
-    this.definition = definition;
+    this.definition = withoutOwnerColumn(definition);
     this.moduleKey = definition.module.toLowerCase();
     this.moduleFolder = kebab(definition.module);
     this.file = kebab(definition.entity);
@@ -160,9 +171,8 @@ function resource(name: string): string {
 }
 
 /** The files of the entity, as paths relative to web/src/modules/<module folder>. */
-export function screenFiles(
-  definition: EntityDefinition,
-): { readonly path: string; readonly text: string }[] {
+export function screenFiles(given: EntityDefinition): { readonly path: string; readonly text: string }[] {
+  const definition = withoutOwnerColumn(given);
   const names = new Names(definition);
   const targets = targetsOf(definition);
   // Version 1 writes what it always wrote; version 2 also names a reference in the list (and the picker's file reads the names).
@@ -179,6 +189,8 @@ export function screenFiles(
       text: namesReaderText(t, definition.module),
     })),
   );
+  // An owned entity reads the caller's departments and the names of owners from one file of the module, the same for every owned entity.
+  if (definition.owner !== undefined) files.push({ path: "owners.tsx", text: ownersFile() });
   return files;
 }
 
@@ -398,13 +410,17 @@ function readSide(names: Names, field: FieldDefinition, target: Target | undefin
 }
 
 /** The `load` of the open record: its read, and the names of the records it refers to. */
-function load(names: Names, targets: ReadonlyMap<string, Target>): string {
+function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerParts): string {
   const e = names.definition;
   const row = names.camel;
   const read = (apiPath: string, idParam: string, id: string): string =>
     `client.get("/api/v1/${apiPath}/{${idParam}}", { path: { ${idParam}: ${id} }, signal })`;
-  if (targets.size === 0) return `      load={(signal) => ${read(e.apiPath, e.idParam, "props.id")}}`;
-  const properties = [...targets.keys()].map((field) => `${field}Name`).join(", ");
+  if (targets.size === 0 && owner.load === undefined)
+    return `      load={(signal) => ${read(e.apiPath, e.idParam, "props.id")}}`;
+  const properties = [
+    ...[...targets.keys()].map((field) => `${field}Name`),
+    ...(owner.load ? [owner.load.property] : []),
+  ].join(", ");
   return [
     "      load={async (signal) => {",
     `        const ${row} = await ${read(e.apiPath, e.idParam, "props.id")};`,
@@ -421,6 +437,12 @@ function load(names: Names, targets: ReadonlyMap<string, Target>): string {
         "              ),",
       ];
     }),
+    ...(owner.load === undefined
+      ? []
+      : [
+          "          // The owner's name, where the person may read it.",
+          ...owner.load.lines(row).map((line) => `          ${line}`),
+        ]),
     "        ]);",
     `        return { ...${row}, ${properties} };`,
     "      }}",
@@ -544,7 +566,11 @@ export const namesOf = (target: ReferenceTargetDefinition): string =>
 
 function page(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
-  const fields = e.fields;
+  const key = `${names.moduleKey}.${names.camel}`;
+  const owner = ownerParts(e, key, names.camel);
+  // A department-owned entity names its department in the request bodies: one more field there, which is not among the listed ones.
+  const ownerField = ownerFieldOf(e);
+  const fields = ownerField === undefined ? e.fields : [...e.fields, ownerField];
   const display = displayOf(e);
   const used = new Set<string>(["textOf"]);
   if (e.create) used.add("createBodyOf");
@@ -552,11 +578,20 @@ function page(names: Names, targets: Map<string, Target>): string {
   if (e.create || e.update) {
     for (const field of fields) used.add(converter(field));
   }
-  const key = `${names.moduleKey}.${names.camel}`;
   const shown = shownOf(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
     .map((f) => column(names, f, f === display, key, targets))
+    .concat(
+      owner.column === ""
+        ? []
+        : [
+            owner.column
+              .split("\n")
+              .map((line) => `    ${line}`)
+              .join("\n"),
+          ],
+    )
     .join("\n")
     .split("\n")
     .map((line) => (line === "" ? line : `    ${line}`))
@@ -584,21 +619,48 @@ function page(names: Names, targets: Map<string, Target>): string {
     const target = namedTargets.find((t) => t.entity === targets.get(f.name)?.entity);
     return target === undefined || f.name === display.name ? [] : [`${f.name}: ${readerOf(target)}`];
   });
+  if (owner.exportName !== undefined) linked.push(owner.exportName);
   const exportNames = linked.length === 0 ? "" : `    exportNames: { ${linked.join(", ")} },`;
   // Version 2: whether the person may read the records it refers to; their names are read and link to their pages only then.
   const reads = distinctTargets(targets)
     .filter((t) => t.plural !== undefined)
     .sort(byEntity)
     .map((t) => `  const ${readsOf(t)} = usePermission("${e.module}.${t.plural ?? ""}.Read");`);
+  const defaultLoad = [
+    "    load: (query, signal) =>",
+    `      client.get("/api/v1/${e.apiPath}", {`,
+    "        query: pageParameters(query, 25),",
+    "        sort: query.sort,",
+    "        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),",
+    "        signal,",
+    "      }),",
+  ].join("\n");
   const tokens = new Map<string, string>([
-    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups)],
+    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, owner)],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
     ["@@EXPORT_NAMES@@", exportNames],
-    ["@@NAMES_AFTER@@", namesAfter.join("\n")],
+    ["@@NAMES_AFTER@@", [...namesAfter, ...owner.after].join("\n")],
     [
       "@@COLUMN_DEPS@@",
-      ["declared", "t", "date", ...namedTargets.map(namesOf), ...filterLookups.map(optionsOf)].join(", "),
+      [
+        "declared",
+        "t",
+        "date",
+        ...namedTargets.map(namesOf),
+        ...filterLookups.map(optionsOf),
+        ...owner.columnDeps,
+      ].join(", "),
     ],
+    // The pieces of an owned entity (the definition's `owner`); an entity that is not owned gets the page it always got.
+    ["@@SPECS_PARAMS@@", ""],
+    ["@@NEW_SPECS_ARG@@", ""],
+    ["@@OWNER_SPEC_HOOKS@@", ""],
+    ["@@OWNER_LIST_HOOKS@@", ""],
+    ["@@OWNER_TOOLBAR@@", ""],
+    ["@@OWNER_DETAIL_HOOKS@@", ""],
+    ["@@LIST_DEPS@@", "client"],
+    ["@@LIST_LOAD@@", defaultLoad],
+    ...owner.tokens,
     // Version 2: the markers where the sections of the entities that refer to this one go (registerSection).
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
     [
@@ -615,12 +677,12 @@ function page(names: Names, targets: Map<string, Target>): string {
     // The detail uses `t` for its remove question and for the title of its files part.
     ["@@DETAIL_T@@", e.delete || e.attachments === true ? "  const t = useT();" : ""],
     ["@@READS@@", reads.join("\n")],
-    ["@@LOAD@@", load(names, targets)],
+    ["@@LOAD@@", load(names, targets, owner)],
     [
       "@@NAMED_TYPE@@",
-      targets.size === 0
+      targets.size === 0 && owner.load === undefined
         ? ""
-        : ` & { ${[...targets.keys()].map((field) => `readonly ${field}Name?: string | undefined`).join("; ")} }`,
+        : ` & { ${[...targets.keys(), ...(owner.load ? [owner.load.property.replace(/Name$/, "")] : [])].map((field) => `readonly ${field}Name?: string | undefined`).join("; ")} }`,
     ],
     ["@@A_FORM@@", e.create ? "a form to create one, " : ""],
     ["@@THE_FORM@@", e.create ? "the form of a new one, " : ""],
@@ -631,7 +693,10 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     [
       "@@SPECS@@",
-      fields.map((f) => "    " + spec(f, key, readSide(names, f, targets.get(f.name)))).join("\n"),
+      [
+        ...e.fields.map((f) => "    " + spec(f, key, readSide(names, f, targets.get(f.name)))),
+        ...(e.owner === undefined ? [] : ["    ...owner,"]),
+      ].join("\n"),
     ],
     ["@@COLUMNS@@", columns],
     ["@@DEFAULTS@@", defaultsOf(fields)],
@@ -739,12 +804,13 @@ function imports(
   targets: Map<string, Target>,
   namedTargets: readonly Target[],
   filterLookups: readonly Target[],
+  owner: OwnerParts,
 ): string {
   const edit = e.create || e.update;
   const lines: string[] = [];
   const react = [
     "useCallback",
-    ...(namedTargets.length > 0 ? ["useRef"] : []),
+    ...(namedTargets.length > 0 || owner.imports.react.includes("useRef") ? ["useRef"] : []),
     ...(e.create ? ["useState"] : []),
   ];
   lines.push(`import { ${react.join(", ")} } from "react";`);
@@ -752,8 +818,14 @@ function imports(
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
   const core: string[] = [];
   if (e.create || namedTargets.length > 0) core.push("Allowed");
-  if ([...targets.values()].some((t) => t.plural !== undefined) || e.attachments === true)
+  if (
+    [...targets.values()].some((t) => t.plural !== undefined) ||
+    e.attachments === true ||
+    owner.imports.core.includes("usePermission")
+  )
     core.push("usePermission");
+  if (owner.imports.core.includes("useAccess")) core.push("useAccess");
+  core.sort(ordinal);
   if (core.length > 0) lines.push(`import { ${core.join(", ")} } from "@eolent/core/react";`);
   const shell = [
     "RecordLink",
@@ -765,6 +837,7 @@ function imports(
     "useDate",
     "useListPage",
     "useT",
+    ...owner.imports.shell,
   ];
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
@@ -792,6 +865,8 @@ function imports(
       }),
   );
   lines.push(...namedTargets.map((t) => importLine(readerHookOf(t), `./${namesFileOf(t)}`)));
+  if (owner.imports.owners.length > 0)
+    lines.push(importLine(owner.imports.owners.join(", "), "./owners.tsx"));
   if (edit) lines.push(importLine("Converter", "../fields.ts", "type"));
   return lines.join("\n");
 }
@@ -1025,6 +1100,8 @@ function messages(names: Names): string {
   ];
   if (e.create) en.splice(2, 0, [`${key}.new`, "New " + names.words]);
   en.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
+  const ownerLabel = e.owner === undefined ? undefined : ownerLabels(e.owner);
+  if (ownerLabel !== undefined) en.push([`${key}.field.${ownerLabel.name}`, ownerLabel.en]);
   en.push(...valueLabels(key, e.fields));
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
     en.push([`${key}.noValue`, "Not set"]);
@@ -1065,6 +1142,8 @@ function messages(names: Names): string {
   cs.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
   cs.push(...valueLabels(key, e.fields));
   const domainWords = cs.length;
+  // The owner's label is translated already: it is the kit's word, not one of this entity's.
+  if (ownerLabel !== undefined) cs.push([`${key}.field.${ownerLabel.name}`, ownerLabel.cs]);
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
     cs.push([`${key}.noValue`, "Nezadáno"]);
   cs.push([`${key}.none`, "Zatím tu nic není."]);
@@ -1132,12 +1211,27 @@ function scopedToFields(text: string): string {
   return result.replace("stubDialogs();\n", `stubDialogs();\n\n${helpers}\n`);
 }
 
+/** The caller of a test who is a known person: the access of the page with the id of their own user record, which a person-owned entity's Mine choice needs. */
+const personTestImports = `import { createAccess } from "@eolent/core";
+import { AccessProvider } from "@eolent/core/react";
+
+function pageAs(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[], userId: string) {
+  render(
+    <Providers client={client} permissions={permissions} messages={@modulekey@Messages.en}>
+      <AccessProvider access={createAccess({ tenantId: "00000000-0000-0000-0000-000000000000", permissions: [...permissions], features: {}, userId })}>
+        <@Entity@Page />
+      </AccessProvider>
+    </Providers>,
+  );
+}`;
+
 /** The id of the sample record every picker's fake answers with. */
 export const targetId = "11111111-1111-4111-8111-111111111111";
 export const targetName = (target: Target): string => `Sample ${target.display}`;
 
-function pickerAnswers(targets: Map<string, Target>): string {
-  if (targets.size === 0) return "";
+function pickerAnswers(targets: Map<string, Target>, e: EntityDefinition): string {
+  const owner = e.owner;
+  if (targets.size === 0 && owner === undefined) return "";
   const lines = [
     "",
     "/** The answers of the pickers of this page: what they search and read by id. */",
@@ -1147,6 +1241,21 @@ function pickerAnswers(targets: Map<string, Target>): string {
     const record = `{ id: "${targetId}", ${target.display}: "${targetName(target)}" }`;
     lines.push(`  "GET /api/v1/${target.apiPath}": list([${record}]),`);
     lines.push(`  "GET /api/v1/${target.apiPath}/{${target.idParam}}": () => (${record}),`);
+  }
+  if (owner?.rule === "department") {
+    lines.push(
+      '  "GET /api/v1/me/departments": () => ({',
+      `    items: [{ id: "${ownDepartmentId}", name: "Sample department" }],`,
+      "  }),",
+    );
+  } else if (owner?.rule === "person") {
+    lines.push(
+      '  "GET /api/v1/users/{userId}": () => ({',
+      `    id: "${ownerUserId}",`,
+      '    email: "owner@example.com",',
+      '    displayName: "Sample Owner",',
+      "  }),",
+    );
   }
   lines.push("};");
   lines.push(
@@ -1261,6 +1370,13 @@ function test(names: Names, targets: Map<string, Target>): string {
   const record = [
     '  id: "r1",',
     ...e.fields.map((f) => `  ${f.name}: ${jsonSample(f)},`),
+    ...(e.owner === undefined
+      ? []
+      : [
+          e.owner.rule === "person"
+            ? `  ownerUserId: "${ownerUserId}",`
+            : `  departmentId: "${ownDepartmentId}",`,
+        ]),
     '  version: "v1",',
     '  createdAt: "2026-11-26T10:00:00Z",',
     '  updatedAt: "2026-11-26T10:00:00Z",',
@@ -1312,14 +1428,22 @@ function test(names: Names, targets: Map<string, Target>): string {
         filled
           .filter((f) => targets.has(f.name))
           .map((f) => `    expect(first.body.${f.name}).toBe("${targetId}");\n`)
-          .join(""),
+          .join("") +
+        (e.owner?.rule === "department"
+          ? `    expect(first.body.departmentId).toBe("${ownDepartmentId}");\n`
+          : "") +
+        (e.owner?.rule === "person" ? '    expect("ownerUserId" in first.body).toBe(false);\n' : ""),
     ],
-    ["@@FAKE_CLIENT_IMPORT@@", targets.size === 0 ? "fakeClient" : "fakeClient as fakeClientOf"],
-    ["@@PICKER_ANSWERS@@", pickerAnswers(targets)],
+    [
+      "@@FAKE_CLIENT_IMPORT@@",
+      targets.size === 0 && e.owner === undefined ? "fakeClient" : "fakeClient as fakeClientOf",
+    ],
+    ["@@PICKER_ANSWERS@@", pickerAnswers(targets, e)],
+    ["@@OWNER_TEST_IMPORTS@@", e.owner?.rule === "person" ? personTestImports : ""],
     ["@@REMOVE_TESTS@@", removeTests],
     [
       "@@TEST_IMPORT@@",
-      e.create || e.update || e.delete
+      e.create || e.update || e.delete || e.owner !== undefined
         ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
         : referenceTests(names, targets) !== ""
           ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
@@ -1338,7 +1462,7 @@ function test(names: Names, targets: Map<string, Target>): string {
         ].join(", ") +
         "]",
     ],
-    ["@@REFERENCE_TESTS@@", referenceTests(names, targets)],
+    ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e)],
   ]);
   return scopedToFields(fill(resource("test.tsx"), names, tokens));
 }
@@ -1357,6 +1481,11 @@ const lineTokens = new Set([
   "@@DETAIL_T@@",
   "@@READS@@",
   "@@PICKER_ANSWERS@@",
+  "@@OWNER_SPEC_HOOKS@@",
+  "@@OWNER_LIST_HOOKS@@",
+  "@@OWNER_TOOLBAR@@",
+  "@@OWNER_DETAIL_HOOKS@@",
+  "@@OWNER_TEST_IMPORTS@@",
 ]);
 
 const keeps = (block: string, e: EntityDefinition): boolean =>

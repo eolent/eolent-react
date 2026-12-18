@@ -27,9 +27,10 @@ const kinds = {
 
 @UpdateEnd@
 /** The fields, once for everything that shows them: the form of a new @entityword@, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
-function use@Entity@Specs(): readonly FieldSpec[] {
+function use@Entity@Specs(@@SPECS_PARAMS@@): readonly FieldSpec[] {
   const t = useT();
 @@READS@@
+@@OWNER_SPEC_HOOKS@@
   return [
 @@SPECS@@
   ];
@@ -48,6 +49,7 @@ export function @Entity@Page(): ReactNode {
   // What the list declares it can be sorted and filtered by; the choice is kept in the address (`?sort=-createdAt`), and so is the open record (`/@route@/<id>`).
   const declared = lists["/api/v1/@plural@"];
 @@NAMES_BEFORE@@
+@@OWNER_LIST_HOOKS@@
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -63,16 +65,11 @@ export function @Entity@Page(): ReactNode {
     sortable: declared.sortable,
     filterable: declared.filterable,
     base: "/@route@",
-    deps: [client],
+    deps: [@@LIST_DEPS@@],
     // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
-    load: (query, signal) =>
-      client.get("/api/v1/@plural@", {
-        query: pageParameters(query, 25),
-        sort: query.sort,
-        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
-        signal,
-      }),
+@@LIST_LOAD@@
     columns,
+@@OWNER_TOOLBAR@@
 @@EXPORT_NAMES@@
     getRowId: (@entity@) => @entity@.id,
     empty: {
@@ -136,7 +133,7 @@ export function @Entity@Page(): ReactNode {
 function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly onCancel: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const specs = use@Entity@Specs();
+  const specs = use@Entity@Specs(@@NEW_SPECS_ARG@@);
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({@@DEFAULTS@@});
@@ -201,6 +198,7 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
 @@DETAIL_T@@
   const client = useAppClient();
 @@READS@@
+@@OWNER_DETAIL_HOOKS@@
 @@FILES_PERMISSIONS@@
   return (
     <RecordSection<@Entity@Record@@NAMED_TYPE@@>
