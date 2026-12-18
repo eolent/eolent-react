@@ -8,8 +8,11 @@ export interface SortableProperties {
   "/api/v1/host/operators": "createdAt";
   "/api/v1/host/roles": "createdAt";
   "/api/v1/job-runs": "scheduledAt";
+  "/api/v1/registers": "createdAt";
+  "/api/v1/registers/{registerId}/files": "createdAt" | "name" | "size";
   "/api/v1/roles": "createdAt";
   "/api/v1/tenants": "createdAt";
+  "/api/v1/tickets": "createdAt";
   "/api/v1/users": "createdAt";
   "/api/v1/webhook-deliveries": "createdAt";
   "/api/v1/widgets": "name" | "createdAt";
