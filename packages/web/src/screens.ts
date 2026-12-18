@@ -1420,7 +1420,11 @@ function test(names: Names, targets: Map<string, Target>): string {
     [
       "@@FILL_STEP@@",
       fillStep +
-        `    fireEvent.change(screen.getByLabelText(/${labelPattern(display, e.fields)}/), { target: { value: "First" } });\n`,
+        `    fireEvent.change(screen.getByLabelText(/${labelPattern(display, e.fields)}/), { target: { value: "First" } });\n` +
+        // The caller's one department is chosen once their departments are read: a click before that sends nothing.
+        (e.owner?.rule === "department"
+          ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
+          : ""),
     ],
     [
       "@@NUMBER_ASSERT@@",

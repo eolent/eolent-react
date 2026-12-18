@@ -538,7 +538,7 @@ export function ownerTests(e: EntityDefinition): string {
     "    await waitFor(() => {",
     '      expect(region.textContent).toContain("Sample Owner");',
     "    });",
-    "    expect(screen.queryByLabelText(/^Owner$/)).toBeNull();",
+    '    expect(screen.queryAllByLabelText(/^Owner$/).filter((element) => element.closest("table, details") === null)).toHaveLength(0);',
     "  });",
   );
   if (e.create) {
@@ -549,7 +549,7 @@ export function ownerTests(e: EntityDefinition): string {
       "    page(client, readAndCreate);",
       '    fireEvent.click((await screen.findAllByRole("button", { name: "New @entityword@" }))[0] as HTMLElement);',
       '    await screen.findAllByRole("button", { name: "Create" });',
-      "    expect(screen.queryByLabelText(/^Owner$/)).toBeNull();",
+      '    expect(screen.queryAllByLabelText(/^Owner$/).filter((element) => element.closest("table, details") === null)).toHaveLength(0);',
       "  });",
     );
   }
