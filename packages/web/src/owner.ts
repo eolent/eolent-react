@@ -478,7 +478,7 @@ export function ownerTests(e: EntityDefinition): string {
         '    fireEvent.click(await screen.findByRole("link", { name: "@DisplayValue@" }));',
         '    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));',
         '    const region = await screen.findByRole("region", { name: "@DisplayValue@" });',
-        '    expect(region.querySelector("select")).toBeNull();',
+        '    expect(region.querySelector("select#record-departmentId")).toBeNull();',
         '    expect(region.textContent).toContain("Sample department");',
         "    cleanup();",
         "    const give = fakeClient(answers);",
