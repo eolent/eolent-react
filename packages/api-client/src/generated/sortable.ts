@@ -2,6 +2,7 @@
 // The properties a list operation can be sorted by (x-eolent-sortable), by path.
 export interface SortableProperties {
   "/api/v1/audit-logs": "occurredAt";
+  "/api/v1/departments": "createdAt";
   "/api/v1/host-job-runs": "scheduledAt";
   "/api/v1/host-webhook-deliveries": "createdAt";
   "/api/v1/host/operators": "createdAt";
