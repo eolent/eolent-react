@@ -12,6 +12,11 @@ export interface AccessResponse {
    * does not send it is an older one, and it is read as `multi`.
    */
   readonly tenancy?: Tenancy;
+  /**
+   * The id of the caller's own user record in the tenant, when the backend says it (an entity whose records belong to a person is filtered by it: "Mine"). Optional and never required: an older backend does not send it, and a screen that needs it then leaves the
+   * feature out instead of guessing from the token.
+   */
+  readonly userId?: string;
 }
 
 /** The deployment's tenancy mode. */
@@ -32,6 +37,8 @@ export interface Access {
   readonly tenantName?: string;
   /** The deployment's tenancy mode; `multi` when the backend did not say. */
   readonly tenancy: Tenancy;
+  /** The id of the caller's own user record, or undefined when the backend gave none (`AccessResponse.userId`). */
+  readonly userId?: string;
   /** Whether the deployment has one built-in tenant: the UI then shows no tenant name, no tenant switching and no host screens, and sends no `X-Eolent-Tenant`. */
   readonly isSingleTenant: boolean;
   has(permission: string): boolean;
@@ -55,7 +62,7 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   if (typeof body !== "object" || body === null) {
     throw new AccessFormatError("The access response is not an object.");
   }
-  const { tenantId, tenantName, permissions, features, tenancy } = body as Record<string, unknown>;
+  const { tenantId, tenantName, permissions, features, tenancy, userId } = body as Record<string, unknown>;
   if (typeof tenantId !== "string" || tenantId.length === 0) {
     throw new AccessFormatError("The access response has no tenantId.");
   }
@@ -73,10 +80,13 @@ export function parseAccessResponse(body: unknown): AccessResponse {
   const name = typeof tenantName === "string" && tenantName.trim().length > 0 ? tenantName.trim() : undefined;
   // Missing or unknown (an older backend, a mode of the future) is `multi`: behaviour unchanged.
   const mode: Tenancy = tenancy === "single" ? "single" : "multi";
+  // Like the name, a cosmetic extra: anything but a non-empty string is taken as "not given".
+  const user = typeof userId === "string" && userId.length > 0 ? userId : undefined;
   return {
     tenantId,
     tenancy: mode,
     ...(name === undefined ? {} : { tenantName: name }),
+    ...(user === undefined ? {} : { userId: user }),
     permissions,
     features: Object.fromEntries(values),
   };
@@ -92,6 +102,7 @@ export function createAccess(response: AccessResponse): Access {
     tenancy: response.tenancy ?? "multi",
     isSingleTenant: response.tenancy === "single",
     ...(response.tenantName === undefined ? {} : { tenantName: response.tenantName }),
+    ...(response.userId === undefined ? {} : { userId: response.userId }),
     has,
     hasAny: (list) => list.some(has),
     feature: (name) => features.get(name),

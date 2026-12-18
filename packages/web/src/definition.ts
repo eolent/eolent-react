@@ -35,6 +35,22 @@ export interface ReferenceTargetDefinition {
   readonly lookup?: boolean;
 }
 
+/** How an entity's records are owned (hub ADR 0034, `spec/record-access.md`): by a person (the server sets `ownerUserId`) or by a department (the client names `departmentId`). */
+export type OwnerRule = "person" | "department";
+
+/** The owner of an entity's records, written by `entity add --owned`. The screens add the owner column, the _Mine_ and _All_ choice and, for a department, its picker; the owner's property is not one of `fields`. */
+export interface OwnerDefinition {
+  readonly rule: OwnerRule;
+  /** The last part of the permission that lifts the rule for reading (`ReadAll`: `<module>.<plural>.ReadAll`). Only a person who holds it sees the _Mine_ and _All_ choice. */
+  readonly readAllPermission: string;
+  /** The last part of the permission that lifts the rule for writing (`WriteAll`, the default): a person who holds it may name any department and give a record away. */
+  readonly writeAllPermission?: string;
+}
+
+/** The wire name of the property that holds the owner: `ownerUserId` for a person, `departmentId` for a department. */
+export const ownerColumnOf = (rule: OwnerRule): string =>
+  rule === "person" ? "ownerUserId" : "departmentId";
+
 export interface EntityDefinition {
   /** 1, or 2 (fixed values and a default on a field, the plural of a reference's target, the children sections). */
   readonly definitionVersion: 1 | 2;
@@ -65,6 +81,11 @@ export interface EntityDefinition {
   readonly lookup?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
+  /**
+   * Version 2: the entity's records are owned (`eolent entity add --owned person|department`). Its owner property (`ownerUserId` or `departmentId`) may stay among `fields`, where a backend wrote it before this block existed, or be left out: the screens
+   * take it from here either way. A person-owned record shows its owner read-only; a department-owned one gets a department picker in its forms.
+   */
+  readonly owner?: OwnerDefinition;
 }
 
 const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
@@ -165,6 +186,24 @@ export function parseDefinition(json: unknown): EntityDefinition {
   if (d.attachments !== undefined) {
     if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
     if (!v2) problem("attachments needs definitionVersion 2");
+  }
+  if (d.owner !== undefined) {
+    if (!v2) problem("owner needs definitionVersion 2");
+    const o = (typeof d.owner === "object" && d.owner !== null ? d.owner : {}) as Record<string, unknown>;
+    if (o.rule !== "person" && o.rule !== "department") problem("owner.rule must be person or department");
+    for (const key of ["readAllPermission", "writeAllPermission"]) {
+      if (o[key] !== undefined || key === "readAllPermission") {
+        if (typeof o[key] !== "string" || !pascal.test(o[key]))
+          problem(`owner.${key} must be a PascalCase name`);
+      }
+    }
+    if (Object.keys(o).some((key) => !["rule", "readAllPermission", "writeAllPermission"].includes(key)))
+      problem("owner has a property it does not know");
+    // The owner column is the owner's, not a field of the user's: a department is named with a picker, a person's is the server's.
+    const column = ownerColumnOf(o.rule as OwnerRule);
+    const own = (d.fields as Record<string, unknown>[]).find((f) => f.name === column);
+    if (own !== undefined && (own.type !== "guid" || own.reference !== undefined || own.required === true))
+      problem(`${column} of an owned entity must be an optional guid without a reference`);
   }
   if (typeof d.references !== "object" || d.references === null)
     problem("references must be an object (empty when no field refers)");

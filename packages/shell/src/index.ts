@@ -22,6 +22,8 @@ export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
 export { RecordFiles } from "./record-files.tsx";
 export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
+export { OwnerScopeFilter, OwnerSelect, useOwnerScope } from "./owner.tsx";
+export type { OwnerOption, OwnerScope } from "./owner.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {
   RecordAction,

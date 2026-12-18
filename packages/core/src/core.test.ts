@@ -60,6 +60,18 @@ describe("access", () => {
     }
   });
 
+  it("reads the caller's own user id when the backend gives one and ignores anything else", () => {
+    const base = { tenantId: "t", permissions: [], features: {} };
+    const id = "0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c";
+    expect(parseAccessResponse({ ...base, userId: id }).userId).toBe(id);
+    expect(createAccess(parseAccessResponse({ ...base, userId: id })).userId).toBe(id);
+    for (const userId of [undefined, "", 7, null, {}]) {
+      const response = parseAccessResponse({ ...base, userId });
+      expect("userId" in response).toBe(false);
+      expect("userId" in createAccess(response)).toBe(false);
+    }
+  });
+
   it("reads the tenancy and takes a missing or unknown one as multi", () => {
     const base = { tenantId: "t", permissions: [], features: {} };
     expect(parseAccessResponse({ ...base, tenancy: "single" }).tenancy).toBe("single");
