@@ -11,6 +11,13 @@ export type UserResponse = JsonBody<paths["/api/v1/users/{userId}"]["get"]>;
 /** A role as the API shows it (`GET /api/v1/roles/{roleId}`). */
 export type RoleResponse = JsonBody<paths["/api/v1/roles/{roleId}"]["get"]>;
 
+/** A department as the API shows it (`GET /api/v1/departments/{departmentId}`). */
+export type DepartmentResponse = JsonBody<paths["/api/v1/departments/{departmentId}"]["get"]>;
+/** A member of a department (`GET /api/v1/departments/{departmentId}/members`): the id, the e-mail and the name of a user. */
+export type DepartmentMember = JsonBody<
+  paths["/api/v1/departments/{departmentId}/members"]["get"]
+>["items"][number];
+
 /** The body of an invitation. */
 export type InviteUserBody = JsonRequest<paths["/api/v1/users"]["post"]>;
 

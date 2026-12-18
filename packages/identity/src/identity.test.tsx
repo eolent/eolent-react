@@ -8,6 +8,7 @@ import { AccessProvider } from "@eolent/core/react";
 import { I18nProvider, ToastProvider, createTranslator, shellMessages, shellMessagesCs } from "@eolent/shell";
 import type { ReactNode } from "react";
 import {
+  DepartmentsPage,
   IdentityClientProvider,
   MissingClientError,
   RolesPage,
@@ -137,6 +138,9 @@ const all = [
   "Identity.Users.Disable",
   "Identity.Users.AssignRoles",
   "Identity.Roles.Read",
+  "Identity.Departments.Read",
+  "Identity.Departments.Create",
+  "Identity.Departments.Update",
 ];
 
 describe("the texts", () => {
@@ -176,6 +180,17 @@ describe("the module", () => {
       "identity.menu.users",
       "identity.menu.roles",
     ]);
+    const withDepartments = createAccess({
+      tenantId: "t",
+      permissions: ["Identity.Departments.Read"],
+      features: {},
+    });
+    expect(registry.routes(withDepartments).map((route) => route.path)).toEqual([
+      "/departments",
+      "/departments/:id",
+    ]);
+    expect(registry.menu(withDepartments).map((item) => item.label)).toEqual(["identity.menu.departments"]);
+    expect(identityModule().menu?.find((item) => item.id === "identity.menu.departments")?.order).toBe(82);
     // Nothing held, a similar name held, an unknown name held: no route, no menu entry.
     for (const permissions of [
       [],
@@ -183,6 +198,8 @@ describe("the module", () => {
       ["Identity.User.Read"],
       ["identity.users.read"],
       ["Identity.Roles"],
+      ["Identity.Departments"],
+      ["Identity.Departments.Create"],
     ]) {
       const access = createAccess({ tenantId: "t", permissions, features: {} });
       expect(registry.routes(access)).toEqual([]);
@@ -897,5 +914,292 @@ describe("the roles screen", () => {
     );
     expect(await screen.findByRole("heading", { name: "Role" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nová role" })).toBeTruthy();
+  });
+});
+
+const sales = {
+  id: "d1",
+  name: "Sales",
+  isActive: true,
+  version: "v1",
+  createdAt: "2026-11-01T10:00:00Z",
+  updatedAt: "2026-11-01T10:00:00Z",
+};
+const members = { items: [{ id: "u1", email: "jana@example.test", displayName: "Jana" }] };
+const petr = { ...jana, id: "u2", email: "petr@example.test", displayName: "Petr" };
+
+describe("the departments screen", () => {
+  it("lists the departments with their state, and offers a new one only to who may create one", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({
+        items: [sales, { ...sales, id: "d2", name: "Archive", isActive: false }],
+        nextCursor: null,
+      }),
+    });
+    const view = render(
+      <Wrapper client={client} permissions={["Identity.Departments.Read"]}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByText("Sales")).toBeTruthy();
+    expect(screen.getByText("Archive")).toBeTruthy();
+    expect(screen.getByText("Inactive")).toBeTruthy();
+    // The list declares no filter and no search: only the created column sorts.
+    expect(screen.queryByLabelText(/^Filter by/)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New department" })).toBeNull();
+    expect(calls[0]?.path).toBe("/api/v1/departments");
+    view.unmount();
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("button", { name: "New department" })).toBeTruthy();
+  });
+
+  it("creates a department with an idempotency key after checking the name, with one call for a double click", async () => {
+    let posts = 0;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => sales,
+      "GET /api/v1/departments/{departmentId}/members": () => ({ items: [] }),
+      "POST /api/v1/departments": async () => {
+        posts += 1;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return sales;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New department" }));
+    const dialog = await screen.findByRole("dialog", { name: "New department", hidden: true });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(await within(dialog).findByText("This field is required.")).toBeTruthy();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: " Sales " } });
+    const button = within(dialog).getByRole("button", { name: "Create" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "POST")).toBe(true);
+    });
+    expect(posts).toBe(1);
+    const post = calls.find((call) => call.method === "POST");
+    expect(post?.options).toMatchObject({ body: { name: "Sales" } });
+    expect((post?.options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toBeTruthy();
+    // The new department opens.
+    expect(await screen.findByRole("region", { name: /Sales/ })).toBeTruthy();
+  });
+
+  it("shows a taken name under the name field, on a create and on a rename", async () => {
+    const taken = (): never => {
+      throw problem(409, "Identity.Departments.NameTaken");
+    };
+    const { client } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => sales,
+      "GET /api/v1/departments/{departmentId}/members": () => members,
+      "POST /api/v1/departments": taken,
+      "PATCH /api/v1/departments/{departmentId}": taken,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New department" }));
+    const dialog = await screen.findByRole("dialog", { name: "New department", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "sales" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(await within(dialog).findByText("A department with this name exists already.")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(dialog).getByLabelText("Name"));
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    cleanup();
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "SALES" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("A department with this name exists already.")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("SALES");
+  });
+
+  it("renames a department with its version, sending only the name", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => sales,
+      "GET /api/v1/departments/{departmentId}/members": () => members,
+      "PATCH /api/v1/departments/{departmentId}": () => ({ ...sales, name: "Key accounts", version: "v2" }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Key accounts" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({
+      path: { departmentId: "d1" },
+      body: { name: "Key accounts" },
+      headers: { "If-Match": '"v1"' },
+    });
+  });
+
+  it("asks before it deactivates, does nothing on Cancel, and reactivates without asking", async () => {
+    let current: Record<string, unknown> = sales;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => current,
+      "GET /api/v1/departments/{departmentId}/members": () => members,
+      "PATCH /api/v1/departments/{departmentId}": (options) => {
+        const isActive = (options?.body as { isActive: boolean }).isActive;
+        current = { ...sales, isActive, version: isActive ? "v3" : "v2" };
+        return current;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate department" }));
+    const question = await screen.findByRole("dialog", {
+      name: "Deactivate the department Sales?",
+      hidden: true,
+    });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate department" }));
+    const again = await screen.findByRole("dialog", {
+      name: "Deactivate the department Sales?",
+      hidden: true,
+    });
+    fireEvent.click(within(again).getByRole("button", { name: "Deactivate department" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+    });
+    expect(calls.find((call) => call.method === "PATCH")?.options).toMatchObject({
+      path: { departmentId: "d1" },
+      body: { isActive: false },
+      headers: { "If-Match": '"v1"' },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Reactivate department" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.method === "PATCH").length).toBe(2);
+    });
+    expect(calls.filter((call) => call.method === "PATCH")[1]?.options).toMatchObject({
+      body: { isActive: true },
+      headers: { "If-Match": '"v2"' },
+    });
+  });
+
+  it("lists the members, adds one chosen from the users that are not members yet, and removes one, each with one call", async () => {
+    let current = members.items;
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => sales,
+      "GET /api/v1/departments/{departmentId}/members": () => ({ items: current }),
+      "GET /api/v1/users": () => ({ items: [jana, petr], nextCursor: null }),
+      "PUT /api/v1/departments/{departmentId}/members/{userId}": () => {
+        current = [...current, { id: "u2", email: "petr@example.test", displayName: "Petr" }];
+        return undefined;
+      },
+      "DELETE /api/v1/departments/{departmentId}/members/{userId}": () => {
+        current = current.filter((member) => member.id !== "u1");
+        return undefined;
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    expect(await screen.findByText("jana@example.test")).toBeTruthy();
+    // Jana is a member already: only Petr is offered.
+    const picker = await screen.findByLabelText<HTMLSelectElement>("User to add");
+    expect([...picker.options].map((option) => option.text)).toEqual([
+      "Choose a user",
+      "Petr (petr@example.test)",
+    ]);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add member" }).disabled).toBe(true);
+    fireEvent.change(picker, { target: { value: "u2" } });
+    const add = screen.getByRole("button", { name: "Add member" });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Remove Petr" })).toBeTruthy();
+    });
+    expect(calls.filter((call) => call.method === "PUT").length).toBe(1);
+    expect(calls.find((call) => call.method === "PUT")?.options).toMatchObject({
+      path: { departmentId: "d1", userId: "u2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Jana" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Remove Jana" })).toBeNull();
+    });
+    expect(calls.filter((call) => call.method === "DELETE").length).toBe(1);
+    expect(calls.find((call) => call.method === "DELETE")?.options).toMatchObject({
+      path: { departmentId: "d1", userId: "u1" },
+    });
+  });
+
+  it("shows the members read-only to a person who may not update, and no picker without the permission to read users", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+      "GET /api/v1/departments/{departmentId}": () => sales,
+      "GET /api/v1/departments/{departmentId}/members": () => members,
+      "GET /api/v1/users": () => ({ items: [jana, petr], nextCursor: null }),
+    });
+    const view = render(
+      <Wrapper client={client} permissions={["Identity.Departments.Read", "Identity.Users.Read"]}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    expect(await screen.findByText("jana@example.test")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove Jana" })).toBeNull();
+    expect(screen.queryByLabelText("User to add")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deactivate department" })).toBeNull();
+    view.unmount();
+    render(
+      <Wrapper client={client} permissions={["Identity.Departments.Read", "Identity.Departments.Update"]}>
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Sales" }));
+    expect(await screen.findByRole("button", { name: "Remove Jana" })).toBeTruthy();
+    expect(screen.queryByLabelText("User to add")).toBeNull();
+    expect(calls.filter((call) => call.path === "/api/v1/users").length).toBe(0);
+  });
+
+  it("renders in Czech", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/departments": () => ({ items: [sales], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={all} culture="cs">
+        <DepartmentsPage />
+      </Wrapper>,
+    );
+    expect(await screen.findByRole("heading", { name: "Oddělení" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nové oddělení" })).toBeTruthy();
   });
 });

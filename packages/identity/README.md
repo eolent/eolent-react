@@ -1,6 +1,6 @@
 # @eolent/identity
 
-The screens of the Identity module: the users of a tenant (invite, rename, disable and enable, their roles) and its roles (with the permissions each holds). It is a frontend module for the Eolent shell: it brings its routes, menu entries and permissions (the names of the backend manifest), and its texts in English and Czech.
+The screens of the Identity module: the users of a tenant (invite, rename, disable and enable, their roles) its roles (with the permissions each holds) and its departments (with their members). It is a frontend module for the Eolent shell: it brings its routes, menu entries and permissions (the names of the backend manifest), and its texts in English and Czech.
 
 Part of [Eolent](https://github.com/eolent/eolent), the open-source modular framework for multi-tenant business applications. This package is released together with the other `@eolent/*` packages, with one version.
 
@@ -24,9 +24,12 @@ catalog.register("identity", identityMessages);
 - `MissingClientError` (class): Thrown when a screen of the module is used without its client: a wiring mistake, never "no data".
 - `useClient` (function): The client of the nearest provider.
 - `identityMessages` (value): The texts of the Identity screens, by culture; every key starts with `identity.` (register them with `createMessageCatalog().register("identity", identityMessages)`).
-- `identityModule` (function): The frontend module of Identity: the users (the list and `/users/:id`, which opens one) and the roles (`/roles`, `/roles/:id`, with the grid of permissions), their menu entries in the group Administration, the create actions and the searches for the "Go to" palette, with the permissions of the backend manifest (`Identity.*`). Register it with `registry.register(identityModule())`, give the shell an `IdentityClientProvider`, and register `identityMessages` in the message catalog.
+- `identityModule` (function): The frontend module of Identity: the users (the list and `/users/:id`, which opens one) the roles (`/roles`, `/roles/:id`, with the grid of permissions) and the departments (`/departments`, `/departments/:id`, with their members), their menu entries in the group Administration, the create actions and the searches for the "Go to" palette, with the permissions of the backend manifest (`Identity.*`). Register it with `registry.register(identityModule())`, give the shell an `IdentityClientProvider`, and register `identityMessages` in the message catalog.
+- `DepartmentsPage` (function): The departments of the tenant: the list, the form of a new one (a name that is taken is shown under the field), and the detail of the selected one (`/departments/<id>`), a `RecordSection` with _Deactivate department_ (asks first; a department is never deleted) or _Reactivate department_, _Edit_ for the name, and the members as a related part: each member has _Remove_, and a picker of the users that are not members adds one (it needs `Identity.Users.Read` and `Identity.Departments.Update`).
 - `RolesPage` (function): The roles of the tenant: the list, the form of a new one, and the detail of the selected one (`/roles/<id>`), a `RecordSection` with _Edit_, _Delete role_ and the grid of its permissions as a related part; the tenant administrator role has neither _Edit_ nor _Delete role_.
 - `UsersPage` (function): The users of the tenant: a searchable list with a state filter, the form that invites one, and the detail of the selected one (`/users/<id>`), a `RecordSection` with _Disable user_ (asks first) or _Enable user_, _Edit_ for the name, and the roles as a related part (only their number without the permission to read roles).
+- `DepartmentMember` (type): A member of a department as the API shows it (`GET /api/v1/departments/{departmentId}/members`): the id, the e-mail and the name of a user.
+- `DepartmentResponse` (type): A department as the API shows it (`GET /api/v1/departments/{departmentId}`).
 - `PermissionItem` (type): One permission of the catalogue.
 - `RoleResponse` (type): A role as the API shows it (`GET /api/v1/roles/{roleId}`).
 - `UserResponse` (type): A user as the API shows it (`GET /api/v1/users/{userId}`).
