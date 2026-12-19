@@ -122,7 +122,7 @@ function Filter<T extends object>({
           onChange({ [id]: event.target.value });
         }}
       >
-        <option value="">{labels.any}</option>
+        <option value="">{filter.anyLabel ?? labels.any}</option>
         {filter.options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
