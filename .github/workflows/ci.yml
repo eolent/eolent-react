@@ -95,6 +95,7 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          ref: feat/sign-in-reset
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           persist-credentials: false
           path: eolent-dotnet
@@ -236,6 +237,7 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          ref: feat/sign-in-reset
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           # The token is not left in eolent-dotnet/.git/config for the later steps.
           persist-credentials: false
@@ -349,6 +351,7 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          ref: feat/sign-in-reset
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           persist-credentials: false
           path: eolent-dotnet
