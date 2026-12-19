@@ -1,5 +1,11 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.13
+
+### Minor Changes
+
+- The descriptions follow eolent-dotnet main: the users list can be filtered by `awaitingMove` (`filter[awaitingMove]`), a user carries `awaitingMove`, and the platform description (`openapi/platform.v1.json`) holds the operation `identityUsersResetSignIn`, `POST /api/v1/users/{userId}/actions/reset-sign-in`. The descriptions of departments and of the own-records errors, and the owner columns as filters of the sample's lists, are in the generated types too. An operation whose request body is optional now accepts `body` in its options (it was refused by the types).
+
 ## 0.2.0-alpha.12
 
 ### Minor Changes

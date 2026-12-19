@@ -1,5 +1,11 @@
 # @eolent/core
 
+## 0.2.0-alpha.13
+
+### Minor Changes
+
+- Own records (hub ADR 0034): `@eolent/core` reads an optional `userId` of `GET /api/v1/me/access` (the caller's own user record).
+
 ## 0.2.0-alpha.12
 
 ### Patch Changes

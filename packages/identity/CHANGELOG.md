@@ -1,5 +1,12 @@
 # @eolent/identity
 
+## 0.2.0-alpha.13
+
+### Minor Changes
+
+- The departments screens (own records, hub ADR 0034): `DepartmentsPage` registers `/departments` and `/departments/:id` (menu entry in the group Administration, order 82, `Identity.Departments.Read`; a create action with `Identity.Departments.Create`; a search for the "Go to" palette). The detail renames, deactivates (asks first) and reactivates a department, and lists its members with _Remove_ and a picker of the tenant's users to add one. English and Czech texts.
+- The users screen shows who is awaiting a move to a new identity provider: an _Awaiting move_ column and filter (`filter[awaitingMove]`) and the field on the open user. _Reset sign-in_ (`POST /api/v1/users/{userId}/actions/reset-sign-in`, permission `Identity.Users.ResetSignIn`, not offered for a disabled user) asks first and says plainly that whoever controls the e-mail address can then sign in as that person; a caller who holds `Identity.Roles.Grant` and `Identity.Users.AssignRoles` can type a new address, and a refusal is shown as the backend words it. English and Czech texts.
+
 ## 0.2.0-alpha.12
 
 ### Minor Changes

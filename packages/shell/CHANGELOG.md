@@ -1,5 +1,12 @@
 # @eolent/shell
 
+## 0.2.0-alpha.13
+
+### Minor Changes
+
+- Own records (hub ADR 0034): `OwnerScopeFilter` and `useOwnerScope` (the _Mine_ and _All_ choice of a list, kept in the address) and `OwnerSelect` (the department select of a form), with English and Czech texts.
+- Files while a record is created (hub decision FA4): `FilesToAdd` and `useFilesAtCreation` let a create form choose files that are sent once the record is saved, one after the other; a refused file leaves the record in place and a notice names the files to add again from its page.
+
 ## 0.2.0-alpha.12
 
 ### Minor Changes
