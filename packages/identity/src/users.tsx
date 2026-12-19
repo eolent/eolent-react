@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import type { FilterableProperties, SortableProperties } from "@eolent/api-client";
@@ -28,7 +28,7 @@ type UsersPath = "/api/v1/users";
 type UserRow = UserResponse;
 // What the list declares (x-eolent-sortable and x-eolent-filterable); the search `q` is the list's own parameter and stays in the toolbar.
 const sortable: readonly SortableProperties[UsersPath][] = ["createdAt"];
-const filterable: readonly FilterableProperties[UsersPath][] = ["status"];
+const filterable: readonly FilterableProperties[UsersPath][] = ["status", "awaitingMove"];
 
 function useInviteSpecs(): readonly FieldSpec[] {
   const t = useT();
@@ -108,6 +108,21 @@ export function UsersPage(): ReactNode {
             ? t(`identity.status.${user.status}`)
             : user.status,
       },
+      {
+        id: "awaitingMove",
+        header: t("identity.field.awaitingMove"),
+        filter: {
+          kind: "select",
+          options: [
+            { value: "true", label: t("identity.awaitingMove.yes") },
+            { value: "false", label: t("identity.awaitingMove.no") },
+          ],
+        },
+        // The badge only where somebody is waiting: a list with nobody to move shows an empty column, as it should.
+        cell: (user) =>
+          user.awaitingMove ? <Badge variant="secondary">{t("identity.awaitingMove.badge")}</Badge> : null,
+        value: (user) => (user.awaitingMove ? t("identity.awaitingMove.badge") : ""),
+      },
       { id: "roles", header: t("identity.field.roles"), cell: (user) => user.roleIds.length },
       { id: "lastSeenAt", header: t("identity.field.lastSeenAt"), cell: (user) => date(user.lastSeenAt) },
       {
@@ -132,13 +147,18 @@ export function UsersPage(): ReactNode {
       deps={[client]}
       load={(query, signal) => {
         const status = query.filter.status;
+        const awaitingMove = query.filter.awaitingMove;
+        const filter = {
+          ...(status === undefined || status === "" ? {} : { status }),
+          ...(awaitingMove === "true" || awaitingMove === "false" ? { awaitingMove } : {}),
+        };
         return client.get("/api/v1/users", {
           query: {
             ...pageParameters(query, 25),
             ...(query.q === undefined ? {} : { q: query.q }),
           },
           sort: query.sort,
-          ...(status === undefined || status === "" ? {} : { filter: { status } }),
+          ...(Object.keys(filter).length === 0 ? {} : { filter }),
           signal,
         });
       }}
@@ -279,6 +299,7 @@ function useDetailSpecs(): readonly FieldSpec[] {
       tones: { invited: "secondary", active: "default", disabled: "secondary" },
     },
     { name: "roleCount", label: t("identity.field.roles"), display: "number", readOnly: true },
+    { name: "awaitingMove", label: t("identity.field.awaitingMove"), display: "boolean", readOnly: true },
     { name: "lastSeenAt", label: t("identity.field.lastSeenAt"), display: "datetime", readOnly: true },
     { name: "createdAt", label: t("identity.field.createdAt"), display: "datetime", readOnly: true },
   ];
@@ -293,6 +314,12 @@ function UserDetail(props: {
   const t = useT();
   const client = useClient();
   const mayAssign = usePermission("Identity.Users.AssignRoles");
+  // Only a tenant administrator may give a new e-mail address (hub plan change-of-issuer, section 4). The API has no flag for it, so the field is offered to a caller who may both grant permissions and give roles, which is the
+  // administrator in practice; the backend decides, and a refusal is shown as it answers (403 Eolent.PermissionNotHeld).
+  const mayGrant = usePermission("Identity.Roles.Grant");
+  const mayGiveAddress = mayGrant && mayAssign;
+  // What the confirmation's field holds; it starts empty each time the question opens (`ResetAddress` writes it).
+  const newEmail = useRef("");
   const fields = useDetailSpecs();
   return (
     <RecordSection<UserRecord>
@@ -317,6 +344,33 @@ function UserDetail(props: {
           }),
           success: t("identity.disabled"),
           run: (user) => client.post("/api/v1/users/{userId}/actions/disable", { path: { userId: user.id } }),
+        },
+        {
+          id: "resetSignIn",
+          label: t("identity.action.resetSignIn"),
+          permission: "Identity.Users.ResetSignIn",
+          // The backend refuses a disabled user (409 Identity.Users.ResetDisabled): enable it first.
+          shown: (user) => user.status !== "disabled",
+          ask: (user) => ({
+            title: t("identity.resetSignIn.title", { name: user.displayName ?? user.email }),
+            detail: (
+              <ResetSignInQuestion
+                mayGiveAddress={mayGiveAddress}
+                onAddress={(value) => {
+                  newEmail.current = value;
+                }}
+              />
+            ),
+            confirmLabel: t("identity.action.resetSignIn"),
+          }),
+          success: t("identity.resetSignIn.done"),
+          run: (user) => {
+            const email = mayGiveAddress ? newEmail.current.trim() : "";
+            return client.post("/api/v1/users/{userId}/actions/reset-sign-in", {
+              path: { userId: user.id },
+              body: email === "" ? {} : { email },
+            });
+          },
         },
         {
           id: "enable",
@@ -347,6 +401,52 @@ function UserDetail(props: {
       onChanged={props.onChanged}
       onClose={props.onClose}
     />
+  );
+}
+
+/** What the reset of one person's sign-in does, said plainly, and for a caller who may give one, the optional new address. */
+function ResetSignInQuestion(props: {
+  readonly mayGiveAddress: boolean;
+  readonly onAddress: (value: string) => void;
+}): ReactNode {
+  const t = useT();
+  const { onAddress } = props;
+  const [value, setValue] = useState("");
+  useEffect(() => {
+    // The question opens with an empty field, whatever an earlier one held.
+    onAddress("");
+  }, [onAddress]);
+  const specs = useMemo<readonly FieldSpec[]>(
+    () => [
+      {
+        name: "email",
+        label: t("identity.resetSignIn.email"),
+        help: t("identity.resetSignIn.emailHelp"),
+        type: "email",
+        maxLength: 320,
+      },
+    ],
+    [t],
+  );
+  return (
+    <Stack gap="md">
+      <Text size="base">{t("identity.resetSignIn.detail")}</Text>
+      <Text size="base" tone="muted">
+        {t("identity.resetSignIn.warning")}
+      </Text>
+      {props.mayGiveAddress ? (
+        <Fields
+          prefix="reset-sign-in"
+          specs={specs}
+          values={{ email: value }}
+          errors={{}}
+          onChange={(_name, next) => {
+            setValue(next);
+            onAddress(next);
+          }}
+        />
+      ) : null}
+    </Stack>
   );
 }
 

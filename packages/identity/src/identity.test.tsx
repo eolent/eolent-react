@@ -582,6 +582,160 @@ describe("the users screen", () => {
     expect(screen.queryByRole("button", { name: "Disable user" })).toBeNull();
   });
 
+  it("shows who is awaiting a move as a badge, and filters the list with filter[awaitingMove]", async () => {
+    const waiting = {
+      ...jana,
+      id: "u2",
+      email: "petr@example.test",
+      displayName: "Petr",
+      awaitingMove: true,
+    };
+    const { client, calls } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [{ ...jana, awaitingMove: false }, waiting], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={["Identity.Users.Read"]}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    await screen.findByText("Petr");
+    expect(
+      within(screen.getByRole("row", { name: /petr@example.test/ })).getByText("Awaiting move"),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("row", { name: /jana@example.test/ })).queryByText("Awaiting move"),
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText("Filter by Awaiting a move"), { target: { value: "true" } });
+    await waitFor(() => {
+      expect(calls.at(-1)?.options).toMatchObject({ filter: { awaitingMove: "true" } });
+    });
+  });
+
+  const resetPermissions = [...all, "Identity.Users.ResetSignIn"];
+
+  it("resets the sign-in of one person after a plain warning, with the new address only when one is typed", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => ({ ...jana, awaitingMove: true }),
+      "POST /api/v1/users/{userId}/actions/reset-sign-in": () => ({ ...jana, status: "invited" }),
+    });
+    render(
+      <Wrapper client={client} permissions={resetPermissions}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset sign-in" }));
+    const question = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    expect(
+      within(question).getByText(/Whoever controls the e-mail address can then sign in as this person/),
+    ).toBeTruthy();
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(calls.some((call) => call.path.endsWith("/reset-sign-in"))).toBe(false);
+    // Without an address: an empty body.
+    fireEvent.click(screen.getByRole("button", { name: "Reset sign-in" }));
+    const again = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    fireEvent.click(within(again).getByRole("button", { name: "Reset sign-in" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/reset-sign-in"))).toHaveLength(1);
+    });
+    expect(calls.find((call) => call.path.endsWith("/reset-sign-in"))?.options).toMatchObject({
+      path: { userId: "u1" },
+      body: {},
+    });
+    // With an address, typed in the question.
+    fireEvent.click(await screen.findByRole("button", { name: "Reset sign-in" }));
+    const third = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    fireEvent.change(within(third).getByLabelText("New e-mail address"), {
+      target: { value: " jana@new.example.test " },
+    });
+    fireEvent.click(within(third).getByRole("button", { name: "Reset sign-in" }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.path.endsWith("/reset-sign-in"))).toHaveLength(2);
+    });
+    expect(calls.filter((call) => call.path.endsWith("/reset-sign-in"))[1]?.options).toMatchObject({
+      body: { email: "jana@new.example.test" },
+    });
+  });
+
+  it("offers no address to a caller who is not an administrator, and no reset without its permission or for a disabled user", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+    });
+    const view = render(
+      <Wrapper client={client} permissions={["Identity.Users.Read", "Identity.Users.ResetSignIn"]}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset sign-in" }));
+    const question = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    expect(within(question).queryByLabelText("New e-mail address")).toBeNull();
+    view.unmount();
+    const without = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+    });
+    render(
+      <Wrapper client={without.client} permissions={all}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    await screen.findByRole("region", { name: "Jana Active" });
+    expect(screen.queryByRole("button", { name: "Reset sign-in" })).toBeNull();
+  });
+
+  it("does not offer the reset for a disabled user", async () => {
+    const disabled = { ...jana, status: "disabled" };
+    const { client } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [disabled], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => disabled,
+    });
+    render(
+      <Wrapper client={client} permissions={resetPermissions}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    await screen.findByRole("button", { name: "Enable user" });
+    expect(screen.queryByRole("button", { name: "Reset sign-in" })).toBeNull();
+  });
+
+  it.each([
+    [403, "Eolent.PermissionNotHeld", "You do not hold every permission this person has."],
+    [409, "Identity.Users.ResetSelf", "You cannot reset your own sign-in."],
+    [409, "Identity.Users.ResetDisabled", "Enable the user first."],
+    [409, "Identity.Roles.LastAdministrator", "This is the last active administrator."],
+    [409, "Identity.Users.EmailTaken", "Another user has this address."],
+  ])("shows the refusal %i %s as the backend words it", async (status, code, detail) => {
+    const { client } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+      "POST /api/v1/users/{userId}/actions/reset-sign-in": () => {
+        throw new ApiError({
+          type: `urn:eolent:error:${code}`,
+          title: "Refused",
+          status,
+          code,
+          detail,
+          traceId: "trace-1",
+        });
+      },
+    });
+    render(
+      <Wrapper client={client} permissions={resetPermissions}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset sign-in" }));
+    const question = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    fireEvent.click(within(question).getByRole("button", { name: "Reset sign-in" }));
+    expect(await screen.findByText(detail)).toBeTruthy();
+  });
+
   it("renders in Czech", async () => {
     const { client } = fakeClient({ "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }) });
     render(
@@ -591,6 +745,7 @@ describe("the users screen", () => {
     );
     expect(await screen.findByRole("heading", { name: "Uživatelé" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pozvat uživatele" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: /Čeká na přesun/ })).toBeTruthy();
   });
 
   it("fails loudly without a client provider", () => {
