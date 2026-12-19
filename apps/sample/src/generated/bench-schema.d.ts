@@ -1121,7 +1121,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The users of the current tenant, newest first; filter[status]=invited, active or disabled; q searches e-mail address and display name. */
+        /** The users of the current tenant, newest first; filter[status]=invited, active or disabled; filter[awaitingMove]=true lists the users still bound to the former issuer while a change of identity provider is under way; q searches e-mail address and display name. */
         get: operations["identityUsersList"];
         put?: never;
         /** Invite a user: the person signs in at the identity provider with this e-mail address and is bound to the invitation. */
@@ -1178,6 +1178,23 @@ export interface paths {
         put?: never;
         /** Enable a disabled user again. Enabling an enabled user changes nothing. */
         post: operations["identityUsersEnable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{userId}/actions/reset-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a user's issuer and subject away and invite the user again, with the same id and roles; the person accepts the invitation by a verified address as anybody does. An optional new email address (a tenant administrator only) hands the person to whoever controls it. The caller must hold every permission the user's roles give. Not for oneself, the last active administrator or a disabled user. */
+        post: operations["identityUsersResetSignIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8048,7 +8065,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The users of the current tenant, newest first; filter[status]=invited, active or disabled; q searches e-mail address and display name. */
+            /** @description The users of the current tenant, newest first; filter[status]=invited, active or disabled; filter[awaitingMove]=true lists the users still bound to the former issuer while a change of identity provider is under way; q searches e-mail address and display name. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8070,6 +8087,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            awaitingMove: boolean;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -8151,6 +8169,7 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
@@ -8235,6 +8254,7 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
@@ -8322,6 +8342,7 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
@@ -8415,6 +8436,7 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
@@ -8490,6 +8512,90 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    identityUsersResetSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default null */
+                    email?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Take a user's issuer and subject away and invite the user again, with the same id and roles; the person accepts the invitation by a verified address as anybody does. An optional new email address (a tenant administrator only) hands the person to whoever controls it. The caller must hold every permission the user's roles give. Not for oneself, the last active administrator or a disabled user. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        email: string;
+                        displayName: string | null;
+                        status: string;
+                        source: string;
+                        roleIds: string[];
+                        /** Format: date-time */
+                        lastSeenAt: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
@@ -8566,6 +8672,7 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        awaitingMove: boolean;
                     };
                 };
             };
