@@ -1,5 +1,17 @@
 # @eolent/web
 
+## 0.2.0-alpha.13
+
+### Minor Changes
+
+- Own records (hub ADR 0034): `@eolent/web` reads an `owner` block in an entity definition (`rule`, `readAllPermission`, `writeAllPermission`) and writes the owner column, the _Mine_ and _All_ choice for a person who holds ReadAll, the owner read-only on a person-owned record and a department picker in the forms of a department-owned entity, with a shared `owners.tsx` and tests; an entity without the block is written as before.
+- Files while a record is created: the generated create form of an entity with `"attachments": true` shows the chooser to a person who holds the entity's Update permission.
+
+### Patch Changes
+
+- The generated detail of an entity with `"attachments": true` that cannot be removed defines `t`, which the title of its files part uses; before, the screen did not compile.
+- The generated tests of an owned entity no longer match the list's columns menu when they check that the form has no owner field, wait for the caller's one department to be chosen before _Create_, and check that the department is not an editable select for a person who may not give records away without failing on the page's other selects.
+
 ## 0.2.0-alpha.12
 
 ### Minor Changes
