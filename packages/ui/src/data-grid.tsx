@@ -32,6 +32,8 @@ export type GridFilter =
   | {
       readonly kind: "select";
       readonly options: readonly { readonly value: string; readonly label: string }[];
+      /** The text of the empty first option of this filter, already localized; without it the grid's `labels.any` is used. For a column the grid-wide text does not fit ("Any state" over a yes/no column). */
+      readonly anyLabel?: string;
     }
   | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" };
 
@@ -197,7 +199,7 @@ function FilterCell<T extends object>({
           onChange({ [id]: event.target.value });
         }}
       >
-        <option value="">{labels.any}</option>
+        <option value="">{filter.anyLabel ?? labels.any}</option>
         {filter.options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
