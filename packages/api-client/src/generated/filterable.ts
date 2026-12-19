@@ -8,7 +8,7 @@ export interface FilterableProperties {
   "/api/v1/registers": "departmentId";
   "/api/v1/tenants": "status";
   "/api/v1/tickets": "ownerUserId";
-  "/api/v1/users": "status";
+  "/api/v1/users": "status" | "awaitingMove";
   "/api/v1/webhook-deliveries": "subscriptionId" | "status";
   "/api/v1/widgets": "name";
 }
