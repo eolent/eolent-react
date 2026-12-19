@@ -47,6 +47,12 @@ type HeaderParameters<O> = O extends { parameters: { header: infer H } }
   : never;
 
 type BodyContent<O> = O extends { requestBody: { content: infer C } } ? C[keyof C] : never;
+// An operation whose request body is optional (`requestBody?:` in the generated types, such as the reset of a sign-in with its optional address) takes `body` but does not require it.
+type OptionalBodyContent<O> = [BodyContent<O>] extends [never]
+  ? O extends { requestBody?: { content: infer C } }
+    ? C[keyof C]
+    : never
+  : never;
 
 type SuccessStatus = 200 | 201 | 202;
 type ResponseBody<O> = O extends { responses: infer R }
@@ -73,6 +79,7 @@ export type RequestOptions<
 > = Required_<"path", PathParameters<O>> &
   Optional_<"query", QueryParameters<O>> &
   Required_<"body", BodyContent<O>> &
+  Optional_<"body", OptionalBodyContent<O>> &
   FilterOption<P, F> &
   SortOption<P, S> &
   HeaderOption<O> & {

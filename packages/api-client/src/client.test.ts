@@ -363,6 +363,20 @@ describe("the typed client", () => {
       // @ts-expect-error the required header must be the If-Match header
       void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { Other: "x" } });
       void client.patch("/api/v1/widgets/{widgetId}", { ...change, headers: { "If-Match": '"v1"' } });
+      // An optional body (the new address of a sign-in reset) may be left out or given, and is still checked when given.
+      void client.post("/api/v1/users/{userId}/actions/reset-sign-in", { path: { userId: "1" } });
+      void client.post("/api/v1/users/{userId}/actions/reset-sign-in", { path: { userId: "1" }, body: {} });
+      void client.post("/api/v1/users/{userId}/actions/reset-sign-in", {
+        path: { userId: "1" },
+        body: { email: "a@example.test" },
+      });
+      void client.post("/api/v1/users/{userId}/actions/reset-sign-in", {
+        path: { userId: "1" },
+        // @ts-expect-error the optional body has an email and nothing else
+        body: { mail: "a@example.test" },
+      });
+      // @ts-expect-error an operation without a request body takes none
+      void client.post("/api/v1/users/{userId}/actions/disable", { path: { userId: "1" }, body: {} });
       // @ts-expect-error widgets can be filtered by name only, as the description declares
       void client.get("/api/v1/widgets", { filter: { nonsense: "x" } });
       void client.get("/api/v1/widgets", { sort: ["name", "-createdAt"] });

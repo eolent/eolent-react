@@ -34,6 +34,19 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.disable.title": "Disable {name}?",
     "identity.disable.detail":
       "They are refused on their next call, whatever token they hold. You can enable them again.",
+    "identity.field.awaitingMove": "Awaiting a move",
+    "identity.awaitingMove.yes": "Awaiting a move",
+    "identity.awaitingMove.no": "Not awaiting a move",
+    "identity.awaitingMove.badge": "Awaiting move",
+    "identity.action.resetSignIn": "Reset sign-in",
+    "identity.resetSignIn.title": "Reset the sign-in of {name}?",
+    "identity.resetSignIn.detail":
+      "The person loses the issuer and subject they signed in with, keeps their id, roles and history, and is invited again: they sign in by a verified e-mail address, as anybody does.",
+    "identity.resetSignIn.warning":
+      "Whoever controls the e-mail address can then sign in as this person, with all their roles. A new address hands the person to whoever controls it.",
+    "identity.resetSignIn.email": "New e-mail address",
+    "identity.resetSignIn.emailHelp": "Leave empty to keep the address the person has.",
+    "identity.resetSignIn.done": "The sign-in is reset: the person is invited again.",
     "identity.menu.roles": "Roles",
     "identity.search.roles": "Roles",
     "identity.roles.title": "Roles",
@@ -117,6 +130,19 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.disable.title": "Zakázat uživatele {name}?",
     "identity.disable.detail":
       "Při dalším volání bude odmítnut, ať drží jakýkoli token. Můžete ho znovu povolit.",
+    "identity.field.awaitingMove": "Čeká na přesun",
+    "identity.awaitingMove.yes": "Čeká na přesun",
+    "identity.awaitingMove.no": "Nečeká na přesun",
+    "identity.awaitingMove.badge": "Čeká na přesun",
+    "identity.action.resetSignIn": "Obnovit přihlášení",
+    "identity.resetSignIn.title": "Obnovit přihlášení uživatele {name}?",
+    "identity.resetSignIn.detail":
+      "Uživatel přijde o vydavatele a subjekt, kterými se přihlašoval, zachová si id, role i historii a je pozván znovu: přihlásí se ověřenou e-mailovou adresou jako kdokoli jiný.",
+    "identity.resetSignIn.warning":
+      "Kdo ovládá e-mailovou adresu, se pak může přihlásit jako tento uživatel se všemi jeho rolemi. Nová adresa předá uživatele tomu, kdo ji ovládá.",
+    "identity.resetSignIn.email": "Nová e-mailová adresa",
+    "identity.resetSignIn.emailHelp": "Nechte prázdné, aby uživatel zůstal u své adresy.",
+    "identity.resetSignIn.done": "Přihlášení je obnoveno: uživatel je pozván znovu.",
     "identity.menu.roles": "Role",
     "identity.search.roles": "Role",
     "identity.roles.title": "Role",
