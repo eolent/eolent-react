@@ -147,6 +147,14 @@ pnpm e2e:screenshots -g invoices   # further arguments go to playwright test
 
 The packages point at `src` inside the repository and at `dist` when packed (`publishConfig`). `pnpm build` compiles each package with `scripts/build-package.ts` (extensions rewritten to `.js` in the JavaScript and the declarations); a new package needs a `tsconfig.build.json`, the `build` script, `files`, `publishConfig` and a README like the others. `pnpm check:packages` and `pnpm check:consumer` check the tarballs and install them into an empty project; both run in CI. The add-on modules (Parties, Invoicing) are published from repositories of their own (hub ADR 0013); a package of the kit that is `private` is skipped by the package check.
 
+## Pinned sibling and the bump workflow
+
+CI reads eolent-dotnet at the commit in `dotnet-ref.txt` (`scripts/checkout-sibling.sh`). `.github/workflows/bump-refs.yml` moves that pin: on weekday mornings (UTC) and on `workflow_dispatch` it compares the pin with the head of eolent-dotnet's `main` and, if they differ, force-updates the automation-only branch `bump/dotnet-ref` and opens or updates one pull request, "Bump eolent-dotnet pin to <short sha>", listing the sibling's commits in between. A person reviews and merges it; nothing merges automatically, and a second run with nothing new changes nothing.
+
+**The `bump` environment rule.** The workflow gets a GitHub App token from the Actions variable `BUMP_APP_ID` and the secret `BUMP_APP_PRIVATE_KEY`, which is stored in the environment `bump` (deployable from the default branch only). Only `bump-refs.yml` on the default branch may declare `BUMP_APP_PRIVATE_KEY` or `environment: bump`, and its triggers stay `schedule` and `workflow_dispatch` (never `pull_request`, `pull_request_target` or `push`). A review of any pull request that touches `.github/workflows` checks this.
+
+**How a coupled change flows** (the plan is `docs/plans/coupled-pr-ci.md` in eolent/eolent): the pull request in the repository whose code the other needs goes first and is green alone; the pull request here sets `dotnet-ref.txt` to its head commit and is green alone too. Merge the sibling first, with a merge commit, so that the pinned commit stays on its `main`. The `pin-on-main` job of `ci.yml` warns (an annotation, never a red run) while the pinned commit is not on eolent-dotnet's default branch; if the sibling was squash-merged, move the pin to the merged commit before merging here. A change to a platform operation's description follows the plan's section 4.4.
+
 ## Rules
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.
