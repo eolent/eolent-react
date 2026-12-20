@@ -103,7 +103,21 @@ function Things(props: { readonly harness: Harness }): ReactNode {
       columns={columns}
       getRowId={(thing) => thing.id}
       empty={{ none: "No things yet." }}
-      actions={<button type="button">Refresh now</button>}
+      actions={(controls) => (
+        <>
+          <button type="button">Refresh now</button>
+          <button
+            type="button"
+            onClick={() => {
+              // As a collection action does after its success: the list is loaded again.
+              harness.added.push(gamma);
+              controls.reload();
+            }}
+          >
+            Sync everything
+          </button>
+        </>
+      )}
       gridLabels={{ any: "Every state" }}
       dialogs={(controls) => (
         <button
@@ -298,6 +312,14 @@ describe("ListPage", () => {
     expect(await screen.findByText("Beta")).toBeTruthy();
     expect(harness.queries.at(-1)?.cursor).toBe("page-2");
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("gives its actions the page controls: a function of them loads the list again", async () => {
+    render(<App harness={makeHarness()} moves={[]} />);
+    expect(await screen.findByText("Alpha")).toBeTruthy();
+    expect(screen.queryByText("Gamma")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sync everything" }));
+    expect(await screen.findByText("Gamma")).toBeTruthy();
   });
 
   it("gives the dialogs reload and setSelected: a made record is listed and opened at its address", async () => {
