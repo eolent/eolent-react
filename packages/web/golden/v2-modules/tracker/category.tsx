@@ -129,16 +129,20 @@ export function CategoryPage(): ReactNode {
         </Allowed>
       ),
     },
-    actions: (
-      <Allowed permission="Tracker.Categories.Create">
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-        >
-          {t("tracker.category.new")}
-        </Button>
-      </Allowed>
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
+        <Allowed permission="Tracker.Categories.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.category.new")}
+          </Button>
+        </Allowed>
+        {/* eolent:collection-actions */}
+      </>
     ),
     detail: (id, close, controls) => <CategoryDetail id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) => (

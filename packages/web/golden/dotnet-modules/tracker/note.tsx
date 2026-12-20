@@ -98,16 +98,20 @@ export function NotePage(): ReactNode {
         </Allowed>
       ),
     },
-    actions: (
-      <Allowed permission="Tracker.Notes.Create">
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-        >
-          {t("tracker.note.new")}
-        </Button>
-      </Allowed>
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
+        <Allowed permission="Tracker.Notes.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.note.new")}
+          </Button>
+        </Allowed>
+        {/* eolent:collection-actions */}
+      </>
     ),
     detail: (id, close, controls) => <NoteDetail id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) => (
