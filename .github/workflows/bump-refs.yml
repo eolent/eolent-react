@@ -66,6 +66,15 @@ jobs:
           # One pull request: if the bump branch already pins this very commit and its pull request is open, there is nothing new.
           open_pr=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --json number --jq '.[0].number // empty')
           on_branch=$(gh api "repos/$GH_REPO/contents/$REF_FILE?ref=$BRANCH" --jq '.content' 2>/dev/null | base64 -d 2>/dev/null | tr -d '[:space:]' || true)
+          # A bump pull request for this very commit that a person closed without merging is not opened again: it stays closed until the sibling's main moves to a newer commit.
+          title="Bump $SIBLING pin to ${new:0:7}"
+          if [[ -z "$open_pr" ]]; then
+            seen=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state all --json title --jq "[.[] | select(.title == \"$title\")] | length")
+            if [[ "$seen" != 0 ]]; then
+              echo "Declined earlier, waiting for a newer commit: a pull request \"$title\" was closed without a new pin since."
+              exit 0
+            fi
+          fi
           if [[ -n "$open_pr" && "$on_branch" == "$new" ]]; then
             echo "Pull request #$open_pr already pins $new. Nothing to do."
             exit 0
@@ -115,7 +124,6 @@ jobs:
           export GIT_CONFIG_VALUE_0
           git push --force "https://github.com/$GH_REPO.git" "HEAD:refs/heads/$BRANCH"
 
-          title="Bump $SIBLING pin to $short"
           if [[ -n "$open_pr" ]]; then
             gh pr edit "$open_pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
             echo "Updated pull request #$open_pr."
