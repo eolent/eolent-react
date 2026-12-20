@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useAsk } from "./ask.tsx";
 import { newIdempotencyKey, useChange } from "./data.tsx";
 import { useT } from "./i18n.tsx";
+import { ProblemAlert } from "./problem.tsx";
 import type { RecordAsk } from "./record-section.tsx";
 
 /** The props of `CollectionAction`: a button in the `actions` of a list page that runs an action on the whole collection (`POST /api/v1/<plural>/actions/<verb>`). */
@@ -22,7 +23,7 @@ export interface CollectionActionProps {
   readonly permission?: string;
   /** A question before the action (a sync that costs something may ask); the cancel text is the shell's. */
   readonly ask?: RecordAsk;
-  /** The toast after a success (already localized); `null` shows none; the shell's _Saved_ when left out. A refusal is always a toast. */
+  /** The toast after a success (already localized); `null` shows none; the shell's _Saved_ when left out. A refusal is a toast, or, where the page has no toast provider, an alert beside the button. */
   readonly success?: string | null;
   /** What to do with the answer after a success (show the counts a sync returned), before `onDone`. */
   readonly then?: (result: unknown) => void;
@@ -72,8 +73,12 @@ function ActionButton(props: CollectionActionProps): ReactNode {
         if (done === undefined) {
           return;
         }
-        then?.(done.value);
-        onDone();
+        // The list is loaded again even when the caller's `then` throws.
+        try {
+          then?.(done.value);
+        } finally {
+          onDone();
+        }
       });
   };
   return (
@@ -91,6 +96,7 @@ function ActionButton(props: CollectionActionProps): ReactNode {
       >
         {label}
       </Button>
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {dialog}
     </>
   );

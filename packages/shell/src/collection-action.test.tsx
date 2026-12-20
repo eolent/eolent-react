@@ -138,4 +138,15 @@ describe("CollectionAction", () => {
     });
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("shows a refusal beside the button when no toast provider is mounted", async () => {
+    const run = vi.fn<(key: string) => Promise<unknown>>(() => Promise.reject(refusal()));
+    render(
+      <AccessProvider access={createAccess({ tenantId: "t", permissions: [], features: {} })}>
+        <CollectionAction label="Sync" run={run} onDone={vi.fn()} />
+      </AccessProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sync" }));
+    expect(await screen.findByText("The supplier refused the sync")).toBeTruthy();
+  });
 });
