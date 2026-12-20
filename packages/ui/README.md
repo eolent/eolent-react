@@ -120,7 +120,7 @@ describeUiContract({ name: "@example/eolent-ui", ui, stylesheet: () => readFile(
 - `DataGridLabels` (type): The localized texts of a `DataGrid` (`filterBy`, `from`, `to`, `any`, `columns`, `loading`).
 - `DataGridProps` (type): The props of `DataGrid`. `onVisibleColumnsChange(ids)` is called with the columns shown, in order, when the grid appears and after every change in the columns menu; an implementation that does not call it makes an export hold every column.
 - `GridColumn` (type): One column of a `DataGrid`: `id` (the API's property), `header`, `cell`, and optionally `sortable`, `filter`, `hideable`, `initiallyHidden` (starts hidden; a column whose filter is already set starts visible), `className` and `value` (a `GridValue` for an export of the list; the grid never reads it).
-- `GridFilter` (type): The filter control of a column: `text`, `select` with its options, or `range` of `date`, `datetime` (date and time to the minute) or `number`.
+- `GridFilter` (type): The filter control of a column: `text`, `select` with its options (and optionally `anyLabel`, the text of its empty first option, instead of `labels.any`), or `range` of `date`, `datetime` (date and time to the minute) or `number`.
 - `GridValue` (type): A value of a column for an export: a text, a number, a yes/no, `{ date }` (a calendar date) or `{ dateTime }` (a moment), as the API writes them.
 - `GridFilters` (type): The filter values of a `DataGrid` by key; a missing or empty key is no filter.
 - `GridSort` (type): One sorted column, `{ id, desc }`; the list is in priority order.

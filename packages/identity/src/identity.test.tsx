@@ -605,7 +605,12 @@ describe("the users screen", () => {
     expect(
       within(screen.getByRole("row", { name: /jana@example.test/ })).queryByText("Awaiting move"),
     ).toBeNull();
-    fireEvent.change(screen.getByLabelText("Filter by Awaiting a move"), { target: { value: "true" } });
+    const moveFilter = screen.getByLabelText("Filter by Awaiting a move");
+    expect(within(moveFilter).getAllByRole("option")[0]?.textContent).toBe("Any");
+    expect(within(screen.getByLabelText("Filter by State")).getAllByRole("option")[0]?.textContent).toBe(
+      "Any state",
+    );
+    fireEvent.change(moveFilter, { target: { value: "true" } });
     await waitFor(() => {
       expect(calls.at(-1)?.options).toMatchObject({ filter: { awaitingMove: "true" } });
     });

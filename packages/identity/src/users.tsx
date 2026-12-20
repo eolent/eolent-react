@@ -113,6 +113,7 @@ export function UsersPage(): ReactNode {
         header: t("identity.field.awaitingMove"),
         filter: {
           kind: "select",
+          anyLabel: t("identity.awaitingMove.any"),
           options: [
             { value: "true", label: t("identity.awaitingMove.yes") },
             { value: "false", label: t("identity.awaitingMove.no") },

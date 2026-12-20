@@ -149,6 +149,12 @@ const columns: readonly GridColumn<Person>[] = [
       ],
     },
   },
+  {
+    id: "team",
+    header: "Team",
+    cell: () => "x",
+    filter: { kind: "select", options: [{ value: "red", label: "Red" }], anyLabel: "Every team" },
+  },
   { id: "createdAt", header: "Created", cell: () => "x", filter: { kind: "range", type: "date" } },
   { id: "plain", header: "Plain", cell: () => "p" },
 ];
@@ -1696,6 +1702,16 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[gte]": "2026-01-01" });
         fireEvent.change(screen.getByLabelText("Created to"), { target: { value: "2026-02-01" } });
         expect(onFiltersChange).toHaveBeenLastCalledWith({ "createdAt[lte]": "2026-02-01" });
+      });
+
+      it("words the empty option of a select filter with the grid's text, or with the column's own anyLabel", () => {
+        render(<ui.DataGrid columns={columns} rows={rows} getRowId={(p) => p.id} labels={labels} />);
+        const optionTexts = (name: string): string[] =>
+          within(screen.getByRole("combobox", { name }))
+            .getAllByRole("option")
+            .map((o) => o.textContent);
+        expect(optionTexts("Filter Status")[0]).toBe("Any");
+        expect(optionTexts("Filter Team")[0]).toBe("Every team");
       });
 
       it("starts a column hidden when it says so, unless its filter is already set, and the columns menu shows it", () => {

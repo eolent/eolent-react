@@ -35,6 +35,7 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.disable.detail":
       "They are refused on their next call, whatever token they hold. You can enable them again.",
     "identity.field.awaitingMove": "Awaiting a move",
+    "identity.awaitingMove.any": "Any",
     "identity.awaitingMove.yes": "Awaiting a move",
     "identity.awaitingMove.no": "Not awaiting a move",
     "identity.awaitingMove.badge": "Awaiting move",
@@ -131,6 +132,7 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.disable.detail":
       "Při dalším volání bude odmítnut, ať drží jakýkoli token. Můžete ho znovu povolit.",
     "identity.field.awaitingMove": "Čeká na přesun",
+    "identity.awaitingMove.any": "Jakékoli",
     "identity.awaitingMove.yes": "Čeká na přesun",
     "identity.awaitingMove.no": "Nečeká na přesun",
     "identity.awaitingMove.badge": "Čeká na přesun",
