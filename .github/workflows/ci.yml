@@ -95,6 +95,8 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          # TEMPORARY (eolent-dotnet#367): revert this ref line right after #367 merges; the branch is deleted then.
+          ref: feat/reset-new-address-permission
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           persist-credentials: false
           path: eolent-dotnet
@@ -236,6 +238,8 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          # TEMPORARY (eolent-dotnet#367): revert this ref line right after #367 merges; the branch is deleted then.
+          ref: feat/reset-new-address-permission
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           # The token is not left in eolent-dotnet/.git/config for the later steps.
           persist-credentials: false
@@ -349,6 +353,8 @@ jobs:
         if: steps.token.outputs.available == 'true'
         with:
           repository: eolent/eolent-dotnet
+          # TEMPORARY (eolent-dotnet#367): revert this ref line right after #367 merges; the branch is deleted then.
+          ref: feat/reset-new-address-permission
           token: ${{ secrets.EOLENT_DOTNET_READ_TOKEN }}
           persist-credentials: false
           path: eolent-dotnet
