@@ -3,7 +3,7 @@
 // `screens`, so it has the marker in its `actions`; the button is `CollectionAction` of @eolent/shell, which reloads the list
 // after a success and shows a refusal. The generated texts are the verb's words: edit them.
 import type { EntityDefinition } from "./definition.ts";
-import { insertBefore, Names } from "./screens.ts";
+import { Names } from "./screens.ts";
 
 export const collectionActionsMarker = "{/* eolent:collection-actions */}";
 
@@ -37,9 +37,15 @@ export function addToPage(
   const path = `/api/v1/${definition.apiPath}/actions/${action.route}`;
   if (page.includes(`"${path}"`)) return page;
   const body = action.body ? ", { body: {} }" : "";
-  let text = insertBefore(
-    page,
-    collectionActionsMarker,
+  // Not insertBefore: its repeat guard looks at the first line, which every button shares; this action's own route was checked above.
+  const at = page.indexOf(collectionActionsMarker);
+  if (at < 0)
+    throw new Error(
+      `the marker "${collectionActionsMarker}" is not there: this file was not made from the Eolent web template (or the line was removed); add the registration by hand`,
+    );
+  const lineStart = page.lastIndexOf("\n", at) + 1;
+  const indent = page.slice(lineStart, at);
+  const button = [
     "<CollectionAction",
     `  label={t("${key}")}`,
     `  permission="${definition.module}.${definition.plural}.${action.verb}"`,
@@ -47,7 +53,8 @@ export function addToPage(
     "  onDone={controls.reload}",
     `  success={t("${key}.done")}`,
     "/>",
-  );
+  ];
+  let text = page.slice(0, lineStart) + button.map((l) => indent + l + "\n").join("") + page.slice(lineStart);
   // The button needs the page's controls: `actions: () =>` becomes `actions: (controls) =>`.
   text = text.replace(/^(\s*)actions: \(\) => \(/m, "$1actions: (controls) => (");
   const shell = /^import \{ ([^}]*) \} from "@eolent\/shell";$/m.exec(text);

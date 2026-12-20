@@ -45,6 +45,15 @@ describe("a collection action on a list page", () => {
     );
   });
 
+  it("adds a second action beside the first", () => {
+    const first = addToPage(page, ticket, action);
+    const second = addToPage(first, ticket, { verb: "Archive", route: "archive", body: false });
+    expect(second).toContain('"/api/v1/tickets/actions/archive"');
+    expect(second).toContain('"/api/v1/tickets/actions/refresh-all"');
+    expect(second.match(/<CollectionAction\n/g)).toHaveLength(2);
+    expect(second.match(/actions: \(controls\)/g)).toHaveLength(1);
+  });
+
   it("changes nothing the second time", () => {
     const once = addToPage(page, ticket, action);
     expect(addToPage(once, ticket, action)).toBe(once);
