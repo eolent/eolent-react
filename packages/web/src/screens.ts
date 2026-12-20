@@ -96,7 +96,7 @@ export const importLine = (names: string, path: string, kind: "type" | "" = ""):
   "import " + (kind === "type" ? "type " : "") + "{ " + names + " } from " + JSON.stringify(path) + ";";
 
 /** The names the screens of an entity have. */
-class Names {
+export class Names {
   readonly moduleKey: string;
   readonly moduleFolder: string;
   readonly file: string;
