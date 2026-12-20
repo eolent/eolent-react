@@ -616,7 +616,7 @@ describe("the users screen", () => {
     });
   });
 
-  const resetPermissions = [...all, "Identity.Users.ResetSignIn"];
+  const resetPermissions = [...all, "Identity.Users.ResetSignIn", "Identity.Users.ResetSignIn.NewAddress"];
 
   it("resets the sign-in of one person after a plain warning, with the new address only when one is typed", async () => {
     const { client, calls } = fakeClient({
@@ -663,7 +663,7 @@ describe("the users screen", () => {
     });
   });
 
-  it("offers no address to a caller who is not an administrator, and no reset without its permission or for a disabled user", async () => {
+  it("offers no address to a caller without the new-address permission (even holding the two role permissions), and no reset without its permission or for a disabled user", async () => {
     const { client } = fakeClient({
       "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
       "GET /api/v1/users/{userId}": () => jana,
@@ -678,6 +678,28 @@ describe("the users screen", () => {
     const question = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
     expect(within(question).queryByLabelText("New e-mail address")).toBeNull();
     view.unmount();
+    const roleHolder = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+    });
+    const second = render(
+      <Wrapper
+        client={roleHolder.client}
+        permissions={[
+          "Identity.Users.Read",
+          "Identity.Users.ResetSignIn",
+          "Identity.Roles.Grant",
+          "Identity.Users.AssignRoles",
+        ]}
+      >
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset sign-in" }));
+    const held = await screen.findByRole("dialog", { name: "Reset the sign-in of Jana?", hidden: true });
+    expect(within(held).queryByLabelText("New e-mail address")).toBeNull();
+    second.unmount();
     const without = fakeClient({
       "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
       "GET /api/v1/users/{userId}": () => jana,
