@@ -11,6 +11,8 @@ version=$(node -p 'require("./package.json").devDependencies["@playwright/test"]
 image="mcr.microsoft.com/playwright:v${version}-noble"
 port="${E2E_SCREENSHOTS_PORT:-3123}"
 name="eolent-screenshots-$$"
+. "$(dirname "$0")/retry.sh"
+pull_image "$image"
 docker run -d --rm --init --name "$name" -p "127.0.0.1:${port}:3000" --user pwuser --workdir /home/pwuser "$image" \
   /bin/sh -c "npx -y playwright@${version} run-server --port 3000 --host 0.0.0.0" > /dev/null
 trap 'docker stop "$name" > /dev/null 2>&1 || true' EXIT

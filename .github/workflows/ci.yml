@@ -29,6 +29,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      - name: The image pull retries (scripts/retry.sh) against a fake docker
+        run: scripts/check-retry.sh
       - name: The generated API types match the OpenAPI description
         run: pnpm api:check
       # The trademark gate of the release workflow (docs/releasing.md): the rule is tested here, and the workflow must call it, and must call it before it installs and packs.
