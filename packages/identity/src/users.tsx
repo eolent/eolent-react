@@ -315,10 +315,9 @@ function UserDetail(props: {
   const t = useT();
   const client = useClient();
   const mayAssign = usePermission("Identity.Users.AssignRoles");
-  // Only a tenant administrator may give a new e-mail address (hub plan change-of-issuer, section 4). The API has no flag for it, so the field is offered to a caller who may both grant permissions and give roles, which is the
-  // administrator in practice; the backend decides, and a refusal is shown as it answers (403 Eolent.PermissionNotHeld).
-  const mayGrant = usePermission("Identity.Roles.Grant");
-  const mayGiveAddress = mayGrant && mayAssign;
+  // A new e-mail address may be given only by a caller who holds `Identity.Users.ResetSignIn.NewAddress` (hub plan reset-new-address-permission). The field is a convenience; the backend decides, and a refusal is shown as it answers
+  // (403 Eolent.PermissionNotHeld).
+  const mayGiveAddress = usePermission("Identity.Users.ResetSignIn.NewAddress");
   // What the confirmation's field holds; it starts empty each time the question opens (`ResetAddress` writes it).
   const newEmail = useRef("");
   const fields = useDetailSpecs();
