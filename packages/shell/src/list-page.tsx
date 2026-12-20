@@ -75,8 +75,11 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   readonly searchLabel?: string;
   /** Labels of the grid that the screen words its own way (a select filter's "Any state"); the others are the shell's. */
   readonly gridLabels?: Partial<DataGridLabels>;
-  /** The page's actions, beside the title. Their outcome goes to a toast (`useChange`, `failure: "toast"`), never into the page. */
-  readonly actions?: ReactNode;
+  /**
+   * The page's actions, beside the title. Their outcome goes to a toast (`useChange`, `failure: "toast"`), never into the page. A function is given the page's controls, as `detail` and `dialogs` are,
+   * so an action can load the list again after it changed it (a `CollectionAction` with `onDone={controls.reload}`); a node as before keeps working.
+   */
+  readonly actions?: ReactNode | ((controls: ListPageControls) => ReactNode);
   /** `false` takes _Export to Excel_ away. It is a matter of layout, not of protection: who may read the list can read all of it. */
   readonly exportable?: boolean;
   /** How many rows an export holds at most (default 10,000); for a longer list the page asks before it exports the first ones. */
@@ -228,6 +231,7 @@ export function useListPage<T extends object, const S extends string, const F ex
   // One object while reload and setSelected stay the same, so a dialog or a detail that depends on it is not redone.
   const { reload } = list;
   const controls = useMemo<ListPageControls>(() => ({ reload, setSelected }), [reload, setSelected]);
+  const actions = typeof options.actions === "function" ? options.actions(controls) : options.actions;
   const toolbar =
     options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
       <Toolbar>
@@ -254,10 +258,10 @@ export function useListPage<T extends object, const S extends string, const F ex
         exportable ? (
           <Stack direction="horizontal" gap="sm" align="center" wrap>
             {exported.actions}
-            {options.actions}
+            {actions}
           </Stack>
         ) : (
-          options.actions
+          actions
         )
       }
       detail={
