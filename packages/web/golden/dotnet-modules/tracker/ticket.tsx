@@ -105,16 +105,20 @@ export function TicketPage(): ReactNode {
         </Allowed>
       ),
     },
-    actions: (
-      <Allowed permission="Tracker.Tickets.Create">
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-        >
-          {t("tracker.ticket.new")}
-        </Button>
-      </Allowed>
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
+        <Allowed permission="Tracker.Tickets.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.ticket.new")}
+          </Button>
+        </Allowed>
+        {/* eolent:collection-actions */}
+      </>
     ),
     detail: (id, close, controls) => <TicketDetail id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) => (

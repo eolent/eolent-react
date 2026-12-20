@@ -85,6 +85,12 @@ export function EntryPage(): ReactNode {
     empty: {
       none: t("tracker.entry.none"),
     },
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
+        {/* eolent:collection-actions */}
+      </>
+    ),
     detail: (id, close, controls) => <EntryDetail id={id} onChanged={controls.reload} onClose={close} />,
   });
   return page.element;

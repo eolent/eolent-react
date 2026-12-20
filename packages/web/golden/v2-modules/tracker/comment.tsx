@@ -144,16 +144,20 @@ export function CommentPage(): ReactNode {
         </Allowed>
       ),
     },
-    actions: (
-      <Allowed permission="Tracker.Comments.Create">
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-        >
-          {t("tracker.comment.new")}
-        </Button>
-      </Allowed>
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
+        <Allowed permission="Tracker.Comments.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("tracker.comment.new")}
+          </Button>
+        </Allowed>
+        {/* eolent:collection-actions */}
+      </>
     ),
     detail: (id, close, controls) => <CommentDetail id={id} onChanged={controls.reload} onClose={close} />,
     dialogs: (controls) => (
