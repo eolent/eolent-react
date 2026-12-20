@@ -31,6 +31,8 @@ jobs:
       - run: pnpm test
       - name: The generated API types match the OpenAPI description
         run: pnpm api:check
+      - name: The pin check warns and never fails, and it is tested
+        run: scripts/check-pin-on-main.sh --self-test
       # The trademark gate of the release workflow (docs/releasing.md): the rule is tested here, and the workflow must call it, and must call it before it installs and packs.
       - name: The release gate refuses what it should, and the release workflow calls it
         env:
@@ -54,6 +56,22 @@ jobs:
           # Nothing in the gate step may change how its script runs or where.
           ! grep -qE '^ *(shell|working-directory|continue-on-error|if):' <<< "$step" || { echo "The trademark gate step must not set shell:, working-directory:, if: or continue-on-error:."; exit 1; }
           [[ -n "$gate" && -n "$pack" && "$gate" -lt "$pack" ]] || { echo "The release workflow must call scripts/check-release-version.sh before it installs and packs."; exit 1; }
+
+  # A pull request that changes dotnet-ref.txt warns (annotation, exit 0, never red) when the pinned commit is not on the default branch of eolent-dotnet yet, or was squashed away
+  # (docs/plans/coupled-pr-ci.md in eolent/eolent, section 6). Not a required check. A bump pull request pins the default branch's head, so it passes without a warning.
+  pin-on-main:
+    name: pin-on-main (is the pinned commit on the sibling's default branch)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: dotnet-ref.txt
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: scripts/check-pin-on-main.sh "$BASE_SHA" "$HEAD_SHA" dotnet-ref.txt https://github.com/eolent/eolent-dotnet.git
 
   # The packages as they will be published (plan item P0): built, packed, checked (metadata, files, entry points), then installed into an empty project and type-checked and loaded as a consumer sees them.
   packages:

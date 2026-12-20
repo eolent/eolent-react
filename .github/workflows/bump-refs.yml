@@ -1,0 +1,132 @@
+name: Bump refs
+
+# Moves the pin of a sibling repository forward: dotnet-ref.txt follows the head of eolent-dotnet's default branch, in ONE pull request on the branch bump/dotnet-ref
+# (docs/plans/coupled-pr-ci.md in eolent/eolent, section 6). A person reviews and merges it; nothing is merged automatically.
+#
+# Triggers: only `schedule` and `workflow_dispatch`, which run the workflow file of the default branch. Never add pull_request, pull_request_target or push here:
+# this is the one workflow that may use BUMP_APP_PRIVATE_KEY (AGENTS.md, "Bumping the sibling pin").
+on:
+  schedule:
+    - cron: "17 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-refs
+  cancel-in-progress: false
+
+jobs:
+  bump-dotnet-ref:
+    name: Bump the eolent-dotnet pin
+    runs-on: ubuntu-latest
+    environment: bump
+    timeout-minutes: 10
+    env:
+      SIBLING: eolent-dotnet
+      REF_FILE: dotnet-ref.txt
+      BRANCH: bump/dotnet-ref
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create the App token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.BUMP_APP_ID }}
+          private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
+      - name: Bump the pin
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sibling_url="https://github.com/eolent/$SIBLING.git"
+
+          # The bump branch is built from the default branch; a manual run on another branch would build it from the wrong tree.
+          [[ "$RUN_REF" == "$DEFAULT_BRANCH" ]] || { echo "::error::Run this workflow on $DEFAULT_BRANCH, not on $RUN_REF."; exit 1; }
+
+          old=$(tr -d '[:space:]' < "$REF_FILE")
+          [[ "$old" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$REF_FILE must hold a 40 character commit, found '$old'."; exit 1; }
+          new=$(git ls-remote "$sibling_url" "refs/heads/main" | cut -f1)
+          [[ "$new" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the head of main of $SIBLING (got '$new')."; exit 1; }
+          echo "Pinned: $old"
+          echo "Head of $SIBLING main: $new"
+
+          if [[ "$old" == "$new" ]]; then
+            echo "The pin is already at the head of $SIBLING main. Nothing to do."
+            exit 0
+          fi
+
+          # One pull request: if the bump branch already pins this very commit and its pull request is open, there is nothing new.
+          open_pr=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --json number --jq '.[0].number // empty')
+          on_branch=$(gh api "repos/$GH_REPO/contents/$REF_FILE?ref=$BRANCH" --jq '.content' 2>/dev/null | base64 -d 2>/dev/null | tr -d '[:space:]' || true)
+          # A bump pull request for this very commit that a person closed without merging is not opened again: it stays closed until the sibling's main moves to a newer commit.
+          title="Bump $SIBLING pin to ${new:0:7}"
+          if [[ -z "$open_pr" ]]; then
+            seen=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state all --json title --jq "[.[] | select(.title == \"$title\")] | length")
+            if [[ "$seen" != 0 ]]; then
+              echo "Declined earlier, waiting for a newer commit: a pull request \"$title\" was closed without a new pin since."
+              exit 0
+            fi
+          fi
+          if [[ -n "$open_pr" && "$on_branch" == "$new" ]]; then
+            echo "Pull request #$open_pr already pins $new. Nothing to do."
+            exit 0
+          fi
+
+          # The commits between the two pins, for the pull request body (the sibling is public).
+          short=${new:0:7}
+          if compare=$(gh api "repos/eolent/$SIBLING/compare/$old...$new" 2>/dev/null); then
+            total=$(jq -r '.total_commits' <<< "$compare")
+            commits=$(jq -r '.commits[:100][] | "- `\(.sha[0:7])` \(.commit.message | split("\n")[0])"' <<< "$compare")
+            if [[ "$total" -gt 100 ]]; then commits="$commits"$'\n'"- ... and $((total - 100)) more (older ones not listed)"; fi
+            [[ -n "$commits" ]] || commits="- (none listed: the old pin is not behind the new one; see the compare link)"
+          else
+            total=unknown
+            commits="- (the compare API could not list the commits; see the compare link)"
+          fi
+          {
+            echo "Moves \`$REF_FILE\` from \`$old\` to \`$new\`, the head of \`eolent/$SIBLING\` main."
+            echo
+            echo "Commits of $SIBLING in between ($total):"
+            echo
+            echo "$commits"
+            echo
+            echo "Compare: https://github.com/eolent/$SIBLING/compare/${old:0:12}...${new:0:12}"
+            echo
+            echo "The normal CI of this pull request is the proof that this repository works with the new commit. A person reviews and merges it; it is never merged automatically."
+            echo
+            echo "This pull request was opened by the scheduled workflow \`bump-refs.yml\`."
+          } > "$RUNNER_TEMP/body.md"
+
+          # The commit is the App's bot, signed off (the DCO check needs a Signed-off-by line).
+          user_id=$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          [[ "$user_id" =~ ^[0-9]+$ ]] || { echo "::error::Could not read the user id of ${APP_SLUG}[bot]."; exit 1; }
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+
+          # The bump branch is an automation-only branch: it is built fresh from the default branch every time and pushed over the old one (which keeps an open pull request open).
+          git checkout -q -B "$BRANCH"
+          echo "$new" > "$REF_FILE"
+          git add "$REF_FILE"
+          git commit -q -s -m "Bump the $SIBLING pin to $short" -m "Moves $REF_FILE from $old to $new."
+          git log -1 --format='Committed as %an <%ae>%n%B'
+
+          # The token goes to git through its environment, not its arguments (as in dco.yml).
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          git push --force "https://github.com/$GH_REPO.git" "HEAD:refs/heads/$BRANCH"
+
+          if [[ -n "$open_pr" ]]; then
+            gh pr edit "$open_pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated pull request #$open_pr."
+          else
+            gh pr create --base "$DEFAULT_BRANCH" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
