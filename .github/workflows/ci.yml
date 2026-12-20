@@ -29,6 +29,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      - name: The image pull retries (scripts/retry.sh) against a fake docker
+        run: scripts/check-retry.sh
       - name: The generated API types match the OpenAPI description
         run: pnpm api:check
       - name: The pin check warns and never fails, and it is tested
