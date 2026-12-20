@@ -88,19 +88,23 @@ export function @Entity@Page(): ReactNode {
       ),
 @CreateEnd@
     },
+    // The page's buttons; `eolent action add --collection --ui` adds one for an action on the whole collection at the marker.
+    actions: () => (
+      <>
 @CreateBegin@
-    actions: (
-      <Allowed permission="@Module@.@Plural@.Create">
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-        >
-          {t("@modulekey@.@entitykey@.new")}
-        </Button>
-      </Allowed>
-    ),
+        <Allowed permission="@Module@.@Plural@.Create">
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            {t("@modulekey@.@entitykey@.new")}
+          </Button>
+        </Allowed>
 @CreateEnd@
+        {/* eolent:collection-actions */}
+      </>
+    ),
     detail: (id, close, controls) => <@Entity@Detail id={id} onChanged={controls.reload} onClose={close} />,
 @CreateBegin@
     dialogs: (controls) => (

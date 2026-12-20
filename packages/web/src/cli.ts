@@ -8,9 +8,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { addToMessages, addToPage } from "./collection-action.ts";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
 import {
+  Names,
   kebab,
   moduleFolder,
   moduleIndex,
@@ -65,6 +67,10 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       src/modules/index.ts. Never overwrites a file: one with other content stops the command before anything is written.
       With definitionVersion 2 it reads the module's other definitions in the same folder: under the detail of an entity
       go the sections of the entities that refer to it (their list, a form that adds one, Remove), once both have screens.
+  collection-action --definition <file> --verb <Verb> --route <route> [--body none|empty] [--web <folder>]
+      Adds a button for an action on the whole collection (POST /api/v1/<plural>/actions/<route>) to the list page that
+      screens wrote for the entity: a CollectionAction at the marker of its actions, and its two texts. --body empty sends {}
+      (the request has a body of optional properties). The page must have the marker; one that does not is left as it is.
   upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name <Name> --auth oidc|own|proxy --api-url <url>]
       Moves the @eolent/* pins to <version> and brings the template of that version into the web project: a file the
       project never edited is replaced, a new one is written, an edited one is left and listed with the template's change.
@@ -312,6 +318,42 @@ function screens(report: Report, options: Map<string, string>): void {
  * for the pairs whose screens both exist (or are being written). The parent's page gets the section at its markers; a
  * page without them (version 1, or edited) is left as it is, and the returned steps say what to add by hand.
  */
+function collectionAction(report: Report, options: Map<string, string>): void {
+  const folder = resolve(options.get("web") ?? "web");
+  const definition = parseDefinition(
+    JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
+  );
+  const verb = required(options, "verb");
+  const route = required(options, "route");
+  const body = options.get("body") ?? "none";
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(verb)) throw new UsageError("--verb must be PascalCase");
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(route))
+    throw new UsageError("--route is lower case words joined by hyphens");
+  if (body !== "none" && body !== "empty") throw new UsageError("--body is none or empty");
+  const action = { verb, route, body: body === "empty" };
+  const names = new Names(definition);
+  const module = join(folder, "src", "modules", moduleFolder(definition.module));
+  const pagePath = join(module, `${names.file}.tsx`);
+  const messagesPath = join(module, `${names.file}.messages.ts`);
+  for (const path of [pagePath, messagesPath])
+    if (!existsSync(path))
+      throw new Error(`${path} is missing: eolent-web screens writes the entity's screens first`);
+  const edits = [
+    [pagePath, addToPage(readFileSync(pagePath, "utf8"), definition, action)],
+    [messagesPath, addToMessages(readFileSync(messagesPath, "utf8"), definition, action)],
+  ] as const;
+  for (const [path, text] of edits) {
+    const same = readFileSync(path, "utf8") === text;
+    if (!same && !report.dryRun) writeFileSync(path, text);
+    report.steps.push({
+      action: "edit",
+      target: path,
+      status: same ? "skipped" : report.dryRun ? "planned" : "done",
+    });
+  }
+  report.next = [`cd ${folder} && npm run typecheck && npm test`];
+}
+
 function childSections(
   definition: EntityDefinition,
   definitionPath: string,
@@ -468,6 +510,7 @@ export async function main(argv: readonly string[], render: OldRenderer = render
     } else if (command === "add") add(report, options);
     else if (command === "sync") await sync(report, options);
     else if (command === "screens") screens(report, options);
+    else if (command === "collection-action") collectionAction(report, options);
     else if (command === "upgrade") code = upgrade(report, options, render);
     else throw new UsageError(`unknown command '${command}'`);
   } catch (error) {
