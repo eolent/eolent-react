@@ -1570,6 +1570,25 @@ describe("PersonPicker", () => {
     });
   });
 
+  it("keeps the name of a value that was set before the first search when the typed text no longer matches it", async () => {
+    const { client } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field initial="11111111-aaaa-4aaa-8aaa-000000000001" />
+      </Wrapper>,
+    );
+    const box = screen.getByLabelText<HTMLInputElement>("Owner");
+    await waitFor(() => {
+      expect(box.value).toBe("Jana Nováková");
+    });
+    fireEvent.change(box, { target: { value: "pet" } });
+    await screen.findByRole("option", { name: "Petr Svoboda" });
+    fireEvent.blur(box);
+    await waitFor(() => {
+      expect(box.value).toBe("Jana Nováková");
+    });
+  });
+
   it("says that the matches are only the first ones when the backend has a next page", async () => {
     const { client } = peopleClient(true);
     render(

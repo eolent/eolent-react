@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { usePermission } from "@eolent/core/react";
 import { useT } from "@eolent/shell";
@@ -71,8 +71,8 @@ function LookupPicker(props: {
 }): ReactNode {
   const t = useT();
   const client = useClient();
-  // The names the search has returned, by id: the lookup cannot be asked for one person.
-  const seen = useRef(new Map<string, string>());
+  // The names the search has returned, by id: the lookup cannot be asked for one person. It is state, so that `read` changes when a name arrives and the picker reads the chosen person again.
+  const [seen, setSeen] = useState<ReadonlyMap<string, string>>(() => new Map());
   const nameOf = useCallback(
     (id: string, displayName: string | null): string =>
       displayName ?? t("identity.people.noName", { id: id.slice(0, idStart) }),
@@ -90,11 +90,15 @@ function LookupPicker(props: {
         query: { limit: pageSize, ...(query === "" ? {} : { q: query }) },
         signal,
       });
-      const options = page.items.map((person) => {
-        const name = nameOf(person.id, person.displayName);
-        seen.current.set(person.id, name);
-        return { id: person.id, name };
-      });
+      const options = page.items.map((person) => ({
+        id: person.id,
+        name: nameOf(person.id, person.displayName),
+      }));
+      setSeen((previous) =>
+        options.every((option) => previous.get(option.id) === option.name)
+          ? previous
+          : new Map([...previous, ...options.map((option) => [option.id, option.name] as const)]),
+      );
       return { options, more: page.nextCursor !== null };
     },
     [client, nameOf],
@@ -103,9 +107,9 @@ function LookupPicker(props: {
     (id: string): Promise<PickerOption> =>
       Promise.resolve({
         id,
-        name: seen.current.get(id) ?? t("identity.people.unknown", { id: id.slice(0, idStart) }),
+        name: seen.get(id) ?? t("identity.people.unknown", { id: id.slice(0, idStart) }),
       }),
-    [t],
+    [t, seen],
   );
   return (
     <EntityPicker
