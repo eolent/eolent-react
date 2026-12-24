@@ -786,7 +786,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The roles of the current tenant, newest first, with their permissions. */
+        /** The roles of the current tenant, newest first, with their permissions; the built-in Everyone role (isEveryone, read-only, held by every active user) is the last item. */
         get: operations["identityRolesList"];
         put?: never;
         /** Create a role with no permissions. */
@@ -808,11 +808,11 @@ export interface paths {
         get: operations["identityRolesGet"];
         put?: never;
         post?: never;
-        /** Delete a role nobody holds. The administrator role cannot be deleted. */
+        /** Delete a role nobody holds. The administrator role and the Everyone role cannot be deleted. */
         delete: operations["identityRolesDelete"];
         options?: never;
         head?: never;
-        /** Rename a role or change its description (JSON Merge Patch). The administrator role cannot be changed. */
+        /** Rename a role or change its description (JSON Merge Patch). The administrator role and the Everyone role cannot be changed. */
         patch: operations["identityRolesUpdate"];
         trace?: never;
     };
@@ -5476,7 +5476,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The roles of the current tenant, newest first, with their permissions. */
+            /** @description The roles of the current tenant, newest first, with their permissions; the built-in Everyone role (isEveryone, read-only, held by every active user) is the last item. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5489,6 +5489,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             isAdministrator: boolean;
+                            isEveryone: boolean;
                             permissions: string[];
                             version: string;
                             /** Format: date-time */
@@ -5565,6 +5566,7 @@ export interface operations {
                         name: string;
                         description: string | null;
                         isAdministrator: boolean;
+                        isEveryone: boolean;
                         permissions: string[];
                         version: string;
                         /** Format: date-time */
@@ -5646,6 +5648,7 @@ export interface operations {
                         name: string;
                         description: string | null;
                         isAdministrator: boolean;
+                        isEveryone: boolean;
                         permissions: string[];
                         version: string;
                         /** Format: date-time */
@@ -5704,7 +5707,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Delete a role nobody holds. The administrator role cannot be deleted. */
+            /** @description Delete a role nobody holds. The administrator role and the Everyone role cannot be deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -5774,7 +5777,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Rename a role or change its description (JSON Merge Patch). The administrator role cannot be changed. */
+            /** @description Rename a role or change its description (JSON Merge Patch). The administrator role and the Everyone role cannot be changed. */
             200: {
                 headers: {
                     /** @description The strong entity tag of the resource: its version in double quotes. */
@@ -5788,6 +5791,7 @@ export interface operations {
                         name: string;
                         description: string | null;
                         isAdministrator: boolean;
+                        isEveryone: boolean;
                         permissions: string[];
                         version: string;
                         /** Format: date-time */
@@ -5884,6 +5888,7 @@ export interface operations {
                         name: string;
                         description: string | null;
                         isAdministrator: boolean;
+                        isEveryone: boolean;
                         permissions: string[];
                         version: string;
                         /** Format: date-time */

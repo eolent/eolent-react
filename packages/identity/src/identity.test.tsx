@@ -65,6 +65,7 @@ const reader = {
   name: "Ticket reader",
   description: "Reads tickets",
   isAdministrator: false,
+  isEveryone: false,
   permissions: [],
   version: "v1",
 };
@@ -425,6 +426,22 @@ describe("the users screen", () => {
     expect(within(detail).getByText("jana@example.test")).toBeTruthy();
     expect(within(detail).queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("does not offer the Everyone role among the roles to give to a user", async () => {
+    const { client } = fakeClient({
+      "GET /api/v1/users": () => ({ items: [jana], nextCursor: null }),
+      "GET /api/v1/users/{userId}": () => jana,
+      "GET /api/v1/roles": () => ({ items: [reader, clerk, everyone], nextCursor: null }),
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <UsersPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Jana" }));
+    expect(await screen.findByLabelText("Clerk")).toBeTruthy();
+    expect(screen.queryByLabelText("Everyone")).toBeNull();
   });
 
   it("ticks and unticks the roles of a user with one call each, and not twice for a double click", async () => {
@@ -808,7 +825,17 @@ const administrator = {
   name: "Tenant administrator",
   description: "Holds every permission",
   isAdministrator: true,
+  isEveryone: false,
   permissions: catalogue.items.map((item) => item.name),
+};
+
+const everyone = {
+  ...reader,
+  id: "e0000000-0000-4000-8000-000000000001",
+  name: "Everyone",
+  description: "Held by every active user",
+  isEveryone: true,
+  permissions: ["Tracker.Tickets.Read"],
 };
 
 const readerWithRead = { ...reader, permissions: ["Tracker.Tickets.Read"] };
@@ -1040,6 +1067,32 @@ describe("the roles screen", () => {
     const reading = await screen.findByLabelText<HTMLInputElement>("Tracker.Tickets.Read");
     expect(reading.checked).toBe(true);
     expect(reading.disabled).toBe(true);
+  });
+
+  it("shows the Everyone role read-only with its permissions: no edit, delete or tick, whoever the person is", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({ items: [readerWithRead, everyone], nextCursor: null }),
+      "GET /api/v1/roles/{roleId}": () => everyone,
+      "GET /api/v1/permissions": () => catalogue,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Everyone" }));
+    const permissions = await screen.findByRole("region", { name: "Permissions" });
+    const boxes = await within(permissions).findAllByRole<HTMLInputElement>("checkbox");
+    expect(boxes.every((box) => box.disabled)).toBe(true);
+    expect(within(permissions).getByLabelText<HTMLInputElement>("Tracker.Tickets.Read").checked).toBe(true);
+    expect(within(permissions).getByLabelText<HTMLInputElement>("Tracker.Tickets.Create").checked).toBe(
+      false,
+    );
+    expect(screen.getByText(/held by every active user/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
+    fireEvent.click(within(permissions).getByLabelText("Tracker.Tickets.Create"));
+    expect(calls.some((call) => call.method === "POST" || call.method === "DELETE")).toBe(false);
   });
 
   it("asks before it deletes a role, does nothing on Cancel, and hides the action from a person who may not delete", async () => {

@@ -56,6 +56,9 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.role.administrator": "Administrator",
     "identity.role.admin.note":
       "The tenant administrator role holds every permission of the installed modules. It cannot be changed or deleted.",
+    "identity.role.everyone": "Everyone",
+    "identity.role.everyone.note":
+      "The Everyone role is held by every active user of the tenant. It cannot be changed, assigned or deleted; these are the permissions it holds.",
     "identity.field.name": "Name",
     "identity.field.description": "Description",
     "identity.field.permissions": "Permissions",
@@ -153,6 +156,9 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.role.administrator": "Správce",
     "identity.role.admin.note":
       "Role správce tenanta má všechna oprávnění nainstalovaných modulů. Nelze ji měnit ani smazat.",
+    "identity.role.everyone": "Všichni",
+    "identity.role.everyone.note":
+      "Roli Všichni má každý aktivní uživatel tenanta. Nelze ji měnit, přiřazovat ani mazat; toto jsou oprávnění, která má.",
     "identity.field.name": "Název",
     "identity.field.description": "Popis",
     "identity.field.permissions": "Oprávnění",
