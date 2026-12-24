@@ -99,6 +99,10 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.members.noneToAdd": "Every user belongs to this department already.",
     "identity.members.remove": "Remove",
     "identity.members.removeNamed": "Remove {name}",
+    "identity.people.search": "Find a person",
+    "identity.people.more": "More people match: type more of the name to narrow the list.",
+    "identity.people.noName": "(no name) {id}",
+    "identity.people.unknown": "Person {id}",
   },
   cs: {
     "identity.menu.users": "Uživatelé",
@@ -199,5 +203,9 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.members.noneToAdd": "Všichni uživatelé už do tohoto oddělení patří.",
     "identity.members.remove": "Odebrat",
     "identity.members.removeNamed": "Odebrat uživatele {name}",
+    "identity.people.search": "Najít osobu",
+    "identity.people.more": "Odpovídá více lidí: zadejte více z jména a seznam se zúží.",
+    "identity.people.noName": "(bez jména) {id}",
+    "identity.people.unknown": "Osoba {id}",
   },
 };
