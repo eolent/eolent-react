@@ -6,11 +6,13 @@ import type { Client } from "@eolent/api-client";
 import { createAccess, createModuleRegistry } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
 import { I18nProvider, ToastProvider, createTranslator, shellMessages, shellMessagesCs } from "@eolent/shell";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import {
   DepartmentsPage,
   IdentityClientProvider,
   MissingClientError,
+  PersonPicker,
   RolesPage,
   UsersPage,
   identityMessages,
@@ -1436,5 +1438,215 @@ describe("the departments screen", () => {
     );
     expect(await screen.findByRole("heading", { name: "Oddělení" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nové oddělení" })).toBeTruthy();
+  });
+});
+
+const people = [
+  { id: "11111111-aaaa-4aaa-8aaa-000000000001", displayName: "Jana Nováková" },
+  { id: "22222222-bbbb-4bbb-8bbb-000000000002", displayName: "Petr Svoboda" },
+  { id: "33333333-cccc-4ccc-8ccc-000000000003", displayName: null },
+];
+
+describe("PersonPicker", () => {
+  const peopleClient = (more = false) =>
+    fakeClient({
+      "GET /api/v1/people": (options) => {
+        const q = ((options?.query as { q?: string } | undefined)?.q ?? "").toLowerCase();
+        return {
+          items: people.filter((person) => q === "" || (person.displayName ?? "").toLowerCase().includes(q)),
+          nextCursor: more ? "next" : null,
+        };
+      },
+    });
+
+  function Field(props: {
+    readonly initial?: string;
+    readonly onChange?: (id: string) => void;
+    readonly fallback?: ReactNode | ((value: string) => ReactNode);
+  }): ReactNode {
+    const [value, setValue] = useState(props.initial ?? "");
+    return (
+      <PersonPicker
+        id="owner"
+        label="Owner"
+        value={value}
+        onChange={(id) => {
+          setValue(id);
+          props.onChange?.(id);
+        }}
+        fallback={props.fallback}
+      />
+    );
+  }
+
+  it("asks for 20 people, searches the name as typed and returns the id of the chosen one, shown by name", async () => {
+    const { client, calls } = peopleClient();
+    const chosen: string[] = [];
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field
+          onChange={(id) => {
+            chosen.push(id);
+          }}
+        />
+      </Wrapper>,
+    );
+    const box = screen.getByLabelText<HTMLInputElement>("Owner");
+    expect(box.getAttribute("role")).toBe("combobox");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    await screen.findByRole("option", { name: "Petr Svoboda" });
+    expect(calls[0]?.path).toBe("/api/v1/people");
+    expect(calls[0]?.options?.query).toEqual({ limit: 20 });
+    fireEvent.change(box, { target: { value: "pet" } });
+    await waitFor(() => {
+      expect(calls.some((call) => (call.options?.query as { q?: string }).q === "pet")).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("option", { name: "Jana Nováková" })).toBeNull();
+    });
+    expect(calls.every((call) => (call.options?.query as { limit: number }).limit === 20)).toBe(true);
+    fireEvent.click(screen.getByRole("option", { name: "Petr Svoboda" }));
+    expect(chosen).toEqual(["22222222-bbbb-4bbb-8bbb-000000000002"]);
+    await waitFor(() => {
+      expect(box.value).toBe("Petr Svoboda");
+    });
+  });
+
+  it("waits for a pause in the typing: only the last text is searched", async () => {
+    const { client, calls } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field />
+      </Wrapper>,
+    );
+    const box = screen.getByLabelText("Owner");
+    for (const text of ["j", "ja", "jan"]) {
+      fireEvent.change(box, { target: { value: text } });
+    }
+    await screen.findByRole("option", { name: "Jana Nováková" });
+    const queries = calls.map((call) => (call.options?.query as { q?: string }).q);
+    expect(queries).toContain("jan");
+    expect(queries).not.toContain("j");
+    expect(queries).not.toContain("ja");
+  });
+
+  it("shows a person with no name as (no name) and the start of the id, and keeps the name of the chosen one", async () => {
+    const { client } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field />
+      </Wrapper>,
+    );
+    const box = screen.getByLabelText<HTMLInputElement>("Owner");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "(no name) 33333333" }));
+    await waitFor(() => {
+      expect(box.value).toBe("(no name) 33333333");
+    });
+  });
+
+  it("shows the start of the id for a value it has not seen, until the search finds that person", async () => {
+    const { client } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field initial="99999999-dddd-4ddd-8ddd-000000000009" />
+      </Wrapper>,
+    );
+    const box = screen.getByLabelText<HTMLInputElement>("Owner");
+    await waitFor(() => {
+      expect(box.value).toBe("Person 99999999");
+    });
+  });
+
+  it("names a value that is among the first matches by its name", async () => {
+    const { client } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field initial="11111111-aaaa-4aaa-8aaa-000000000001" />
+      </Wrapper>,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Owner").value).toBe("Jana Nováková");
+    });
+  });
+
+  it("says that the matches are only the first ones when the backend has a next page", async () => {
+    const { client } = peopleClient(true);
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]}>
+        <Field />
+      </Wrapper>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("Owner"), { key: "ArrowDown" });
+    await screen.findByRole("option", { name: "Petr Svoboda" });
+    expect(screen.getByText(/type more of the name/)).toBeTruthy();
+  });
+
+  it("draws the fallback, and calls nothing, for a caller without Identity.People.Read", () => {
+    const { client, calls } = peopleClient();
+    render(
+      <Wrapper client={client} permissions={["Identity.Users.Read"]}>
+        <Field initial="abc" fallback={(id) => <p>Typed id: {id}</p>} />
+      </Wrapper>,
+    );
+    expect(screen.getByText("Typed id: abc")).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(calls.length).toBe(0);
+  });
+
+  it("draws nothing without the permission and without a fallback, and speaks Czech", async () => {
+    const { client } = peopleClient();
+    const view = render(
+      <Wrapper client={client} permissions={[]}>
+        <Field />
+      </Wrapper>,
+    );
+    expect(view.container.textContent).toBe("");
+    view.unmount();
+    render(
+      <Wrapper client={client} permissions={["Identity.People.Read"]} culture="cs">
+        <Field />
+      </Wrapper>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("Owner"), { key: "ArrowDown" });
+    expect(await screen.findByRole("listbox", { name: "Najít osobu" })).toBeTruthy();
+    await screen.findByRole("option", { name: "(bez jména) 33333333" });
+  });
+});
+
+describe("the permission Identity.People.Read in the roles screen", () => {
+  it("is its own group, not a member of Identity.Users, and is ticked and locked on the Everyone role", async () => {
+    const withPeople = {
+      items: [
+        { name: "Identity.Users", parent: null, module: "identity" },
+        { name: "Identity.Users.Read", parent: "Identity.Users", module: "identity" },
+        { name: "Identity.People.Read", parent: null, module: "identity" },
+      ],
+    };
+    const { client, calls } = fakeClient({
+      "GET /api/v1/roles": () => ({
+        items: [{ ...everyone, permissions: ["Identity.People.Read"] }],
+        nextCursor: null,
+      }),
+      "GET /api/v1/roles/{roleId}": () => ({ ...everyone, permissions: ["Identity.People.Read"] }),
+      "GET /api/v1/permissions": () => withPeople,
+    });
+    render(
+      <Wrapper client={client} permissions={all}>
+        <RolesPage />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Everyone" }));
+    const permissions = await screen.findByRole("region", { name: "Permissions" });
+    const people = await within(permissions).findByLabelText<HTMLInputElement>("Identity.People.Read");
+    expect(people.checked).toBe(true);
+    expect(people.disabled).toBe(true);
+    expect(within(permissions).getByLabelText<HTMLInputElement>("Identity.Users.Read").checked).toBe(false);
+    // It sits in a fieldset of its own: the group Identity.Users does not contain it.
+    const group = people.closest("fieldset");
+    expect(group?.contains(within(permissions).getByLabelText("Identity.Users"))).toBe(false);
+    expect(group?.contains(within(permissions).getByLabelText("Identity.Users.Read"))).toBe(false);
+    fireEvent.click(people);
+    expect(calls.some((call) => call.method === "POST" || call.method === "DELETE")).toBe(false);
   });
 });
