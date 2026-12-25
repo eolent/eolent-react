@@ -1,5 +1,11 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.16
+
+### Patch Changes
+
+- The description of the platform (`openapi/platform.v1.json`, and the copy of the whole sample description `openapi/v1.json` it is taken from) holds the names-only lookup of people, `GET /api/v1/people` (`identityPeopleList`, permission `Identity.People.Read`, which every active user holds through the Everyone role): an id and a display name (null for a person with no name) for each active user of the tenant, searchable by `q`. The generated types follow. The sample application's copy and types change the same way and are never published.
+
 ## 0.2.0-alpha.15
 
 ### Patch Changes

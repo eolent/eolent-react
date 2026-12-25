@@ -1,5 +1,11 @@
 # @eolent/settings
 
+## 0.2.0-alpha.16
+
+### Minor Changes
+
+- Languages plan, step L4: the Settings screens in German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese and Simplified Chinese (machine drafts, unreviewed). Each language is its own lazy file (`messages.de.ts`, ...); the package exports `settingsLanguages` next to its messages, and an application registers `{ ...settingsMessages, ...settingsLanguages }`. The tests check every file against English (keys, named arguments, plural forms).
+
 ## 0.2.0-alpha.15
 
 ### Patch Changes
