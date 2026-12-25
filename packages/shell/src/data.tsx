@@ -312,21 +312,55 @@ export function useChange(): ChangeState {
   };
 }
 
+/** The messages of one language of a module: the object itself, or a function that loads it when the language is chosen (a dynamic `import()` of the language's file). */
+export type ModuleMessages =
+  | Readonly<Record<string, string>>
+  | (() => Promise<
+      Readonly<Record<string, string>> | { readonly default: Readonly<Record<string, string>> }
+    >);
+
 /** The messages of the modules, by culture: a module registers its catalog under its own prefix and the host builds the translator's fallback from them. */
 export interface MessageCatalog {
-  /** Registers a module's messages (`parties.company.title` belongs to module `parties`); a key outside the prefix or one that another module already has throws. */
-  readonly register: (
-    module: string,
-    byCulture: Readonly<Record<string, Readonly<Record<string, string>>>>,
-  ) => void;
-  /** The messages of a culture of every module, falling back from `cs-CZ` to `cs` and then to `en`. */
+  /**
+   * Registers a module's messages (`parties.company.title` belongs to module `parties`); a key outside the prefix or one that another module already has throws. A language may be the messages themselves
+   * or a function that loads them (`de: () => import("./messages.de.ts")`): such a language is fetched by `load` when it is chosen, and the keys of a loaded language are checked against the prefix then.
+   */
+  readonly register: (module: string, byCulture: Readonly<Record<string, ModuleMessages>>) => void;
+  /** Loads the languages of a culture (its language, then the culture itself) of every module that has them as functions. A language whose load fails is left out, so its texts are English. */
+  readonly load: (culture: string) => Promise<void>;
+  /** The messages of a culture of every module that are loaded now, falling back from `cs-CZ` to `cs` and then to `en`. */
   readonly forCulture: (culture: string) => Readonly<Record<string, string>>;
+}
+
+function ownKeys(
+  module: string,
+  owners: Map<string, string>,
+  messages: Readonly<Record<string, string>>,
+): void {
+  for (const key of Object.keys(messages)) {
+    if (!key.startsWith(`${module}.`)) {
+      throw new Error(`The message key "${key}" does not start with "${module}.".`);
+    }
+    const owner = owners.get(key);
+    if (owner !== undefined && owner !== module) {
+      throw new Error(`The message key "${key}" belongs to module "${owner}".`);
+    }
+  }
 }
 
 /** Creates a catalog of module messages. */
 export function createMessageCatalog(): MessageCatalog {
-  const modules = new Map<string, Readonly<Record<string, Readonly<Record<string, string>>>>>();
+  const modules = new Map<string, Readonly<Record<string, ModuleMessages>>>();
   const owners = new Map<string, string>();
+  // The languages loaded so far: module, then culture tag.
+  const loaded = new Map<string, Map<string, Readonly<Record<string, string>>>>();
+  const loading = new Map<string, Promise<void>>();
+
+  function messagesOf(module: string, byCulture: Readonly<Record<string, ModuleMessages>>, tag: string) {
+    const source = Object.hasOwn(byCulture, tag) ? byCulture[tag] : undefined;
+    return typeof source === "function" ? loaded.get(module)?.get(tag) : source;
+  }
+
   return {
     register: (module, byCulture) => {
       if (modules.has(module)) {
@@ -335,14 +369,11 @@ export function createMessageCatalog(): MessageCatalog {
       // Everything is checked before anything is stored: a registration that throws leaves the catalog as it was.
       const keys = new Set<string>();
       for (const messages of Object.values(byCulture)) {
+        if (typeof messages === "function") {
+          continue;
+        }
+        ownKeys(module, owners, messages);
         for (const key of Object.keys(messages)) {
-          if (!key.startsWith(`${module}.`)) {
-            throw new Error(`The message key "${key}" does not start with "${module}.".`);
-          }
-          const owner = owners.get(key);
-          if (owner !== undefined && owner !== module) {
-            throw new Error(`The message key "${key}" belongs to module "${owner}".`);
-          }
           keys.add(key);
         }
       }
@@ -351,11 +382,52 @@ export function createMessageCatalog(): MessageCatalog {
       }
       modules.set(module, byCulture);
     },
+    load: async (culture) => {
+      const language = culture.split("-")[0] ?? culture;
+      const tags = language === culture ? [culture] : [language, culture];
+      const work: Promise<void>[] = [];
+      for (const [module, byCulture] of modules) {
+        for (const tag of tags) {
+          const source = Object.hasOwn(byCulture, tag) ? byCulture[tag] : undefined;
+          if (typeof source !== "function" || loaded.get(module)?.has(tag) === true) {
+            continue;
+          }
+          const id = `${module}\u0000${tag}`;
+          let pending = loading.get(id);
+          if (pending === undefined) {
+            pending = source()
+              .then((result) => {
+                const messages = (
+                  "default" in result && typeof result.default === "object" ? result.default : result
+                ) as Readonly<Record<string, string>>;
+                ownKeys(module, owners, messages);
+                const own = loaded.get(module) ?? new Map<string, Readonly<Record<string, string>>>();
+                own.set(tag, messages);
+                loaded.set(module, own);
+              })
+              .catch(() => {
+                // A language that cannot be fetched, or has keys outside its module, is left out (English shows); the next `load` tries again.
+              })
+              .finally(() => {
+                loading.delete(id);
+              });
+            loading.set(id, pending);
+          }
+          work.push(pending);
+        }
+      }
+      await Promise.all(work);
+    },
     forCulture: (culture) => {
       const language = culture.split("-")[0] ?? culture;
       const merged: Record<string, string> = {};
-      for (const byCulture of modules.values()) {
-        Object.assign(merged, byCulture.en, byCulture[language], byCulture[culture]);
+      for (const [module, byCulture] of modules) {
+        Object.assign(
+          merged,
+          messagesOf(module, byCulture, "en"),
+          messagesOf(module, byCulture, language),
+          messagesOf(module, byCulture, culture),
+        );
       }
       return merged;
     },

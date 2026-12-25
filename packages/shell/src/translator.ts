@@ -77,6 +77,32 @@ export function createTranslator(options: TranslatorOptions): Translator {
   };
 }
 
+/** The shell's own texts of a language, loaded when the language is chosen. */
+export type ShellMessageLoader = () => Promise<Readonly<Record<string, string>>>;
+
+/**
+ * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, kept as it was for
+ * applications that wire it by hand). A language is added here by the step that translates it, with its own file, so a person's first download carries one language and not twelve.
+ */
+const shellMessageLoaders: Readonly<Record<string, ShellMessageLoader>> = {};
+
+/**
+ * The shell's own texts for a culture, ready to be the `fallback` of a translator: English, with the texts of the culture's language over them (`cs`, or `pt-BR` through `pt-BR`, then `pt`). A language the
+ * kit has no texts for yet gives English alone, so a gap is English text, never a missing key.
+ */
+export async function loadShellMessages(culture: string): Promise<Readonly<Record<string, string>>> {
+  const language = culture.split("-")[0] ?? culture;
+  const own = language === "cs" ? shellMessagesCs : undefined;
+  const loaded: Record<string, string> = { ...shellMessages, ...own };
+  for (const key of language === culture ? [culture] : [language, culture]) {
+    const loader = Object.hasOwn(shellMessageLoaders, key) ? shellMessageLoaders[key] : undefined;
+    if (loader !== undefined) {
+      Object.assign(loaded, await loader());
+    }
+  }
+  return loaded;
+}
+
 /** The body of `GET /api/v1/localization/resources/{culture}` (spec/localization.md section 6). */
 export interface LocalizationResources {
   readonly culture: string;
@@ -217,6 +243,7 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.session.ended.detail":
     "You were signed out because the session expired or could not be renewed. Sign in again to continue where you were.",
   "shell.session.signIn": "Sign in",
+  "shell.language.label": "Language",
   "shell.validation.required": "This field is required.",
   "shell.validation.maxLength": "Use at most {max} characters.",
   "shell.validation.integer": "Enter a whole number, for example 12.",
@@ -339,6 +366,7 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.session.ended.detail":
     "Byli jste odhlášeni, protože přihlášení vypršelo a nešlo obnovit. Přihlaste se znovu a budete pokračovat tam, kde jste skončili.",
   "shell.session.signIn": "Přihlásit se",
+  "shell.language.label": "Jazyk",
   "shell.group.sales": "Prodej",
   "shell.group.directory": "Adresář",
   "shell.group.catalog": "Katalog",
