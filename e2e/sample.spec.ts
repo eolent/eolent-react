@@ -91,7 +91,8 @@ test("the interface switches to Czech and to dark", async ({ page }) => {
   await account.click();
   await page.getByRole("combobox", { name: "Language" }).selectOption("cs");
   await expect(page.getByRole("link", { name: "Widgety" })).toBeVisible();
-  await account.click();
+  // The kit's own Czech texts now come with the language, so the menu's name is Czech too.
+  await page.getByRole("button", { name: /^Nabídka účtu/ }).click();
   await expect(page.getByRole("button", { name: "Odhlásit" })).toBeVisible();
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
