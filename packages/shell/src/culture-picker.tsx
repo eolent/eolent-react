@@ -1,6 +1,6 @@
 import { Select } from "@eolent/ui";
 import type { ReactNode } from "react";
-import { supportedCultures } from "./cultures.ts";
+import { negotiateCulture, supportedCultures } from "./cultures.ts";
 import { useT } from "./i18n.tsx";
 
 /**
@@ -13,11 +13,7 @@ export function CulturePicker(props: {
   readonly id?: string;
 }): ReactNode {
   const t = useT();
-  const language = props.culture.split("-")[0] ?? props.culture;
-  const shown =
-    supportedCultures.find((c) => c.code.toLowerCase() === props.culture.toLowerCase())?.code ??
-    supportedCultures.find((c) => c.code.toLowerCase() === language.toLowerCase())?.code ??
-    "en";
+  const shown = negotiateCulture(props.culture) ?? "en";
   return (
     <Select
       {...(props.id === undefined ? {} : { id: props.id })}

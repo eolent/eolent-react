@@ -97,7 +97,11 @@ export async function loadShellMessages(culture: string): Promise<Readonly<Recor
   for (const key of language === culture ? [culture] : [language, culture]) {
     const loader = Object.hasOwn(shellMessageLoaders, key) ? shellMessageLoaders[key] : undefined;
     if (loader !== undefined) {
-      Object.assign(loaded, await loader());
+      try {
+        Object.assign(loaded, await loader());
+      } catch {
+        // A language whose file cannot be fetched shows English, as the module catalog does.
+      }
     }
   }
   return loaded;

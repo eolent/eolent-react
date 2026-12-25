@@ -26,6 +26,12 @@ describe("the language picker", () => {
     expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("de");
     rerender(<CulturePicker culture="sv" onChange={() => undefined} />);
     expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("en");
+    rerender(<CulturePicker culture="pt-PT" onChange={() => undefined} />);
+    expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("pt-BR");
+    rerender(<CulturePicker culture="zh-CN" onChange={() => undefined} />);
+    expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("zh-Hans");
+    rerender(<CulturePicker culture="zh-TW" onChange={() => undefined} />);
+    expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("en");
   });
 
   it("is labelled in the language of the page", () => {
