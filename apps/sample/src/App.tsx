@@ -12,7 +12,9 @@ import {
   Shell,
   createTranslator,
   loadTranslator,
-  shellMessages,
+  CulturePicker,
+  chooseCulture,
+  loadShellMessages,
 } from "@eolent/shell";
 import type { NavigateOptions, Translator } from "@eolent/shell";
 import {
@@ -195,9 +197,30 @@ type Phase =
   | { kind: "loading" }
   | { kind: "ready"; access: Access; session: AuthSession; bench: BenchClient };
 
+const cultureKey = "eolent.culture";
+
+function readStoredCulture(): string | null {
+  try {
+    return window.localStorage.getItem(cultureKey);
+  } catch {
+    return null;
+  }
+}
+
 export function App(): ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: "signedOut" });
-  const [culture, setCulture] = useState("en");
+  // The language: the person's choice (kept in this browser), else the browser's, matched with the languages the kit offers.
+  const [culture, setCulture] = useState(() =>
+    chooseCulture(readStoredCulture(), window.navigator.languages),
+  );
+  const changeCulture = useCallback((next: string) => {
+    try {
+      window.localStorage.setItem(cultureKey, next);
+    } catch {
+      // A browser that keeps nothing still changes the language for this visit.
+    }
+    setCulture(next);
+  }, []);
   const [translator, setTranslator] = useState<Translator | undefined>();
   const [theme, setTheme] = useState<ThemeMode>("system");
   const [path, search, navigate] = usePath();
@@ -213,27 +236,30 @@ export function App(): ReactNode {
 
   useEffect(() => {
     let current = true;
-    const fallback =
-      culture === "cs"
-        ? { ...shellMessages, ...platformMessages(culture), ...sampleMessages, ...sampleMessagesCs }
-        : { ...shellMessages, ...platformMessages(culture), ...sampleMessages };
-    loadTranslator(
-      async (c) => (await fetch(`/api/v1/localization/resources/${c}`)).json(),
-      culture,
-      fallback,
-    ).then(
-      (loaded) => {
-        if (current) {
-          setTranslator(loaded);
-        }
-      },
-      () => {
+    const load = async (): Promise<Translator> => {
+      const shell = await loadShellMessages(culture);
+      const fallback = {
+        ...shell,
+        ...platformMessages(culture),
+        ...sampleMessages,
+        ...(culture === "cs" ? sampleMessagesCs : {}),
+      };
+      try {
+        return await loadTranslator(
+          async (c) => (await fetch(`/api/v1/localization/resources/${c}`)).json(),
+          culture,
+          fallback,
+        );
+      } catch {
         // The backend is not reachable (the usual case: the frontend started first) or answered something else: the pages still render, with the texts the application carries, and the sign-in explains where the backend is expected.
-        if (current) {
-          setTranslator(createTranslator({ culture, messages: {}, fallback }));
-        }
-      },
-    );
+        return createTranslator({ culture, messages: {}, fallback });
+      }
+    };
+    void load().then((loaded) => {
+      if (current) {
+        setTranslator(loaded);
+      }
+    });
     return () => {
       current = false;
     };
@@ -340,15 +366,7 @@ export function App(): ReactNode {
 
   const controls = (
     <CornerActions>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          setCulture(culture === "en" ? "cs" : "en");
-        }}
-      >
-        {culture === "en" ? "Česky" : "English"}
-      </Button>
+      <CulturePicker culture={culture} onChange={changeCulture} />
       <Button
         variant="outline"
         size="sm"

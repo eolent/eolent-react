@@ -89,13 +89,16 @@ test("the interface switches to Czech and to dark", async ({ page }) => {
   // The language and theme buttons are in the person's menu; a new language renders the page again, which closes the menu, so it is opened again where it is needed.
   const account = page.getByRole("button", { name: /^Account menu/ });
   await account.click();
-  await page.getByRole("button", { name: "Česky" }).click();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("cs");
   await expect(page.getByRole("link", { name: "Widgety" })).toBeVisible();
-  await account.click();
+  // The kit's own Czech texts now come with the language, so the menu's name is Czech too. The new texts replace the old ones without drawing the page again, so the menu may still be open.
+  if (!(await page.getByRole("button", { name: "Odhlásit" }).isVisible())) {
+    await page.getByRole("button", { name: /^Nabídka účtu/ }).click();
+  }
   await expect(page.getByRole("button", { name: "Odhlásit" })).toBeVisible();
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("combobox", { name: "Jazyk" }).selectOption("en");
   await expect(page.getByRole("link", { name: "Widgets" })).toBeVisible();
 });
 
