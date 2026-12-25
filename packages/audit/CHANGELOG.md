@@ -4,7 +4,7 @@
 
 ### Minor Changes
 
-- Languages plan, step L4: the shell and the Identity, Tenants, Audit, Jobs, Settings and Webhooks screens in German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese and Simplified Chinese (machine drafts, unreviewed). Each language is its own lazy file (`messages.de.ts`, `shell-messages.de.ts`, ...): the packages export `identityLanguages` and the like next to `identityMessages`, and an application registers `{ ...identityMessages, ...identityLanguages }`; `registerPlatformModule` takes both. The web template registers them and the sign-in form has its two texts in all twelve languages. The tests check every file against English (keys, named arguments, plural forms).
+- Languages plan, step L4: the Audit screens in German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese and Simplified Chinese (machine drafts, unreviewed). Each language is its own lazy file (`messages.de.ts`, ...); the package exports `auditLanguages` next to its messages, and an application registers `{ ...auditMessages, ...auditLanguages }`. The tests check every file against English (keys, named arguments, plural forms).
 
 ## 0.2.0-alpha.15
 
