@@ -34,6 +34,7 @@ The messages can also go to the translator's fallback directly (`createTranslato
 - `TenantJobsPage` (function): `JobsPage` for the tenant's jobs (`/jobs`, `/jobs/<name>`).
 - `HostJobsPage` (function): `JobsPage` for the host's jobs (`/host-jobs`, `/host-jobs/<name>`), for host operators.
 - `runRefreshInterval` (value): How often a run that has not ended is read again while its job is open, in milliseconds.
+- `jobsLanguages` (value): The other languages of the Jobs screens, one lazy file each (`messages.de.ts`, ...; German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese, Simplified Chinese): register with `catalog.register("jobs", { ...jobsMessages, ...jobsLanguages })`; a language is fetched when it is chosen and shows English if it cannot be.
 - `jobsMessages` (value): The texts of the Jobs screens, by culture; every key starts with `jobs.` (register them with `createMessageCatalog().register("jobs", jobsMessages)`).
 - `jobsModule` (function): The frontend module of Jobs: the tenant's jobs (`/jobs`, `/jobs/:id`, menu group Administration, `Jobs.Runs.Read`) and the host's (`/host-jobs`, `/host-jobs/:id`, menu group Host, `Jobs.HostRuns.Read`). Register it with `registry.register(jobsModule())`, give the shell a `JobsClientProvider`, and register `jobsMessages` in the message catalog.
 - `runStatuses` (value): The statuses of a run (spec/jobs.md section 4): `queued`, `running`, `retryWaiting`, `succeeded`, `failed`, `skipped`.

@@ -36,7 +36,7 @@ import type { ThemeMode } from "@eolent/ui";
 import { BenchClientProvider, createBenchClient } from "./gadgets/client.tsx";
 import type { BenchClient } from "./gadgets/client.tsx";
 import { createSampleRegistry, getClient, sampleMessages, sampleMessagesCs, setClient } from "./modules.tsx";
-import { PlatformProviders, platformMessages } from "./platform.tsx";
+import { PlatformProviders, platformCatalog } from "./platform.tsx";
 
 const registry = createSampleRegistry();
 
@@ -237,10 +237,10 @@ export function App(): ReactNode {
   useEffect(() => {
     let current = true;
     const load = async (): Promise<Translator> => {
-      const shell = await loadShellMessages(culture);
+      const [shell] = await Promise.all([loadShellMessages(culture), platformCatalog.load(culture)]);
       const fallback = {
         ...shell,
-        ...platformMessages(culture),
+        ...platformCatalog.forCulture(culture),
         ...sampleMessages,
         ...(culture === "cs" ? sampleMessagesCs : {}),
       };

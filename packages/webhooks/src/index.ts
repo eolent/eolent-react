@@ -18,5 +18,5 @@ export type {
   WebhooksApi,
 } from "./types.ts";
 export { HostWebhooksPage, SecretDialog, TenantWebhooksPage, WebhooksPage } from "./webhooks.tsx";
-export { webhooksMessages } from "./messages.ts";
+export { webhooksLanguages, webhooksMessages } from "./messages.ts";
 export { webhooksModule } from "./module.ts";

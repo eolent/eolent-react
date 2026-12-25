@@ -1,14 +1,14 @@
 import type { ComponentType } from "react";
-import { auditMessages, auditModule } from "@eolent/audit";
+import { auditLanguages, auditMessages, auditModule } from "@eolent/audit";
 import { createModuleRegistry } from "@eolent/core";
 //#if (!AuthOwn)
-import { identityMessages, identityModule } from "@eolent/identity";
+import { identityLanguages, identityMessages, identityModule } from "@eolent/identity";
 //#endif
-import { jobsMessages, jobsModule } from "@eolent/jobs";
-import { settingsMessages, settingsModule } from "@eolent/settings";
+import { jobsLanguages, jobsMessages, jobsModule } from "@eolent/jobs";
+import { settingsLanguages, settingsMessages, settingsModule } from "@eolent/settings";
 import { createMessageCatalog } from "@eolent/shell/data";
-import { tenantsMessages, tenantsModule } from "@eolent/tenants";
-import { webhooksMessages, webhooksModule } from "@eolent/webhooks";
+import { tenantsLanguages, tenantsMessages, tenantsModule } from "@eolent/tenants";
+import { webhooksLanguages, webhooksMessages, webhooksModule } from "@eolent/webhooks";
 import { registerPlatformModule } from "./platform.ts";
 //#if (AuthOwn)
 import { signInMessages } from "../sign-in-messages.ts";
@@ -37,10 +37,10 @@ catalog.register("signin", signInMessages);
 // own modules, and one is skipped with a warning when a route of yours has the same path or id (a screen of yours at /users wins); delete a line to leave a module out.
 //#endif
 //#if (!AuthOwn)
-registerPlatformModule(registry, catalog, identityModule(), "identity", identityMessages);
+registerPlatformModule(registry, catalog, identityModule(), "identity", { ...identityMessages, ...identityLanguages });
 //#endif
-registerPlatformModule(registry, catalog, auditModule(), "audit", auditMessages);
-registerPlatformModule(registry, catalog, tenantsModule(), "tenants", tenantsMessages);
-registerPlatformModule(registry, catalog, settingsModule(), "settings", settingsMessages);
-registerPlatformModule(registry, catalog, jobsModule(), "jobs", jobsMessages);
-registerPlatformModule(registry, catalog, webhooksModule(), "webhooks", webhooksMessages);
+registerPlatformModule(registry, catalog, auditModule(), "audit", { ...auditMessages, ...auditLanguages });
+registerPlatformModule(registry, catalog, tenantsModule(), "tenants", { ...tenantsMessages, ...tenantsLanguages });
+registerPlatformModule(registry, catalog, settingsModule(), "settings", { ...settingsMessages, ...settingsLanguages });
+registerPlatformModule(registry, catalog, jobsModule(), "jobs", { ...jobsMessages, ...jobsLanguages });
+registerPlatformModule(registry, catalog, webhooksModule(), "webhooks", { ...webhooksMessages, ...webhooksLanguages });

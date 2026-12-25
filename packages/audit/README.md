@@ -24,6 +24,7 @@ catalog.register("audit", auditMessages);
 - `MissingClientError` (class): Thrown when a screen of the module is used without its client: a wiring mistake, never "no data".
 - `useClient` (function): The client of the nearest provider.
 - `AuditPage` (function): The audit log of the tenant, newest first, with its filters in the address, and one entry (`/audit-logs/<id>`) with its change set. Read-only.
+- `auditLanguages` (value): The other languages of the Audit screens, one lazy file each (`messages.de.ts`, ...; German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese, Simplified Chinese): register with `catalog.register("audit", { ...auditMessages, ...auditLanguages })`; a language is fetched when it is chosen and shows English if it cannot be.
 - `auditMessages` (value): The texts of the Audit screens, by culture; every key starts with `audit.` (register them with `createMessageCatalog().register("audit", auditMessages)`).
 - `auditModule` (function): The frontend module of Audit: the log (`/audit-logs`) and one entry (`/audit-logs/:id`), and a menu entry in the group Administration, with the permission of the backend manifest (`Audit.AuditLogs.Read`). The screens are read-only. Register it with `registry.register(auditModule())`, give the shell an `AuditClientProvider`, and register `auditMessages` in the message catalog.
 - `AuditActor` (interface): A person or a system that acted: `type` is `user`, `agent`, `system` or `host`, and `id` names it when it has an id.
