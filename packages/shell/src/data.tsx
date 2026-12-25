@@ -395,7 +395,9 @@ export function createMessageCatalog(): MessageCatalog {
           const id = `${module}\u0000${tag}`;
           let pending = loading.get(id);
           if (pending === undefined) {
-            pending = source()
+            // A loader that throws before it returns a promise is a failed load too.
+            pending = Promise.resolve()
+              .then(() => source())
               .then((result) => {
                 const messages = (
                   "default" in result && typeof result.default === "object" ? result.default : result

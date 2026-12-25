@@ -13,6 +13,7 @@ import {
   createTranslator,
   loadTranslator,
   CulturePicker,
+  chooseCulture,
   loadShellMessages,
 } from "@eolent/shell";
 import type { NavigateOptions, Translator } from "@eolent/shell";
@@ -196,9 +197,30 @@ type Phase =
   | { kind: "loading" }
   | { kind: "ready"; access: Access; session: AuthSession; bench: BenchClient };
 
+const cultureKey = "eolent.culture";
+
+function readStoredCulture(): string | null {
+  try {
+    return window.localStorage.getItem(cultureKey);
+  } catch {
+    return null;
+  }
+}
+
 export function App(): ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: "signedOut" });
-  const [culture, setCulture] = useState("en");
+  // The language: the person's choice (kept in this browser), else the browser's, matched with the languages the kit offers.
+  const [culture, setCulture] = useState(() =>
+    chooseCulture(readStoredCulture(), window.navigator.languages),
+  );
+  const changeCulture = useCallback((next: string) => {
+    try {
+      window.localStorage.setItem(cultureKey, next);
+    } catch {
+      // A browser that keeps nothing still changes the language for this visit.
+    }
+    setCulture(next);
+  }, []);
   const [translator, setTranslator] = useState<Translator | undefined>();
   const [theme, setTheme] = useState<ThemeMode>("system");
   const [path, search, navigate] = usePath();
@@ -344,7 +366,7 @@ export function App(): ReactNode {
 
   const controls = (
     <CornerActions>
-      <CulturePicker culture={culture} onChange={setCulture} />
+      <CulturePicker culture={culture} onChange={changeCulture} />
       <Button
         variant="outline"
         size="sm"
