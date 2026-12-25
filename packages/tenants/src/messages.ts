@@ -1,3 +1,5 @@
+import type { ModuleMessages } from "@eolent/shell/data";
+
 /** The texts of the Tenants screens, by culture; every key starts with `tenants.` (register them with `createMessageCatalog().register("tenants", tenantsMessages)`). */
 export const tenantsMessages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
@@ -80,4 +82,21 @@ export const tenantsMessages: Readonly<Record<string, Readonly<Record<string, st
     "tenants.suspend.detail":
       "Jeho lidé budou odmítáni u každé operace tenanta (403 Eolent.TenantSuspended), dokud ho znovu neaktivujete. Nic se nemaže.",
   },
+};
+
+/**
+ * The other languages of the Tenants screens, one lazy file each (`messages.de.ts`, ...): the catalog loads a language when it is chosen, and a language without a file shows English. Register the screens' texts with
+ * `catalog.register("tenants", { ...tenantsMessages, ...tenantsLanguages })`. Every file has the keys of English (the languages check).
+ */
+export const tenantsLanguages: Readonly<Record<string, ModuleMessages>> = {
+  de: () => import("./messages.de.ts"),
+  es: () => import("./messages.es.ts"),
+  fr: () => import("./messages.fr.ts"),
+  it: () => import("./messages.it.ts"),
+  "pt-BR": () => import("./messages.pt-BR.ts"),
+  pl: () => import("./messages.pl.ts"),
+  nl: () => import("./messages.nl.ts"),
+  sk: () => import("./messages.sk.ts"),
+  ja: () => import("./messages.ja.ts"),
+  "zh-Hans": () => import("./messages.zh-Hans.ts"),
 };

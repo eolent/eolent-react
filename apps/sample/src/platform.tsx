@@ -1,32 +1,42 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Client } from "@eolent/api-client";
+import { createMessageCatalog } from "@eolent/shell/data";
 import type { ModuleRegistration } from "@eolent/core";
-import { AuditClientProvider, auditMessages, auditModule } from "@eolent/audit";
-import { IdentityClientProvider, identityMessages, identityModule } from "@eolent/identity";
-import { JobsClientProvider, jobsMessages, jobsModule } from "@eolent/jobs";
-import { SettingsClientProvider, settingsMessages, settingsModule } from "@eolent/settings";
-import { TenantsClientProvider, tenantsMessages, tenantsModule } from "@eolent/tenants";
-import { WebhooksClientProvider, webhooksMessages, webhooksModule } from "@eolent/webhooks";
+import { AuditClientProvider, auditLanguages, auditMessages, auditModule } from "@eolent/audit";
+import {
+  IdentityClientProvider,
+  identityLanguages,
+  identityMessages,
+  identityModule,
+} from "@eolent/identity";
+import { JobsClientProvider, jobsLanguages, jobsMessages, jobsModule } from "@eolent/jobs";
+import {
+  SettingsClientProvider,
+  settingsLanguages,
+  settingsMessages,
+  settingsModule,
+} from "@eolent/settings";
+import { TenantsClientProvider, tenantsLanguages, tenantsMessages, tenantsModule } from "@eolent/tenants";
+import {
+  WebhooksClientProvider,
+  webhooksLanguages,
+  webhooksMessages,
+  webhooksModule,
+} from "@eolent/webhooks";
 
 /** The platform screens of the kit that the sample shows next to its own pages: the same packages a generated application registers. */
 export function platformModules(): readonly ModuleRegistration<ComponentType>[] {
   return [identityModule(), tenantsModule(), auditModule(), jobsModule(), settingsModule(), webhooksModule()];
 }
 
-/** The texts of those screens, by culture, as the fallback of the translator (the backend does not know their keys). */
-export function platformMessages(culture: string): Readonly<Record<string, string>> {
-  const pick = (messages: Readonly<Record<string, Readonly<Record<string, string>>>>) =>
-    // The language of the culture (`cs-CZ` is `cs`), as the shell's catalog falls back.
-    culture.split("-")[0] === "cs" ? { ...messages.en, ...messages.cs } : { ...messages.en };
-  return {
-    ...pick(identityMessages),
-    ...pick(tenantsMessages),
-    ...pick(auditMessages),
-    ...pick(jobsMessages),
-    ...pick(settingsMessages),
-    ...pick(webhooksMessages),
-  };
-}
+/** The texts of those screens: one catalog, the languages of each module loaded when the culture is chosen (`await platformCatalog.load(culture)`, then `platformCatalog.forCulture(culture)`). */
+export const platformCatalog = createMessageCatalog();
+platformCatalog.register("identity", { ...identityMessages, ...identityLanguages });
+platformCatalog.register("tenants", { ...tenantsMessages, ...tenantsLanguages });
+platformCatalog.register("audit", { ...auditMessages, ...auditLanguages });
+platformCatalog.register("jobs", { ...jobsMessages, ...jobsLanguages });
+platformCatalog.register("settings", { ...settingsMessages, ...settingsLanguages });
+platformCatalog.register("webhooks", { ...webhooksMessages, ...webhooksLanguages });
 
 /** The client of those screens. */
 export function PlatformProviders(props: {

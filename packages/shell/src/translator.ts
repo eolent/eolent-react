@@ -82,9 +82,20 @@ export type ShellMessageLoader = () => Promise<Readonly<Record<string, string>>>
 
 /**
  * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, kept as it was for
- * applications that wire it by hand). A language is added here by the step that translates it, with its own file, so a person's first download carries one language and not twelve.
+ * applications that wire it by hand). Each is its own file (`shell-messages.de.ts`, ...) so a person's first download carries one language and not twelve; a language whose file cannot be loaded shows English.
  */
-const shellMessageLoaders: Readonly<Record<string, ShellMessageLoader>> = {};
+const shellMessageLoaders: Readonly<Record<string, ShellMessageLoader>> = {
+  de: () => import("./shell-messages.de.ts").then((loaded) => loaded.default),
+  es: () => import("./shell-messages.es.ts").then((loaded) => loaded.default),
+  fr: () => import("./shell-messages.fr.ts").then((loaded) => loaded.default),
+  it: () => import("./shell-messages.it.ts").then((loaded) => loaded.default),
+  "pt-BR": () => import("./shell-messages.pt-BR.ts").then((loaded) => loaded.default),
+  pl: () => import("./shell-messages.pl.ts").then((loaded) => loaded.default),
+  nl: () => import("./shell-messages.nl.ts").then((loaded) => loaded.default),
+  sk: () => import("./shell-messages.sk.ts").then((loaded) => loaded.default),
+  ja: () => import("./shell-messages.ja.ts").then((loaded) => loaded.default),
+  "zh-Hans": () => import("./shell-messages.zh-Hans.ts").then((loaded) => loaded.default),
+};
 
 /**
  * The shell's own texts for a culture, ready to be the `fallback` of a translator: English, with the texts of the culture's language over them (`cs`, or `pt-BR` through `pt-BR`, then `pt`). A language the

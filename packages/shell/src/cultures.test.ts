@@ -65,13 +65,21 @@ describe("negotiating a browser language with the list", () => {
 });
 
 describe("the shell's own texts of a culture", () => {
-  it("are English for English and for a language the kit has no texts for, and Czech over English for Czech", async () => {
+  it("are English for English, Czech over English for Czech, and the language's own texts over English for the others", async () => {
     expect(await loadShellMessages("en")).toEqual(shellMessages);
-    expect(await loadShellMessages("de")).toEqual(shellMessages);
     const czech = await loadShellMessages("cs-CZ");
     expect(czech["shell.session.signIn"]).toBe(shellMessagesCs["shell.session.signIn"]);
     expect(czech["shell.loading"]).toBe(shellMessages["shell.loading"]);
     expect(Object.keys(czech).sort()).toEqual(Object.keys(shellMessages).sort());
+    const german = await loadShellMessages("de");
+    expect(Object.keys(german).sort()).toEqual(Object.keys(shellMessages).sort());
+    expect(german["shell.session.signIn"]).not.toBe(shellMessages["shell.session.signIn"]);
+    // A language of the list that has a region: the language's file and then the region's, so `pt-BR` finds its own file.
+    expect((await loadShellMessages("pt-BR"))["shell.session.signIn"]).not.toBe(
+      shellMessages["shell.session.signIn"],
+    );
+    // A language the kit does not offer shows English.
+    expect(await loadShellMessages("sv")).toEqual(shellMessages);
   });
 
   it("have the language label in English and Czech", () => {
