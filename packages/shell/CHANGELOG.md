@@ -1,5 +1,11 @@
 # @eolent/shell
 
+## 0.2.0-alpha.17
+
+### Patch Changes
+
+- Version raised with the other packages (one version for all of Eolent, hub ADR 0024); no change of its own.
+
 ## 0.2.0-alpha.16
 
 ### Minor Changes
