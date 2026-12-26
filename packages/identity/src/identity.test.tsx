@@ -1450,7 +1450,7 @@ const people = [
 describe("PersonPicker", () => {
   const peopleClient = (more = false) =>
     fakeClient({
-      "GET /api/v1/people": (options) => {
+      "GET /api/v1/user-lookup": (options) => {
         const q = ((options?.query as { q?: string } | undefined)?.q ?? "").toLowerCase();
         return {
           items: people.filter((person) => q === "" || (person.displayName ?? "").toLowerCase().includes(q)),
@@ -1495,7 +1495,7 @@ describe("PersonPicker", () => {
     expect(box.getAttribute("role")).toBe("combobox");
     fireEvent.keyDown(box, { key: "ArrowDown" });
     await screen.findByRole("option", { name: "Petr Svoboda" });
-    expect(calls[0]?.path).toBe("/api/v1/people");
+    expect(calls[0]?.path).toBe("/api/v1/user-lookup");
     expect(calls[0]?.options?.query).toEqual({ limit: 20 });
     fireEvent.change(box, { target: { value: "pet" } });
     await waitFor(() => {
