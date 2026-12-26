@@ -77,7 +77,7 @@ export function OwnerSelect(props: {
   readonly error?: string | undefined;
 }): ReactNode {
   const { options, value, onChange, pickOnly } = props;
-  const only = pickOnly === true && options !== null && options.length === 1 ? options[0] : undefined;
+  const only = pickOnly === true && options?.length === 1 ? options[0] : undefined;
   useEffect(() => {
     if (only !== undefined && value === "") {
       onChange(only.id);
