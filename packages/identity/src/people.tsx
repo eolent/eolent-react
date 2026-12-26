@@ -33,7 +33,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * A picker of one person of the tenant, for an owner or an assignee field: one combobox over the names-only lookup `GET /api/v1/people` (`identityPeopleList`, permission `Identity.People.Read`, which every active user holds
+ * A picker of one person of the tenant, for an owner or an assignee field: one combobox over the names-only lookup `GET /api/v1/user-lookup` (`identityPeopleList`, permission `Identity.People.Read`, which every active user holds
  * through the Everyone role). Typing searches the display name (after a short pause, 20 matches at most, the first ones only: a hint says so and typing more narrows them); the value is the id of the chosen person and the box shows
  * their name. A person with no name is shown as "(no name)" and the start of their id. The lookup has no read by id, so the name of a chosen person is the one the search returned; a value the picker has not seen
  * (a record opened with an owner already set) shows the start of its id until the search finds that person, which it does when the person is among the first 20 or is typed. The server alone decides what a caller may pick:
@@ -86,7 +86,7 @@ function LookupPicker(props: {
       if (query !== "") {
         await pause(debounceMs, signal);
       }
-      const page = await client.get("/api/v1/people", {
+      const page = await client.get("/api/v1/user-lookup", {
         query: { limit: pageSize, ...(query === "" ? {} : { q: query }) },
         signal,
       });

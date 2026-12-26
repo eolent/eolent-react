@@ -5,6 +5,7 @@ export interface FilterableProperties {
   "/api/v1/host-job-runs": "job" | "status" | "scheduledAt";
   "/api/v1/host-webhook-deliveries": "subscriptionId" | "status";
   "/api/v1/job-runs": "job" | "status" | "scheduledAt";
+  "/api/v1/notes": "deleted";
   "/api/v1/registers": "departmentId";
   "/api/v1/tenants": "status";
   "/api/v1/tickets": "ownerUserId";
