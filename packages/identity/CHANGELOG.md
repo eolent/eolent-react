@@ -1,5 +1,11 @@
 # @eolent/identity
 
+## 0.2.0-alpha.17
+
+### Patch Changes
+
+- Fixes 0.2.0-alpha.16: `PersonPicker` calls the names-only lookup of people at its new path, `GET /api/v1/user-lookup` (it was `GET /api/v1/people`, which collided with the Parties module's `people` resource). Operation, permission and items are unchanged. `PersonPicker` needs a backend at 0.2.0-alpha.17 or later; 0.2.0-alpha.16 stays published with the old path: use 0.2.0-alpha.17.
+
 ## 0.2.0-alpha.16
 
 ### Minor Changes

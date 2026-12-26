@@ -1,5 +1,11 @@
 # @eolent/api-client
 
+## 0.2.0-alpha.17
+
+### Patch Changes
+
+- Fixes 0.2.0-alpha.16: the names-only lookup of people moved from `GET /api/v1/people` to `GET /api/v1/user-lookup`, because the old path collided with the Parties module's `people` resource and a host with Identity and Parties could not start. The operation (`identityPeopleList`), the permission (`Identity.People.Read`) and the `{ id, displayName }` items are as before. The platform description (`openapi/platform.v1.json`, and the copy of the whole sample description `openapi/v1.json`) and the generated types follow. 0.2.0-alpha.16 stays published with the old path: use 0.2.0-alpha.17. The copy of the sample description also has the sample's `notes` module (soft delete with restore and purge), which the sample application does not use.
+
 ## 0.2.0-alpha.16
 
 ### Patch Changes
