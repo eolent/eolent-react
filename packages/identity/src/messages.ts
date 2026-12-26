@@ -1,3 +1,5 @@
+import type { ModuleMessages } from "@eolent/shell/data";
+
 /** The texts of the Identity screens, by culture; every key starts with `identity.` (register them with `createMessageCatalog().register("identity", identityMessages)`). */
 export const identityMessages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
@@ -56,6 +58,9 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.role.administrator": "Administrator",
     "identity.role.admin.note":
       "The tenant administrator role holds every permission of the installed modules. It cannot be changed or deleted.",
+    "identity.role.everyone": "Everyone",
+    "identity.role.everyone.note":
+      "The Everyone role is held by every active user of the tenant. It cannot be changed, assigned or deleted; these are the permissions it holds.",
     "identity.field.name": "Name",
     "identity.field.description": "Description",
     "identity.field.permissions": "Permissions",
@@ -96,6 +101,10 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.members.noneToAdd": "Every user belongs to this department already.",
     "identity.members.remove": "Remove",
     "identity.members.removeNamed": "Remove {name}",
+    "identity.people.search": "Find a person",
+    "identity.people.more": "More people match: type more of the name to narrow the list.",
+    "identity.people.noName": "(no name) {id}",
+    "identity.people.unknown": "Person {id}",
   },
   cs: {
     "identity.menu.users": "Uživatelé",
@@ -153,6 +162,9 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.role.administrator": "Správce",
     "identity.role.admin.note":
       "Role správce tenanta má všechna oprávnění nainstalovaných modulů. Nelze ji měnit ani smazat.",
+    "identity.role.everyone": "Všichni",
+    "identity.role.everyone.note":
+      "Roli Všichni má každý aktivní uživatel tenanta. Nelze ji měnit, přiřazovat ani mazat; toto jsou oprávnění, která má.",
     "identity.field.name": "Název",
     "identity.field.description": "Popis",
     "identity.field.permissions": "Oprávnění",
@@ -193,5 +205,26 @@ export const identityMessages: Readonly<Record<string, Readonly<Record<string, s
     "identity.members.noneToAdd": "Všichni uživatelé už do tohoto oddělení patří.",
     "identity.members.remove": "Odebrat",
     "identity.members.removeNamed": "Odebrat uživatele {name}",
+    "identity.people.search": "Najít osobu",
+    "identity.people.more": "Odpovídá více lidí: zadejte více z jména a seznam se zúží.",
+    "identity.people.noName": "(bez jména) {id}",
+    "identity.people.unknown": "Osoba {id}",
   },
+};
+
+/**
+ * The other languages of the Identity screens, one lazy file each (`messages.de.ts`, ...): the catalog loads a language when it is chosen, and a language without a file shows English. Register the screens' texts with
+ * `catalog.register("identity", { ...identityMessages, ...identityLanguages })`. Every file has the keys of English (the languages check).
+ */
+export const identityLanguages: Readonly<Record<string, ModuleMessages>> = {
+  de: () => import("./messages.de.ts"),
+  es: () => import("./messages.es.ts"),
+  fr: () => import("./messages.fr.ts"),
+  it: () => import("./messages.it.ts"),
+  "pt-BR": () => import("./messages.pt-BR.ts"),
+  pl: () => import("./messages.pl.ts"),
+  nl: () => import("./messages.nl.ts"),
+  sk: () => import("./messages.sk.ts"),
+  ja: () => import("./messages.ja.ts"),
+  "zh-Hans": () => import("./messages.zh-Hans.ts"),
 };

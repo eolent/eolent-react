@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { RegistryError } from "@eolent/core";
 import type { ModuleRegistry, ModuleRegistration } from "@eolent/core";
-import type { MessageCatalog } from "@eolent/shell/data";
+import type { MessageCatalog, ModuleMessages } from "@eolent/shell/data";
 
 /**
  * Registers the screens of a platform module of the kit (users and roles, tenants, the audit log) unless something of the application already has one of its routes or ids: then the whole module is skipped with one warning
@@ -13,7 +13,7 @@ export function registerPlatformModule(
   catalog: MessageCatalog,
   registration: ModuleRegistration<ComponentType>,
   prefix: string,
-  messages: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  messages: Readonly<Record<string, ModuleMessages>>,
   warn: (message: string) => void = (message) => {
     console.warn(message);
   },

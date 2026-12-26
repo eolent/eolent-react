@@ -474,6 +474,8 @@ function UserRoles(props: {
     [client],
   );
   const assigned = new Set(props.user.roleIds);
+  // Everyone is held by every active user and is never assigned (the server refuses it): it is not offered.
+  const assignable = roles.items.filter((role) => !role.isEveryone);
   const toggle = (roleId: string, assign: boolean): void => {
     setShown((previous) => ({ ...previous, [roleId]: assign }));
     void change
@@ -508,12 +510,12 @@ function UserRoles(props: {
       </Text>
       {roles.problem === undefined ? null : <ProblemAlert problem={roles.problem} onRetry={roles.reload} />}
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
-      {roles.loading && roles.items.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
-      {!roles.loading && roles.items.length === 0 && roles.problem === undefined ? (
+      {roles.loading && assignable.length === 0 ? <Spinner label={t("shell.loading")} /> : null}
+      {!roles.loading && !roles.hasMore && assignable.length === 0 && roles.problem === undefined ? (
         <EmptyState>{t("identity.userRoles.none")}</EmptyState>
       ) : null}
       <Stack as="ul" gap="sm">
-        {roles.items.map((role) => (
+        {assignable.map((role) => (
           <li key={role.id}>
             <Choice
               label={role.name}

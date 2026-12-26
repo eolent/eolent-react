@@ -1,5 +1,18 @@
 # @eolent/shell
 
+## 0.2.0-alpha.16
+
+### Minor Changes
+
+- Languages plan, step L3: the plumbing for twelve languages. `@eolent/shell` exports `supportedCultures` (the hub's list, with each language's own name), `negotiateCulture` and `chooseCulture` (a browser's `pt-PT` finds `pt-BR`, `zh-CN` finds `zh-Hans`, `zh-TW` and `ru` find English, not Simplified Chinese), the `CulturePicker` and `loadShellMessages`. The message catalog takes a language as a function that loads it (`catalog.register("parties", { en, de: () => import("./messages.de.ts") })`) and `catalog.load(culture)` fetches it, so a first download carries one language; a language with no file shows English. The web template and the sample app pick the language with the picker, keep the choice in the browser and wire the texts through `loadShellMessages` and `catalog.load`.
+- Languages plan, step L4: the shell and the Identity, Tenants, Audit, Jobs, Settings and Webhooks screens in German, Spanish, French, Italian, Brazilian Portuguese, Polish, Dutch, Slovak, Japanese and Simplified Chinese (machine drafts, unreviewed). Each language is its own lazy file (`messages.de.ts`, `shell-messages.de.ts`, ...): the packages export `identityLanguages` and the like next to `identityMessages`, and an application registers `{ ...identityMessages, ...identityLanguages }`; `registerPlatformModule` takes both. The web template registers them and the sign-in form has its two texts in all twelve languages. The tests check every file against English (keys, named arguments, plural forms).
+
+## 0.2.0-alpha.15
+
+### Patch Changes
+
+- Version raised with the other packages (one version for all of Eolent, hub ADR 0024); no change of its own.
+
 ## 0.2.0-alpha.14
 
 ### Minor Changes

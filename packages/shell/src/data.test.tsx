@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { I18nProvider } from "./i18n.tsx";
@@ -283,6 +283,43 @@ describe("more of the helpers", () => {
 });
 
 describe("the message catalog", () => {
+  it("loads a language that is registered as a function when it is chosen, and shows English until then", async () => {
+    const catalog = createMessageCatalog();
+    const loadGerman = vi.fn(() => Promise.resolve({ default: { "parties.title": "Firmen" } }));
+    catalog.register("parties", {
+      en: { "parties.title": "Companies", "parties.only": "English only" },
+      de: loadGerman,
+    });
+    expect(catalog.forCulture("de")["parties.title"]).toBe("Companies");
+    expect(loadGerman).not.toHaveBeenCalled();
+    await Promise.all([catalog.load("de-AT"), catalog.load("de")]);
+    expect(catalog.forCulture("de-AT")).toEqual({
+      "parties.title": "Firmen",
+      "parties.only": "English only",
+    });
+    expect(catalog.forCulture("en")["parties.title"]).toBe("Companies");
+    await catalog.load("de");
+    expect(loadGerman).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out a language that cannot be loaded or has a key outside its module, and tries again on the next load", async () => {
+    const catalog = createMessageCatalog();
+    let fail = true;
+    catalog.register("parties", {
+      en: { "parties.title": "Companies" },
+      de: () =>
+        fail ? Promise.reject(new Error("offline")) : Promise.resolve({ "parties.title": "Firmen" }),
+      fr: () => Promise.resolve({ "invoicing.title": "Factures" }),
+    });
+    await catalog.load("de");
+    await catalog.load("fr");
+    expect(catalog.forCulture("de")["parties.title"]).toBe("Companies");
+    expect(catalog.forCulture("fr")["parties.title"]).toBe("Companies");
+    fail = false;
+    await catalog.load("de");
+    expect(catalog.forCulture("de")["parties.title"]).toBe("Firmen");
+  });
+
   it("a registration that throws leaves the catalog as it was", () => {
     const catalog = createMessageCatalog();
     expect(() => {

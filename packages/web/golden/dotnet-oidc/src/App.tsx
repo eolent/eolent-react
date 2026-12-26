@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Client, ClientOptions, Problem } from "@eolent/api-client";
@@ -8,13 +8,14 @@ import type { Access } from "@eolent/core";
 import { createOidcSession } from "@eolent/core/oidc";
 import { AccessProvider, AuthProvider } from "@eolent/core/react";
 import {
+  CulturePicker,
+  chooseCulture,
+  loadShellMessages,
   I18nProvider,
   ProblemAlert,
   Shell,
   createTranslator,
   loadTranslator,
-  shellMessages,
-  shellMessagesCs,
   useT,
 } from "@eolent/shell";
 import type { NavigateOptions, Translator } from "@eolent/shell";
@@ -117,11 +118,34 @@ type Phase =
   | { readonly kind: "loading" }
   | { readonly kind: "ready"; readonly access: Access; readonly client: AppClient; readonly platform: Client };
 
+const cultureKey = "eolent.culture";
+
+function readStoredCulture(): string | null {
+  try {
+    return window.localStorage.getItem(cultureKey);
+  } catch {
+    return null;
+  }
+}
+
 export function App(): ReactNode {
   const user = useSyncExternalStore(session.subscribe, session.getUser);
   const [phase, setPhase] = useState<Phase>({ kind: "starting" });
   const [path, search, navigate] = usePath();
-  const culture = useMemo(() => (window.navigator.languages.some((l) => l.startsWith("cs")) ? "cs" : "en"), []);
+  // The language: the person's choice (kept in this browser), else the browser's, matched with the languages the kit offers.
+  const [culture, setCulture] = useState(() => chooseCulture(readStoredCulture(), window.navigator.languages));
+  const cultureRef = useRef(culture);
+  useEffect(() => {
+    cultureRef.current = culture;
+  }, [culture]);
+  const changeCulture = useCallback((next: string) => {
+    try {
+      window.localStorage.setItem(cultureKey, next);
+    } catch {
+      // A browser that keeps nothing still changes the language for this visit.
+    }
+    setCulture(next);
+  }, []);
   const [translator, setTranslator] = useState<Translator | undefined>();
   // Whether the person is in the application: the host's 401 on the first call is an error to show, a later one ends the session.
   const ready = useRef(false);
@@ -132,28 +156,27 @@ export function App(): ReactNode {
   }, []);
 
   // The texts: the backend's localization resources, over the texts of the modules.
-  const fallback = useMemo(
-    () => ({ ...shellMessages, ...(culture === "cs" ? shellMessagesCs : {}), ...catalog.forCulture(culture) }),
-    [culture],
-  );
   useEffect(() => {
     let current = true;
-    loadTranslator(async (c) => (await fetch(`/api/v1/localization/resources/${c}`)).json(), culture, fallback).then(
-      (loaded) => {
-        if (current) {
-          setTranslator(loaded);
-        }
-      },
-      () => {
-        if (current) {
-          setTranslator(createTranslator({ culture, messages: {}, fallback }));
-        }
-      },
-    );
+    // A language is loaded when it is chosen (the shell's and every module's own file); one that cannot be loaded, or that has no file yet, shows English.
+    const load = async (): Promise<Translator> => {
+      const [shell] = await Promise.all([loadShellMessages(culture), catalog.load(culture)]);
+      const fallback = { ...shell, ...catalog.forCulture(culture) };
+      try {
+        return await loadTranslator(async (c) => (await fetch(`/api/v1/localization/resources/${c}`)).json(), culture, fallback);
+      } catch {
+        return createTranslator({ culture, messages: {}, fallback });
+      }
+    };
+    void load().then((loaded) => {
+      if (current) {
+        setTranslator(loaded);
+      }
+    });
     return () => {
       current = false;
     };
-  }, [culture, fallback]);
+  }, [culture]);
 
   // Back from the provider: finish the sign-in and return to where the user was; otherwise read the stored user.
   useEffect(() => {
@@ -200,7 +223,7 @@ export function App(): ReactNode {
     const options: ClientOptions = {
       baseUrl: "",
       getToken: session.getToken,
-      getLanguage: () => culture,
+      getLanguage: () => cultureRef.current,
       // The host refused the token (revoked, or the session is over): drop it so that the person sees "Your session has ended" and not an error on every page. Not while the access is loaded: that 401 is shown as it is.
       onUnauthorized: ({ sentToken }) => {
         if (sentToken && ready.current) {
@@ -226,7 +249,7 @@ export function App(): ReactNode {
     return () => {
       current = false;
     };
-  }, [phase, user, culture]);
+  }, [phase, user]);
 
   // The first page the person may open, when the address is the root.
   useEffect(() => {
@@ -267,6 +290,7 @@ export function App(): ReactNode {
                 search={search}
                 onNavigate={navigate}
                 title={title}
+                actions={<CulturePicker culture={culture} onChange={changeCulture} />}
                 versionCheck={{ current: __EOLENT_BUILD_ID__ }}
                 user={user}
                 onSignOut={() => {

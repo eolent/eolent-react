@@ -25,6 +25,19 @@ type RolesPath = "/api/v1/roles";
 // What the list declares (x-eolent-sortable): the roles can be sorted by when they were created, and none of their properties is filterable.
 const sortable: readonly SortableProperties[RolesPath][] = ["createdAt"];
 
+/** The built-in roles (tenant administrator, Everyone) are evaluated, not stored: they cannot be edited, deleted, granted to or assigned. */
+function isBuiltIn(role: RoleResponse): boolean {
+  return role.isAdministrator || role.isEveryone;
+}
+
+function RoleBadge(props: { readonly role: RoleResponse }): ReactNode {
+  const t = useT();
+  if (props.role.isAdministrator) {
+    return <Badge>{t("identity.role.administrator")}</Badge>;
+  }
+  return props.role.isEveryone ? <Badge>{t("identity.role.everyone")}</Badge> : null;
+}
+
 function useRoleSpecs(): readonly FieldSpec[] {
   const t = useT();
   return [
@@ -68,7 +81,7 @@ export function RolesPage(): ReactNode {
             >
               {role.name}
             </RecordLink>{" "}
-            {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
+            <RoleBadge role={role} />
           </>
         ),
       },
@@ -225,7 +238,7 @@ function NewRole(props: {
   );
 }
 
-/** The open role (`/roles/<id>`): a `RecordSection` with _Edit_ (name and description), _Delete role_ and the grid of its permissions as a related part. The tenant administrator role has neither _Edit_ nor _Delete role_. */
+/** The open role (`/roles/<id>`): a `RecordSection` with _Edit_ (name and description), _Delete role_ and the grid of its permissions as a related part. The tenant administrator role and the Everyone role have neither _Edit_ nor _Delete role_. */
 function RoleDetail(props: {
   readonly id: string;
   readonly onChanged: () => void;
@@ -240,13 +253,13 @@ function RoleDetail(props: {
       load={(signal) => client.get("/api/v1/roles/{roleId}", { path: { roleId: props.id }, signal })}
       title={(role) => (
         <>
-          {role.name} {role.isAdministrator ? <Badge>{t("identity.role.administrator")}</Badge> : null}
+          {role.name} <RoleBadge role={role} />
         </>
       )}
       fields={fields}
       update={{
         permission: "Identity.Roles.Update",
-        shown: (role) => !role.isAdministrator,
+        shown: (role) => !isBuiltIn(role),
         save: (role, changes) =>
           client.patch("/api/v1/roles/{roleId}", {
             path: { roleId: role.id },
@@ -258,7 +271,7 @@ function RoleDetail(props: {
         id: "delete",
         label: t("identity.action.deleteRole"),
         permission: "Identity.Roles.Delete",
-        shown: (role) => !role.isAdministrator,
+        shown: (role) => !isBuiltIn(role),
         ask: (role) => ({
           title: t("identity.deleteRole.title", { name: role.name }),
           detail: t("identity.deleteRole.detail"),
@@ -332,8 +345,9 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   const items = catalogue.result.value.items;
   const groups = groupsOf(items);
   const held = new Set(props.role.permissions);
+  // The administrator role holds every permission, and is evaluated, not stored; Everyone lists the permissions it holds, which nobody can change.
   const isHeld = (name: string): boolean => props.role.isAdministrator || (shown[name] ?? held.has(name));
-  const locked = !mayGrant || props.role.isAdministrator || change.pending;
+  const locked = !mayGrant || isBuiltIn(props.role) || change.pending;
   const toggle = (name: string, grant: boolean): void => {
     // A second event for a box while a call is out sends nothing, and must not look like a refusal of the first.
     if (locked || inFlight.current) {
@@ -371,7 +385,13 @@ function PermissionGrid(props: { readonly role: RoleResponse; readonly onChanged
   return (
     <Stack>
       <Text size="base" tone="muted">
-        {t(props.role.isAdministrator ? "identity.role.admin.note" : "identity.permissions.help")}
+        {t(
+          props.role.isAdministrator
+            ? "identity.role.admin.note"
+            : props.role.isEveryone
+              ? "identity.role.everyone.note"
+              : "identity.permissions.help",
+        )}
       </Text>
       {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
       {groups.length === 0 ? <EmptyState>{t("identity.permissions.none")}</EmptyState> : null}

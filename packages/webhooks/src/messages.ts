@@ -1,3 +1,5 @@
+import type { ModuleMessages } from "@eolent/shell/data";
+
 /** The texts of the Webhooks screens, by culture; every key starts with `webhooks.` (register them with `createMessageCatalog().register("webhooks", webhooksMessages)`). */
 export const webhooksMessages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   en: {
@@ -150,4 +152,21 @@ export const webhooksMessages: Readonly<Record<string, Readonly<Record<string, s
     "webhooks.resend.named": "Poslat znovu {event}",
     "webhooks.resent": "Událost se posílá znovu, se stejným webhook-id",
   },
+};
+
+/**
+ * The other languages of the Webhooks screens, one lazy file each (`messages.de.ts`, ...): the catalog loads a language when it is chosen, and a language without a file shows English. Register the screens' texts with
+ * `catalog.register("webhooks", { ...webhooksMessages, ...webhooksLanguages })`. Every file has the keys of English (the languages check).
+ */
+export const webhooksLanguages: Readonly<Record<string, ModuleMessages>> = {
+  de: () => import("./messages.de.ts"),
+  es: () => import("./messages.es.ts"),
+  fr: () => import("./messages.fr.ts"),
+  it: () => import("./messages.it.ts"),
+  "pt-BR": () => import("./messages.pt-BR.ts"),
+  pl: () => import("./messages.pl.ts"),
+  nl: () => import("./messages.nl.ts"),
+  sk: () => import("./messages.sk.ts"),
+  ja: () => import("./messages.ja.ts"),
+  "zh-Hans": () => import("./messages.zh-Hans.ts"),
 };
