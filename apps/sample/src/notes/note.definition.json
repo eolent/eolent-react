@@ -1,0 +1,19 @@
+{
+  "definitionVersion": 2,
+  "module": "Notes",
+  "entity": "Note",
+  "plural": "Notes",
+  "apiPath": "notes",
+  "idParam": "noteId",
+  "operationPrefix": "notesNotes",
+  "fields": [
+    { "name": "title", "type": "string", "required": true, "length": 200 },
+    { "name": "code", "type": "string", "required": false, "length": 40 }
+  ],
+  "create": true,
+  "update": true,
+  "delete": true,
+  "deletePermission": "Delete",
+  "references": {},
+  "softDelete": true
+}
