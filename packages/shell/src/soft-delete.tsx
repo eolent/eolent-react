@@ -118,20 +118,20 @@ export function useDeletedRows<T extends object>(options: DeletedRowsOptions<T>)
   const [changes, setChanges] = useState(0);
   const latest = useRef(options);
   latest.current = options;
+  // `change` is a new object on every render: the callbacks below read it through a ref, so the columns keep one identity while the access and the texts stay the same.
+  const changing = useRef(change);
+  changing.current = change;
   const { canRestore, canPurge } = options.access;
   const deletedAt = options.deletedAt ?? "deletedAt";
-  const done = useCallback(
-    (call: () => Promise<unknown>, success: string): void => {
-      void change
-        .run(() => call().then(() => true as const), { success, failure: "toast" })
-        .then((value) => {
-          if (value !== undefined) {
-            setChanges((count) => count + 1);
-          }
-        });
-    },
-    [change],
-  );
+  const done = useCallback((call: () => Promise<unknown>, success: string): void => {
+    void changing.current
+      .run(() => call().then(() => true as const), { success, failure: "toast" })
+      .then((value) => {
+        if (value !== undefined) {
+          setChanges((count) => count + 1);
+        }
+      });
+  }, []);
   const restore = useCallback(
     (row: T): void => {
       done(() => latest.current.restore(row), t("shell.deleted.restored"));

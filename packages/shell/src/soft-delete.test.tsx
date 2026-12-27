@@ -50,6 +50,7 @@ function RemovableNote(props: {
   readonly restore: () => Promise<unknown>;
   readonly onChanged?: () => void;
   readonly onRemoved?: () => void;
+  readonly success?: string | null;
 }): ReactNode {
   return (
     <RecordSection<Note>
@@ -61,7 +62,7 @@ function RemovableNote(props: {
         label: "Remove",
         run: props.remove,
         ask: { title: "Remove this note?", detail: "Sure?", confirmLabel: "Remove note" },
-        success: "Removed",
+        success: props.success === undefined ? "Removed" : props.success,
         undo: { permission: "Notes.Notes.Restore", label: "Undo", run: props.restore },
       }}
       onChanged={props.onChanged ?? noop}
@@ -95,6 +96,41 @@ describe("the Undo of a removal", () => {
     });
     expect(await screen.findByText("Restored")).toBeTruthy();
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("sends one restore however often Undo is pressed", async () => {
+    let finish: () => void = () => undefined;
+    const restore = vi.fn(
+      () =>
+        new Promise<unknown>((resolve) => {
+          finish = () => {
+            resolve({});
+          };
+        }),
+    );
+    render(
+      withAccess(
+        ["Notes.Notes.Restore"],
+        <RemovableNote remove={() => Promise.resolve(true)} restore={restore} />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(restore).toHaveBeenCalledTimes(1);
+    finish();
+    expect(await screen.findByText("Restored")).toBeTruthy();
+  });
+
+  it("asks first when the removal has no toast to carry the Undo", async () => {
+    const remove = vi.fn(() => Promise.resolve(true));
+    render(
+      withAccess(["Notes.Notes.Restore"], <RemovableNote remove={remove} restore={vi.fn()} success={null} />),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("asks first and offers no Undo to a caller who may not restore", async () => {

@@ -256,6 +256,7 @@ function RecordView<R extends object>(
   const { record, change, editing, setEditing, update, stateField, fields: described } = props;
   const [ask, asking] = useAsk();
   const toasts = useToast();
+  const undoing = useRef(false);
   // Whether the removal can be taken back by this caller: then its toast offers _Undo_ and nothing is asked first.
   const mayUndo = usePermission(props.remove?.undo?.permission ?? "");
   const fields = useMemo(
@@ -281,7 +282,8 @@ function RecordView<R extends object>(
         keys.current.delete(action.id);
         return value;
       };
-      const undo = removal && mayUndo ? action.undo : undefined;
+      // The button rides on the success toast: with no toast (`success: null`) the removal asks as any other.
+      const undo = removal && mayUndo && action.success !== null ? action.undo : undefined;
       void change
         .run(call, {
           failure: "toast",
@@ -292,15 +294,22 @@ function RecordView<R extends object>(
                 undo: {
                   label: undo.label,
                   run: () => {
+                    // One press is one restore: the toast closes on the press, but a second click before it is gone must not send a second call.
+                    if (undoing.current) {
+                      return;
+                    }
+                    undoing.current = true;
                     // The page may have closed the record by now: the toast, not this section, reports the outcome.
                     undo.run(record).then(
                       () => {
+                        undoing.current = false;
                         if (undo.success !== null) {
                           toasts.notify(undo.success ?? t("shell.deleted.restored"));
                         }
                         props.onChanged?.();
                       },
                       (error: unknown) => {
+                        undoing.current = false;
                         toasts.problem(problemOf(error));
                       },
                     );
@@ -321,7 +330,10 @@ function RecordView<R extends object>(
           }
         });
     };
-    if (action.ask === undefined || (removal && mayUndo && action.undo !== undefined)) {
+    if (
+      action.ask === undefined ||
+      (removal && mayUndo && action.success !== null && action.undo !== undefined)
+    ) {
       go();
       return;
     }
