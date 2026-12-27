@@ -4,13 +4,29 @@ import { Button, Inline, Section, Spinner, Stack, Toolbar } from "@eolent/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAsk } from "./ask.tsx";
-import { newIdempotencyKey, useChange, useResource } from "./data.tsx";
+import { newIdempotencyKey, problemOf, useChange, useResource } from "./data.tsx";
 import type { ChangeState } from "./data.tsx";
 import { Fields, RecordFields, RecordValue, StaleNotice, patchBody, useValidation } from "./forms.tsx";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
+import { useToast } from "./toast.tsx";
 import { useUnsavedChanges } from "./unsaved.tsx";
+
+/**
+ * The way back from a removal (soft delete, hub ADR 0039): after the removal succeeded, a caller who holds `permission` gets a toast with a button (_Undo_) for `toastActionDuration`; the button runs `run`, then the list is read again.
+ * A caller who does not hold it gets the plain removal, with the question `ask` has.
+ */
+export interface RecordUndo<R> {
+  /** The permission that undoes the removal (`Module.Plural.Restore`); without it the toast has no button and the removal asks first. */
+  readonly permission: string;
+  /** The button's text, already localized. */
+  readonly label: string;
+  /** The call that takes the removal back (restore). */
+  readonly run: (record: R) => Promise<unknown>;
+  /** The toast after the undo succeeded (already localized); the shell's _Restored_ when left out, `null` shows none. */
+  readonly success?: string | null;
+}
 
 /** One action of a record in the header of a `RecordSection` (_Deploy_, _Run now_), or its destructive action (`remove`). */
 export interface RecordAction<R> {
@@ -29,6 +45,8 @@ export interface RecordAction<R> {
   readonly success?: string | null;
   /** What to do with the result after a success (show a secret the call returned once), besides the reload. */
   readonly then?: (result: unknown, record: R) => void;
+  /** For the `remove` action of a soft-deletable entity: the _Undo_ of its toast. A caller who may undo is not asked first; one who may not is asked (`ask`) as before. */
+  readonly undo?: RecordUndo<R>;
 }
 
 /** How a `RecordSection` edits its record. */
@@ -83,6 +101,11 @@ export interface RecordSectionProps<R extends object> {
   readonly onChanged?: () => void;
   /** Called after `remove` succeeded (the page closes the record). */
   readonly onRemoved?: () => void;
+  /**
+   * What to show instead of the problem when the first read answers `404` (a record that is deleted and can still be restored: `DeletedRecordNotice`); given the problem, to show it when there is nothing better, and a function that reads
+   * the record again (after a restore). Left out, a `404` is the plain problem like any other.
+   */
+  readonly notFound?: (problem: Problem, reload: () => void) => ReactNode;
   /** _Close_, last in the header; not shown when left out. */
   readonly onClose?: () => void;
 }
@@ -186,6 +209,9 @@ export function RecordSection<R extends object>(props: RecordSectionProps<R>): R
   }, [reload, onChanged]);
 
   if (record === undefined) {
+    if (result.state === "failed" && result.problem.status === 404 && props.notFound !== undefined) {
+      return props.notFound(result.problem, reload);
+    }
     return result.state === "failed" ? (
       <ProblemAlert problem={result.problem} onRetry={reload} />
     ) : (
@@ -229,6 +255,9 @@ function RecordView<R extends object>(
   const t = useT();
   const { record, change, editing, setEditing, update, stateField, fields: described } = props;
   const [ask, asking] = useAsk();
+  const toasts = useToast();
+  // Whether the removal can be taken back by this caller: then its toast offers _Undo_ and nothing is asked first.
+  const mayUndo = usePermission(props.remove?.undo?.permission ?? "");
   const fields = useMemo(
     () => (typeof described === "function" ? described(record) : described),
     [described, record],
@@ -252,10 +281,32 @@ function RecordView<R extends object>(
         keys.current.delete(action.id);
         return value;
       };
+      const undo = removal && mayUndo ? action.undo : undefined;
       void change
         .run(call, {
           failure: "toast",
           ...(action.success === undefined ? {} : { success: action.success }),
+          ...(undo === undefined
+            ? {}
+            : {
+                undo: {
+                  label: undo.label,
+                  run: () => {
+                    // The page may have closed the record by now: the toast, not this section, reports the outcome.
+                    undo.run(record).then(
+                      () => {
+                        if (undo.success !== null) {
+                          toasts.notify(undo.success ?? t("shell.deleted.restored"));
+                        }
+                        props.onChanged?.();
+                      },
+                      (error: unknown) => {
+                        toasts.problem(problemOf(error));
+                      },
+                    );
+                  },
+                },
+              }),
         })
         .then((value) => {
           if (value === undefined) {
@@ -270,7 +321,7 @@ function RecordView<R extends object>(
           }
         });
     };
-    if (action.ask === undefined) {
+    if (action.ask === undefined || (removal && mayUndo && action.undo !== undefined)) {
       go();
       return;
     }
