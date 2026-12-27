@@ -26,6 +26,7 @@ import {
 import type { ComponentType } from "react";
 import { gadgetMessages, gadgetMessagesCs } from "./gadgets/messages.ts";
 import { gadgetsModule } from "./gadgets/module.ts";
+import { notesMessages, notesModule } from "./notes/modules/notes/index.ts";
 import { platformModules } from "./platform.tsx";
 
 /** The backend client for the pages below, set once a user is signed in. */
@@ -194,6 +195,10 @@ export function createSampleRegistry(): ModuleRegistry<ComponentType> {
     ],
   });
   registry.register(gadgetsModule());
+  // The soft-deleted notes of the sample backend: screens written by the generator (src/notes/note.definition.json).
+  // After the widgets and the gadgets in the menu, so the sample still opens at its widgets.
+  const notes = notesModule();
+  registry.register({ ...notes, menu: (notes.menu ?? []).map((item) => ({ ...item, order: 12 })) });
   for (const module of platformModules()) {
     registry.register(module);
   }
@@ -209,6 +214,7 @@ export const sampleMessages: Readonly<Record<string, string>> = {
   "sample.widgets.created": "Created",
   "sample.widgets.create": "Create",
   ...gadgetMessages,
+  ...notesMessages.en,
 };
 
 export const sampleMessagesCs: Readonly<Record<string, string>> = {
@@ -219,6 +225,7 @@ export const sampleMessagesCs: Readonly<Record<string, string>> = {
   "sample.widgets.created": "Vytvořeno",
   "sample.widgets.create": "Vytvořit",
   ...gadgetMessagesCs,
+  ...notesMessages.cs,
   "shell.loading": "Načítám…",
   "shell.signOut": "Odhlásit",
   "shell.signedInAs": "Přihlášen jako {name}",

@@ -7,3 +7,4 @@ packages/api-client/openapi
 apps/sample/openapi
 packages/web/template
 packages/web/golden
+apps/sample/src/notes/modules

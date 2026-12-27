@@ -23,6 +23,8 @@ export default defineConfig(
       // The web project template and the .NET output it is held to are files of another project, checked by @eolent/web's golden tests.
       "packages/web/template/**",
       "packages/web/golden/**",
+      // The Notes screens of the sample are written by `eolent-web screens` from note.definition.json (tests/sample-notes.test.ts keeps them equal to its output); a generated application lints them with its own rules.
+      "apps/sample/src/notes/modules/**",
     ],
   },
   js.configs.recommended,
