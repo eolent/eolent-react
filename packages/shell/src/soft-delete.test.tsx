@@ -133,6 +133,20 @@ describe("the Undo of a removal", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
+  it("asks first when no toast can carry the Undo (a section rendered outside a shell)", async () => {
+    const remove = vi.fn(() => Promise.resolve(true));
+    render(
+      <AccessProvider
+        access={createAccess({ tenantId: "t", permissions: ["Notes.Notes.Restore"], features: {} })}
+      >
+        <RemovableNote remove={remove} restore={vi.fn()} />
+      </AccessProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("asks first and offers no Undo to a caller who may not restore", async () => {
     const remove = vi.fn(() => Promise.resolve(true));
     render(withAccess([], <RemovableNote remove={remove} restore={vi.fn()} />));

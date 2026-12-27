@@ -10,7 +10,7 @@ import { Fields, RecordFields, RecordValue, StaleNotice, patchBody, useValidatio
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
-import { useToast } from "./toast.tsx";
+import { useToast, useToastsShown } from "./toast.tsx";
 import { useUnsavedChanges } from "./unsaved.tsx";
 
 /**
@@ -258,7 +258,9 @@ function RecordView<R extends object>(
   const toasts = useToast();
   const undoing = useRef(false);
   // Whether the removal can be taken back by this caller: then its toast offers _Undo_ and nothing is asked first.
-  const mayUndo = usePermission(props.remove?.undo?.permission ?? "");
+  // ... and only where a toast can show the button (under the shell; a section rendered alone asks as any other removal).
+  const toastShown = useToastsShown();
+  const mayUndo = usePermission(props.remove?.undo?.permission ?? "") && toastShown;
   const fields = useMemo(
     () => (typeof described === "function" ? described(record) : described),
     [described, record],

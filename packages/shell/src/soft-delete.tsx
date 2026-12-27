@@ -252,9 +252,12 @@ export function DeletedRecordNotice(props: DeletedRecordNoticeProps): ReactNode 
   const [ask, asking] = useAsk();
   const change = useChange();
   const { access, find } = props;
+  // The latest `find` is read through a ref: an inline function in the caller's `notFound` is new on every render and must not read the deleted list again each time.
+  const latestFind = useRef(find);
+  latestFind.current = find;
   const lookup = useCallback(
-    (signal: AbortSignal) => (access.canSeeDeleted ? find(signal) : Promise.resolve(undefined)),
-    [access.canSeeDeleted, find],
+    (signal: AbortSignal) => (access.canSeeDeleted ? latestFind.current(signal) : Promise.resolve(undefined)),
+    [access.canSeeDeleted],
   );
   const { result } = useResource(lookup, [lookup]);
   if (result.state === "loading") {
