@@ -34,9 +34,24 @@ export type {
   RecordAction,
   RecordAsk,
   RecordSectionProps,
+  RecordUndo,
   RecordUpdate,
   RelatedPart,
 } from "./record-section.tsx";
+export {
+  DeletedRecordNotice,
+  DeletedScopeFilter,
+  findDeleted,
+  useDeletedRows,
+  useDeletedScope,
+  useSoftDeleteAccess,
+} from "./soft-delete.tsx";
+export type {
+  DeletedRecordNoticeProps,
+  DeletedRows,
+  DeletedRowsOptions,
+  SoftDeleteAccess,
+} from "./soft-delete.tsx";
 export { Shell } from "./shell.tsx";
 export { useUnsavedChanges } from "./unsaved.tsx";
 export { ToastProvider, toastActionDuration, toastDuration, useToast } from "./toast.tsx";
