@@ -1,5 +1,11 @@
 # @eolent/web
 
+## 0.2.0-alpha.18
+
+### Minor Changes
+
+- Definition version 2 takes `softDelete` (hub ADR 0039): the generated screens of a soft-deleted entity offer _Undo_ after a removal to a person who may restore, a _Deleted_ view with _Restore_ and _Purge_ to a holder of either permission, and a notice for a deleted record opened by its address; the generated screens come with their texts and tests. An entity without the flag is unchanged. The web template's lock file follows the updated dependencies.
+
 ## 0.2.0-alpha.17
 
 ### Patch Changes
