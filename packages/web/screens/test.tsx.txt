@@ -8,6 +8,7 @@ import { Providers, @@FAKE_CLIENT_IMPORT@@, stubDialogs } from "../../test-suppo
 import { @Entity@Page } from "./@file@.tsx";
 import { @modulekey@Messages } from "./index.ts";
 @@OWNER_TEST_IMPORTS@@
+@@SOFT_TEST_IMPORTS@@
 
 afterEach(cleanup);
 stubDialogs();
@@ -116,4 +117,5 @@ describe("the @Entity@ screens", () => {
   });
 @CreateEnd@
 @@REMOVE_TESTS@@
+@@SOFT_TESTS@@
 });

@@ -79,6 +79,11 @@ export interface EntityDefinition {
    * required; `name` names a row) and `sortOrder` (a whole number, required, the order of the select that picks one).
    */
   readonly lookup?: boolean;
+  /**
+   * Version 2: a delete keeps the record (hub ADR 0039, `eolent entity add --delete` writes it so by default): the screens offer _Undo_ after a removal to a caller who holds `<Module>.<Plural>.Restore`, a _Deleted_ view of the list to
+   * a holder of Restore or Purge with _Restore_ and _Purge_ on its rows, and a notice for a deleted record opened by its address. The entity needs a `delete`.
+   */
+  readonly softDelete?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
   /**
@@ -182,6 +187,11 @@ export function parseDefinition(json: unknown): EntityDefinition {
       !(has("code", ["string"]) && has("name", ["string"]) && has("sortOrder", ["int", "long"]))
     )
       problem("a lookup needs the required fields code and name (string) and sortOrder (int)");
+  }
+  if (d.softDelete !== undefined) {
+    if (typeof d.softDelete !== "boolean") problem("softDelete must be true or false");
+    if (!v2) problem("softDelete needs definitionVersion 2");
+    if (d.softDelete && d.delete !== true) problem("softDelete needs an entity with a delete");
   }
   if (d.attachments !== undefined) {
     if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
