@@ -50,6 +50,7 @@ export function @Entity@Page(): ReactNode {
   const declared = lists["/api/v1/@plural@"];
 @@NAMES_BEFORE@@
 @@OWNER_LIST_HOOKS@@
+@@SOFT_LIST_HOOKS@@
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -57,6 +58,7 @@ export function @Entity@Page(): ReactNode {
       declaredColumns<@Entity@Row>(declared, [
 @@COLUMNS@@
         { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
+@@SOFT_COLUMNS@@
       ]),
     [@@COLUMN_DEPS@@],
   );
@@ -203,6 +205,7 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
   const client = useAppClient();
 @@READS@@
 @@OWNER_DETAIL_HOOKS@@
+@@SOFT_DETAIL_HOOKS@@
 @@FILES_PERMISSIONS@@
   return (
     <RecordSection<@Entity@Record@@NAMED_TYPE@@>

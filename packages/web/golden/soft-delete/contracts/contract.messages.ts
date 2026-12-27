@@ -1,0 +1,38 @@
+// The texts of the Contract screens, by culture. Every key starts with the module's name (`contracts.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+export const contractMessages = {
+  en: {
+    "contracts.contract.title": "Contracts",
+    "contracts.contract.menu": "Contracts",
+    "contracts.contract.new": "New contract",
+    "contracts.contract.none": "There are no contracts yet.",
+    "contracts.contract.field.title": "Title",
+    "contracts.contract.create": "Create",
+    "contracts.contract.cancel": "Cancel",
+    "contracts.contract.more": "Load more",
+    "contracts.contract.yes": "Yes",
+    "contracts.contract.no": "No",
+    "contracts.contract.remove": "Remove",
+    "contracts.contract.remove.title": "Remove this contract?",
+    "contracts.contract.remove.detail": "The contract is hidden from the lists. A person who may restore it can bring it back.",
+    "contracts.contract.remove.confirm": "Remove contract",
+    "contracts.contract.removed": "Removed",
+  },
+  cs: {
+    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
+    "contracts.contract.title": "Contracts",
+    "contracts.contract.menu": "Contracts",
+    "contracts.contract.field.title": "Title",
+    "contracts.contract.none": "Zatím tu nic není.",
+    "contracts.contract.new": "Nový záznam",
+    "contracts.contract.create": "Vytvořit",
+    "contracts.contract.cancel": "Zrušit",
+    "contracts.contract.more": "Načíst další",
+    "contracts.contract.yes": "Ano",
+    "contracts.contract.no": "Ne",
+    "contracts.contract.remove": "Odstranit",
+    "contracts.contract.remove.title": "Odstranit tento záznam?",
+    "contracts.contract.remove.detail": "Záznam zmizí ze seznamů. Kdo ho smí obnovit, může ho vrátit.",
+    "contracts.contract.remove.confirm": "Odstranit záznam",
+    "contracts.contract.removed": "Odstraněno",
+  },
+} as const;

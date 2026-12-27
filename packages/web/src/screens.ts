@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { displayOf } from "./definition.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
-import { removePermission, removeTests } from "./remove.ts";
+import { removePermission, removeTests, softTestImports, softTests } from "./remove.ts";
 import {
   ownDepartmentId,
   ownerFieldOf,
@@ -658,6 +658,9 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@OWNER_LIST_HOOKS@@", ""],
     ["@@OWNER_TOOLBAR@@", ""],
     ["@@OWNER_DETAIL_HOOKS@@", ""],
+    ["@@SOFT_LIST_HOOKS@@", ""],
+    ["@@SOFT_COLUMNS@@", ""],
+    ["@@SOFT_DETAIL_HOOKS@@", ""],
     ["@@LIST_DEPS@@", "client"],
     ["@@LIST_LOAD@@", defaultLoad],
     ...owner.tokens,
@@ -702,7 +705,139 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@DEFAULTS@@", defaultsOf(fields)],
     ["@@REMOVE_PERMISSION@@", removePermission],
   ]);
-  return fill(resource("page.tsx"), names, tokens);
+  let template = resource("page.tsx");
+  if (e.softDelete === true) {
+    applySoftDelete(tokens);
+    template = softDeleteTemplate(template);
+  }
+  return fill(template, names, tokens);
+}
+
+/** Version 2, `softDelete` (hub ADR 0039): the hooks, the columns, the toolbar choice and the changed load of the list, and the hooks of the detail. The pieces of an owned entity are kept and extended. */
+function applySoftDelete(tokens: Map<string, string>): void {
+  const get = (token: string): string => tokens.get(token) ?? "";
+  tokens.set(
+    "@@SOFT_LIST_HOOKS@@",
+    [
+      "  // Soft delete (hub ADR 0039): the Deleted view is for a person who may restore or purge; the server decides what anyone may do.",
+      '  const softDelete = useSoftDeleteAccess("@Module@.@Plural@");',
+      "  const [showDeleted, setShowDeleted] = useDeletedScope(softDelete);",
+      "  const deletedRows = useDeletedRows<@Entity@Row>({",
+      "    access: softDelete,",
+      '    restore: (@entity@) => client.post("/api/v1/@plural@/{@idParam@}/actions/restore", { path: { @idParam@: @entity@.id } }),',
+      '    purge: (@entity@) => client.post("/api/v1/@plural@/{@idParam@}/actions/purge", { path: { @idParam@: @entity@.id } }),',
+      "  });",
+    ].join("\n"),
+  );
+  tokens.set("@@SOFT_COLUMNS@@", "        ...(showDeleted ? deletedRows.columns : []),");
+  tokens.set("@@LIST_DEPS@@", `${get("@@LIST_DEPS@@")}, showDeleted, deletedRows.changes`);
+  tokens.set("@@COLUMN_DEPS@@", `${get("@@COLUMN_DEPS@@")}, showDeleted, deletedRows.columns`);
+  const plainFilter = "...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),";
+  tokens.set(
+    "@@LIST_LOAD@@",
+    get("@@LIST_LOAD@@")
+      .split(plainFilter)
+      .join(
+        '...(showDeleted ? { filter: { ...query.filter, deleted: "true" as const } } : Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),',
+      ),
+  );
+  const choice =
+    "softDelete.canSeeDeleted ? <DeletedScopeFilter value={showDeleted} onChange={setShowDeleted} /> : undefined";
+  const owned = get("@@OWNER_TOOLBAR@@");
+  if (owned === "") {
+    tokens.set(
+      "@@OWNER_TOOLBAR@@",
+      `    // The choice is for a person who may restore or purge: the deleted list answers 403 to anyone else.\n    toolbar: ${choice},`,
+    );
+  } else {
+    const at = owned.lastIndexOf("    toolbar: ");
+    const expression = owned.slice(at + "    toolbar: ".length).replace(/,\s*$/, "");
+    tokens.set(
+      "@@OWNER_TOOLBAR@@",
+      `${owned.slice(0, at)}    toolbar: (\n      <>\n        {${expression}}\n        {${choice}}\n      </>\n    ),`,
+    );
+  }
+  tokens.set(
+    "@@SOFT_DETAIL_HOOKS@@",
+    [
+      '  const softDelete = useSoftDeleteAccess("@Module@.@Plural@");',
+      "  // The API answers 404 for a deleted record and cannot filter the deleted list by id: the notice looks for the record in it, page by page.",
+      "  const findDeletedRecord = useCallback(",
+      "    (signal: AbortSignal) =>",
+      "      findDeleted(",
+      "        props.id,",
+      "        (cursor, pageSignal) =>",
+      '          client.get("/api/v1/@plural@", {',
+      "            query: pageParameters({ ...(cursor === undefined ? {} : { cursor }), limit: 200 }, 200),",
+      '            filter: { deleted: "true" },',
+      "            signal: pageSignal,",
+      "          }),",
+      "        signal,",
+      "      ),",
+      "    [client, props.id],",
+      "  );",
+    ].join("\n"),
+  );
+}
+
+/** The places of the page template that a soft-deleted entity changes. */
+function softDeleteTemplate(template: string): string {
+  const swap = (text: string, from: string, to: string): string => {
+    if (!text.includes(from)) throw new Error(`the page template has no ${from.trim()}`);
+    return text.replace(from, () => to);
+  };
+  let text = template;
+  text = swap(
+    text,
+    '      none: t("@modulekey@.@entitykey@.none"),',
+    '      none: showDeleted ? t("shell.deleted.none") : t("@modulekey@.@entitykey@.none"),',
+  );
+  text = swap(
+    text,
+    '        success: t("@modulekey@.@entitykey@.removed"),\n',
+    [
+      '        success: t("@modulekey@.@entitykey@.removed"),',
+      "        // The server keeps the record: a person who may restore it gets Undo for a few seconds instead of a question.",
+      "        undo: {",
+      '          permission: "@Module@.@Plural@.Restore",',
+      '          label: t("shell.deleted.undo"),',
+      '          run: (@entity@) => client.post("/api/v1/@plural@/{@idParam@}/actions/restore", { path: { @idParam@: @entity@.id } }),',
+      "        },",
+      "",
+    ].join("\n"),
+  );
+  text = swap(
+    text,
+    "      onChanged={props.onChanged}\n",
+    [
+      "      // A deleted record answers 404: a person who may restore or purge sees a notice with those buttons instead.",
+      "      notFound={(problem, reload) => (",
+      "        <DeletedRecordNotice",
+      "          problem={problem}",
+      "          access={softDelete}",
+      "          find={findDeletedRecord}",
+      '          restore={() => client.post("/api/v1/@plural@/{@idParam@}/actions/restore", { path: { @idParam@: props.id } })}',
+      '          purge={() => client.post("/api/v1/@plural@/{@idParam@}/actions/purge", { path: { @idParam@: props.id } })}',
+      "          onRestored={() => {",
+      "            reload();",
+      "            props.onChanged();",
+      "          }}",
+      "          onPurged={() => {",
+      "            props.onChanged();",
+      "            props.onClose();",
+      "          }}",
+      "        />",
+      "      )}",
+      "      onChanged={props.onChanged}",
+      "",
+    ].join("\n"),
+  );
+  text = swap(
+    text,
+    "  return page.element;",
+    "  return (\n    <>\n      {page.element}\n      {deletedRows.dialog}\n    </>\n  );",
+  );
+  return text;
 }
 
 export const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -832,6 +967,16 @@ function imports(
     "RecordSection",
     ...(e.attachments === true ? ["RecordFiles"] : []),
     ...(e.attachments === true && e.create ? ["FilesToAdd", "useFilesAtCreation"] : []),
+    ...(e.softDelete === true
+      ? [
+          "DeletedRecordNotice",
+          "DeletedScopeFilter",
+          "findDeleted",
+          "useDeletedRows",
+          "useDeletedScope",
+          "useSoftDeleteAccess",
+        ]
+      : []),
     "declaredColumns",
     "pageParameters",
     "useDate",
@@ -1130,7 +1275,12 @@ function messages(names: Names): string {
     en.push(
       [`${key}.remove`, "Remove"],
       [`${key}.remove.title`, `Remove this ${names.words}?`],
-      [`${key}.remove.detail`, "It is deleted for good and cannot be brought back."],
+      [
+        `${key}.remove.detail`,
+        e.softDelete === true
+          ? `The ${names.words} is hidden from the lists. A person who may restore it can bring it back.`
+          : "It is deleted for good and cannot be brought back.",
+      ],
       [`${key}.remove.confirm`, "Remove " + names.words],
       [`${key}.removed`, "Removed"],
     );
@@ -1162,7 +1312,12 @@ function messages(names: Names): string {
     cs.push(
       [`${key}.remove`, "Odstranit"],
       [`${key}.remove.title`, "Odstranit tento záznam?"],
-      [`${key}.remove.detail`, "Odstraní se natrvalo a nelze to vrátit."],
+      [
+        `${key}.remove.detail`,
+        e.softDelete === true
+          ? "Záznam zmizí ze seznamů. Kdo ho smí obnovit, může ho vrátit."
+          : "Odstraní se natrvalo a nelze to vrátit.",
+      ],
       [`${key}.remove.confirm`, "Odstranit záznam"],
       [`${key}.removed`, "Odstraněno"],
     );
@@ -1445,6 +1600,8 @@ function test(names: Names, targets: Map<string, Target>): string {
     ["@@PICKER_ANSWERS@@", pickerAnswers(targets, e)],
     ["@@OWNER_TEST_IMPORTS@@", e.owner?.rule === "person" ? personTestImports : ""],
     ["@@REMOVE_TESTS@@", removeTests],
+    ["@@SOFT_TESTS@@", e.softDelete === true ? softTests : ""],
+    ["@@SOFT_TEST_IMPORTS@@", e.softDelete === true ? softTestImports(e.create) : ""],
     [
       "@@TEST_IMPORT@@",
       e.create || e.update || e.delete || e.owner !== undefined
@@ -1489,7 +1646,12 @@ const lineTokens = new Set([
   "@@OWNER_LIST_HOOKS@@",
   "@@OWNER_TOOLBAR@@",
   "@@OWNER_DETAIL_HOOKS@@",
+  "@@SOFT_LIST_HOOKS@@",
+  "@@SOFT_COLUMNS@@",
+  "@@SOFT_DETAIL_HOOKS@@",
   "@@OWNER_TEST_IMPORTS@@",
+  "@@SOFT_TEST_IMPORTS@@",
+  "@@SOFT_TESTS@@",
 ]);
 
 const keeps = (block: string, e: EntityDefinition): boolean =>
