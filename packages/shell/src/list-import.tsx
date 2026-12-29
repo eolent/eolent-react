@@ -309,7 +309,8 @@ function ImportForm(props: {
         </Text>
       )}
       <Stack direction="horizontal" gap="sm" wrap>
-        <Button variant="outline" onClick={template}>
+        {/* Every step cancels the one before it: the template may not cancel a check or a create and hide what came of it. */}
+        <Button variant="outline" disabled={step !== "idle"} onClick={template}>
           {t("shell.import.template")}
         </Button>
       </Stack>

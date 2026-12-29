@@ -191,6 +191,41 @@ describe("Import from Excel", () => {
     expect(sent[2]?.options.idempotencyKey).toBe(sent[1]?.options.idempotencyKey);
   });
 
+  it("keeps the template away while a check or a create runs, so nothing hides what came of it", async () => {
+    const open: (() => void)[] = [];
+    const { sent } = setup(
+      (request) =>
+        new Promise((resolve) => {
+          open.push(() => {
+            resolve(ok(request));
+          });
+        }),
+    );
+    const template = () => screen.getByRole<HTMLButtonElement>("button", { name: "Download the template" });
+    await choose(await file([["1", null, null]]));
+    await waitFor(() => {
+      expect(open).toHaveLength(1);
+    });
+    expect(template().disabled).toBe(true);
+    open[0]?.();
+    const confirm = await screen.findByRole("button", { name: "Import 1 record" });
+    await waitFor(() => {
+      expect(template().disabled).toBe(false);
+    });
+    fireEvent.click(confirm);
+    await waitFor(() => {
+      expect(open).toHaveLength(2);
+    });
+    expect(template().disabled).toBe(true);
+    fireEvent.click(template());
+    open[1]?.();
+    await waitFor(() => {
+      expect(screen.getAllByText("1 record was created.").length).toBeGreaterThan(0);
+    });
+    expect(sent[1]?.options.signal.aborted).toBe(false);
+    expect(downloads).toHaveLength(0);
+  });
+
   it("shows the errors with the row of the sheet, offers them as a file and no import", async () => {
     setup(() => ({
       wouldCreate: 0,
