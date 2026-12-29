@@ -157,6 +157,7 @@ function apiFilterOf(values: Readonly<Record<string, string | undefined>>): Reco
 export function AuditPage(): ReactNode {
   const t = useT();
   const moment = useMoment();
+  const culture = useCulture();
   const client = useClient();
   const columns = useCallback(
     (open: (id: string) => void): readonly GridColumn<AuditEntry>[] => [
@@ -219,7 +220,9 @@ export function AuditPage(): ReactNode {
         id: "operation",
         header: t("audit.field.operation"),
         filter: { kind: "text" },
-        cell: (entry) => entry.operation ?? entry.action ?? "",
+        // An import says how many records it created.
+        cell: (entry) =>
+          `${entry.operation ?? entry.action ?? ""}${entry.count === undefined ? "" : ` (${new Intl.NumberFormat(culture).format(entry.count)})`}`,
       },
       {
         id: "resource.type",
@@ -242,7 +245,7 @@ export function AuditPage(): ReactNode {
         cell: (entry) => <Code size="sm">{entry.traceId}</Code>,
       },
     ],
-    [t, moment],
+    [t, moment, culture],
   );
   return (
     <ListPage<AuditEntry, SortableProperties[AuditPath], FilterableProperties[AuditPath]>
@@ -323,6 +326,9 @@ function useEntryFields(): (entry: EntryRecord) => readonly FieldSpec[] {
         { name: "operationName", label: t("audit.field.operation"), readOnly: true },
         { name: "resourceType", label: t("audit.field.resource"), readOnly: true },
         { name: "resourceId", label: t("audit.field.resourceId"), display: "code", readOnly: true },
+        ...(entry.count === undefined
+          ? []
+          : [{ name: "count", label: t("audit.field.count"), display: "number" as const, readOnly: true }]),
         { name: "traceId", label: t("audit.field.traceId"), display: "code", readOnly: true },
         { name: "tenantId", label: t("audit.field.tenantId"), display: "code", readOnly: true },
         { name: "id", label: t("audit.field.entryId"), display: "code", readOnly: true },

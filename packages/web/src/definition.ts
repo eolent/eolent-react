@@ -96,6 +96,10 @@ export interface EntityDefinition {
    * take it from here either way. A person-owned record shows its owner read-only; a department-owned one gets a department picker in its forms.
    */
   readonly owner?: OwnerDefinition;
+  /** Version 2: the entity has the import operation (`POST /api/v1/<plural>/actions/import`, hub spec/import.md): the list gets _Import from Excel_. The entity needs a create. */
+  readonly import?: boolean;
+  /** With `import`: the wire name of the field that tells records apart, whose existing rows the import skips. Left out for an entity without a key: sending a file again then creates its rows again. */
+  readonly importKey?: string;
 }
 
 const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
@@ -208,6 +212,16 @@ export function parseDefinition(json: unknown): EntityDefinition {
   if (d.attachments !== undefined) {
     if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
     if (!v2) problem("attachments needs definitionVersion 2");
+  }
+  if (d.import !== undefined) {
+    if (typeof d.import !== "boolean") problem("import must be true or false");
+    if (!v2) problem("import needs definitionVersion 2");
+    if (d.import && d.create !== true) problem("import needs an entity with a create");
+  }
+  if (d.importKey !== undefined) {
+    if (d.import !== true) problem("importKey needs import: true");
+    if (!(d.fields as Record<string, unknown>[]).some((f) => f.name === d.importKey))
+      problem("importKey must be the name of one of the fields");
   }
   if (d.owner !== undefined) {
     if (!v2) problem("owner needs definitionVersion 2");

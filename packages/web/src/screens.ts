@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { displayOf } from "./definition.ts";
+import { importColumn } from "./import.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
 import { removePermission, removeTests, softTestImports, softTests } from "./remove.ts";
 import {
@@ -214,6 +215,12 @@ export function screenFiles(given: EntityDefinition): { readonly path: string; r
       text: namesReaderText(t, definition.module),
     })),
   );
+  if (definition.import === true) {
+    files.push(
+      { path: `${names.file}.import.tsx`, text: importHook(names) },
+      { path: `${names.file}.import.test.tsx`, text: importTest(names, targets) },
+    );
+  }
   // An owned entity reads the caller's departments and the names of owners from one file of the module, the same for every owned entity.
   if (definition.owner !== undefined) files.push({ path: "owners.tsx", text: ownersFile() });
   return files;
@@ -678,6 +685,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, owner)],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
     ["@@EXPORT_NAMES@@", exportNames],
+    ["@@IMPORT_HOOK@@", e.import === true ? `  const importRows = use${e.entity}Import();` : ""],
+    ["@@IMPORT_ROWS@@", e.import === true ? "    importRows," : ""],
     ["@@NAMES_AFTER@@", [...namesAfter, ...owner.after].join("\n")],
     [
       "@@COLUMN_DEPS@@",
@@ -1060,8 +1069,51 @@ function imports(
   lines.push(...namedTargets.map((t) => importLine(readerHookOf(t), `./${namesFileOf(t)}`)));
   if (owner.imports.owners.length > 0)
     lines.push(importLine(owner.imports.owners.join(", "), "./owners.tsx"));
+  if (e.import === true) lines.push(importLine(`use${e.entity}Import`, `./${kebab(e.entity)}.import.tsx`));
   if (edit) lines.push(importLine("Converter", "../fields.ts", "type"));
   return lines.join("\n");
+}
+
+function importHook(names: Names): string {
+  const e = names.definition;
+  const key = `${names.moduleKey}.${names.camel}`;
+  // A department-owned entity names its department in the rows, as in the request of a create.
+  const owner = ownerFieldOf(e);
+  const fields = owner === undefined ? e.fields : [...e.fields, owner];
+  const options = (field: FieldDefinition): string | undefined =>
+    field.values?.map((v) => `{ value: "${v}", label: t("${valueKey(key, field, v)}") }`).join(", ");
+  const tokens = new Map<string, string>([
+    [
+      "@@HOOK_IMPORTS@@",
+      [
+        importLine("useAppClient", "../../client-context.tsx"),
+        importLine("operations", "../../generated/schema.d.ts", "type"),
+      ].join("\n"),
+    ],
+    ["@@IMPORT_COLUMNS@@", fields.map((f) => importColumn(e, f, key, options(f))).join("\n")],
+    ["@@KEY_NAME@@", e.importKey === undefined ? "" : `      keyName: "${e.importKey}",`],
+  ]);
+  return fill(resource("import.tsx"), names, tokens);
+}
+
+function importTest(names: Names, targets: Map<string, Target>): string {
+  const e = names.definition;
+  const permissions = [
+    ...["Read", "Create", "Import"].map((p) => `"@Module@.@Plural@.${p}"`),
+    ...distinctTargets(targets)
+      .filter((t) => t.plural !== undefined && t.entity !== e.entity)
+      .sort(byEntity)
+      .map((t) => `"${e.module}.${t.plural ?? ""}.Read"`),
+  ];
+  const tokens = new Map<string, string>([
+    [
+      "@@FAKE_CLIENT_IMPORT@@",
+      targets.size === 0 && e.owner === undefined ? "fakeClient" : "fakeClient as fakeClientOf",
+    ],
+    ["@@IMPORT_PERMISSIONS@@", `[${permissions.join(", ")}]`],
+    ["@@PICKER_ANSWERS@@", pickerAnswers(targets, e)],
+  ]);
+  return fill(resource("import-test.tsx"), names, tokens);
 }
 
 function picker(target: Target, module: string): string {
@@ -1789,6 +1841,9 @@ const lineTokens = new Set([
   "@@NAMES_BEFORE@@",
   "@@NAMES_AFTER@@",
   "@@EXPORT_NAMES@@",
+  "@@IMPORT_HOOK@@",
+  "@@IMPORT_ROWS@@",
+  "@@KEY_NAME@@",
   "@@SECTION_IMPORTS@@",
   "@@RELATED@@",
   "@@FILES_PERMISSIONS@@",

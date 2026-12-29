@@ -140,6 +140,9 @@
                           "changesTruncated": {
                             "type": "boolean"
                           },
+                          "count": {
+                            "type": "integer"
+                          },
                           "suppressed": {
                             "type": "integer"
                           },
@@ -283,6 +286,9 @@
                     },
                     "changesTruncated": {
                       "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer"
                     },
                     "suppressed": {
                       "type": "integer"

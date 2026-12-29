@@ -148,5 +148,73 @@ const messages: Readonly<Record<string, string>> = {
   "shell.error.retry": "Réessayer",
   "shell.error.copy": "Copier la référence",
   "shell.error.copied": "Copié",
+  "shell.import.button": "Importer depuis Excel",
+  "shell.import.title": "Importer depuis Excel : {title}",
+  "shell.import.intro":
+    "Téléchargez le modèle, saisissez un enregistrement par ligne et choisissez le fichier. Il est d’abord vérifié : rien n’est enregistré avant votre confirmation. {limit} lignes au plus par fichier.",
+  "shell.import.keyed": "Une ligne dont le {key} existe déjà est ignorée.",
+  "shell.import.template": "Télécharger le modèle",
+  "shell.import.templateName": "modèle",
+  "shell.import.file": "Fichier Excel (.xlsx)",
+  "shell.import.reading": "Vérification du fichier…",
+  "shell.import.importing": "Importation…",
+  "shell.import.yes": "Oui",
+  "shell.import.no": "Non",
+  "shell.import.willCreate":
+    "{count, plural, one {# enregistrement sera créé.} other {# enregistrements seront créés.}}",
+  "shell.import.skipped":
+    "{count, plural, one {# ligne est ignorée : son enregistrement existe déjà.} other {# lignes sont ignorées : leurs enregistrements existent déjà.}}",
+  "shell.import.nothing": "Il n’y a rien à créer.",
+  "shell.import.again":
+    "Envoyer à nouveau le même fichier crée à nouveau les lignes : rien ici ne distingue les enregistrements.",
+  "shell.import.wrong":
+    "{count, plural, one {# ligne est erronée.} other {# lignes sont erronées.}} Rien n’est importé tant que toutes les lignes ne sont pas correctes.",
+  "shell.import.confirm":
+    "{count, plural, one {Importer # enregistrement} other {Importer # enregistrements}}",
+  "shell.import.recheck": "Vérifier à nouveau",
+  "shell.import.done":
+    "{count, plural, one {# enregistrement a été créé.} other {# enregistrements ont été créés.}}",
+  "shell.import.close": "Fermer",
+  "shell.import.cancel": "Annuler",
+  "shell.import.sheets": "Seule la première feuille, {sheet}, est lue.",
+  "shell.import.missing": "Colonnes absentes du fichier, laissées vides : {names}.",
+  "shell.import.problem.noHeader": "La première feuille est vide : elle n’a pas de ligne d’en-tête.",
+  "shell.import.problem.noRows": "Le fichier n’a aucune ligne sous l’en-tête.",
+  "shell.import.problem.unknownColumns":
+    "Colonnes absentes du modèle : {names}. Supprimez-les ou renommez-les.",
+  "shell.import.problem.repeatedColumns": "Colonnes en double : {names}.",
+  "shell.import.problem.noHeaderText": "Colonnes avec des valeurs mais sans en-tête : {names}.",
+  "shell.import.problem.missingColumns": "Colonnes obligatoires manquantes : {names}.",
+  "shell.import.problem.tooMany":
+    "Le fichier a {count} lignes et la limite est de {limit}. Divisez-le en fichiers plus petits.",
+  "shell.import.problem.tooLarge": "Le fichier est trop volumineux. Divisez-le en fichiers plus petits.",
+  "shell.import.problem.unreadable": "Impossible de lire le fichier. Est-ce un fichier Excel (.xlsx) ?",
+  "shell.import.problem.forbidden": "Vous n’êtes pas autorisé à importer dans cette liste.",
+  "shell.import.problem.serverLimit":
+    "Le serveur accepte à la fois moins de lignes que n’en a ce fichier. Divisez-le en fichiers plus petits.",
+  "shell.import.errors.caption": "Erreurs",
+  "shell.import.errors.row": "Ligne",
+  "shell.import.errors.column": "Colonne",
+  "shell.import.errors.message": "Ce qui ne va pas",
+  "shell.import.errors.download": "Télécharger les erreurs",
+  "shell.import.errors.shown":
+    "Les {count} premières erreurs sont affichées ici ; le téléchargement les contient toutes.",
+  "shell.import.errors.truncated": "Il y a plus d’erreurs que le serveur n’en a listé.",
+  "shell.import.cell.formula": "La formule n’a pas de valeur.",
+  "shell.import.cell.dateAsText":
+    "La cellule contient une date là où un texte est attendu. Mettez la colonne au format texte.",
+  "shell.import.cell.option": "Utilisez l’une de ces valeurs : {options}.",
+  "shell.import.cell.guid": "Ce n’est pas un identifiant.",
+  "shell.import.cell.bool": "Écrivez {yes} ou {no}.",
+  "shell.import.cell.integer": "Ce n’est pas un nombre entier.",
+  "shell.import.cell.decimal": "Ce n’est pas un nombre lisible d’une seule façon.",
+  "shell.import.cell.date":
+    "Ce n’est pas une date, ou elle peut se lire de deux façons. Écrivez-la 2026-03-04.",
+  "shell.import.cell.datetime": "Ce n’est pas une date avec une heure. Écrivez-la 2026-03-04 15:30.",
+  "shell.import.code.required": "Cette valeur est obligatoire.",
+  "shell.import.code.invalid": "La valeur n’est pas valide.",
+  "shell.import.code.duplicate": "Cet enregistrement existe déjà ou figure deux fois dans le fichier.",
+  "shell.import.code.ambiguous": "Plusieurs enregistrements correspondent. Écrivez plutôt sa clé.",
+  "shell.import.code.unknown": "Aucun enregistrement ni valeur ne correspond.",
 };
 export default messages;

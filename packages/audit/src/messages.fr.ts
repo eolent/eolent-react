@@ -26,6 +26,7 @@ const messages: Readonly<Record<string, string>> = {
   "audit.field.resourceId": "Identifiant de l’enregistrement",
   "audit.field.tenantId": "Identifiant du locataire",
   "audit.field.entryId": "Identifiant de l’entrée",
+  "audit.field.count": "Enregistrements créés",
   "audit.actor.system": "Système",
   "audit.detail.title": "Entrée d’audit",
   "audit.changes.title": "Modifications",
