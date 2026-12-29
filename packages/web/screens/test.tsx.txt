@@ -43,7 +43,7 @@ describe("the @Entity@ screens", () => {
       status: 422,
       code: "Eolent.Validation",
       traceId: "t1",
-      errors: [{ pointer: "/@display@", code: "Eolent.Validation.Required", detail: "@DisplayLabel@ is required." }] as never,
+      errors: [{ pointer: "/@@REFUSED@@", code: "Eolent.Validation.Required", detail: "@@REFUSED_LABEL@@ is required." }] as never,
     });
     let attempts = 0;
     const { client, calls } = fakeClient({
@@ -60,9 +60,8 @@ describe("the @Entity@ screens", () => {
     page(client, readAndCreate);
     fireEvent.click((await screen.findAllByRole("button", { name: "New @entityword@" }))[0] as HTMLElement);
 @@FILL_STEP@@    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(await screen.findByText("@DisplayLabel@ is required.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/@DisplayPattern@/), { target: { value: "Hello" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("@@REFUSED_LABEL@@ is required.")).toBeTruthy();
+@@RETYPE@@    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
     });
@@ -73,27 +72,29 @@ describe("the @Entity@ screens", () => {
     expect(second.headers["Idempotency-Key"]).toBe(first.headers["Idempotency-Key"]);
   });
 @CreateEnd@
-@UpdateBegin@
+@RetypeBegin@
 
   it("changes @aentity@ with If-Match and sends only the field that changed", async () => {
     const { client, calls } = fakeClient({
       "GET /api/v1/@plural@": list([@entity@]),
       "GET /api/v1/@plural@/{@idParam@}": () => @entity@,
-      "PATCH /api/v1/@plural@/{@idParam@}": () => ({ ...@entity@, @display@: "Edited", version: "v2" }),
+      "PATCH /api/v1/@plural@/{@idParam@}": () => ({ ...@entity@,@@ANSWERED@@ version: "v2" }),
     });
     page(client, readAndCreate);
     fireEvent.click(await screen.findByRole("link", { name: "@DisplayValue@" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    const text = await screen.findByLabelText(/@DisplayPattern@/);
-    fireEvent.change(text, { target: { value: "Edited" } });
+    const text = await screen.findByLabelText(/@@TYPED_PATTERN@@/);
+    fireEvent.change(text, { target: { value: "@@CHANGED@@" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === "PATCH")).toBe(true);
     });
     const patch = calls.find((c) => c.method === "PATCH")?.options as { body: Record<string, unknown>; headers: Record<string, string> };
-    expect(patch.body).toEqual({ @display@: "Edited" });
+    expect(patch.body).toEqual({ @@TYPED@@: @@SENT@@ });
     expect(patch.headers["If-Match"]).toBe('"v1"');
   });
+@RetypeEnd@
+@UpdateBegin@
 
   it("shows the open @entityword@ as text, with no way to change it for a person who may only read", async () => {
     const { client } = fakeClient({

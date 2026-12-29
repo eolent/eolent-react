@@ -210,7 +210,7 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
   return (
     <RecordSection<@Entity@Record@@NAMED_TYPE@@>
 @@LOAD@@
-      title={(@entity@) => textOf(@entity@.@display@)}
+      title={(@entity@) => @@TITLE@@}
       fields={use@Entity@Specs()}
 @UpdateBegin@
       update={{

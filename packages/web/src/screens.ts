@@ -32,13 +32,38 @@ export const sectionsMarker =
 /** How many fields the list shows as columns. */
 const columns = 5;
 
+/** The message with the word for one record of an entity whose records are named by a short id. */
+const oneKeyOf = (module: string, entity: string): string =>
+  `${module.toLowerCase()}.${entity.charAt(0).toLowerCase()}${entity.slice(1)}.one`;
+
+/**
+ * The code of the name of a record (`record` is the variable that holds it): its `display` property, or for `id` the
+ * entity's word and the last eight characters of the id, a short id (the code then needs `t` in scope).
+ */
+export const nameCode = (module: string, entity: string, display: string, record: string): string =>
+  display === "id"
+    ? `\`\${t("${oneKeyOf(module, entity)}")} \${${record}.id.slice(-8)}\``
+    : `textOf(${record}.${display})`;
+
+/** A name by a short id, as the generated tests expect it. */
+export const shortSample = (entity: string, id: string): string => `${humanize(entity)} ${id.slice(-8)}`;
+
+/** Takes textOf out of the import of a file that names everything by a short id and reads no other text. */
+export function withoutUnusedTextOf(text: string): string {
+  if (text.includes("textOf(")) return text;
+  return text.replace(/^import \{([^}]*)\} from "\.\.\/fields\.ts";\n/m, (_, names: string) => {
+    const kept = names
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => name !== "textOf");
+    return kept.length === 0 ? "" : importLine(kept.join(", "), "../fields.ts") + "\n";
+  });
+}
+
 /** The fields the list shows: the display first, then the others in order, as many as there are columns. */
 const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
-  return [...e.fields.filter((f) => f === display), ...e.fields.filter((f) => f !== display)].slice(
-    0,
-    columns,
-  );
+  return [display, ...e.fields.filter((f) => f.name !== display.name)].slice(0, columns);
 };
 
 /** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
@@ -432,7 +457,7 @@ function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerPa
         `          ${target.plural === undefined ? "" : `!${readsOf(target)} || `}${id} === ""`,
         "            ? undefined",
         `            : ${read(target.apiPath, target.idParam, id)}.then(`,
-        `                (found) => textOf(found.${target.display}),`,
+        `                (found) => ${nameCode(e.module, target.entity, target.display, "found")},`,
         "                () => undefined,",
         "              ),",
       ];
@@ -472,12 +497,20 @@ function column(
   const lines = [
     "    {",
     `      id: "${field.name}",`,
-    `      header: t("${key}.field.${field.name}"),`,
+    `      header: t("${field.name === "id" ? `${key}.one` : `${key}.field.${field.name}`}"),`,
     ...(isDisplay ? ["      hideable: false,"] : []),
     ...(filter === undefined ? [] : [`      filter: ${filter},`]),
   ];
   if (isDisplay) {
     const id = `${row}.id`;
+    const { module, entity } = names.definition;
+    // A key that is a reference names the row by the name of the record it refers to (its id where that is not read).
+    const name =
+      target?.plural === undefined
+        ? nameCode(module, entity, field.name, row)
+        : `${namesOf(target)}(textOf(${value}))`;
+    // The id of the row is not what an export is to hold.
+    if (field.name === "id") lines.push(`      value: (${row}) => ${name},`);
     lines.push(
       `      cell: (${row}) => (`,
       "        <RecordLink",
@@ -489,7 +522,7 @@ function column(
       `            open(${id});`,
       "          }}",
       "        >",
-      `          {textOf(${value})}`,
+      `          {${name}}`,
       "        </RecordLink>",
       "      ),",
     );
@@ -564,6 +597,12 @@ const optionsOf = (target: ReferenceTargetDefinition): string =>
 export const namesOf = (target: ReferenceTargetDefinition): string =>
   target.entity.charAt(0).toLowerCase() + target.entity.slice(1) + "Names";
 
+/** The title of the open record: its name; for a key that is a reference, the name its load read. */
+function titleCode(e: EntityDefinition, display: FieldDefinition, record: string): string {
+  const name = nameCode(e.module, e.entity, display.name, record);
+  return display.reference === undefined ? name : `${record}.${display.name}Name ?? ${name}`;
+}
+
 function page(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
   const key = `${names.moduleKey}.${names.camel}`;
@@ -581,7 +620,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   const shown = shownOf(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
-    .map((f) => column(names, f, f === display, key, targets))
+    .map((f) => column(names, f, f.name === display.name, key, targets))
     .concat(
       owner.column === ""
         ? []
@@ -617,7 +656,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   // What an export writes instead of the ids of those columns.
   const linked = shown.flatMap((f) => {
     const target = namedTargets.find((t) => t.entity === targets.get(f.name)?.entity);
-    return target === undefined || f.name === display.name ? [] : [`${f.name}: ${readerOf(target)}`];
+    return target === undefined ? [] : [`${f.name}: ${readerOf(target)}`];
   });
   if (owner.exportName !== undefined) linked.push(owner.exportName);
   const exportNames = linked.length === 0 ? "" : `    exportNames: { ${linked.join(", ")} },`;
@@ -677,8 +716,17 @@ function page(names: Names, targets: Map<string, Target>): string {
         ? `  const canChangeFiles = usePermission("${e.module}.${e.plural}.Update");`
         : "",
     ],
-    // The detail uses `t` for its remove question and for the title of its files part.
-    ["@@DETAIL_T@@", e.delete || e.attachments === true ? "  const t = useT();" : ""],
+    // The detail uses `t` for its remove question, for the title of its files part and for a name by a short id.
+    [
+      "@@DETAIL_T@@",
+      e.delete ||
+      e.attachments === true ||
+      e.display === "id" ||
+      [...targets.values()].some((t) => t.display === "id")
+        ? "  const t = useT();"
+        : "",
+    ],
+    ["@@TITLE@@", titleCode(e, display, names.camel)],
     ["@@READS@@", reads.join("\n")],
     ["@@LOAD@@", load(names, targets, owner)],
     [
@@ -710,7 +758,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     applySoftDelete(tokens);
     template = softDeleteTemplate(template);
   }
-  return fill(template, names, tokens);
+  return withoutUnusedTextOf(fill(template, names, tokens));
 }
 
 /** Version 2, `softDelete` (hub ADR 0039): the hooks, the columns, the toolbar choice and the changed load of the list, and the hooks of the detail. The pieces of an owned entity are kept and extended. */
@@ -1018,7 +1066,8 @@ function imports(
 
 function picker(target: Target, module: string): string {
   if (target.lookup === true) return withNames(lookupPickerText(target, module), target, module);
-  return target.plural === undefined ? pickerText(target) : withNames(pickerText(target), target, module);
+  const text = pickerText(target, module);
+  return target.plural === undefined ? text : withNames(text, target, module);
 }
 
 /** The hook that gives an export to Excel the names of a target's records (`useTicketNamesReader`). */
@@ -1031,13 +1080,33 @@ const namesFileOf = (target: Target): string => `${kebab(target.entity)}-names.t
 const readerOf = (target: Target): string => `${namesOf(target)}Reader`;
 
 /** Version 2: how an export reads the names of a target's records. */
+/** What a hook that names a target's records needs beside the code of the name: by a short id, `t` for the entity's word. */
+function naming(
+  target: Target,
+  module: string,
+): {
+  readonly import: string;
+  readonly hook: string;
+  readonly dep: string;
+  readonly name: (record: string) => string;
+} {
+  const short = target.display === "id";
+  return {
+    import: short ? '\nimport { useT } from "@eolent/shell";' : "",
+    hook: short ? "\n  const t = useT();" : "",
+    dep: short ? ", t" : "",
+    name: (record) => nameCode(module, target.entity, target.display, record),
+  };
+}
+
 function namesReaderText(target: Target, module: string): string {
+  const by = naming(target, module);
   const many = humanize(target.plural ?? target.entity).toLowerCase();
   const permission = `${module}.${target.plural ?? ""}.Read`;
-  return `// How an export to Excel reads the names of ${many}, for the lists of this module that hold their ids. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
+  return withoutUnusedTextOf(`// How an export to Excel reads the names of ${many}, for the lists of this module that hold their ids. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
 import { useMemo } from "react";
 import { usePermission } from "@eolent/core/react";
-import { byIds, takesIds } from "@eolent/shell/data";
+import { byIds, takesIds } from "@eolent/shell/data";${by.import}
 import type { NamesReader } from "@eolent/shell/data";
 ${importLine("useAppClient", "../../client-context.tsx")}
 ${importLine("lists", "../../generated/lists.ts")}
@@ -1046,46 +1115,48 @@ ${importLine("textOf", "../fields.ts")}
 /** Many names in one call where the list of ${many} takes \`filter[id]\`, else one by one. Undefined without ${permission}: the file then has the ids, as the list does. */
 export function ${readerHookOf(target)}(): NamesReader | undefined {
   const client = useAppClient();
-  const allowed = usePermission("${permission}");
+  const allowed = usePermission("${permission}");${by.hook}
   return useMemo(() => {
     if (!allowed) return undefined;
     const one = async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
-      return textOf(record.${target.display});
+      return ${by.name("record")};
     };
     const many = async (ids: readonly string[], signal: AbortSignal) => {
       const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: ids.length }, ...byIds(ids), signal });
-      return new Map(page.items.map((record) => [record.id, textOf(record.${target.display})] as const));
+      return new Map(page.items.map((record) => [record.id, ${by.name("record")}] as const));
     };
     return { one, many: takesIds(lists["/api/v1/${target.apiPath}"]) ? many : undefined };
-  }, [client, allowed]);
+  }, [client, allowed${by.dep}]);
 }
-`;
+`);
 }
 
 /** Version 2: the picker's file also gives the hook that names the target's records in a list. */
 function withNames(text: string, target: Target, module: string): string {
+  const by = naming(target, module);
   const imports = text.replace(
     /^(import \{ (?:EntityPicker|FormField, Select) \} from "@eolent\/(?:shell\/forms|ui)";)$/m,
     '$1\nimport { usePermission } from "@eolent/core/react";\nimport { useNamesById } from "@eolent/shell/data";',
   );
-  return (
+  // A picker by a short id imports useT already.
+  return withoutUnusedTextOf(
     imports +
-    `
+      `
 /** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${module}.${target.plural ?? ""}.Read is needed to read them; without it nothing is read and a row shows the id). */
 export function ${target.namesHook}(ids: readonly string[]): (id: string) => string {
   const client = useAppClient();
-  const allowed = usePermission("${module}.${target.plural ?? ""}.Read");
+  const allowed = usePermission("${module}.${target.plural ?? ""}.Read");${by.hook}
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
-      return textOf(record.${target.display});
+      return ${by.name("record")};
     },
-    [client],
+    [client${by.dep}],
   );
   return useNamesById(allowed ? ids : [], read);
 }
-`
+`,
   );
 }
 
@@ -1166,11 +1237,18 @@ export function ${target.component}(props: {
 `;
 }
 
-function pickerText(target: Target): string {
-  return `// The picker of a ${humanize(target.entity).toLowerCase()} for the forms of this module that hold its id. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
+function pickerText(target: Target, module: string): string {
+  const by = naming(target, module);
+  // The list shows the entity's word before a short id, and the search takes the id only: the word is left out of what was typed.
+  const query =
+    target.display === "id"
+      ? `\n      const word = t("${oneKeyOf(module, target.entity)}").toLowerCase();\n      const q = query.toLowerCase().startsWith(word) ? query.slice(word.length).trim() : query;`
+      : "";
+  const q = target.display === "id" ? "q" : "query";
+  return withoutUnusedTextOf(`// The picker of a ${humanize(target.entity).toLowerCase()} for the forms of this module that hold its id. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
 import { useCallback } from "react";
 import type { ReactNode } from "react";
-import { EntityPicker } from "@eolent/shell/forms";
+import { EntityPicker } from "@eolent/shell/forms";${by.import}
 ${importLine("useAppClient", "../../client-context.tsx")}
 ${importLine("textOf", "../fields.ts")}
 
@@ -1191,23 +1269,23 @@ export function ${target.component}(props: {
   readonly emptyLabel?: string | undefined;
   readonly error?: string | undefined;
 }): ReactNode {
-  const client = useAppClient();
+  const client = useAppClient();${by.hook}
   const search = useCallback(
-    async (query: string, signal: AbortSignal) => {
-      const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: matches, ...(query === "" ? {} : { q: query }) }, signal });
+    async (query: string, signal: AbortSignal) => {${query}
+      const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: matches, ...(${q} === "" ? {} : { q: ${q} }) }, signal });
       return {
-        options: page.items.map((record) => ({ id: record.id, name: textOf(record.${target.display}) })),
+        options: page.items.map((record) => ({ id: record.id, name: ${by.name("record")} })),
         more: page.items.length >= matches,
       };
     },
-    [client],
+    [client${by.dep}],
   );
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
-      return { id: record.id, name: textOf(record.${target.display}) };
+      return { id: record.id, name: ${by.name("record")} };
     },
-    [client],
+    [client${by.dep}],
   );
   return (
     <EntityPicker
@@ -1225,7 +1303,7 @@ export function ${target.component}(props: {
     />
   );
 }
-`;
+`);
 }
 
 /** The label of each fixed value: its words (`InProgress` is "In progress"). */
@@ -1244,6 +1322,20 @@ function messages(names: Names): string {
     [`${key}.none`, `There are no ${names.pluralWords} yet.`],
   ];
   if (e.create) en.splice(2, 0, [`${key}.new`, "New " + names.words]);
+  const ones: [string, string][] = [
+    // Also for a key that is a reference: the section under the record it refers to names its rows by their short ids.
+    ...(e.display === "id" || (e.display !== undefined && displayOf(e).reference !== undefined)
+      ? [[`${key}.one`, humanize(e.entity)] as [string, string]]
+      : []),
+    ...[
+      ...new Set(
+        Object.values(e.references)
+          .filter((r) => r.display === "id" && r.entity !== e.entity)
+          .map((r) => r.entity),
+      ),
+    ].map((entity): [string, string] => [oneKeyOf(e.module, entity), humanize(entity)]),
+  ];
+  en.push(...ones);
   en.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
   const ownerLabel = e.owner === undefined ? undefined : ownerLabels(e.owner);
   if (ownerLabel !== undefined) en.push([`${key}.field.${ownerLabel.name}`, ownerLabel.en]);
@@ -1291,6 +1383,7 @@ function messages(names: Names): string {
   ];
   cs.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
   cs.push(...valueLabels(key, e.fields));
+  cs.push(...ones);
   const domainWords = cs.length;
   // The owner's label is translated already: it is the kit's word, not one of this entity's.
   if (ownerLabel !== undefined) cs.push([`${key}.field.${ownerLabel.name}`, ownerLabel.cs]);
@@ -1382,7 +1475,14 @@ function pageAs(client: ReturnType<typeof fakeClient>["client"], permissions: re
 
 /** The id of the sample record every picker's fake answers with. */
 export const targetId = "11111111-1111-4111-8111-111111111111";
-export const targetName = (target: Target): string => `Sample ${target.display}`;
+export const targetName = (target: Target): string =>
+  target.display === "id" ? shortSample(target.entity, targetId) : `Sample ${target.display}`;
+
+/** The record a picker's fake answers with. */
+export const targetRecord = (target: Target): string =>
+  target.display === "id"
+    ? `{ id: "${targetId}" }`
+    : `{ id: "${targetId}", ${target.display}: "${targetName(target)}" }`;
 
 function pickerAnswers(targets: Map<string, Target>, e: EntityDefinition): string {
   const owner = e.owner;
@@ -1393,7 +1493,7 @@ function pickerAnswers(targets: Map<string, Target>, e: EntityDefinition): strin
     "const pickerAnswers = {",
   ];
   for (const target of distinctTargets(targets).sort(byEntity)) {
-    const record = `{ id: "${targetId}", ${target.display}: "${targetName(target)}" }`;
+    const record = targetRecord(target);
     lines.push(`  "GET /api/v1/${target.apiPath}": list([${record}]),`);
     lines.push(`  "GET /api/v1/${target.apiPath}/{${target.idParam}}": () => (${record}),`);
   }
@@ -1479,7 +1579,8 @@ export function jsonSample(field: FieldDefinition): string {
 function referenceTests(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
   const lines: string[] = [];
-  for (const t of namedTargetsOf(targets, shownOf(e))) {
+  // Without the first column: where that is a reference, its link goes to the row itself.
+  for (const t of namedTargetsOf(targets, shownOf(e).slice(1))) {
     if (t.entity === e.entity) continue;
     const words = humanize(t.entity).toLowerCase();
     const read = `"${e.module}.${t.plural ?? ""}.Read"`;
@@ -1519,9 +1620,59 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
   return lines.join("\n");
 }
 
+/** The field the tests of a create and of a change type into: the one that names a row when it is text, else the first other that takes typed text, if any. */
+function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
+  if (e.display === undefined) return displayOf(e);
+  return e.fields.find(
+    (f) =>
+      f.reference === undefined && f.type !== "bool" && f.values === undefined && f.name !== "departmentId",
+  );
+}
+
+/** What the tests type into that field, and what they expect of it: a refused create, a second try, and a change. */
+function typedTokens(e: EntityDefinition): [string, string][] {
+  const typed = typedFieldOf(e);
+  // The field the refusal of the backend is about.
+  const refused = typed ?? e.fields[0];
+  const tokens: [string, string][] = [
+    ["@@REFUSED@@", refused?.name ?? ""],
+    ["@@REFUSED_LABEL@@", refused === undefined ? "" : fieldLabel(refused, e.fields)],
+  ];
+  if (typed === undefined) return [...tokens, ["@@RETYPE@@", ""]];
+  const text = e.display === undefined;
+  const again = text ? "Hello" : typedSample(typed);
+  // The change must not be what the sample row holds, else nothing is sent.
+  const other: Partial<Record<FieldDefinition["type"], string>> = {
+    decimal: "13.5",
+    date: "2026-02-01",
+    datetime: "2026-02-01T12:00",
+    guid: "22222222-2222-4222-8222-222222222222",
+  };
+  const changed = text ? "Edited" : (other[typed.type] ?? typedSample(typed));
+  const sent =
+    typed.type === "int" || typed.type === "long" || typed.type === "decimal"
+      ? changed
+      : typed.type === "datetime"
+        ? `new Date("${changed}").toISOString()`
+        : `"${changed}"`;
+  const pattern = labelPattern(typed, e.fields);
+  return [
+    ...tokens,
+    [
+      "@@RETYPE@@",
+      `    fireEvent.change(screen.getByLabelText(/${pattern}/), { target: { value: "${again}" } });\n`,
+    ],
+    ["@@TYPED@@", typed.name],
+    ["@@TYPED_PATTERN@@", pattern],
+    ["@@ANSWERED@@", text ? ` ${typed.name}: "${changed}",` : ""],
+    ["@@CHANGED@@", changed],
+    ["@@SENT@@", sent],
+  ];
+}
+
 function test(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
-  const display = displayOf(e);
+  const typed = typedFieldOf(e);
   const record = [
     '  id: "r1",',
     ...e.fields.map((f) => `  ${f.name}: ${jsonSample(f)},`),
@@ -1537,7 +1688,9 @@ function test(names: Names, targets: Map<string, Target>): string {
     '  updatedAt: "2026-11-26T10:00:00Z",',
   ];
   const number = e.fields.find((f) => f.type === "int" || f.type === "long");
-  const filled = e.fields.filter((f) => f !== display && ((f.required && f.type !== "bool") || f === number));
+  const filled = e.fields.filter(
+    (f) => f.name !== typed?.name && ((f.required && f.type !== "bool") || f === number),
+  );
   let fillStep = "";
   for (const f of filled) {
     const target = targets.get(f.name);
@@ -1575,7 +1728,9 @@ function test(names: Names, targets: Map<string, Target>): string {
     [
       "@@FILL_STEP@@",
       fillStep +
-        `    fireEvent.change(screen.getByLabelText(/${labelPattern(display, e.fields)}/), { target: { value: "First" } });\n` +
+        (typed === undefined
+          ? ""
+          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined ? "First" : typedSample(typed)}" } });\n`) +
         // The caller's one department is chosen once their departments are read: a click before that sends nothing.
         (e.owner?.rule === "department"
           ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
@@ -1624,6 +1779,7 @@ function test(names: Names, targets: Map<string, Target>): string {
         "]",
     ],
     ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e)],
+    ...typedTokens(e),
   ]);
   return scopedToFields(fill(resource("test.tsx"), names, tokens));
 }
@@ -1663,13 +1819,35 @@ const keeps = (block: string, e: EntityDefinition): boolean =>
         ? e.create || e.update
         : block === "Delete"
           ? e.delete
-          : !e.update;
+          : block === "Retype"
+            ? e.update && typedFieldOf(e) !== undefined
+            : !e.update;
+
+/** What a sample row is called in the tests, and what another one is. */
+export function sampleName(e: EntityDefinition, id: string, word = "Sample"): string {
+  const display = displayOf(e);
+  if (display.name === "id") return shortSample(e.entity, id);
+  if (e.display === undefined) return `${word} ${display.name}`;
+  // A key that names the row: a number or a guid, as the sample record holds it.
+  return word === "Sample" ? jsonSample(display).replace(/"/g, "") : otherKey(display);
+}
+
+const otherKey = (key: FieldDefinition): string =>
+  key.type === "guid" ? "22222222-2222-4222-8222-222222222222" : "99";
+
+/** The property that tells a second sample row from the first, in its literal (nothing where the id does). */
+function otherProperty(e: EntityDefinition): string {
+  const display = displayOf(e);
+  if (display.name === "id") return "";
+  if (e.display === undefined) return ` ${display.name}: "Other row",`;
+  return ` ${display.name}: ${display.type === "guid" ? `"${otherKey(display)}"` : otherKey(display)},`;
+}
 
 function fill(template: string, names: Names, tokens: Map<string, string>): string {
   const e = names.definition;
   // A block between @CreateBegin@ and @CreateEnd@ (and Update, Edit, Delete, NoUpdate) stays only for an entity that has that operation.
   let text = template.replace(
-    /^@(Create|Update|Edit|Delete|NoUpdate)Begin@\n([\s\S]*?)^@\1End@\n/gm,
+    /^@(Create|Update|Edit|Delete|NoUpdate|Retype)Begin@\n([\s\S]*?)^@\1End@\n/gm,
     (_, block: string, body: string) => (keeps(block, e) ? body : ""),
   );
   text = text.replace(/^[ \t]*@@(REMOVE_\w+)@@\n/gm, (_, name: string) => {
@@ -1707,7 +1885,12 @@ function fill(template: string, names: Names, tokens: Map<string, string>): stri
     ["@file@", names.file],
     ["@DisplayPattern@", display === undefined ? "" : labelPattern(display, e.fields)],
     ["@DisplayLabel@", display === undefined ? "" : fieldLabel(display, e.fields)],
-    ["@DisplayValue@", display === undefined ? "" : `Sample ${display.name}`],
+    ["@DisplayValue@", display === undefined ? "" : sampleName(e, "r1")],
+    ["@OtherName@", display === undefined ? "" : otherProperty(e)],
+    [
+      "@OtherValue@",
+      display === undefined ? "" : e.display === undefined ? "Other row" : sampleName(e, "r2", "Other"),
+    ],
     ["@display@", display?.name ?? ""],
   ];
   for (const [from, to] of replacements) text = text.split(from).join(to);
