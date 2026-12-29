@@ -37,6 +37,11 @@
       "$ref": "#/$defs/pascal",
       "description": "Its plural (WorkItems): the permissions are <Module>.<Plural>.Read and so on."
     },
+    "display": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$",
+      "description": "Only for an entity without a text field: the wire name of its key, or id (the entity's label and a short id)."
+    },
     "apiPath": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",

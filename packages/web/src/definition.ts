@@ -80,6 +80,11 @@ export interface EntityDefinition {
    */
   readonly lookup?: boolean;
   /**
+   * Only for an entity without a text field: what names a row. The wire name of one of its `fields` (its key), or `id`:
+   * the screens then show the entity's label and the last eight characters of the id (a short id).
+   */
+  readonly display?: string;
+  /**
    * Version 2: a delete keeps the record (hub ADR 0039, `eolent entity add --delete` writes it so by default): the screens offer _Undo_ after a removal to a caller who holds `<Module>.<Plural>.Restore`, a _Deleted_ view of the list to
    * a holder of Restore or Purge with _Restore_ and _Purge_ on its rows, and a notice for a deleted record opened by its address. The entity needs a `delete`.
    */
@@ -111,6 +116,13 @@ const shaped = (value: unknown, key: string): boolean => {
 
 /** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
+  if (definition.display !== undefined) {
+    if (definition.display === "id") return { name: "id", type: "guid", required: true };
+    const key = definition.fields.find((f) => f.name === definition.display);
+    if (key === undefined)
+      throw new Error(`${definition.entity}: display ${definition.display} is not a field`);
+    return key;
+  }
   const named = definition.lookup === true ? definition.fields.find((f) => f.name === "name") : undefined;
   if (named !== undefined) return named;
   const strings = definition.fields.filter((f) => f.type === "string");
@@ -248,6 +260,7 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (definition.references[field.name] === undefined)
       problem(`${field.name} refers to ${String(field.reference)}, which references does not describe`);
   }
+  if (d.display !== undefined && !shaped(d.display, "display")) problem("display must be a camelCase name");
   displayOf(definition);
   return definition;
 }

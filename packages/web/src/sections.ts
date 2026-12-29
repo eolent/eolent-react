@@ -23,10 +23,13 @@ import {
   sectionImportsMarker,
   sectionsMarker,
   spec,
-  targetId,
-  targetName,
   targetsOf,
   typedSample,
+  sampleName,
+  shortSample,
+  nameCode,
+  targetRecord,
+  withoutUnusedTextOf,
 } from "./screens.ts";
 import type { Target } from "./screens.ts";
 
@@ -113,6 +116,12 @@ export function registerSection(page: string, section: ChildSection): string {
   );
 }
 
+/** What names a row of a section: the child's `display`, but its short id where that is the reference itself (a key that is the parent would read the same in every row). */
+const rowNameOf = (child: EntityDefinition, field: FieldDefinition): string => {
+  const { name } = displayOf(child);
+  return name === field.name ? "id" : name;
+};
+
 /** The section's file and its test, as paths relative to the module's folder. */
 export function sectionFiles(section: ChildSection): { readonly path: string; readonly text: string }[] {
   const { file } = sectionNames(section);
@@ -130,9 +139,12 @@ function sectionText(section: ChildSection): string {
   const key = `${moduleKey}.${camel}`;
   const route = kebab(child.plural);
   const display = displayOf(child);
+  const rowName = rowNameOf(child, field);
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
-  const shownOthers = child.fields.filter((f) => f !== display && f !== field).slice(0, columns - 1);
+  const shownOthers = child.fields
+    .filter((f) => f.name !== display.name && f !== field)
+    .slice(0, columns - 1);
   const named = distinctTargets(
     new Map(
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),
@@ -212,7 +224,7 @@ function sectionText(section: ChildSection): string {
       "} satisfies Record<string, Converter>;",
       "",
       `function use${component}Specs(): readonly FieldSpec[] {`,
-      "  const t = useT();",
+      ...(plainFields.length === 0 ? [] : ["  const t = useT();"]),
       "  return [",
       ...plainFields.map((f) => "    " + spec(f, key)),
       "  ];",
@@ -225,14 +237,15 @@ function sectionText(section: ChildSection): string {
       `/** The permission that shows Remove: the one that gates the DELETE operation (${child.module}.${child.plural}.${child.deletePermission}). */`,
       `const removePermission = "${child.module}.${child.plural}.${child.deletePermission}";`,
     );
-  const heads = [display, ...shownOthers].map(
-    (f) => `              <TableHead>{t("${key}.field.${f.name}")}</TableHead>`,
+  const heads = [rowName, ...shownOthers.map((f) => f.name)].map(
+    (name) =>
+      `              <TableHead>{t("${name === "id" ? `${key}.one` : `${key}.field.${name}`}")}</TableHead>`,
   );
   if (remove) heads.push(`              <TableHead>{t("${key}.remove")}</TableHead>`);
   const cells = [
     "                <TableCell>",
     `                  <RecordLink base="/${route}" id={${camel}.id} variant="ghost" size="sm">`,
-    `                    {textOf(${camel}.${display.name})}`,
+    `                    {${nameCode(child.module, child.entity, rowName, camel)}}`,
     "                  </RecordLink>",
     "                </TableCell>",
     ...shownOthers.map((f) =>
@@ -318,7 +331,7 @@ function sectionText(section: ChildSection): string {
   if (remove) lines.push(...removeButton(child, key, camel));
   // The type of a record is used by Remove only; without it the alias would be unused.
   const text = lines.join("\n") + "\n";
-  return remove ? text : text.replace(/^type \w+Record = .*\n/m, "");
+  return withoutUnusedTextOf(remove ? text : text.replace(/^type \w+Record = .*\n/m, ""));
 }
 
 function newForm(
@@ -483,8 +496,9 @@ function sectionTest(section: ChildSection): string {
   const { file, component, prop } = sectionNames(section);
   const moduleKey = child.module.toLowerCase();
   const camel = camelOf(child.entity);
-  const display = displayOf(child);
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
+  const rowName =
+    rowNameOf(child, field) === "id" ? shortSample(child.entity, "c1") : sampleName(child, "c1");
   const parentId = "22222222-2222-4222-8222-222222222222";
   const record = [
     '  id: "c1",',
@@ -497,7 +511,7 @@ function sectionTest(section: ChildSection): string {
   ];
   const answers = [`  "GET /api/v1/${child.apiPath}": list([${camel}]),`];
   for (const t of distinctTargets(targets).sort(byEntity)) {
-    const sample = `{ id: "${targetId}", ${t.display}: "${targetName(t)}" }`;
+    const sample = targetRecord(t);
     answers.push(`  "GET /api/v1/${t.apiPath}": list([${sample}]),`);
     answers.push(`  "GET /api/v1/${t.apiPath}/{${t.idParam}}": () => (${sample}),`);
   }
@@ -538,7 +552,7 @@ function sectionTest(section: ChildSection): string {
     `  it("lists the ${humanize(child.plural).toLowerCase()} whose ${humanize(pascalOf(field.name)).toLowerCase()} is the open one", async () => {`,
     "    const { client, calls } = fakeClient(answers);",
     `    section(client, [${read}]);`,
-    `    expect(await screen.findByText("Sample ${display.name}")).toBeTruthy();`,
+    `    expect(await screen.findByText("${rowName}")).toBeTruthy();`,
     `    const read = calls.find((c) => c.method === "GET" && c.path === "/api/v1/${child.apiPath}")?.options as { filter: Record<string, string> };`,
     `    expect(read.filter).toEqual({ ${field.name}: "${parentId}" });`,
     "  });",
@@ -570,7 +584,7 @@ function sectionTest(section: ChildSection): string {
       `      "POST /api/v1/${child.apiPath}": () => ${camel},`,
       "    });",
       `    section(client, [${[read, `"${child.module}.${child.plural}.Create"`, ...pickerReads].join(", ")}]);`,
-      `    await screen.findByText("Sample ${display.name}");`,
+      `    await screen.findByText("${rowName}");`,
       fill.replace(/\n$/, ""),
       `    fireEvent.click(screen.getByRole("button", { name: "New ${humanize(child.entity).toLowerCase()}" }));`,
       "    await waitFor(() => {",
