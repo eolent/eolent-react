@@ -1674,7 +1674,11 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
 
 /** The field the tests of a create and of a change type into: the one that names a row when it is text, else the first other that takes typed text, if any. */
 function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
-  if (e.display === undefined) return displayOf(e);
+  if (e.display === undefined) {
+    // A field of fixed values names the rows when there is no other text: a change needs a second value.
+    const display = displayOf(e);
+    return display.values?.length === 1 ? undefined : display;
+  }
   return e.fields.find(
     (f) =>
       f.reference === undefined && f.type !== "bool" && f.values === undefined && f.name !== "departmentId",
@@ -1691,7 +1695,8 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     ["@@REFUSED_LABEL@@", refused === undefined ? "" : fieldLabel(refused, e.fields)],
   ];
   if (typed === undefined) return [...tokens, ["@@RETYPE@@", ""]];
-  const text = e.display === undefined;
+  // Free text is typed as words; a fixed value is picked, and changed to one the sample row does not hold.
+  const text = e.display === undefined && typed.values === undefined;
   const again = text ? "Hello" : typedSample(typed);
   // The change must not be what the sample row holds, else nothing is sent.
   const other: Partial<Record<FieldDefinition["type"], string>> = {
@@ -1700,7 +1705,9 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     datetime: "2026-02-01T12:00",
     guid: "22222222-2222-4222-8222-222222222222",
   };
-  const changed = text ? "Edited" : (other[typed.type] ?? typedSample(typed));
+  const changed = text
+    ? "Edited"
+    : (typed.values?.find((value) => value !== typed.values?.[0]) ?? other[typed.type] ?? typedSample(typed));
   const sent =
     typed.type === "int" || typed.type === "long" || typed.type === "decimal"
       ? changed
@@ -1716,7 +1723,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     ],
     ["@@TYPED@@", typed.name],
     ["@@TYPED_PATTERN@@", pattern],
-    ["@@ANSWERED@@", text ? ` ${typed.name}: "${changed}",` : ""],
+    ["@@ANSWERED@@", e.display === undefined ? ` ${typed.name}: "${changed}",` : ""],
     ["@@CHANGED@@", changed],
     ["@@SENT@@", sent],
   ];
@@ -1782,7 +1789,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       fillStep +
         (typed === undefined
           ? ""
-          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined ? "First" : typedSample(typed)}" } });\n`) +
+          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
         // The caller's one department is chosen once their departments are read: a click before that sends nothing.
         (e.owner?.rule === "department"
           ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
@@ -1882,7 +1889,9 @@ const keeps = (block: string, e: EntityDefinition): boolean =>
 export function sampleName(e: EntityDefinition, id: string, word = "Sample"): string {
   const display = displayOf(e);
   if (display.name === "id") return shortSample(e.entity, id);
-  if (e.display === undefined) return `${word} ${display.name}`;
+  // A free text holds the word and its name; a fixed value and a key hold what the sample record holds.
+  if (e.display === undefined && (display.values === undefined || word !== "Sample"))
+    return `${word} ${display.name}`;
   // A key that names the row: a number or a guid, as the sample record holds it.
   return word === "Sample" ? jsonSample(display).replace(/"/g, "") : otherKey(display);
 }
