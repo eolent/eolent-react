@@ -154,7 +154,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.keyed": "Una riga il cui {key} esiste già viene saltata.",
   "shell.import.template": "Scarica il modello",
   "shell.import.templateName": "modello",
-  "shell.import.file": "File Excel (.xlsx)",
+  "shell.import.file": "Scegli un file Excel (.xlsx)",
+  "shell.import.chosen": "File: {name}",
   "shell.import.reading": "Controllo del file…",
   "shell.import.importing": "Importazione…",
   "shell.import.yes": "Sì",
@@ -191,6 +192,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.errors.caption": "Errori",
   "shell.import.errors.row": "Riga",
   "shell.import.errors.column": "Colonna",
+  "shell.import.errors.value": "Nel file",
   "shell.import.errors.message": "Cosa non va",
   "shell.import.errors.download": "Scarica gli errori",
   "shell.import.errors.shown":

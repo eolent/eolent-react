@@ -20,6 +20,8 @@ export interface FileProblem {
 export interface SheetError {
   readonly row: number;
   readonly column: string;
+  /** What the cell holds, as it was typed, shortened; empty for an empty cell and where no one cell is wrong. */
+  readonly value: string;
   readonly message: string;
 }
 
@@ -27,9 +29,13 @@ export interface SheetRows {
   readonly problems: readonly FileProblem[];
   /** The headers of columns the description has and the file has not (none of them required). */
   readonly missing: readonly string[];
+  /** The header of each column of the description (`headersOf`). */
+  readonly headers: readonly string[];
   readonly rows: readonly Readonly<Record<string, unknown>>[];
   /** The sheet row of each of `rows`, counted from 1. */
   readonly rowNumbers: readonly number[];
+  /** For each of `rows`, what its cells hold as text, by the column's `name`. Only the columns of the description are here, so nothing a template leaves out (a secret) can be shown. */
+  readonly typed: readonly Readonly<Record<string, string>>[];
   /** What the cells themselves say is wrong; these rows are checked too, so that one round names every error. */
   readonly errors: readonly SheetError[];
 }
@@ -65,8 +71,10 @@ export function rowsOf(
   const failed = (problem: FileProblem): SheetRows => ({
     problems: [problem],
     missing: [],
+    headers: [],
     rows: [],
     rowNumbers: [],
+    typed: [],
     errors: [],
   });
   const headerAt = contents.rows.findIndex((row) => row.some((cell) => !isEmpty(cell)));
@@ -123,37 +131,67 @@ export function rowsOf(
   }
   const rows: Record<string, unknown>[] = [];
   const rowNumbers: number[] = [];
+  const typed: Record<string, string>[] = [];
   const errors: SheetError[] = [];
   const read = converter(culture, t);
   for (const { cells, index } of problems.length === 0 ? body : []) {
     const row: Record<string, unknown> = {};
+    const shown: Record<string, string> = {};
     for (const [at, column] of found) {
       const header = headers[columns.indexOf(column)] ?? column.label;
       if (contents.broken.some((cell) => cell.row === index && cell.column === at)) {
-        errors.push({ row: index + 1, column: header, message: t("shell.import.cell.formula") });
+        errors.push({ row: index + 1, column: header, value: "", message: t("shell.import.cell.formula") });
         continue;
       }
       const cell = cells[at];
       if (cell === undefined || cell === null || isEmpty(cell)) {
         continue;
       }
+      const value = cellText(cell, culture);
+      shown[column.name] = value;
       const result = read(cell, column);
       if ("error" in result) {
-        errors.push({ row: index + 1, column: header, message: result.error });
+        errors.push({ row: index + 1, column: header, value, message: result.error });
       } else {
         row[column.textName ?? column.name] = result.value;
       }
     }
     rows.push(row);
     rowNumbers.push(index + 1);
+    typed.push(shown);
   }
   return {
     problems,
     missing: headers.filter((_, i) => columns[i] !== undefined && !used.has(columns[i])),
+    headers,
     rows,
     rowNumbers,
+    typed,
     errors,
   };
+}
+
+// The longest value an error shows; more would push the message out of sight.
+const longestValue = 60;
+
+/** A cell as a person reads it in the sheet: text as typed, a number with the decimal mark of their language, a date as `2026-03-04`, a long one cut. */
+function cellText(cell: Exclude<SheetCell, null>, culture: string): string {
+  let text: string;
+  if (cell instanceof Date) {
+    const parts = partsOf(cell);
+    const time = parts.hour + parts.minute + parts.second;
+    text = time === 0 ? day(parts) : `${day(parts)} ${two(parts.hour)}:${two(parts.minute)}`;
+  } else if (typeof cell === "object") {
+    const mark = new Intl.NumberFormat(culture).formatToParts(1.5).find((part) => part.type === "decimal");
+    text = decimalText(cell.number).replace(".", mark?.value ?? ".");
+  } else {
+    text = typeof cell === "boolean" ? (cell ? "TRUE" : "FALSE") : cell;
+  }
+  // By characters, not by halves of one.
+  const characters = Array.from(text.replace(/\s+/g, " ").trim());
+  return characters.length > longestValue
+    ? `${characters.slice(0, longestValue - 1).join("")}…`
+    : characters.join("");
 }
 
 type Converted = { readonly value: unknown } | { readonly error: string };

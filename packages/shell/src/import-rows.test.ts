@@ -141,3 +141,22 @@ it("turns digits into plain decimal text", () => {
   expect(typedNumber("-1.234,50", "de")).toBe("-1234.5");
   expect(typedDate("not a date", "de")).toBeUndefined();
 });
+
+it("keeps what each cell holds as the person typed it, cut when long and empty when empty", () => {
+  const long = "č".repeat(80);
+  const result = rowsOf(
+    sheet(
+      ["Code", "Amount", "Day", "Count"],
+      [long, number("0.30000000000000004"), new Date("2026-03-04T00:00:00Z"), "1,5"],
+      ["a", null, null, null],
+    ),
+    columns,
+    "de",
+    t,
+  );
+  expect(result.typed).toEqual([
+    { code: `${"č".repeat(59)}…`, amount: "0,3", day: "2026-03-04", count: "1,5" },
+    { code: "a" },
+  ]);
+  expect(result.errors).toEqual([{ row: 2, column: "Count", value: "1,5", message: "integer" }]);
+});

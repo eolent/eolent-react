@@ -155,7 +155,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.keyed": "Une ligne dont le {key} existe déjà est ignorée.",
   "shell.import.template": "Télécharger le modèle",
   "shell.import.templateName": "modèle",
-  "shell.import.file": "Fichier Excel (.xlsx)",
+  "shell.import.file": "Choisir un fichier Excel (.xlsx)",
+  "shell.import.chosen": "Fichier : {name}",
   "shell.import.reading": "Vérification du fichier…",
   "shell.import.importing": "Importation…",
   "shell.import.yes": "Oui",
@@ -195,6 +196,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.errors.caption": "Erreurs",
   "shell.import.errors.row": "Ligne",
   "shell.import.errors.column": "Colonne",
+  "shell.import.errors.value": "Dans le fichier",
   "shell.import.errors.message": "Ce qui ne va pas",
   "shell.import.errors.download": "Télécharger les erreurs",
   "shell.import.errors.shown":

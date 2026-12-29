@@ -120,8 +120,11 @@ const click = (name: string | RegExp): void => {
 
 async function choose(chosen: File): Promise<void> {
   click("Import from Excel");
-  fireEvent.change(await screen.findByLabelText("Excel file (.xlsx)"), { target: { files: [chosen] } });
+  fireEvent.change(await screen.findByLabelText("Choose an Excel file (.xlsx)", { selector: "input" }), {
+    target: { files: [chosen] },
+  });
 }
+const input = (): HTMLElement => screen.getByLabelText("Choose an Excel file (.xlsx)", { selector: "input" });
 
 const ok = ({ rows, options }: Sent): ImportAnswer => ({
   [options.dryRun ? "wouldCreate" : "created"]: rows.length,
@@ -159,7 +162,8 @@ describe("Import from Excel", () => {
       expect(loads.mock.calls.length).toBeGreaterThan(before);
     });
     expect(screen.queryByRole("button", { name: /^Import \d/ })).toBeNull();
-    expect(screen.queryByLabelText("Excel file (.xlsx)")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose an Excel file (.xlsx)" })).toBeNull();
+    expect(screen.getByText("File: contracts.xlsx")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Close");
   });
 
@@ -207,11 +211,11 @@ describe("Import from Excel", () => {
     const rows = screen
       .getAllByRole("row")
       .map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))
-      .filter((cells) => cells.length === 3);
+      .filter((cells) => cells.length === 4);
     // The amount of sheet row 2 is wrong here already; the server's word about the same cell is not repeated.
     expect(rows).toEqual([
-      ["2", "Amount", "Not a number that can be read in one way."],
-      ["4", "Partner", "No partner is called Nobody."],
+      ["2", "Amount", "abc", "Not a number that can be read in one way."],
+      ["4", "Partner", "Nobody", "No partner is called Nobody."],
     ]);
     expect(screen.getByText("There are more errors than the server listed.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Import \d/ })).toBeNull();
@@ -220,7 +224,31 @@ describe("Import from Excel", () => {
       expect(downloads).toHaveLength(1);
     });
     expect(downloads[0]?.name).toBe("Errors.xlsx");
+    const { readSheetContents } = await import("./xlsx-read.ts");
+    const written = await readSheetContents(downloads[0]?.blob ?? new Blob());
+    expect(written.rows[0]).toEqual(["Row", "Column", "In the file", "What is wrong"]);
+    expect(written.rows[2]).toEqual([expect.anything(), "Partner", "Nobody", "No partner is called Nobody."]);
     expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+  });
+
+  it("names the chosen file until another is chosen, and reads the same file again", async () => {
+    const { sent } = setup(ok);
+    click("Import from Excel");
+    expect(screen.queryByText(/^File:/)).toBeNull();
+    const same = await file([["1", null, null]]);
+    fireEvent.change(input(), { target: { files: [same] } });
+    await screen.findByRole("button", { name: "Import 1 record" });
+    const chooser = screen.getByRole("button", { name: "Choose an Excel file (.xlsx)" });
+    const name = screen.getByText("File: contracts.xlsx");
+    expect(chooser.getAttribute("aria-describedby")).toBe(name.id);
+    expect(name.closest('[role="status"]')).toBeTruthy();
+    fireEvent.change(input(), { target: { files: [same] } });
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    fireEvent.change(input(), { target: { files: [new File(["x"], "other.xlsx")] } });
+    expect(await screen.findByText("File: other.xlsx")).toBeTruthy();
+    expect(screen.queryByText("File: contracts.xlsx")).toBeNull();
   });
 
   it("says which rows the key skips, and warns where nothing tells records apart", async () => {
@@ -240,13 +268,13 @@ describe("Import from Excel", () => {
     const { sent } = setup(ok, { maxRows: 1 });
     await choose(await file([["1", null]], ["Number", "Colour"]));
     expect((await screen.findByRole("alert")).textContent).toContain("Colour");
-    fireEvent.change(screen.getByLabelText("Excel file (.xlsx)"), {
+    fireEvent.change(input(), {
       target: { files: [await file([["1"], ["2"]], ["Number"])] },
     });
     expect(
       await screen.findByText("The file has 2 rows and the limit is 1. Split it into smaller files."),
     ).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Excel file (.xlsx)"), {
+    fireEvent.change(input(), {
       target: { files: [new File(["no workbook"], "a.xlsx")] },
     });
     expect(await screen.findByText(/could not be read/)).toBeTruthy();

@@ -61,8 +61,8 @@ describe("a workbook of the Open XML SDK", () => {
     });
     expect(result.rows[2]).toEqual({ number: "C-3", count: 10 });
     expect(result.errors).toEqual([
-      { row: 5, column: "Název", message: "formula" },
-      { row: 5, column: "Částka", message: "formula" },
+      { row: 5, column: "Název", value: "", message: "formula" },
+      { row: 5, column: "Částka", value: "", message: "formula" },
     ]);
   });
 });

@@ -152,7 +152,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.keyed": "{key} がすでに存在する行はスキップされます。",
   "shell.import.template": "テンプレートをダウンロード",
   "shell.import.templateName": "テンプレート",
-  "shell.import.file": "Excel ファイル (.xlsx)",
+  "shell.import.file": "Excel ファイルを選択 (.xlsx)",
+  "shell.import.chosen": "ファイル: {name}",
   "shell.import.reading": "ファイルを確認しています…",
   "shell.import.importing": "インポートしています…",
   "shell.import.yes": "はい",
@@ -188,6 +189,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.errors.caption": "エラー",
   "shell.import.errors.row": "行",
   "shell.import.errors.column": "列",
+  "shell.import.errors.value": "ファイルの内容",
   "shell.import.errors.message": "問題点",
   "shell.import.errors.download": "エラーをダウンロード",
   "shell.import.errors.shown":

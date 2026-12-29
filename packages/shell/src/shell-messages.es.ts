@@ -153,7 +153,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.keyed": "Se omite la fila cuyo {key} ya existe.",
   "shell.import.template": "Descargar la plantilla",
   "shell.import.templateName": "plantilla",
-  "shell.import.file": "Archivo de Excel (.xlsx)",
+  "shell.import.file": "Elegir un archivo de Excel (.xlsx)",
+  "shell.import.chosen": "Archivo: {name}",
   "shell.import.reading": "Comprobando el archivo…",
   "shell.import.importing": "Importando…",
   "shell.import.yes": "Sí",
@@ -190,6 +191,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.errors.caption": "Errores",
   "shell.import.errors.row": "Fila",
   "shell.import.errors.column": "Columna",
+  "shell.import.errors.value": "En el archivo",
   "shell.import.errors.message": "Qué está mal",
   "shell.import.errors.download": "Descargar los errores",
   "shell.import.errors.shown":

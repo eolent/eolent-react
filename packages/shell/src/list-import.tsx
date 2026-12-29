@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useRef, useState } from "react";
+import { createContext, use, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
@@ -9,7 +9,6 @@ import {
   Button,
   Dialog,
   DialogFooter,
-  FormField,
   Input,
   Stack,
   Table,
@@ -22,7 +21,7 @@ import {
 } from "@eolent/ui";
 import { newIdempotencyKey, problemOf } from "./data.tsx";
 import { useCulture, useT } from "./i18n.tsx";
-import type { ImportAnswer, ImportDescription } from "./import-types.ts";
+import type { ImportAnswer, ImportColumn, ImportDescription } from "./import-types.ts";
 import type { SheetError, SheetRows } from "./import-rows.ts";
 import { ProblemAlert } from "./problem.tsx";
 import { saveFile } from "./save-file.ts";
@@ -119,6 +118,9 @@ function ImportForm(props: {
   const toasts = useToast();
   const limit = use(ImportLimit);
   const [step, setStep] = useState<Step>("idle");
+  const [fileName, setFileName] = useState<string | undefined>(undefined);
+  const chooser = useRef<HTMLInputElement>(null);
+  const fileNameId = useId();
   const [checked, setChecked] = useState<Checked | undefined>(undefined);
   const [created, setCreated] = useState<ImportAnswer | undefined>(undefined);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
@@ -195,6 +197,7 @@ function ImportForm(props: {
   };
 
   const choose = (file: File): void => {
+    setFileName(file.name);
     setChecked(undefined);
     setCreated(undefined);
     void run("checking", async (signal) => {
@@ -285,9 +288,10 @@ function ImportForm(props: {
       headers: [
         t("shell.import.errors.row"),
         t("shell.import.errors.column"),
+        t("shell.import.errors.value"),
         t("shell.import.errors.message"),
       ],
-      rows: errors.map((error) => [error.row, error.column, error.message]),
+      rows: errors.map((error) => [error.row, error.column, error.value, error.message]),
     });
     saveFile(file, `${t("shell.import.errors.caption")}.xlsx`);
   };
@@ -309,13 +313,15 @@ function ImportForm(props: {
           {t("shell.import.template")}
         </Button>
       </Stack>
+      {/* The browser's own chooser says "No file chosen" once it is emptied, which it has to be to read the same file again: it stays hidden behind a button, and the name is ours. */}
       {created === undefined ? (
-        <FormField htmlFor="import-file" label={t("shell.import.file")}>
+        <>
           <Input
-            id="import-file"
+            ref={chooser}
+            hidden
             type="file"
+            aria-label={t("shell.import.file")}
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            disabled={step === "importing"}
             onChange={(event) => {
               const [file] = event.target.files ?? [];
               // The same name chosen again, after it was corrected, is read again.
@@ -325,10 +331,27 @@ function ImportForm(props: {
               }
             }}
           />
-        </FormField>
+          <Stack direction="horizontal" gap="sm" wrap>
+            <Button
+              variant="outline"
+              disabled={step === "importing"}
+              aria-describedby={fileName === undefined ? undefined : fileNameId}
+              onClick={() => {
+                chooser.current?.click();
+              }}
+            >
+              {t("shell.import.file")}
+            </Button>
+          </Stack>
+        </>
       ) : null}
       {/* One live region that stays, so that each change of what it says is announced. */}
       <Stack gap="xs" role="status">
+        {fileName === undefined ? null : (
+          <Text size="base" id={fileNameId}>
+            {t("shell.import.chosen", { name: fileName })}
+          </Text>
+        )}
         {step === "checking" ? <Text size="base">{t("shell.import.reading")}</Text> : null}
         {step === "importing" ? <Text size="base">{t("shell.import.importing")}</Text> : null}
         {created === undefined ? null : (
@@ -443,19 +466,24 @@ function errorsOf(
   if (checked.answer === undefined) {
     return local;
   }
-  const headerOf = (field: string): string => {
-    const column = description.columns.find((c) => c.name === field || c.textName === field);
-    return column?.label ?? field;
-  };
+  const columnOf = (field: string): ImportColumn | undefined =>
+    description.columns.find((c) => c.name === field || c.textName === field);
+  const headers = checked.rows.headers;
   const said = new Set(local.map((error) => `${String(error.row)} ${error.column}`));
   const server = checked.answer.errors.flatMap((error): SheetError[] => {
     const row = checked.rows.rowNumbers[error.row - 1] ?? error.row;
+    const found = columnOf(error.field ?? "");
+    // The header as the file has it, as the errors of the cells name it.
     const column =
-      error.field === undefined || error.field === null || error.field === "" ? "" : headerOf(error.field);
+      found === undefined
+        ? (error.field ?? "")
+        : (headers[description.columns.indexOf(found)] ?? found.label);
     if (said.has(`${String(row)} ${column}`)) {
       return [];
     }
-    return [{ row, column, message: messageOf(error.code, error.detail, t) }];
+    // Only a column of the description has a value here; a secret is never one.
+    const value = found === undefined ? "" : (checked.rows.typed[error.row - 1]?.[found.name] ?? "");
+    return [{ row, column, value, message: messageOf(error.code, error.detail, t) }];
   });
   return [...local, ...server].sort((a, b) => a.row - b.row);
 }
@@ -489,6 +517,7 @@ function ErrorTable(props: {
           <TableRow>
             <TableHead>{t("shell.import.errors.row")}</TableHead>
             <TableHead>{t("shell.import.errors.column")}</TableHead>
+            <TableHead>{t("shell.import.errors.value")}</TableHead>
             <TableHead>{t("shell.import.errors.message")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -499,6 +528,7 @@ function ErrorTable(props: {
             <TableRow key={index}>
               <TableCell numeric>{error.row}</TableCell>
               <TableCell>{error.column}</TableCell>
+              <TableCell>{error.value}</TableCell>
               <TableCell>{error.message}</TableCell>
             </TableRow>
           ))}
