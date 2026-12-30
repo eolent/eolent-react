@@ -136,7 +136,7 @@ import { useAsk, useT } from "@eolent/shell";
 - `loadTranslator` (function): Loads the messages of a culture with a function that gets the operation's JSON body (the API client's `get`, a test double).
 - `parseResources` (function): Reads the localization operation's body, or throws `ResourcesFormatError`.
 - `shellMessages` (value): The shell's own English texts, used for a key the loaded messages lack. They use the frontend's `shell.` prefix; a backend can override any of them by shipping the same key.
-- `shellMessagesCs` (value): The Czech texts of the shell that the kit itself carries: the session, the person's menu and the validation messages. The rest of the Czech shell texts come from the application or the backend's localization resources; an application adds these to the fallback of its translator for the culture `cs` (`{ ...shellMessages, ...shellMessagesCs, ...modules }`). Every key is a key of `shellMessages`.
+- `shellMessagesCs` (value): The Czech texts of the shell, one for every English one. `loadShellMessages` gives them for a Czech culture; an application that builds its translator by hand adds them to its fallback (`{ ...shellMessages, ...shellMessagesCs }`).
 - `LocalizationResources` (interface): The body of `GET /api/v1/localization/resources/{culture}` (spec/localization.md section 6).
 - `MessageValues` (type): What a message can be given for its named arguments (`Hello, {name}`).
 - `Translator` (interface): Turns a message key into text for one culture. The kit knows only this interface; ICU MessageFormat is behind it.

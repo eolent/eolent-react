@@ -1741,6 +1741,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(optionTexts("Filter Team")[0]).toBe("Every team");
       });
 
+      it("aligns a column of numbers without leaking a prop", () => {
+        const numbers: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Amount", cell: (p) => p.name, numeric: true },
+        ];
+        render(<ui.DataGrid columns={numbers} rows={rows} getRowId={(p) => p.id} labels={labels} />);
+        for (const cell of [
+          screen.getByRole("columnheader", { name: "Amount" }),
+          ...screen.getAllByRole("cell"),
+        ]) {
+          expect(cell.getAttribute("numeric")).toBeNull();
+        }
+      });
+
       it("starts a column hidden when it says so, unless its filter is already set, and the columns menu shows it", () => {
         const hidden: readonly GridColumn<Person>[] = [
           { id: "name", header: "Name", cell: (p) => p.name, hideable: false },

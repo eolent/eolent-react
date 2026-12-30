@@ -142,10 +142,22 @@ describe("the search of a list", () => {
     expect(() => parseDefinition({ ...contract, search: "yes" })).toThrow(/true or false/);
   });
 
+  // The page of a record with an owner loads its list with code of its own.
+  it.each([
+    ["contract.tsx", contract],
+    ["agreement.tsx", owned],
+  ])("goes to the list from every page that shows the box: %s", (path, entity) => {
+    const page = file({ ...entity, search: true }, path);
+    expect(page).toContain("searchable: true");
+    expect(page).toContain("...(query.q === undefined ? {} : { q: query.q })");
+    expect(file({ ...entity, search: false }, path)).not.toContain("query.q === undefined");
+  });
+
   it("is what the picker says more matches by, in the order of the names", () => {
     const picker = file(referred, "contract-picker.tsx");
     expect(picker).toContain("(page.nextCursor ?? null) !== null");
-    expect(picker).toContain('.sortable as readonly string[]).includes("title")');
+    // A list that says neither a sort nor a filter is not in `lists`: it is then asked without a sort.
+    expect(picker).toContain('declared["/api/v1/contracts"]?.sortable.includes("title") === true');
     expect(picker).toContain('...(byName ? { sort: "title" } : {})');
   });
 });
