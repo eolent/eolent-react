@@ -29,6 +29,36 @@ describe("long text in a definition", () => {
     expect(displayOf(parseDefinition(article)).name).toBe("title");
   });
 
+  it("is refused where display would name a row by it", () => {
+    expect(() => parseDefinition({ ...article, display: "body" })).toThrow(/display names body, a long text/);
+  });
+
+  it("is refused as the code or the name of a lookup", () => {
+    for (const long of ["code", "name"]) {
+      const lookup = {
+        ...article,
+        definitionVersion: 2,
+        lookup: true,
+        fields: [
+          { name: "code", type: "string", required: true, long: long === "code" },
+          { name: "name", type: "string", required: true, long: long === "name" },
+          { name: "sortOrder", type: "int", required: true },
+        ],
+      };
+      expect(() => parseDefinition(lookup)).toThrow(new RegExp(`${long} of a lookup names its rows`));
+    }
+  });
+
+  it("asks for display when it is the only text, and then names a row by the short id", () => {
+    const only = { ...article, fields: [{ name: "body", type: "string", required: true, long: true }] };
+    expect(() => parseDefinition(only)).toThrow(/long text never does\): give "display"/);
+
+    const named = screenFiles(parseDefinition({ ...only, display: "id" }));
+    const list = named.find((f) => f.path === "article.tsx")?.text ?? "";
+    expect(list).toContain(`id: "id"`);
+    expect(list).not.toContain(`id: "body"`);
+  });
+
   it("is refused on a field that is no string", () => {
     const fields = [{ name: "count", type: "int", required: false, long: true }];
     expect(() => parseDefinition({ ...article, fields })).toThrow(/long is true or false/);

@@ -144,7 +144,10 @@ export function displayOf(definition: EntityDefinition): FieldDefinition {
   const text = free.length > 0 ? free : strings;
   const display = text.find((f) => f.required) ?? text[0];
   if (display === undefined) {
-    throw new Error(`${definition.entity} has no text field to name its rows`);
+    const hint = definition.fields.some((f) => f.long === true)
+      ? ' (long text never does): give "display", "id" for a short id or the wire name of its key'
+      : "";
+    throw new Error(`${definition.entity} has no text field to name its rows${hint}`);
   }
   return display;
 }
@@ -210,6 +213,8 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (!v2) problem("groups need definitionVersion 2");
     if (!Array.isArray(d.groups) || d.groups.length === 0) problem("groups must be a non-empty list");
     const titled = new Set<unknown>();
+    // The sections of a form are told apart by their titles, so no language may have one title twice.
+    const titles = { en: new Set<string>(), cs: new Set<string>() };
     const grouped = new Set<unknown>();
     for (const group of d.groups as unknown[]) {
       const g = (typeof group === "object" && group !== null ? group : {}) as Record<string, unknown>;
@@ -223,6 +228,14 @@ export function parseDefinition(json: unknown): EntityDefinition {
       const text = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
       if (!text(title.en) || (title.cs !== undefined && !text(title.cs)))
         problem(`the title of the group ${String(g.name)} must be a text in en (and in cs when given)`);
+      for (const culture of ["en", "cs"] as const) {
+        const shown = String(title[culture] ?? title.en);
+        if (titles[culture].has(shown))
+          problem(
+            `two groups have the title ${JSON.stringify(shown)} (${culture}): put their fields into one group, or give one of them another title`,
+          );
+        titles[culture].add(shown);
+      }
       if (!Array.isArray(g.fields) || g.fields.length === 0)
         problem(`the group ${String(g.name)} must list its fields`);
       for (const field of g.fields as unknown[]) {
@@ -306,6 +319,16 @@ export function parseDefinition(json: unknown): EntityDefinition {
       problem(`${field.name} refers to ${String(field.reference)}, which references does not describe`);
   }
   if (d.display !== undefined && !shaped(d.display, "display")) problem("display must be a camelCase name");
+  // Long text is never what names a row, whichever way the name is chosen.
+  const isLong = (name: string): boolean => definition.fields.some((f) => f.name === name && f.long === true);
+  if (definition.display !== undefined && isLong(definition.display))
+    problem(
+      `display names ${definition.display}, a long text, which never names a row: name a shorter field, or "id" for a short id`,
+    );
+  for (const name of definition.lookup === true ? ["code", "name"] : []) {
+    if (isLong(name))
+      problem(`${name} of a lookup names its rows and cannot be a long text: leave out "long"`);
+  }
   displayOf(definition);
   return definition;
 }

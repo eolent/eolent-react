@@ -58,4 +58,21 @@ describe("the groups of a definition", () => {
   ])("refuses a group that cannot work: %j", (group, message) => {
     expect(() => parseDefinition({ ...customer, groups: [group] })).toThrow(message);
   });
+
+  it("refuses two groups with one title in one language", () => {
+    const two = (first: object, second: object) => ({
+      ...customer,
+      groups: [
+        { name: "address", title: first, fields: ["street"] },
+        { name: "place", title: second, fields: ["city"] },
+      ],
+    });
+    expect(() => parseDefinition(two({ en: "Address" }, { en: "Address" }))).toThrow(
+      /two groups have the title "Address" \(en\)/,
+    );
+    expect(() =>
+      parseDefinition(two({ en: "Address", cs: "Adresa" }, { en: "Place", cs: "Adresa" })),
+    ).toThrow(/two groups have the title "Adresa" \(cs\)/);
+    expect(() => parseDefinition(two({ en: "Address" }, { en: "Place" }))).not.toThrow();
+  });
 });
