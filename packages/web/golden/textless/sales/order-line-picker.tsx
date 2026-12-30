@@ -7,7 +7,7 @@ import { useNamesById } from "@eolent/shell/data";
 import { useT } from "@eolent/shell";
 import { useAppClient } from "../../client-context.tsx";
 
-/** How many matches the picker asks for: a full page says that more match, and typing more of the name narrows them. */
+/** How many matches the picker asks for: more are said to be there, and typing more of the name narrows them. */
 const matches = 25;
 
 export function OrderLinePicker(props: {
@@ -33,7 +33,8 @@ export function OrderLinePicker(props: {
       const page = await client.get("/api/v1/orderlines", { query: { limit: matches, ...(q === "" ? {} : { q: q }) }, signal });
       return {
         options: page.items.map((record) => ({ id: record.id, name: `${t("sales.orderLine.one")} ${record.id.slice(-8)}` })),
-        more: page.items.length >= matches,
+        // The cursor of the next page says that more match; a list made before cursors went with a search answers a full page without one.
+        more: (page.nextCursor ?? null) !== null || (q !== "" && page.items.length >= matches),
       };
     },
     [client, t],

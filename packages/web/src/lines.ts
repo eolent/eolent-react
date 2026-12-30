@@ -358,7 +358,7 @@ export function lineNames(names: Names): { readonly code: string[]; readonly pro
   return { code, property: "lines" };
 }
 
-/** The texts of the lines, in English and in Czech; the Czech words of the entity are still the English ones, like the record's. */
+/** The texts of the lines, in English and in Czech. `words` are the names the generator cannot translate: they go to the list of words still to be written. */
 export function lineMessages(names: Names): {
   readonly en: [string, string][];
   readonly words: [string, string][];

@@ -1,4 +1,23 @@
 // The texts of the Quote screens, by culture. Every key starts with the module's name (`sales.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "sales.quote.title": "Quotes",
+  "sales.quote.menu": "Quotes",
+  "sales.quote.field.title": "Title",
+  "sales.quote.field.note": "Note",
+  "sales.quote.lines": "Quote lines",
+  "sales.quote.line.field.description": "Description",
+  "sales.quote.line.field.quantity": "Quantity",
+  "sales.quote.line.field.unitPrice": "Unit price",
+  "sales.quote.line.field.productId": "Product",
+  "sales.quote.line.field.kind": "Kind",
+  "sales.quote.line.field.delivery": "Delivery",
+  "sales.quote.line.field.amount": "Amount",
+  "sales.quote.field.total": "Total",
+  "sales.quote.line.value.kind.Goods": "Goods",
+  "sales.quote.line.value.kind.Work": "Work",
+} as const;
+
 export const quoteMessages = {
   en: {
     "sales.quote.title": "Quotes",
@@ -37,22 +56,7 @@ export const quoteMessages = {
     "sales.quote.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 15 entries) are still the English words: translate them. The rest is Czech already.
-    "sales.quote.title": "Quotes",
-    "sales.quote.menu": "Quotes",
-    "sales.quote.field.title": "Title",
-    "sales.quote.field.note": "Note",
-    "sales.quote.lines": "Quote lines",
-    "sales.quote.line.field.description": "Description",
-    "sales.quote.line.field.quantity": "Quantity",
-    "sales.quote.line.field.unitPrice": "Unit price",
-    "sales.quote.line.field.productId": "Product",
-    "sales.quote.line.field.kind": "Kind",
-    "sales.quote.line.field.delivery": "Delivery",
-    "sales.quote.line.field.amount": "Amount",
-    "sales.quote.field.total": "Total",
-    "sales.quote.line.value.kind.Goods": "Goods",
-    "sales.quote.line.value.kind.Work": "Work",
+    ...toTranslate,
     "sales.quote.line.noValue": "Nezadáno",
     "sales.quote.line.find.productId": "Najít záznam",
     "sales.quote.line.pickMore": "Zobrazí se jen první shody: pište dál a seznam se zúží.",

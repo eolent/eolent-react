@@ -301,6 +301,7 @@ describe("definition.schema.json", () => {
         "listFilters",
         "lookup",
         "owner",
+        "search",
         "softDelete",
       ].sort(),
     );

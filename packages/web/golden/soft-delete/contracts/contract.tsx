@@ -97,10 +97,10 @@ export function ContractPage(): ReactNode {
     filterable: declared.filterable,
     base: "/contracts",
     deps: [client, showDeleted, deletedRows.changes],
-    // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
+    searchable: true,
     load: (query, signal) =>
       client.get("/api/v1/contracts", {
-        query: pageParameters(query, 25),
+        query: { ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) },
         sort: query.sort,
         ...(showDeleted ? { filter: { ...query.filter, deleted: "true" as const } } : Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,
