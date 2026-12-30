@@ -151,6 +151,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nie udało się: {count, plural, one {# rekord} few {# rekordy} many {# rekordów} other {# rekordu}} z {total}.",
   "shell.bulk.refused.more": "Błędy ma więcej rekordów, niż wymieniono.",
+  "shell.bulk.refused.ownPage":
+    "Ostrzeżenia nie można potwierdzić dla wielu rekordów naraz. Otwórz taki rekord i zrób to na jego stronie.",
   "shell.bulk.refused.deselect": "Odznacz je",
   "shell.bulk.refused.dismiss": "Zamknij",
   "shell.bulk.error.notFound": "Rekordu już nie ma albo nie wolno go zmieniać.",

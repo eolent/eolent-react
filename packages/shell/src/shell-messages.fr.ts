@@ -153,6 +153,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Non traités : {count, plural, one {# enregistrement} other {# enregistrements}} sur {total}.",
   "shell.bulk.refused.more": "Plus d’enregistrements sont en erreur que ceux indiqués.",
+  "shell.bulk.refused.ownPage":
+    "Un avertissement ne peut pas être confirmé pour plusieurs enregistrements à la fois. Ouvrez cet enregistrement et faites-le sur sa propre page.",
   "shell.bulk.refused.deselect": "Les désélectionner",
   "shell.bulk.refused.dismiss": "Fermer",
   "shell.bulk.error.notFound": "Il n’existe plus, ou vous ne pouvez pas le modifier.",

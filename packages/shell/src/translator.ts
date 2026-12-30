@@ -309,6 +309,8 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "Nothing was changed",
   "shell.bulk.refused.detail": "Not done: {count, plural, one {# record} other {# records}} of {total}.",
   "shell.bulk.refused.more": "More records have errors than are listed.",
+  "shell.bulk.refused.ownPage":
+    "A warning cannot be confirmed for several records at once. Open such a record and do it on its own page.",
   "shell.bulk.refused.deselect": "Unselect these",
   "shell.bulk.refused.dismiss": "Dismiss",
   "shell.bulk.error.notFound": "It is no longer there, or you may not change it.",
@@ -649,6 +651,8 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nešlo zpracovat: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} z {total}.",
   "shell.bulk.refused.more": "Chyby má víc záznamů, než je uvedeno.",
+  "shell.bulk.refused.ownPage":
+    "Varování nelze potvrdit pro více záznamů najednou. Takový záznam otevřete a udělejte to na jeho stránce.",
   "shell.bulk.refused.deselect": "Zrušit jejich výběr",
   "shell.bulk.refused.dismiss": "Zavřít",
   "shell.bulk.error.notFound": "Záznam už neexistuje, nebo ho nesmíte měnit.",

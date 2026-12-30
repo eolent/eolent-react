@@ -146,6 +146,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nicht möglich: {count, plural, one {# Datensatz} other {# Datensätze}} von {total}.",
   "shell.bulk.refused.more": "Mehr Datensätze haben Fehler, als aufgeführt sind.",
+  "shell.bulk.refused.ownPage":
+    "Eine Warnung lässt sich nicht für mehrere Datensätze auf einmal bestätigen. Öffnen Sie einen solchen Datensatz und erledigen Sie das auf seiner eigenen Seite.",
   "shell.bulk.refused.deselect": "Diese abwählen",
   "shell.bulk.refused.dismiss": "Schließen",
   "shell.bulk.error.notFound": "Er ist nicht mehr vorhanden, oder Sie dürfen ihn nicht ändern.",
