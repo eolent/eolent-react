@@ -14,6 +14,28 @@ export interface Department {
   readonly name: string;
 }
 
+/**
+ * The identity module's reads that owners are named from. A host without that module (one that issues its own tokens) does not describe them, so they are not asked of the typed client: there every read
+ * fails, no department is offered and a row shows the id of its owner.
+ */
+interface Directory {
+  get(path: "/api/v1/me/departments", options: { signal: AbortSignal }): Promise<{ items: readonly Department[] }>;
+  get(
+    path: "/api/v1/departments",
+    options: { query: { limit: number }; signal: AbortSignal },
+  ): Promise<{ items: readonly (Department & { readonly isActive: boolean })[] }>;
+  get(
+    path: "/api/v1/departments/{departmentId}",
+    options: { path: { departmentId: string }; signal: AbortSignal },
+  ): Promise<Department>;
+  get(
+    path: "/api/v1/users/{userId}",
+    options: { path: { userId: string }; signal: AbortSignal },
+  ): Promise<{ readonly displayName?: string | null; readonly email: string }>;
+}
+
+const directory = (client: AppClient): Directory => client as unknown as Directory;
+
 /** The most departments one read takes: a tenant has few, and the picker and the names need all of them. */
 const all = 200;
 
@@ -36,7 +58,7 @@ export function useDepartments(): Departments {
   const [tenant, setTenant] = useState<readonly (Department & { readonly isActive: boolean })[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    client.get("/api/v1/me/departments", { signal: controller.signal }).then(
+    directory(client).get("/api/v1/me/departments", { signal: controller.signal }).then(
       (answer) => {
         setMine(answer.items.map((department) => ({ id: department.id, name: department.name })));
       },
@@ -55,7 +77,7 @@ export function useDepartments(): Departments {
       return undefined;
     }
     const controller = new AbortController();
-    client.get("/api/v1/departments", { query: { limit: all }, signal: controller.signal }).then(
+    directory(client).get("/api/v1/departments", { query: { limit: all }, signal: controller.signal }).then(
       (page) => {
         setTenant(
           page.items.map((department) => ({ id: department.id, name: department.name, isActive: department.isActive })),
@@ -102,11 +124,11 @@ export async function readDepartmentName(
   canRead: boolean,
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  const mine = await client.get("/api/v1/me/departments", { signal }).catch(() => undefined);
+  const mine = await directory(client).get("/api/v1/me/departments", { signal }).catch(() => undefined);
   const own = mine?.items.find((department) => department.id === id);
   if (own !== undefined) return own.name;
   if (!canRead) return undefined;
-  return client.get("/api/v1/departments/{departmentId}", { path: { departmentId: id }, signal }).then(
+  return directory(client).get("/api/v1/departments/{departmentId}", { path: { departmentId: id }, signal }).then(
     (department) => department.name,
     () => undefined,
   );
@@ -123,7 +145,7 @@ export async function readUserName(
   signal: AbortSignal,
 ): Promise<string | undefined> {
   if (!canRead) return undefined;
-  return client.get("/api/v1/users/{userId}", { path: { userId: id }, signal }).then(userName, () => undefined);
+  return directory(client).get("/api/v1/users/{userId}", { path: { userId: id }, signal }).then(userName, () => undefined);
 }
 
 /** The names of people for a list that shows who owns a row: one read per distinct id, kept while the list grows; without Identity.Users.Read nothing is read and a row shows the id. */
