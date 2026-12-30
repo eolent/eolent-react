@@ -1,4 +1,12 @@
 // The texts of the Comment screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.comment.title": "Comments",
+  "tracker.comment.menu": "Comments",
+  "tracker.comment.field.body": "Body",
+  "tracker.comment.field.ticketId": "Ticket",
+} as const;
+
 export const commentMessages = {
   en: {
     "tracker.comment.title": "Comments",
@@ -21,11 +29,7 @@ export const commentMessages = {
     "tracker.comment.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 4 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.comment.title": "Comments",
-    "tracker.comment.menu": "Comments",
-    "tracker.comment.field.body": "Body",
-    "tracker.comment.field.ticketId": "Ticket",
+    ...toTranslate,
     "tracker.comment.none": "Zatím tu nic není.",
     "tracker.comment.find.ticketId": "Najít záznam",
     "tracker.comment.pickMore": "Zobrazí se jen první shody: pište dál a seznam se zúží.",

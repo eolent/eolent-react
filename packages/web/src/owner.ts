@@ -1,6 +1,6 @@
 // The screens of an owned entity (hub ADR 0034, `spec/record-access.md`; the definition's `owner` block): the owner column of the list, the Mine and All choice, the department picker of a department-owned entity's forms, and the owner shown
 // read-only on a person-owned record. The page template of screens.ts has the places; this file is what goes in them, so that an entity that is not owned is written exactly as before.
-import { ownerColumnOf } from "./definition.ts";
+import { listQuery, ownerColumnOf } from "./definition.ts";
 import type { EntityDefinition, FieldDefinition, OwnerDefinition } from "./definition.ts";
 
 /** The sample department the generated tests' caller belongs to (and a record's), and another one. */
@@ -235,7 +235,7 @@ export function ownerParts(e: EntityDefinition, key: string, row: string): Owner
   const readAllPermission = `"${e.module}.${e.plural}.${owner.readAllPermission}"`;
   const list = `/api/v1/${e.apiPath}`;
   const base = `      client.get("${list}", {
-        query: pageParameters(query, 25),
+        query: ${listQuery(e)},
         sort: query.sort,
         ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,

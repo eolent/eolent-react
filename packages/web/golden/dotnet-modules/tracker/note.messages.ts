@@ -1,4 +1,11 @@
 // The texts of the Note screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.note.title": "Notes",
+  "tracker.note.menu": "Notes",
+  "tracker.note.field.body": "Body",
+} as const;
+
 export const noteMessages = {
   en: {
     "tracker.note.title": "Notes",
@@ -13,10 +20,7 @@ export const noteMessages = {
     "tracker.note.no": "No",
   },
   cs: {
-    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.note.title": "Notes",
-    "tracker.note.menu": "Notes",
-    "tracker.note.field.body": "Body",
+    ...toTranslate,
     "tracker.note.none": "Zatím tu nic není.",
     "tracker.note.new": "Nový záznam",
     "tracker.note.create": "Vytvořit",

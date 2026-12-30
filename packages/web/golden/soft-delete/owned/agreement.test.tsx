@@ -65,6 +65,15 @@ describe("the Agreement screens", () => {
     page(client, readAndCreate);
     expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
   });
+
+  it("searches the list for what is typed in the search box", async () => {
+    const { client, calls } = fakeClient({ "GET /api/v1/agreements": list([agreement]) });
+    page(client, readAndCreate);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "sample" } });
+    await waitFor(() => {
+      expect(calls.some((call) => (call.options?.query as { q?: string } | undefined)?.q === "sample")).toBe(true);
+    });
+  });
   it("shows the owner of each row by the name the users read gives, and by the id without it", async () => {
     const { client } = fakeClient({ "GET /api/v1/agreements": list([agreement]) });
     page(client, [...readAndCreate, "Identity.Users.Read"]);
