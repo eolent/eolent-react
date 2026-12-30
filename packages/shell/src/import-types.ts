@@ -45,8 +45,8 @@ export interface ImportDescription {
   /** The permissions the button needs, all of them: `Module.Plural.Import` and the create permission. */
   readonly permissions: readonly string[];
   readonly columns: readonly ImportColumn[];
-  /** The property that tells records apart, for an entity with a key: rows whose record exists are skipped. Without it the person is told that sending again creates the rows again. */
-  readonly keyName?: string;
+  /** The property that tells records apart, for an entity with a key, or the properties that do so together (a price: its product and currency): rows whose record exists are skipped. Without it the person is told that sending again creates the rows again. */
+  readonly keyName?: string | readonly string[];
   /** Calls `POST /api/v1/<things>/actions/import`. */
   readonly run: (
     rows: readonly Readonly<Record<string, unknown>>[],

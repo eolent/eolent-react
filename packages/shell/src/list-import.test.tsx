@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import type { Access } from "@eolent/core";
 import { AccessProvider } from "@eolent/core/react";
-import { ImportSettingsProvider } from "./list-import.tsx";
+import { ImportSettingsProvider, ListImport } from "./list-import.tsx";
 import type { ImportAnswer, ImportDescription, ImportRequestOptions } from "./import-types.ts";
 import { ListPage } from "./list-page.tsx";
 import { ToastProvider } from "./toast.tsx";
@@ -55,7 +55,11 @@ const permissions = ["Contracts.Contracts.Import", "Contracts.Contracts.Create"]
 
 function setup(
   answer: (sent: Sent) => ImportAnswer | Promise<ImportAnswer>,
-  options: { granted?: readonly string[]; keyName?: string | undefined; maxRows?: number } = {},
+  options: {
+    granted?: readonly string[];
+    keyName?: string | readonly string[] | undefined;
+    maxRows?: number;
+  } = {},
 ) {
   const sent: Sent[] = [];
   const loads = vi.fn(() => Promise.resolve({ items: [] as { id: string }[], nextCursor: null }));
@@ -297,6 +301,41 @@ describe("Import from Excel", () => {
     setup(ok, { keyName: undefined });
     await choose(await file([["1", null, null]]));
     expect(await screen.findByText(/creates the rows again/)).toBeTruthy();
+  });
+
+  it("names every property of a key that several decide together", async () => {
+    setup(ok, { keyName: ["number", "amount"] });
+    await choose(await file([["1", null, null]]));
+    expect(
+      await screen.findByText(
+        "A row is skipped when a record with the same Number and Amount already exists.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/creates the rows again/)).toBeNull();
+  });
+
+  it("is offered on a page that lays itself out, with `ListImport`", async () => {
+    const onImported = vi.fn();
+    render(
+      <AccessProvider access={{ has: () => true } as unknown as Access}>
+        <ToastProvider>
+          <ListImport
+            title="Contracts"
+            description={{
+              permissions,
+              columns: [{ name: "number", label: "Number", type: "string" }],
+              run: (rows, request) => Promise.resolve(ok({ rows, options: request })),
+            }}
+            onImported={onImported}
+          />
+        </ToastProvider>
+      </AccessProvider>,
+    );
+    await choose(await file([["1"]], ["Number"]));
+    fireEvent.click(await screen.findByRole("button", { name: "Import 1 record" }));
+    await waitFor(() => {
+      expect(onImported).toHaveBeenCalledOnce();
+    });
   });
 
   it("sends nothing for a file with wrong columns or more rows than the limit", async () => {

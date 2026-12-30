@@ -148,6 +148,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "下载模板，每行填写一条记录，然后选择文件。系统会先检查文件：在您确认之前不会保存任何内容。每个文件最多 {limit} 行。",
   "shell.import.keyed": "{key} 已存在的行将被跳过。",
+  "shell.import.keyedTogether": "如果已存在以下内容相同的记录，该行将被跳过：{key}。",
   "shell.import.template": "下载模板",
   "shell.import.templateName": "模板",
   "shell.import.file": "选择 Excel 文件 (.xlsx)",

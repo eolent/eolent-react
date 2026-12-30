@@ -321,6 +321,7 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Download the template, write one record in each row, and choose the file. It is checked first: nothing is saved until you confirm. At most {limit} rows in one file.",
   "shell.import.keyed": "A row whose {key} already exists is skipped.",
+  "shell.import.keyedTogether": "A row is skipped when a record with the same {key} already exists.",
   "shell.import.template": "Download the template",
   "shell.import.templateName": "template",
   "shell.import.file": "Choose an Excel file (.xlsx)",
@@ -502,6 +503,7 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Stáhněte šablonu, do každého řádku napište jeden záznam a vyberte soubor. Nejprve se zkontroluje: dokud import nepotvrdíte, nic se neuloží. V jednom souboru nejvýše {limit} řádků.",
   "shell.import.keyed": "Řádek, jehož {key} už existuje, se přeskočí.",
+  "shell.import.keyedTogether": "Řádek se přeskočí, když už existuje záznam se stejnými údaji: {key}.",
   "shell.import.template": "Stáhnout šablonu",
   "shell.import.templateName": "šablona",
   "shell.import.file": "Vybrat soubor Excelu (.xlsx)",
