@@ -18,10 +18,10 @@ catalog.register("jobs", jobsMessages);
 
 The messages can also go to the translator's fallback directly (`createTranslator({ fallback: { ...jobsMessages.en } })`), as the kit's sample application does; the catalog is the usual way.
 
-- _Run now_ is shown only when the backend says the caller may start the job (`canBeStarted`, computed from the job's `runPermission`); each press sends one `Idempotency-Key`, kept for a retry of that press after a failure and new after a success, so a repeated request starts one run.
+- _Run now_ is shown only when the backend says the caller may start the job (`canBeStarted`: the job declares a `runPermission` and the caller holds it); each press sends one `Idempotency-Key`, kept for a retry of that press after a failure and new after a success, so a repeated request starts one run.
 - _Pause_ and _Resume_ need `Jobs.Schedules.Manage` (host: `Jobs.HostSchedules.Manage`) and are offered only for a job with a schedule.
 - A run that has not ended (`queued`, `running`, `retryWaiting`) is read again every few seconds while its job is open.
-- A **queued job** (`queue`) runs what the application adds, so it has no schedule and no _Run now_: its runs are its entries, each with its key, and the status filter finds the failed ones. A caller the backend says may run entries again (`canRetry`, computed from the job's `runPermission`) gets _Run again_ on a failed entry and _Run all failed again_ on the job; _Pause_ stops its entries from starting.
+- A **queued job** (`queue`) runs what the application adds, so it has no schedule and no _Run now_: its runs are its entries, each with its key, and the status filter finds the failed ones. A caller the backend says may run entries again (`canRetry`: the caller holds the job's `runPermission`) gets _Run again_ on a failed entry and _Run all failed again_ on the job; _Pause_ stops its entries from starting.
 - Times are shown in the reader's time zone; the schedule keeps its own (`0 6 * * *`, `Europe/Prague`).
 
 ## API
