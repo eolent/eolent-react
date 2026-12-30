@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // eolent-web: the web project of an Eolent application, for any backend. The .NET and Kotlin command lines call it
 // (`npx @eolent/web@<version> ...`); it works with what every Eolent host publishes, so the screens never depend on the
-// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong, 3 (upgrade) done but files were
-// left for a hand merge. With --json the only output on
+// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong, 3 (upgrade, soft-delete)
+// done but files were left for a hand merge. With --json the only output on
 // stdout is one report: { command, ok, dryRun, steps: [{ action, target, status, detail? }], error, next? }.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -20,6 +20,7 @@ import {
   registerModule,
   screenFiles,
 } from "./screens.ts";
+import { softDeleteScreens } from "./soft-delete-screens.ts";
 import { registerSection, sectionFiles, sectionLines, sectionsOf } from "./sections.ts";
 import { addWeb, foreignFolder, webFolderState } from "./template.ts";
 import type { WebOptions } from "./template.ts";
@@ -71,6 +72,11 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       Adds a button for an action on the whole collection (POST /api/v1/<plural>/actions/<route>) to the list page that
       screens wrote for the entity: a CollectionAction at the marker of its actions, and its two texts. --body empty sends {}
       (the request has a body of optional properties). The page must have the marker; one that does not is left as it is.
+  soft-delete --definition <file> [--web <folder>]
+      Brings the screens that screens wrote for an entity whose delete was for good to the soft delete its definition now
+      says (softDelete): the removal's question, Undo, the Deleted view and the tests. Edits of your own are kept; a file
+      edited where the soft delete changes it is left and listed (exit code 3). The command line calls it from
+      entity soft-delete; a repeat changes nothing.
   upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name <Name> --auth oidc|own|proxy --api-url <url>]
       Moves the @eolent/* pins to <version> and brings the template of that version into the web project: a file the
       project never edited is replaced, a new one is written, an edited one is left and listed with the template's change.
@@ -79,7 +85,7 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       ${settingsFile} (which add writes); a project made before it passes --name, --auth and --api-url once.
 
 Exit codes: 0 done, 1 a step failed, 2 the command line is wrong (or the versions are equal), 3 done but edited files
-were left for a hand merge.
+were left for a hand merge (soft-delete and upgrade).
 `;
 
 class UsageError extends Error {}
@@ -354,6 +360,26 @@ function collectionAction(report: Report, options: Map<string, string>): void {
   report.next = [`cd ${folder} && npm run typecheck && npm test`];
 }
 
+function softDelete(report: Report, options: Map<string, string>): number {
+  const folder = resolve(options.get("web") ?? "web");
+  const definition = parseDefinition(
+    JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
+  );
+  const module = join(folder, "src", "modules", moduleFolder(definition.module));
+  const files = softDeleteScreens(definition, module);
+  for (const file of files) {
+    if (file.status === "write" && !report.dryRun) writeFileSync(file.path, file.text ?? "");
+    report.steps.push({
+      action: "edit",
+      target: file.path,
+      status: file.status === "write" ? (report.dryRun ? "planned" : "done") : file.status,
+      ...(file.detail === undefined ? {} : { detail: file.detail }),
+    });
+  }
+  report.next = [`cd ${folder} && npm run typecheck && npm test`];
+  return files.some((f) => f.status === "left") ? 3 : 0;
+}
+
 function childSections(
   definition: EntityDefinition,
   definitionPath: string,
@@ -511,6 +537,7 @@ export async function main(argv: readonly string[], render: OldRenderer = render
     else if (command === "sync") await sync(report, options);
     else if (command === "screens") screens(report, options);
     else if (command === "collection-action") collectionAction(report, options);
+    else if (command === "soft-delete") code = softDelete(report, options);
     else if (command === "upgrade") code = upgrade(report, options, render);
     else throw new UsageError(`unknown command '${command}'`);
   } catch (error) {

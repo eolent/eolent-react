@@ -1312,6 +1312,14 @@ const valueLabels = (key: string, fields: readonly FieldDefinition[]): [string, 
 
 const jsonString = (text: string): string => '"' + text.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 
+/** What the question before a removal says of a soft-deleted entity (`<module>.<entity>.remove.detail`): the record can be restored for a time and Undo is offered. */
+export function softRemoveDetail(words: string): { readonly en: string; readonly cs: string } {
+  return {
+    en: `The ${words} is hidden from the lists and can be restored for a limited time. Undo is offered to a person who may restore it.`,
+    cs: "Záznam zmizí ze seznamů a po omezenou dobu ho lze obnovit. Kdo ho smí obnovit, dostane volbu Zpět.",
+  };
+}
+
 function messages(names: Names): string {
   const e = names.definition;
   const key = `${names.moduleKey}.${names.camel}`;
@@ -1370,7 +1378,7 @@ function messages(names: Names): string {
       [
         `${key}.remove.detail`,
         e.softDelete === true
-          ? `The ${names.words} is hidden from the lists. A person who may restore it can bring it back.`
+          ? softRemoveDetail(names.words).en
           : "It is deleted for good and cannot be brought back.",
       ],
       [`${key}.remove.confirm`, "Remove " + names.words],
@@ -1407,9 +1415,7 @@ function messages(names: Names): string {
       [`${key}.remove.title`, "Odstranit tento záznam?"],
       [
         `${key}.remove.detail`,
-        e.softDelete === true
-          ? "Záznam zmizí ze seznamů. Kdo ho smí obnovit, může ho vrátit."
-          : "Odstraní se natrvalo a nelze to vrátit.",
+        e.softDelete === true ? softRemoveDetail(names.words).cs : "Odstraní se natrvalo a nelze to vrátit.",
       ],
       [`${key}.remove.confirm`, "Odstranit záznam"],
       [`${key}.removed`, "Odstraněno"],
