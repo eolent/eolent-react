@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
-import { screenFiles } from "./screens.ts";
+import { screenFiles, typedSample } from "./screens.ts";
 import { sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
@@ -82,6 +82,9 @@ describe("a read-only field", () => {
 
   it("must be true or false", () => {
     expect(() => parseDefinition({ ...product, createdAt: "no" })).toThrow("createdAt");
+    expect(() => parseDefinition({ ...product, createdAt: false, delete: true, softDelete: true })).toThrow(
+      "softDelete needs records with createdAt",
+    );
     expect(() =>
       parseDefinition({
         ...product,
@@ -205,5 +208,13 @@ describe("sameRecordAs", () => {
 
   it("must be a list of entity names", () => {
     expect(() => parseDefinition({ ...order, sameRecordAs: "Sale" })).toThrow("sameRecordAs");
+  });
+});
+
+describe("the e-mail a generated test types", () => {
+  it.each([100, 18, 17, 6, 5, 3])("fits a field of %i characters", (length) => {
+    const typed = typedSample({ name: "email", type: "string", required: true, length });
+    expect(typed.length).toBeLessThanOrEqual(length);
+    expect(typed).toContain("@");
   });
 });

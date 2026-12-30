@@ -569,8 +569,6 @@ function column(
       "        </RecordLink>",
       "      ),",
     );
-  } else if (field.type === "datetime") {
-    lines.push(`      cell: (${row}) => dateTime(textOf(${value})),`);
   } else {
     const [first, ...rest] = plainValue(field, value, key, targets, "      ");
     lines.push(
@@ -584,7 +582,7 @@ function column(
   return lines.join("\n");
 }
 
-/** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, the name of a referred record (version 2), or the text. */
+/** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, a moment in the reader's culture, the name of a referred record (version 2), or the text. */
 function plainValue(
   field: FieldDefinition,
   value: string,
@@ -595,6 +593,8 @@ function plainValue(
   if (field.type === "bool") return [`${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")`];
   if (field.values !== undefined)
     return [`textOf(${value}) === "" ? "" : t("${key}.value.${field.name}." + textOf(${value}))`];
+  // `dateTime` is the function of `useDateTime`, which the component that holds the cell asks for.
+  if (field.type === "datetime") return [`dateTime(textOf(${value}))`];
   const target = targets.get(field.name);
   if (target?.plural !== undefined) {
     const id = `textOf(${value})`;
@@ -640,8 +640,8 @@ const optionsOf = (target: ReferenceTargetDefinition): string =>
 export const namesOf = (target: ReferenceTargetDefinition): string =>
   target.entity.charAt(0).toLowerCase() + target.entity.slice(1) + "Names";
 
-/** Whether the records carry `createdAt`; the deleted list of a soft-deletable entity uses the date too. */
-export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false || e.softDelete === true;
+/** Whether the records carry `createdAt`: always, except in some imported tables. */
+export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false;
 
 const showsMoments = (e: EntityDefinition): boolean => {
   const display = displayOf(e).name;
@@ -1693,7 +1693,7 @@ export function typedSample(field: FieldDefinition): string {
       return targetId;
     default:
       if (field.name.toLowerCase() === "email")
-        return lengthOf(field) >= 18 ? "sample@example.com" : "a@b.co";
+        return ["sample@example.com", "a@b.co"].find((mail) => mail.length <= lengthOf(field)) ?? "a@b";
       return "x".repeat(Math.min(6, Math.max(1, lengthOf(field))));
   }
 }

@@ -97,10 +97,6 @@
       "type": "boolean",
       "description": "false when the records carry no createdAt (an imported table without such a column): the list then has no Created column."
     },
-    "createdAt": {
-      "type": "boolean",
-      "description": "false when the records carry no createdAt (an imported table without such a column): the list then has no Created column."
-    },
     "listFilters": {
       "type": "boolean",
       "description": "false when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to."
