@@ -5,6 +5,7 @@
 import type { ImportColumn } from "./import-types.ts";
 import type { MessageValues } from "./translator.ts";
 import type { SheetCell, SheetContents } from "./xlsx-read.ts";
+import { jsonOrNull } from "./forms.tsx";
 
 type Translate = (key: string, values?: MessageValues) => string;
 
@@ -381,6 +382,12 @@ function converter(
       return text === undefined ? wrong("dateAsText") : { value: text };
     }
     switch (column.type) {
+      case "json": {
+        const value = jsonOrNull(typed);
+        return typeof value === "object" && value !== null && !Array.isArray(value)
+          ? { value }
+          : wrong("json");
+      }
       case "guid":
         return typed !== undefined && guid.test(typed) ? { value: typed } : wrong("guid");
       case "bool": {

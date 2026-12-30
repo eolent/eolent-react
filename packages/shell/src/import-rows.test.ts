@@ -25,6 +25,7 @@ const columns: readonly ImportColumn[] = [
     ],
   },
   { name: "partnerId", label: "Partner", type: "int", textName: "partner" },
+  { name: "data", label: "Data", type: "json" },
 ];
 
 const number = (digits: string): SheetCell => ({ number: digits });
@@ -33,6 +34,14 @@ const one = (column: string, cell: SheetCell, culture = "de") => {
   const result = rowsOf(sheet(["Code", column], ["x", cell]), columns, culture, t);
   return result.errors[0]?.message ?? result.rows[0];
 };
+
+describe("a cell of a JSON column", () => {
+  it("is the JSON text of an object", () => {
+    expect(one("Data", ' {"a": 1} ')).toEqual({ code: "x", data: { a: 1 } });
+    for (const cell of ["[1]", "not json", '"a"']) expect(one("Data", cell)).toBe("json");
+    expect(one("Data", number("1"))).toBe("json");
+  });
+});
 
 describe("the headers", () => {
   const read = (...header: SheetCell[]) => rowsOf(sheet(header, ["a", "b", "c"]), columns, "en", t).problems;

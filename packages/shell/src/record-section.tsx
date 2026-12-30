@@ -6,7 +6,15 @@ import type { ReactNode } from "react";
 import { useAsk } from "./ask.tsx";
 import { newIdempotencyKey, problemOf, useChange, useResource } from "./data.tsx";
 import type { ChangeState } from "./data.tsx";
-import { Fields, RecordFields, RecordValue, StaleNotice, patchBody, useValidation } from "./forms.tsx";
+import {
+  Fields,
+  RecordFields,
+  RecordValue,
+  StaleNotice,
+  jsonText,
+  patchBody,
+  useValidation,
+} from "./forms.tsx";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
@@ -128,11 +136,13 @@ function defaultValues(record: object, fields: readonly FieldSpec[]): Values {
       const text =
         spec.secret === true
           ? ""
-          : typeof value === "string"
-            ? value
-            : typeof value === "number" || typeof value === "boolean"
-              ? value.toString()
-              : "";
+          : spec.type === "json"
+            ? jsonText(value)
+            : typeof value === "string"
+              ? value
+              : typeof value === "number" || typeof value === "boolean"
+                ? value.toString()
+                : "";
       return [spec.name, text];
     }),
   );
