@@ -1,4 +1,11 @@
 // The texts of the Product screens, by culture. Every key starts with the module's name (`sales.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "sales.product.title": "Products",
+  "sales.product.menu": "Products",
+  "sales.product.field.name": "Name",
+} as const;
+
 export const productMessages = {
   en: {
     "sales.product.title": "Products",
@@ -18,10 +25,7 @@ export const productMessages = {
     "sales.product.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
-    "sales.product.title": "Products",
-    "sales.product.menu": "Products",
-    "sales.product.field.name": "Name",
+    ...toTranslate,
     "sales.product.none": "Zatím tu nic není.",
     "sales.product.new": "Nový záznam",
     "sales.product.create": "Vytvořit",

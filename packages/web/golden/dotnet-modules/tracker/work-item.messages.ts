@@ -1,4 +1,19 @@
 // The texts of the WorkItem screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.workItem.title": "Work items",
+  "tracker.workItem.menu": "Work items",
+  "tracker.workItem.field.title": "Title",
+  "tracker.workItem.field.estimate": "Estimate",
+  "tracker.workItem.field.cost": "Cost",
+  "tracker.workItem.field.done": "Done",
+  "tracker.workItem.field.due": "Due",
+  "tracker.workItem.field.closedAt": "Closed at",
+  "tracker.workItem.field.ticketId": "Ticket",
+  "tracker.workItem.field.notes": "Notes",
+  "tracker.workItem.field.email": "Email",
+} as const;
+
 export const workItemMessages = {
   en: {
     "tracker.workItem.title": "Work items",
@@ -29,18 +44,7 @@ export const workItemMessages = {
     "tracker.workItem.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 11 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.workItem.title": "Work items",
-    "tracker.workItem.menu": "Work items",
-    "tracker.workItem.field.title": "Title",
-    "tracker.workItem.field.estimate": "Estimate",
-    "tracker.workItem.field.cost": "Cost",
-    "tracker.workItem.field.done": "Done",
-    "tracker.workItem.field.due": "Due",
-    "tracker.workItem.field.closedAt": "Closed at",
-    "tracker.workItem.field.ticketId": "Ticket",
-    "tracker.workItem.field.notes": "Notes",
-    "tracker.workItem.field.email": "Email",
+    ...toTranslate,
     "tracker.workItem.none": "Zatím tu nic není.",
     "tracker.workItem.find.ticketId": "Najít záznam",
     "tracker.workItem.pickMore": "Zobrazí se jen první shody: pište dál a seznam se zúží.",

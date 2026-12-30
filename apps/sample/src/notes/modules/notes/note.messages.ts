@@ -1,4 +1,12 @@
 // The texts of the Note screens, by culture. Every key starts with the module's name (`notes.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "notes.note.title": "Notes",
+  "notes.note.menu": "Notes",
+  "notes.note.field.title": "Title",
+  "notes.note.field.code": "Code",
+} as const;
+
 export const noteMessages = {
   en: {
     "notes.note.title": "Notes",
@@ -19,11 +27,7 @@ export const noteMessages = {
     "notes.note.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 4 entries) are still the English words: translate them. The rest is Czech already.
-    "notes.note.title": "Notes",
-    "notes.note.menu": "Notes",
-    "notes.note.field.title": "Title",
-    "notes.note.field.code": "Code",
+    ...toTranslate,
     "notes.note.none": "Zatím tu nic není.",
     "notes.note.new": "Nový záznam",
     "notes.note.create": "Vytvořit",
