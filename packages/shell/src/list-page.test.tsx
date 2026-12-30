@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createContext, use, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
@@ -137,7 +137,7 @@ function Things(props: { readonly harness: Harness }): ReactNode {
       )}
       detail={(id, close) => (
         <section aria-label="Open thing">
-          <p>Thing {id}</p>
+          <h2>Thing {id}</h2>
           <button type="button" onClick={close}>
             Close
           </button>
@@ -306,6 +306,60 @@ describe("ListPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(moves.at(-1)).toBe("/things");
     expect(screen.queryByText("Thing b2")).toBeNull();
+  });
+
+  it("scrolls to the opened record and focuses its heading, again when its name is pressed again, and gives the focus back", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(<App harness={makeHarness()} moves={[]} />);
+    const link = await screen.findByRole("link", { name: "Beta" });
+    link.focus();
+    fireEvent.click(link);
+    const heading = await screen.findByRole("heading", { name: "Thing b2" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(heading);
+    });
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    link.focus();
+    fireEvent.click(link);
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    });
+    expect(document.activeElement).toBe(heading);
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("link", { name: "Beta" }));
+    });
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("waits for the list before it moves to a record opened by its address, and leaves a person who types", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const harness = makeHarness();
+    let answer: (() => void) | undefined;
+    harness.answer = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve({ items: things, nextCursor: null });
+        };
+      });
+    render(<App harness={harness} moves={[]} start="/things/b2" />);
+    await screen.findByRole("heading", { name: "Thing b2" });
+    expect(scrolled).not.toHaveBeenCalled();
+    const search = screen.getByRole("textbox", { name: "Search" });
+    search.focus();
+    await act(async () => {
+      answer?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+    expect(document.activeElement).toBe(search);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
   it("loads the next page with the cursor the backend gave", async () => {
