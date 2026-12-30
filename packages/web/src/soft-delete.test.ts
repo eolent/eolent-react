@@ -156,7 +156,8 @@ describe("the search of a list", () => {
   it("is what the picker says more matches by, in the order of the names", () => {
     const picker = file(referred, "contract-picker.tsx");
     expect(picker).toContain("(page.nextCursor ?? null) !== null");
-    expect(picker).toContain('.sortable as readonly string[]).includes("title")');
+    // A list that says neither a sort nor a filter is not in `lists`: it is then asked without a sort.
+    expect(picker).toContain('declared["/api/v1/contracts"]?.sortable.includes("title") === true');
     expect(picker).toContain('...(byName ? { sort: "title" } : {})');
   });
 });
