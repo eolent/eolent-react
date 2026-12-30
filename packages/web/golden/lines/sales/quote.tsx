@@ -118,10 +118,10 @@ function useQuoteLines(): RecordLines<QuoteRecord> {
       { name: "delivery", label: t("sales.quote.line.field.delivery"), type: "date", display: "date" },
     ],
     computed: [
-      { name: "amount", label: t("sales.quote.line.field.amount"), type: "decimal", display: "number" },
+      { name: "amount", label: t("sales.quote.line.field.amount"), type: "decimal", display: "number", decimals: 2 },
     ],
     totals: [
-      { name: "total", label: t("sales.quote.field.total"), type: "decimal", display: "number" },
+      { name: "total", label: t("sales.quote.field.total"), type: "decimal", display: "number", decimals: 2 },
     ],
     valuesOf: (line) => valuesOfRecord(line, lineKinds),
     empty: { kind: "Goods" },

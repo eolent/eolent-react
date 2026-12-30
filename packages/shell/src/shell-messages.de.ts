@@ -50,7 +50,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.lines.undoRemove": "Entfernen von {line} rückgängig machen",
   "shell.lines.none": "Noch keine Zeilen.",
   "shell.lines.add": "Zeile hinzufügen",
-  "shell.lines.keys": "Eingabetaste: eine Zeile tiefer. Alt+Entf: Zeile entfernen. Strg+Eingabe: speichern.",
+  "shell.lines.keys": "Eingabetaste: eine Zeile tiefer. {remove}: Zeile entfernen. {save}: speichern.",
+  "shell.lines.keys.remove": "Strg+Umschalt+Rücktaste",
+  "shell.lines.keys.save": "Strg+Eingabe",
   "shell.lines.updating": "Die Beträge werden aktualisiert…",
   "shell.lines.previewFailed":
     "Die Beträge können gerade nicht berechnet werden. Beim Speichern werden sie berechnet.",

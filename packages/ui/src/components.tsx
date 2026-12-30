@@ -253,10 +253,19 @@ export function TableRow({ className, ...props }: ComponentProps<"tr">): ReactNo
   );
 }
 
-export function TableHead({ className, ...props }: ComponentProps<"th">): ReactNode {
+export type TableHeadProps = ComponentProps<"th"> & {
+  /** The heading of a column of numbers: aligned to the end, like its cells. */
+  readonly numeric?: boolean;
+};
+
+export function TableHead({ numeric, className, ...props }: TableHeadProps): ReactNode {
   return (
     <th
-      className={cn("h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground", className)}
+      className={cn(
+        "h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground",
+        numeric === true && "text-right",
+        className,
+      )}
       {...props}
     />
   );

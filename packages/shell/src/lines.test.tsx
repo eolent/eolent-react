@@ -79,8 +79,8 @@ async function open(edit = true) {
       { name: "description", label: "Description", required: true },
       { name: "quantity", label: "Quantity", type: "decimal", required: true, display: "number" },
     ],
-    computed: [{ name: "amount", label: "Amount", type: "decimal", display: "number" }],
-    totals: [{ name: "total", label: "Total", type: "decimal", display: "number" }],
+    computed: [{ name: "amount", label: "Amount", type: "decimal", display: "number", decimals: 2 }],
+    totals: [{ name: "total", label: "Total", type: "decimal", display: "number", decimals: 2 }],
     preview,
   };
   render(
@@ -123,7 +123,12 @@ describe("lines in the read view", () => {
     const table = screen.getByRole("table", { name: "Lines" });
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(within(table).getByRole("columnheader", { name: "Amount" })).toBeDefined();
-    expect(within(table).getByRole("cell", { name: "20" })).toBeDefined();
+    expect(within(table).getByRole("cell", { name: "20.00" })).toBeDefined();
+    // A column of numbers lines up on the end, heading and values alike.
+    for (const name of ["Quantity", "Amount"]) {
+      expect(within(table).getByRole("columnheader", { name }).className).toContain("text-right");
+    }
+    expect(within(table).getByRole("cell", { name: "20.00" }).className).toContain("text-right");
     expect(screen.getByText("Total")).toBeDefined();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
@@ -135,6 +140,17 @@ describe("the editor of the lines", () => {
     expect(box("Description, line 1").value).toBe("Paper");
     expect(box("Quantity, line 2").value).toBe("2");
     expect(screen.getByRole("button", { name: "Remove line 2" })).toBeDefined();
+  });
+
+  it("tells the keys as the keyboard of the system names them", async () => {
+    await open();
+    expect(screen.getByText(/Ctrl\+Shift\+Backspace: remove the line\. Ctrl\+Enter: save/)).toBeDefined();
+
+    cleanup();
+    vi.spyOn(window.navigator, "platform", "get").mockReturnValue("MacIntel");
+    await open();
+    expect(screen.getByText(/⌃⇧⌫: remove the line\. ⌘⏎: save/)).toBeDefined();
+    vi.restoreAllMocks();
   });
 
   it("asks the preview 400 ms after the last key and shows its answer, computing nothing itself", async () => {
@@ -149,8 +165,8 @@ describe("the editor of the lines", () => {
     expect(screen.getByRole("status").textContent).toContain("being updated");
     await settle(100);
     expect(preview).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("cell", { name: "44" })).toBeDefined();
-    expect(screen.getByText("99")).toBeDefined();
+    expect(screen.getByRole("cell", { name: "44.00" })).toBeDefined();
+    expect(screen.getByText("99.00")).toBeDefined();
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
@@ -210,7 +226,7 @@ describe("the editor of the lines", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
   });
 
-  it("moves down with Enter and adds a line on the last one, removes with Alt+Delete, puts a field back with Escape", async () => {
+  it("moves down with Enter and adds a line on the last one, removes with Ctrl+Shift+Backspace, puts a field back with Escape", async () => {
     const { save: saved } = await open();
     expect(press("Quantity, line 1", "Enter")).toBe(false);
     expect(document.activeElement).toBe(box("Quantity, line 2"));
@@ -227,7 +243,7 @@ describe("the editor of the lines", () => {
     // Nothing to put back: the key is left to what is around.
     expect(fireEvent.keyDown(box("Quantity, line 2"), { key: "Escape" })).toBe(true);
 
-    press("Description, line 1", "Delete", { altKey: true });
+    press("Description, line 1", "Backspace", { ctrlKey: true, shiftKey: true });
     expect(screen.getByText("Removed: Paper")).toBeDefined();
     expect(document.activeElement).toBe(box("Description, line 1"));
     expect(box("Description, line 1").value).toBe("Ink");
@@ -322,5 +338,7 @@ describe("the editor of the lines", () => {
       "2",
     );
     expect(within(second).getByRole("button", { name: "Remove line 2" }).tabIndex).toBe(0);
+    // A phone has no keyboard to tell about.
+    expect(screen.queryByText(/remove the line/)).toBeNull();
   });
 });

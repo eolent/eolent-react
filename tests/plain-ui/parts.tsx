@@ -14,6 +14,7 @@ import type {
   PropsOf,
   SelectProps,
   TableCellProps,
+  TableHeadProps,
   TextareaProps,
   Ui,
 } from "./types.ts";
@@ -246,8 +247,8 @@ export function TableRow(props: PropsOf<"TableRow">): ReactNode {
   return <tr {...props} />;
 }
 
-export function TableHead(props: PropsOf<"TableHead">): ReactNode {
-  return <th {...props} />;
+export function TableHead({ numeric, className, ...props }: TableHeadProps): ReactNode {
+  return <th className={cn(numeric === true && "plain-numeric", className)} {...props} />;
 }
 
 export function TableCell({

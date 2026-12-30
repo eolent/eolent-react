@@ -468,6 +468,21 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
           }
         }
       });
+
+      it("the heading of a column of numbers is still a header cell and leaks no prop", () => {
+        render(
+          <ui.Table>
+            <ui.TableHeader>
+              <ui.TableRow>
+                <ui.TableHead numeric>Amount</ui.TableHead>
+              </ui.TableRow>
+            </ui.TableHeader>
+          </ui.Table>,
+        );
+        const heading = screen.getByRole("columnheader", { name: "Amount" });
+        expect(heading.tagName).toBe("TH");
+        expect(heading.getAttribute("numeric")).toBeNull();
+      });
     });
 
     describe("Tabs", () => {

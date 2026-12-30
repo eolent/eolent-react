@@ -20,6 +20,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { Fields, RecordValue, validateValues } from "./forms.tsx";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
+import { onMac } from "./platform.ts";
 
 /** The lines of a record that are edited and saved together with it: the fields of one line, what the server computes per line and for the record, and the call that asks it. */
 export interface LinesSpec {
@@ -306,6 +307,16 @@ function usePreview(
   };
 }
 
+/** A column of numbers lines up on the end, its heading too. */
+function isNumeric(spec: FieldSpec): boolean {
+  return (
+    spec.type === "integer" ||
+    spec.type === "decimal" ||
+    spec.display === "number" ||
+    spec.display === "money"
+  );
+}
+
 // The width below which a line is a block of its own fields rather than a row of a table (the kit's `sm`).
 const narrowQuery = "(max-width: 639px)";
 
@@ -360,7 +371,7 @@ function Totals(props: {
 
 /**
  * The editor of the lines of a record, inside the record's form (nothing here saves): a table with one row per line, or one block per line on a narrow screen, _Add line_, and the totals the server answers while the person types.
- * Keys in a cell: Tab and Shift+Tab move along the row and on to the next row; Enter goes to the same field one row down and adds a row on the last one; Alt+Delete removes the row, which stays with an _Undo_ until the save; Escape puts
+ * Keys in a cell: Tab and Shift+Tab move along the row and on to the next row; Enter goes to the same field one row down and adds a row on the last one; Ctrl+Shift+Backspace removes the row, which stays with an _Undo_ until the save; Escape puts
  * the field back to what it was when it got the focus. Give the form `onKeyDown={submitOnModEnter}` for Ctrl+Enter (Cmd+Enter).
  */
 export function LinesTable(props: {
@@ -456,7 +467,14 @@ export function LinesTable(props: {
       } else {
         document.getElementById(idOf(below.key, field.name))?.focus();
       }
-    } else if (event.key === "Delete" && event.altKey) {
+    } else if (
+      // Not a shortcut of a text field: Alt or Ctrl with a delete key alone removes a word.
+      event.key === "Backspace" &&
+      event.ctrlKey &&
+      event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
       event.preventDefault();
       removeLine(row, field.name);
     } else if (event.key === "Escape" && !open) {
@@ -531,7 +549,7 @@ export function LinesTable(props: {
     <Button
       variant="ghost"
       size="sm"
-      // In the table Tab goes from field to field; Alt+Delete removes from the keyboard.
+      // In the table Tab goes from field to field; Ctrl+Shift+Backspace removes from the keyboard.
       {...(keyboard ? {} : { tabIndex: -1 })}
       disabled={disabled}
       aria-label={t("shell.lines.removeLine", { line: numberOf(row) })}
@@ -612,11 +630,10 @@ export function LinesTable(props: {
               <Table aria-label={spec.title}>
                 <TableHeader>
                   <TableRow>
-                    {spec.specs.map((field) => (
-                      <TableHead key={field.name}>{field.label}</TableHead>
-                    ))}
-                    {computed.map((field) => (
-                      <TableHead key={field.name}>{field.label}</TableHead>
+                    {[...spec.specs, ...computed].map((field) => (
+                      <TableHead key={field.name} numeric={isNumeric(field)}>
+                        {field.label}
+                      </TableHead>
                     ))}
                     <TableHead aria-label={t("shell.lines.remove")} />
                   </TableRow>
@@ -635,7 +652,7 @@ export function LinesTable(props: {
                           </TableCell>
                         ))}
                         {computed.map((field) => (
-                          <TableCell key={field.name}>
+                          <TableCell key={field.name} numeric={isNumeric(field)}>
                             <RecordValue spec={field} record={computedOf(row)} />
                           </TableCell>
                         ))}
@@ -659,9 +676,17 @@ export function LinesTable(props: {
             >
               {t("shell.lines.add")}
             </Button>
-            <Text size="sm" tone="muted">
-              {t("shell.lines.keys")}
-            </Text>
+            {/* A narrow screen is a phone: there is no keyboard to tell about. */}
+            {narrow ? null : (
+              <Text size="sm" tone="muted">
+                {t(
+                  "shell.lines.keys",
+                  onMac()
+                    ? { remove: "⌃⇧⌫", save: "⌘⏎" }
+                    : { remove: t("shell.lines.keys.remove"), save: t("shell.lines.keys.save") },
+                )}
+              </Text>
+            )}
           </Inline>
           <Totals
             specs={totals}
@@ -691,7 +716,9 @@ export function LinesView(props: { readonly spec: LinesSpec; readonly record: ob
             <TableHeader>
               <TableRow>
                 {columns.map((field) => (
-                  <TableHead key={field.name}>{field.label}</TableHead>
+                  <TableHead key={field.name} numeric={isNumeric(field)}>
+                    {field.label}
+                  </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
@@ -699,7 +726,7 @@ export function LinesView(props: { readonly spec: LinesSpec; readonly record: ob
               {lines.map((line) => (
                 <TableRow key={valueText((line as { readonly id?: unknown }).id)}>
                   {columns.map((field) => (
-                    <TableCell key={field.name}>
+                    <TableCell key={field.name} numeric={isNumeric(field)}>
                       <RecordValue spec={field} record={line} />
                     </TableCell>
                   ))}

@@ -244,7 +244,13 @@
       "required": ["name", "type"],
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-        "type": { "enum": ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"] }
+        "type": { "enum": ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"] },
+        "scale": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28,
+          "description": "The decimal places of a decimal value; 2 when left out. The screens write at least two of them, so a column of amounts is even."
+        }
       }
     },
     "field": {

@@ -50,7 +50,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.lines.undoRemove": "Annuler le retrait de {line}",
   "shell.lines.none": "Aucune ligne pour l’instant.",
   "shell.lines.add": "Ajouter une ligne",
-  "shell.lines.keys": "Entrée : une ligne plus bas. Alt+Suppr : retirer la ligne. Ctrl+Entrée : enregistrer.",
+  "shell.lines.keys": "Entrée : une ligne plus bas. {remove} : retirer la ligne. {save} : enregistrer.",
+  "shell.lines.keys.remove": "Ctrl+Maj+Retour arrière",
+  "shell.lines.keys.save": "Ctrl+Entrée",
   "shell.lines.updating": "Mise à jour des montants…",
   "shell.lines.previewFailed":
     "Les montants ne peuvent pas être calculés pour le moment. Ils le seront à l’enregistrement.",

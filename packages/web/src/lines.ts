@@ -127,7 +127,9 @@ function declarations(names: Names): string {
   const computed = (items: LinesDefinition["computed"], at: string): string[] =>
     items.map((item) => {
       const field: FieldDefinition = { name: item.name, type: item.type, required: false };
-      return `      ${spec(field, at, readSide(names, field, undefined, at))}`;
+      // Amounts are even: at least two decimals, fewer where the scale says so.
+      const even = item.type === "decimal" ? `, decimals: ${String(Math.min(item.scale ?? 2, 2))}` : "";
+      return `      ${spec(field, at, readSide(names, field, undefined, at) + even)}`;
     });
   out.push(
     `/** The lines of @aentity@, saved together with it: the fields of a line, and what the server computes for a line and for the record. */`,

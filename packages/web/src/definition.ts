@@ -71,6 +71,8 @@ export const ownerColumnOf = (rule: OwnerRule): string =>
 export interface ComputedDefinition {
   readonly name: string;
   readonly type: FieldType;
+  /** The decimal places of a `decimal` value; 2 when left out. The screens write at least two of them, so a column of amounts is even. */
+  readonly scale?: number;
 }
 
 /** Version 2: the lines of the entity's records (`eolent entity add --lines-of`), saved together with them: the record is read with `lines`, a create and a change take the whole set. */
@@ -354,6 +356,14 @@ function checkLines(
         problem(`a name in lines.${key} must be camelCase`);
       if (!types.includes(c.type as FieldType))
         problem(`the type of ${c.name} in lines.${key} is not one of ${types.join(", ")}`);
+      if (
+        c.scale !== undefined &&
+        (c.type !== "decimal" ||
+          !Number.isInteger(c.scale) ||
+          (c.scale as number) < 0 ||
+          (c.scale as number) > 28)
+      )
+        problem(`the scale of ${c.name} in lines.${key} must be 0 to 28, on a decimal only`);
       if (seen.has(c.name)) problem(`${c.name} in lines.${key} is the name of another property`);
       seen.add(c.name);
     }

@@ -50,7 +50,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.lines.undoRemove": "Annulla la rimozione di {line}",
   "shell.lines.none": "Ancora nessuna riga.",
   "shell.lines.add": "Aggiungi riga",
-  "shell.lines.keys": "Invio: una riga sotto. Alt+Canc: rimuove la riga. Ctrl+Invio: salva.",
+  "shell.lines.keys": "Invio: una riga sotto. {remove}: rimuove la riga. {save}: salva.",
+  "shell.lines.keys.remove": "Ctrl+Maiusc+Backspace",
+  "shell.lines.keys.save": "Ctrl+Invio",
   "shell.lines.updating": "Aggiornamento degli importi…",
   "shell.lines.previewFailed":
     "Gli importi non possono essere calcolati ora. Vengono calcolati al salvataggio.",
