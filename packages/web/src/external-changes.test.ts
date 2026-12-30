@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
-import { screenFiles } from "./screens.ts";
+import { screenFiles, typedSample } from "./screens.ts";
 import { sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
@@ -155,5 +155,13 @@ describe("a moment in a list", () => {
     expect(text).toContain("const dateTime = useDateTime();");
     expect(text).toContain("cell: (product) => dateTime(textOf(product.soldAt)),");
     expect(page(product)).not.toContain("useDateTime");
+  });
+});
+
+describe("the e-mail a generated test types", () => {
+  it.each([100, 18, 17, 6, 5, 3])("fits a field of %i characters", (length) => {
+    const typed = typedSample({ name: "email", type: "string", required: true, length });
+    expect(typed.length).toBeLessThanOrEqual(length);
+    expect(typed).toContain("@");
   });
 });

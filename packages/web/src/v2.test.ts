@@ -199,6 +199,18 @@ describe("the screens of version 2, against golden/v2-modules", () => {
     expect(text).not.toContain("operations");
   });
 
+  it("writes a moment in a section for the reader's culture, as a list does", () => {
+    const text = (fields: EntityDefinition["fields"]): string => {
+      const [section] = sectionsOf(ticketV2, [{ ...commentV2, fields }]);
+      return section === undefined ? "" : (sectionFiles(section)[0]?.text ?? "");
+    };
+    const dated = text([...commentV2.fields, { name: "seenAt", type: "datetime", required: false }]);
+    expect(dated).toContain("  const dateTime = useDateTime();");
+    expect(dated).toContain("<TableCell>{dateTime(textOf(comment.seenAt))}</TableCell>");
+    expect(dated).toMatch(/import \{[^}]*useDateTime[^}]*\} from "@eolent\/shell";/);
+    expect(text(commentV2.fields)).not.toContain("useDateTime");
+  });
+
   it("gives a lookup's page no section of the records that name it", () => {
     expect(sectionsOf(categoryV2, [ticketV2, commentV2])).toEqual([]);
     expect(sectionsOf(ticketV2, [categoryV2, commentV2]).map((s) => s.child.entity)).toEqual(["Comment"]);

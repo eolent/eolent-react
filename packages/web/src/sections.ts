@@ -165,6 +165,8 @@ function sectionText(section: ChildSection): string {
 
   const shell = ["ProblemAlert", "RecordLink"];
   if (remove) shell.push("useAsk");
+  const moments = shownOthers.some((f) => f.type === "datetime");
+  if (moments) shell.push("useDateTime");
   shell.push("useT");
   const ui = [
     ...(child.create || child.delete ? ["Button"] : []),
@@ -275,6 +277,7 @@ function sectionText(section: ChildSection): string {
     "",
     `function ${component}List(props: { readonly ${prop}: string }): ReactNode {`,
     "  const t = useT();",
+    ...(moments ? ["  const dateTime = useDateTime();"] : []),
     "  const client = useAppClient();",
     "  const list = useList(",
     "    (cursor, signal) =>",
