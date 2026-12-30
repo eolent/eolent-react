@@ -42,6 +42,19 @@ describe("externalChanges", () => {
   });
 });
 
+describe("the generated tests", () => {
+  it("type words that fit a short field", () => {
+    const short = {
+      ...product,
+      fields: [{ name: "name", type: "string" as const, required: true, length: 3 }],
+    };
+    const text =
+      screenFiles(parseDefinition(short)).find((file) => file.path.endsWith("product.test.tsx"))?.text ?? "";
+    expect(text).toContain('value: "Edi"');
+    expect(text).not.toMatch(/value: "(First|Hello|Edited)"/);
+  });
+});
+
 describe("a read-only field", () => {
   const stamped: EntityDefinition = {
     ...product,

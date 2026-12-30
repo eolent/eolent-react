@@ -1674,6 +1674,9 @@ export function pickStep(target: Target, label: string): string {
   );
 }
 
+/** A word the tests type, cut to what the field holds: a longer one is refused before it is sent. */
+const fitted = (field: FieldDefinition, word: string): string => word.slice(0, lengthOf(field));
+
 export function typedSample(field: FieldDefinition): string {
   if (field.values !== undefined) return field.default ?? field.values[0] ?? "";
   switch (field.type) {
@@ -1786,7 +1789,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
   if (typed === undefined) return [...tokens, ["@@RETYPE@@", ""]];
   // Free text is typed as words; a fixed value is picked, and changed to one the sample row does not hold.
   const text = e.display === undefined && typed.values === undefined;
-  const again = text ? "Hello" : typedSample(typed);
+  const again = text ? fitted(typed, "Hello") : typedSample(typed);
   // The change must not be what the sample row holds, else nothing is sent.
   const other: Partial<Record<FieldDefinition["type"], string>> = {
     decimal: "13.5",
@@ -1795,7 +1798,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     guid: "22222222-2222-4222-8222-222222222222",
   };
   const changed = text
-    ? "Edited"
+    ? fitted(typed, "Edited")
     : (typed.values?.find((value) => value !== typed.values?.[0]) ?? other[typed.type] ?? typedSample(typed));
   const sent =
     typed.type === "int" || typed.type === "long" || typed.type === "decimal"
@@ -1880,7 +1883,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       fillStep +
         (typed === undefined
           ? ""
-          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
+          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? fitted(typed, "First") : typedSample(typed)}" } });\n`) +
         // The caller's one department is chosen once their departments are read: a click before that sends nothing.
         (e.owner?.rule === "department"
           ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
