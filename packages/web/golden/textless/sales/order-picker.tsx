@@ -11,6 +11,9 @@ import { textOf } from "../fields.ts";
 /** How many matches the picker asks for: more are said to be there, and typing more of the name narrows them. */
 const matches = 25;
 
+/** What each list can be sorted by: a list that says neither a sort nor a filter is not among them. */
+const declared: Readonly<Record<string, { readonly sortable: readonly string[] } | undefined>> = lists;
+
 export function OrderPicker(props: {
   readonly id: string;
   readonly label: string;
@@ -28,7 +31,7 @@ export function OrderPicker(props: {
   const client = useAppClient();
   const search = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const byName = (lists["/api/v1/orders"].sortable as readonly string[]).includes("number");
+      const byName = declared["/api/v1/orders"]?.sortable.includes("number") === true;
       const page = await client.get("/api/v1/orders", { query: { limit: matches, ...(query === "" ? {} : { q: query }), ...(byName ? { sort: "number" } : {}) }, signal });
       return {
         options: page.items.map((record) => ({ id: record.id, name: textOf(record.number) })),
