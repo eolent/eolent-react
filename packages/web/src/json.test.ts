@@ -51,6 +51,13 @@ describe("a JSON field in a definition", () => {
     expect(page).not.toMatch(/import \{[^}]*jsonOrNull[^}]*\} from "\.\.\/fields\.ts"/);
   });
 
+  it("is created, and not read back as text, where a record cannot be updated", () => {
+    const created = screenFiles(parseDefinition({ ...product, update: false }));
+    const text = created.find((f) => f.path === "product.tsx")?.text ?? "";
+    expect(text).toContain("attributes: jsonOrNull,");
+    expect(text).not.toContain("jsonText");
+  });
+
   it("is read in a read-only box, which the tests of the read view allow", () => {
     const tests = files.find((f) => f.path === "product.test.tsx")?.text ?? "";
     expect(tests).toContain(`textarea:not([readonly])`);

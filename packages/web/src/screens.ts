@@ -865,11 +865,9 @@ function page(names: Names, targets: Map<string, Target>): string {
     applySoftDelete(tokens);
     template = softDeleteTemplate(template);
   }
-  return withJsonValues(
-    withoutUnusedTextOf(fill(template, names, tokens)),
-    names.camel,
-    formFieldsOf(fields),
-  );
+  const text = withoutUnusedTextOf(fill(template, names, tokens));
+  // Only the update form reads the values of the open record back as text.
+  return e.update ? withJsonValues(text, names.camel, formFieldsOf(fields)) : text;
 }
 
 /** The text of a JSON field of the open record is made by the kit: the `kinds` of `fields.ts` know only texts and moments. */
