@@ -288,7 +288,16 @@ describe("definition.schema.json", () => {
 
   it("describes every property of a definition, all of them required but lookup and attachments", () => {
     expect(Object.keys(schema.properties).sort()).toEqual(
-      [...Object.keys(definition), "attachments", "display", "lookup", "owner", "softDelete"].sort(),
+      [
+        ...Object.keys(definition),
+        "attachments",
+        "display",
+        "import",
+        "importKey",
+        "lookup",
+        "owner",
+        "softDelete",
+      ].sort(),
     );
     expect([...schema.required].sort()).toEqual(Object.keys(definition).sort());
   });

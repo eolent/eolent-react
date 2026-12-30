@@ -25,6 +25,7 @@ const messages: Readonly<Record<string, string>> = {
   "audit.field.resourceId": "记录标识符",
   "audit.field.tenantId": "租户标识符",
   "audit.field.entryId": "条目标识符",
+  "audit.field.count": "创建的记录数",
   "audit.actor.system": "系统",
   "audit.detail.title": "审计条目",
   "audit.changes.title": "更改",

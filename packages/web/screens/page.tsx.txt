@@ -51,6 +51,7 @@ export function @Entity@Page(): ReactNode {
 @@NAMES_BEFORE@@
 @@OWNER_LIST_HOOKS@@
 @@SOFT_LIST_HOOKS@@
+@@IMPORT_HOOK@@
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -73,6 +74,7 @@ export function @Entity@Page(): ReactNode {
     columns,
 @@OWNER_TOOLBAR@@
 @@EXPORT_NAMES@@
+@@IMPORT_ROWS@@
     getRowId: (@entity@) => @entity@.id,
     empty: {
       none: t("@modulekey@.@entitykey@.none"),
