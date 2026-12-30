@@ -11,7 +11,8 @@ import { ProblemAlert } from "./problem.tsx";
 export interface HistoryParty {
   /** `user`, `agent` or `system`. */
   readonly type: string;
-  readonly id: string;
+  /** A host's description may leave it optional (an actor of the system). */
+  readonly id?: string | null | undefined;
   readonly name?: string | null | undefined;
 }
 
@@ -98,7 +99,7 @@ export function RecordHistory(props: RecordHistoryProps): ReactNode {
     }
     const key =
       party.type === "user" || party.type === "agent" || party.type === "system" ? party.type : "user";
-    return t(`shell.history.unnamed.${key}`, { id: party.id });
+    return t(`shell.history.unnamed.${key}`, { id: party.id ?? "–" });
   };
 
   const value = (
@@ -178,7 +179,7 @@ export function RecordHistory(props: RecordHistoryProps): ReactNode {
           : t(`shell.history.kind.${known}`);
     return (
       <li key={entry.id}>
-        <Stack gap="sm">
+        <Stack gap="sm" separated>
           <Inline gap="md" wrap>
             <Badge variant="secondary">{line === undefined ? kind : `${line.label}: ${kind}`}</Badge>
             <Text as="span" size="sm" weight="medium">
@@ -226,7 +227,7 @@ export function RecordHistory(props: RecordHistoryProps): ReactNode {
           <EmptyState>{t("shell.history.empty")}</EmptyState>
         ) : null
       ) : (
-        <Stack as="ol" gap="md">
+        <Stack as="ol" gap="lg">
           {history.items.map(entryOf)}
         </Stack>
       )}
