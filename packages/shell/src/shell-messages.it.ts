@@ -235,7 +235,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.required": "Questo valore è obbligatorio.",
   "shell.import.code.invalid": "Il valore non è valido.",
   "shell.import.code.duplicate": "Questo record esiste già o compare due volte nel file.",
-  "shell.import.code.duplicateRows": "Le righe {rows} del file sono lo stesso record. Tienine una sola.",
+  "shell.import.code.duplicateRows":
+    "Le righe {rows} del file sono lo stesso record. Tienine al massimo una.",
   "shell.import.code.exists": "Esiste già un record con questo valore.",
   "shell.import.code.ambiguous": "Corrisponde più di un record. Scrivi la sua chiave.",
   "shell.import.code.unknown": "Nessun record o valore corrisponde.",

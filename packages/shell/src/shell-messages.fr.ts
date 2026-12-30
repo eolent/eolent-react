@@ -242,7 +242,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.invalid": "La valeur n’est pas valide.",
   "shell.import.code.duplicate": "Cet enregistrement existe déjà ou figure deux fois dans le fichier.",
   "shell.import.code.duplicateRows":
-    "Les lignes {rows} du fichier sont le même enregistrement. N’en gardez qu’une.",
+    "Les lignes {rows} du fichier sont le même enregistrement. N’en gardez qu’une au plus.",
   "shell.import.code.exists": "Un enregistrement avec cette valeur existe déjà.",
   "shell.import.code.ambiguous": "Plusieurs enregistrements correspondent. Écrivez plutôt sa clé.",
   "shell.import.code.unknown": "Aucun enregistrement ni valeur ne correspond.",

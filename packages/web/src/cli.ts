@@ -81,8 +81,8 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
   import --definition <file> [--web <folder>]
       Puts Import from Excel into the screens that screens wrote for an entity that had no import when they were written
       (its definition now says import): the button of the list, the import's file and its test. Edits of your own are kept;
-      a screen changed where the button goes is left and listed, and nothing is written (exit code 3). A screen that has
-      the import's file is left alone. The command line calls it from import add and web sync; a repeat changes nothing.
+      a page changed where the button goes is left and listed, and nothing is written; a test changed there is listed
+      and the rest written (exit code 3). A screen that has the import's file is left alone; a repeat changes nothing.
   upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name <Name> --auth oidc|own|proxy --api-url <url>]
       Moves the @eolent/* pins to <version> and brings the template of that version into the web project: a file the
       project never edited is replaced, a new one is written, an edited one is left and listed with the template's change.

@@ -237,7 +237,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.invalid": "Der Wert ist ungültig.",
   "shell.import.code.duplicate": "Dieser Datensatz ist bereits vorhanden oder steht zweimal in der Datei.",
   "shell.import.code.duplicateRows":
-    "Die Zeilen {rows} der Datei sind derselbe Datensatz. Behalten Sie nur eine davon.",
+    "Die Zeilen {rows} der Datei sind derselbe Datensatz. Behalten Sie höchstens eine davon.",
   "shell.import.code.exists": "Ein Datensatz mit diesem Wert ist bereits vorhanden.",
   "shell.import.code.ambiguous": "Mehrere Datensätze passen. Schreiben Sie stattdessen seinen Schlüssel.",
   "shell.import.code.unknown": "Kein Datensatz oder Wert passt.",

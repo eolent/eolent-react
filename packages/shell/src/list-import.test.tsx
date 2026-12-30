@@ -342,9 +342,9 @@ describe("Import from Excel", () => {
     }));
     await choose(await file([["A-1", null, null], ["B-2", null, null], [], ["a-1 ", null, null]]));
     await screen.findByText(/3 rows are wrong/);
-    expect(screen.getAllByText("Rows 2, 5 of the file are the same record. Keep one of them.")).toHaveLength(
-      2,
-    );
+    expect(
+      screen.getAllByText("Rows 2, 5 of the file are the same record. Keep at most one of them."),
+    ).toHaveLength(2);
     expect(screen.getByText("A record with this value is already there.")).toBeTruthy();
   });
 

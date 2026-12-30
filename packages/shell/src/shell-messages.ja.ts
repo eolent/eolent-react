@@ -229,7 +229,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.required": "この値は必須です。",
   "shell.import.code.invalid": "値が正しくありません。",
   "shell.import.code.duplicate": "このレコードはすでに存在するか、ファイル内で重複しています。",
-  "shell.import.code.duplicateRows": "ファイルの {rows} 行目は同じレコードです。1 行だけ残してください。",
+  "shell.import.code.duplicateRows":
+    "ファイルの {rows} 行目は同じレコードです。残すのは多くても 1 行にしてください。",
   "shell.import.code.exists": "この値のレコードはすでに存在します。",
   "shell.import.code.ambiguous": "複数のレコードが一致します。キーを入力してください。",
   "shell.import.code.unknown": "一致するレコードや値がありません。",

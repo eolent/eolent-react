@@ -232,7 +232,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.required": "Táto hodnota je povinná.",
   "shell.import.code.invalid": "Hodnota nie je platná.",
   "shell.import.code.duplicate": "Tento záznam už existuje, alebo je v súbore dvakrát.",
-  "shell.import.code.duplicateRows": "Riadky {rows} súboru sú ten istý záznam. Ponechajte iba jeden.",
+  "shell.import.code.duplicateRows": "Riadky {rows} súboru sú ten istý záznam. Ponechajte najviac jeden.",
   "shell.import.code.exists": "Záznam s touto hodnotou už existuje.",
   "shell.import.code.ambiguous": "Zodpovedá viac záznamov. Napíšte jeho kľúč.",
   "shell.import.code.unknown": "Žiadny záznam ani hodnota nezodpovedá.",

@@ -235,7 +235,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.invalid": "De waarde is niet geldig.",
   "shell.import.code.duplicate": "Dit record bestaat al of staat twee keer in het bestand.",
   "shell.import.code.duplicateRows":
-    "De rijen {rows} van het bestand zijn hetzelfde record. Houd er één over.",
+    "De rijen {rows} van het bestand zijn hetzelfde record. Houd er hooguit één over.",
   "shell.import.code.exists": "Er bestaat al een record met deze waarde.",
   "shell.import.code.ambiguous": "Meer dan één record komt overeen. Schrijf de sleutel ervan.",
   "shell.import.code.unknown": "Geen record of waarde komt overeen.",

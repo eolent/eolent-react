@@ -216,7 +216,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.required": "此值为必填项。",
   "shell.import.code.invalid": "该值无效。",
   "shell.import.code.duplicate": "该记录已存在，或在文件中出现两次。",
-  "shell.import.code.duplicateRows": "文件的第 {rows} 行是同一条记录。请只保留一行。",
+  "shell.import.code.duplicateRows": "文件的第 {rows} 行是同一条记录。请最多保留一行。",
   "shell.import.code.exists": "已存在具有该值的记录。",
   "shell.import.code.ambiguous": "有多条记录匹配。请填写其键值。",
   "shell.import.code.unknown": "没有匹配的记录或值。",

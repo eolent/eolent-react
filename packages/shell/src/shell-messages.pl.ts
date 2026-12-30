@@ -235,7 +235,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.code.required": "Ta wartość jest wymagana.",
   "shell.import.code.invalid": "Wartość jest nieprawidłowa.",
   "shell.import.code.duplicate": "Ten rekord już istnieje lub występuje w pliku dwa razy.",
-  "shell.import.code.duplicateRows": "Wiersze {rows} pliku to ten sam rekord. Zostaw tylko jeden.",
+  "shell.import.code.duplicateRows": "Wiersze {rows} pliku to ten sam rekord. Zostaw najwyżej jeden.",
   "shell.import.code.exists": "Rekord z tą wartością już istnieje.",
   "shell.import.code.ambiguous": "Pasuje więcej niż jeden rekord. Wpisz jego klucz.",
   "shell.import.code.unknown": "Żaden rekord ani wartość nie pasuje.",
