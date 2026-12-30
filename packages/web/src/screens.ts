@@ -1956,7 +1956,7 @@ function test(names: Names, targets: Map<string, Target>): string {
     ["@@SOFT_TEST_IMPORTS@@", e.softDelete === true ? softTestImports(e.create) : ""],
     [
       "@@TEST_IMPORT@@",
-      e.create || e.update || e.delete || e.owner !== undefined
+      e.create || e.update || e.delete || e.owner !== undefined || e.search === true
         ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
         : referenceTests(names, targets) !== ""
           ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'

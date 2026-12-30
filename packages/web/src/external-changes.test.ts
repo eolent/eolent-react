@@ -267,3 +267,11 @@ describe("columns", () => {
     expect(() => listed(["createdAt", "createdAt"])).toThrow("columns");
   });
 });
+
+describe("the generated test of a search box", () => {
+  it("imports what it uses where the entity is read-only and refers to nothing", () => {
+    const files = screenFiles(parseDefinition({ ...product, search: true, create: false, update: false }));
+    const test = files.find((file) => file.path.endsWith("product.test.tsx"))?.text ?? "";
+    expect(test).toContain("cleanup, fireEvent, render, screen, waitFor");
+  });
+});
