@@ -15,7 +15,7 @@ export interface ImportScreenFile {
 }
 
 const byHand = (names: Names, entity: string): string =>
-  `was changed where the button goes: add it by hand (import use${entity}Import from "./${names.file}.import.tsx", call it in the list page and give ListPage its importRows), or move the file aside and run eolent-web screens again`;
+  `was changed where the button goes: add it by hand (in the list page call use${entity}Import of ${names.file}.import.tsx and give ListPage its importRows), or move the file aside and run eolent-web screens again`;
 
 /**
  * What becomes of the screens in `module` (the module's folder of the web project) of a definition with `import`. A screen
