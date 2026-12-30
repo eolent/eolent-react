@@ -28,6 +28,7 @@ import {
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { useCulture, useDate, useDateTime, useT } from "./i18n.tsx";
+import { errorWithin } from "./field-errors.ts";
 import { jsonProblem, jsonText } from "./json-field.ts";
 import { RecordLink } from "./router.tsx";
 import type { Translator } from "./translator.ts";
@@ -328,14 +329,6 @@ export function Fields(props: {
       ))}
     </>
   );
-}
-
-/** The first error of a part of a field (`/eventTypes/0`, `/attributes/colour`), with its pointer. */
-export function errorWithin(
-  name: string,
-  errors: Readonly<Record<string, string>>,
-): readonly [string, string] | undefined {
-  return Object.entries(errors).find(([pointer]) => pointer.startsWith(`${name}/`));
 }
 
 /** The message under a field: its own, and for a JSON field also one of a part of its value (`/attributes/colour`), which names the part. */

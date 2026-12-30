@@ -11,11 +11,11 @@ import {
   RecordFields,
   RecordValue,
   StaleNotice,
-  errorWithin,
   jsonText,
   patchBody,
   useValidation,
 } from "./forms.tsx";
+import { errorWithin } from "./field-errors.ts";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
