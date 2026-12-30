@@ -4,6 +4,8 @@ import type { SortKey } from "@eolent/api-client";
 import { Button, DataGrid, EmptyState, Input, LoadMore, Page, Stack, Text, Toolbar } from "@eolent/ui";
 import type { DataGridLabels, GridColumn } from "@eolent/ui";
 import { useList } from "./data.tsx";
+import { useBulk } from "./list-bulk.tsx";
+import type { BulkDescription } from "./list-bulk.tsx";
 import type { Page as ListPageOfItems } from "./data.tsx";
 import { useGridLabels, useGridQuery } from "./grid.ts";
 import type { GridFilterKey, GridQuery } from "./grid.ts";
@@ -89,6 +91,11 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
    * The list loads again after an import. It needs an `AccessProvider`.
    */
   readonly importRows?: ImportDescription;
+  /**
+   * Several records at once (hub spec/many-rows.md): rows are chosen, and then deleted, changed or (in the _Deleted_ view) restored after a question, all of them or none; a refusal names every wrong record.
+   * A person without the permissions sees nothing of it. It needs an `AccessProvider`; `useBulkAccess` reads the permissions.
+   */
+  readonly bulk?: BulkDescription<T> | undefined;
   /** `false` takes _Export to Excel_ away. It is a matter of layout, not of protection: who may read the list can read all of it. */
   readonly exportable?: boolean;
   /** How many rows an export holds at most (default 10,000); for a longer list the page asks before it exports the first ones. */
@@ -215,6 +222,17 @@ export function useListPage<T extends object, const S extends string, const F ex
         : given,
     [given],
   );
+  const bulk = useBulk(
+    options.bulk,
+    list.items,
+    options.getRowId,
+    `${grid.key} ${options.bulk?.deleted === true ? "deleted" : ""}`,
+    list.reload,
+  );
+  const gridColumns = useMemo(
+    () => (bulk.column === undefined ? columns : [bulk.column, ...columns]),
+    [bulk.column, columns],
+  );
   const [visible, setVisible] = useState<readonly string[] | undefined>(undefined);
   const exported = useListExport<T>({
     title: options.title,
@@ -292,6 +310,7 @@ export function useListPage<T extends object, const S extends string, const F ex
           )}
           {options.dialogs?.(controls)}
           {exportable ? exported.dialog : null}
+          {bulk.dialogs}
         </>
       }
     >
@@ -308,8 +327,9 @@ export function useListPage<T extends object, const S extends string, const F ex
       {toolbar}
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
       {exported.problem === undefined ? null : <ProblemAlert problem={exported.problem} />}
+      {bulk.bar}
       <DataGrid
-        columns={columns}
+        columns={gridColumns}
         onVisibleColumnsChange={setVisible}
         rows={list.items}
         getRowId={options.getRowId}
