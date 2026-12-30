@@ -154,3 +154,56 @@ describe("a moment in a list", () => {
     expect(page(product)).not.toContain("useDateTime");
   });
 });
+
+describe("sameRecordAs", () => {
+  const sale: EntityDefinition = {
+    ...product,
+    entity: "Sale",
+    plural: "Sales",
+    apiPath: "sales",
+    idParam: "saleId",
+    operationPrefix: "salesSales",
+  };
+  const order: EntityDefinition = {
+    ...sale,
+    entity: "Order",
+    plural: "Orders",
+    apiPath: "orders",
+    idParam: "orderId",
+    operationPrefix: "salesOrders",
+    sameRecordAs: ["Sale"],
+  };
+  const line: EntityDefinition = {
+    ...product,
+    entity: "Line",
+    plural: "Lines",
+    apiPath: "lines",
+    idParam: "lineId",
+    operationPrefix: "salesLines",
+    fields: [
+      { name: "saleId", type: "guid", required: true, reference: "Sale" },
+      { name: "name", type: "string", required: true, length: 100 },
+    ],
+    references: {
+      saleId: { entity: "Sale", plural: "Sales", apiPath: "sales", idParam: "saleId", display: "id" },
+    },
+  };
+  const parsed = { sale: parseDefinition(sale), order: parseDefinition(order), line: parseDefinition(line) };
+  const all = Object.values(parsed);
+
+  it("puts the sections of the referred entity under the record that is it", () => {
+    const parents = sectionsOf(parsed.line, all).map((s) => `${s.parent.entity} ${s.field.name}`);
+    expect(parents).toEqual(["Sale saleId", "Order saleId"]);
+    expect(sectionsOf(parsed.order, all).map((s) => s.child.entity)).toEqual(["Line"]);
+  });
+
+  it("changes nothing without it", () => {
+    const own = parseDefinition({ ...order, sameRecordAs: [] });
+    const found = sectionsOf(parsed.line, [parsed.sale, own, parsed.line]);
+    expect(found.map((s) => s.parent.entity)).toEqual(["Sale"]);
+  });
+
+  it("must be a list of entity names", () => {
+    expect(() => parseDefinition({ ...order, sameRecordAs: "Sale" })).toThrow("sameRecordAs");
+  });
+});

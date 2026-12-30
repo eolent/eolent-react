@@ -59,14 +59,22 @@ export function sectionsOf(
   const v2 = all.filter((d) => d.definitionVersion === 2 && d.module === definition.module);
   const sections: ChildSection[] = [];
   for (const child of v2) {
+    // The section is the child's list filtered by the parent: none where the list takes no filters.
+    if (child.listFilters === false) continue;
     for (const field of child.fields) {
-      const parent = v2.find((d) => d.entity === field.reference);
+      const referred = v2.find((d) => d.entity === field.reference);
       // A lookup (a category) is named by many records: its page lists none of them.
-      if (parent === undefined || parent.entity === child.entity || parent.lookup === true) continue;
-      // The section is the child's list filtered by the parent: none where the list takes no filters.
-      if (child.listFilters === false) continue;
-      if (parent.entity !== definition.entity && child.entity !== definition.entity) continue;
-      sections.push({ parent, child, field });
+      if (referred === undefined || referred.entity === child.entity || referred.lookup === true) continue;
+      // The referred entity, and those whose records are records of it under the same id.
+      const parents = [
+        referred,
+        ...v2.filter((d) => d !== referred && d.sameRecordAs?.includes(referred.entity) === true),
+      ];
+      for (const parent of parents) {
+        if (parent.entity === child.entity) continue;
+        if (parent.entity !== definition.entity && child.entity !== definition.entity) continue;
+        sections.push({ parent, child, field });
+      }
     }
   }
   return sections;
@@ -80,7 +88,7 @@ export function sectionNames(section: ChildSection): {
 } {
   const { parent, child, field } = section;
   // A child that refers to the parent twice (an author and a reviewer) gets one section per field, named after it.
-  const twice = child.fields.filter((f) => f.reference === parent.entity).length > 1;
+  const twice = child.fields.filter((f) => f.reference === field.reference).length > 1;
   const byField = twice ? pascalOf(field.name.replace(/Id$/, "")) : "";
   return {
     file: `${kebab(parent.entity)}-${kebab(child.plural)}${twice ? "-" + kebab(byField) : ""}.tsx`,
