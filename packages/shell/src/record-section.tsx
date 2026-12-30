@@ -11,6 +11,7 @@ import {
   RecordFields,
   RecordValue,
   StaleNotice,
+  errorWithin,
   jsonText,
   patchBody,
   useValidation,
@@ -512,9 +513,7 @@ function RecordForm<R extends object>(props: {
   // The backend may name a part of a field (`/eventTypes/0`): the message shows at the field.
   const errors: Record<string, string> = { ...validation.errors };
   for (const spec of fields) {
-    const own =
-      change.fields[spec.name] ??
-      Object.entries(change.fields).find(([pointer]) => pointer.startsWith(`${spec.name}/`))?.[1];
+    const own = change.fields[spec.name] ?? errorWithin(spec.name, change.fields)?.[1];
     if (own !== undefined) {
       errors[spec.name] = own;
     }

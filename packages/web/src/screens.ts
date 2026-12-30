@@ -877,6 +877,8 @@ function withJsonValues(text: string, record: string, fields: readonly FieldDefi
   const json = fields.filter((f) => f.type === "json").map((f) => `${f.name}: jsonText(${record}.${f.name})`);
   if (json.length === 0) return text;
   const plain = `valuesOfRecord(${record}, kinds),`;
+  // Without the marker an edit of the field would silently not be sent.
+  if (!text.includes(plain)) throw new Error(`The detail page has no "${plain}" to add the JSON fields to.`);
   return text.replace(plain, () => `({ ...valuesOfRecord(${record}, kinds), ${json.join(", ")} }),`);
 }
 

@@ -28,6 +28,7 @@ import {
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { useCulture, useDate, useDateTime, useT } from "./i18n.tsx";
+import { jsonProblem, jsonText } from "./json-field.ts";
 import { RecordLink } from "./router.tsx";
 import type { Translator } from "./translator.ts";
 import { ProblemAlert, useCopy } from "./problem.tsx";
@@ -329,13 +330,21 @@ export function Fields(props: {
   );
 }
 
+/** The first error of a part of a field (`/eventTypes/0`, `/attributes/colour`), with its pointer. */
+export function errorWithin(
+  name: string,
+  errors: Readonly<Record<string, string>>,
+): readonly [string, string] | undefined {
+  return Object.entries(errors).find(([pointer]) => pointer.startsWith(`${name}/`));
+}
+
 /** The message under a field: its own, and for a JSON field also one of a part of its value (`/attributes/colour`), which names the part. */
 function errorOf(spec: FieldSpec, errors: Readonly<Record<string, string>>): string | undefined {
   const own = errors[spec.name];
   if (own !== undefined || spec.type !== "json") {
     return own;
   }
-  const part = Object.entries(errors).find(([pointer]) => pointer.startsWith(`${spec.name}/`));
+  const part = errorWithin(spec.name, errors);
   return part === undefined ? undefined : `${part[0].slice(spec.name.length + 1)}: ${part[1]}`;
 }
 
@@ -391,6 +400,8 @@ export function FormActions(props: { readonly children?: ReactNode }): ReactNode
   return <DialogFooter>{props.children}</DialogFooter>;
 }
 
+export { jsonOrNull, jsonText } from "./json-field.ts";
+
 type Translate = Translator["t"];
 
 // The same form as `integerOrNull` converts: a leading + is not one (the value would be sent as text).
@@ -398,67 +409,6 @@ const integerPattern = /^-?\d+$/;
 const decimalPattern = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** How deep the value of a JSON field may be nested (hub spec/api-conventions.md, "JSON fields"): the object itself is the first level. */
-const jsonMaxDepth = 32;
-
-/** The first rule of a JSON field that the text of a form breaks, as a message; undefined when it breaks none. */
-function jsonProblem(text: string, maxLength: number | undefined, t: Translate): string | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return t("shell.validation.json");
-  }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return t("shell.validation.jsonObject");
-  }
-  const pending: (readonly [unknown, number])[] = [[parsed, 1]];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const [value, depth] = next;
-    if (typeof value === "string" && value.includes("\u0000")) {
-      return t("shell.validation.jsonCharacter");
-    }
-    if (typeof value !== "object" || value === null) {
-      continue;
-    }
-    if (depth > jsonMaxDepth) {
-      return t("shell.validation.jsonDepth", { max: jsonMaxDepth });
-    }
-    for (const [name, member] of Object.entries(value)) {
-      if (name.includes("\u0000")) {
-        return t("shell.validation.jsonCharacter");
-      }
-      pending.push([member, depth + 1]);
-    }
-  }
-  // Counted as the backend counts: the value written without insignificant white space.
-  return maxLength !== undefined && JSON.stringify(parsed).length > maxLength
-    ? t("shell.validation.jsonLength", { max: maxLength })
-    : undefined;
-}
-
-/** The text of a JSON field as the value of the request: the object, `null` for an empty box. Text that is not JSON stays text, so that the backend refuses it, like the number helpers. */
-export function jsonOrNull(text: string | undefined): unknown {
-  const value = (text ?? "").trim();
-  if (value === "") {
-    return null;
-  }
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-}
-
-/** The value of a JSON field of a record as the text of a form and of the read view: indented; empty for no value. */
-export function jsonText(value: unknown): string {
-  if (typeof value === "string") {
-    // Already text: the value of a form that was not read from a record.
-    return value;
-  }
-  return value === null || value === undefined ? "" : JSON.stringify(value, null, 2);
-}
 
 /**
  * What can be said about the values before anything is sent: a required field is empty, a text is longer than the backend takes (counted as the backend counts, in UTF-16 code units), a number is not a number, an e-mail address or an identifier has not the form.
