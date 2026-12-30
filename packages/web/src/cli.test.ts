@@ -291,6 +291,7 @@ describe("definition.schema.json", () => {
       [
         ...Object.keys(definition),
         "attachments",
+        "bulk",
         "createdAt",
         "display",
         "externalChanges",

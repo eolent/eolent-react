@@ -136,6 +136,12 @@
       "type": "boolean",
       "description": "Version 2: the records have a history (hub spec/history.md, the operation GET /api/v1/<plural>/{id}/history exists): the record's page gets a History part for a person who holds <Module>.<Plural>.ReadHistory."
     },
+    "bulk": {
+      "type": "object",
+      "description": "Version 2: several records at once (hub spec/many-rows.md): the list's rows can be chosen and then deleted, restored (with softDelete) or changed by a person who holds the permissions for many. change names the fields that one value can be given to in every chosen record.",
+      "additionalProperties": false,
+      "properties": { "change": { "type": "array", "items": { "type": "string" }, "uniqueItems": true } }
+    },
     "search": {
       "type": "boolean",
       "description": "Version 2: the list takes q together with its sort, filters and cursor: the screen of the list gets a search box."

@@ -697,6 +697,56 @@ function titleCode(e: EntityDefinition, display: FieldDefinition, record: string
   return display.reference === undefined ? name : `${record}.${display.name}Name ?? ${name}`;
 }
 
+/** Version 2, `bulk` (hub ADR 0051): who may, and the fields one value can be given to. */
+function bulkHooks(e: EntityDefinition): string {
+  if (e.bulk === undefined) return "";
+  const remove = e.deletePermission === "Delete" ? "" : `, "${e.deletePermission}"`;
+  const change = e.bulk.change ?? [];
+  return [
+    `  const bulkAccess = useBulkAccess("${e.module}.${e.plural}"${remove});`,
+    ...(change.length === 0
+      ? []
+      : [
+          `  const bulkFields = use${e.entity}Specs().filter((spec) => [${change.map((name) => `"${name}"`).join(", ")}].includes(spec.name));`,
+        ]),
+  ].join("\n");
+}
+
+/** The `bulk` of the list page: the calls the entity has. */
+function bulkOption(names: Names, display: FieldDefinition): string {
+  const e = names.definition;
+  if (e.bulk === undefined) return "";
+  const actions = `"/api/v1/${e.apiPath}/actions/`;
+  const items = "body: { items: [...items] }";
+  const row = names.camel;
+  return [
+    "    bulk: {",
+    "      access: bulkAccess,",
+    `      nameOf: (${row}) => ${nameCode(e.module, e.entity, display.name, row)},`,
+    `      versionOf: (${row}) => ${row}.version,`,
+    ...(e.softDelete === true ? ["      deleted: showDeleted,"] : []),
+    ...(e.delete ? [`      deleteMany: (items) => client.post(${actions}delete-many", { ${items} }),`] : []),
+    ...(e.softDelete === true
+      ? [`      restoreMany: (items) => client.post(${actions}restore-many", { ${items} }),`]
+      : []),
+    ...((e.bulk.change ?? []).length === 0
+      ? []
+      : [
+          "      change: {",
+          "        fields: bulkFields,",
+          "        run: (items, name, value) =>",
+          `          client.post(${actions}change-many", {`,
+          "            body: {",
+          "              items: [...items],",
+          `              set: { [name]: converters[name as keyof typeof converters](value) } as operations["${e.operationPrefix}ChangeMany"]["requestBody"]["content"]["application/json"]["set"],`,
+          "            },",
+          "          }),",
+          "      },",
+        ]),
+    "    },",
+  ].join("\n");
+}
+
 function page(names: Names, targets: Map<string, Target>): string {
   const e = names.definition;
   const key = `${names.moduleKey}.${names.camel}`;
@@ -892,6 +942,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     ["@@COLUMNS@@", columns],
     ["@@DEFAULTS@@", defaultsOf(formFieldsOf(fields))],
+    ["@@BULK_HOOKS@@", bulkHooks(e)],
+    ["@@BULK@@", bulkOption(names, display)],
     [
       "@@NEW_SPECS_FILTER@@",
       fields.some((f) => f.readOnly === true) ? ".filter((spec) => spec.readOnly !== true)" : "",
@@ -1188,6 +1240,7 @@ function imports(
       : []),
     "declaredColumns",
     "pageParameters",
+    ...(e.bulk === undefined ? [] : ["useBulkAccess"]),
     ...(hasCreated(e) ? ["useDate"] : []),
     ...(showsMoments(e) ? ["useDateTime"] : []),
     "useListPage",
@@ -2071,6 +2124,8 @@ const lineTokens = new Set([
   "@@EXPORT_NAMES@@",
   "@@IMPORT_HOOK@@",
   "@@IMPORT_ROWS@@",
+  "@@BULK_HOOKS@@",
+  "@@BULK@@",
   "@@DATE_HOOK@@",
   "@@CREATED_COLUMN@@",
   "@@EXTERNAL_LIST@@",

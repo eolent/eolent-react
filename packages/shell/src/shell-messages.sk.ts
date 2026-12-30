@@ -110,6 +110,49 @@ const messages: Readonly<Record<string, string>> = {
   "shell.deleted.purge.title": "Odstrániť tento záznam natrvalo?",
   "shell.deleted.purge.detail": "Záznam sa spolu so súbormi odstráni natrvalo a nemožno ho vrátiť.",
   "shell.deleted.purge.confirm": "Odstrániť natrvalo",
+  "shell.bulk.select": "Výber",
+  "shell.bulk.selectRow": "Vybrať {name}",
+  "shell.bulk.selectAll": "Vybrať všetko",
+  "shell.bulk.group": "Vybrané záznamy",
+  "shell.bulk.selected":
+    "{count, plural, one {# vybraný} few {# vybrané} many {# vybraného} other {# vybraných}}",
+  "shell.bulk.clear": "Zrušiť výber",
+  "shell.bulk.delete": "Odstrániť",
+  "shell.bulk.change": "Zmeniť…",
+  "shell.bulk.tooMany": "Naraz najviac {limit} záznamov.",
+  "shell.bulk.delete.title":
+    "{count, plural, one {Odstrániť # záznam?} few {Odstrániť # záznamy?} many {Odstrániť # záznamu?} other {Odstrániť # záznamov?}}",
+  "shell.bulk.delete.soft":
+    "Odstránia sa spolu: ak to pri jednom nejde, neodstráni sa žiadny. Dajú sa obnoviť v zobrazení Odstránené.",
+  "shell.bulk.delete.hard": "Odstránia sa spolu a natrvalo: ak to pri jednom nejde, neodstráni sa žiadny.",
+  "shell.bulk.delete.done":
+    "{count, plural, one {# záznam odstránený} few {# záznamy odstránené} many {# záznamu odstráneného} other {# záznamov odstránených}}",
+  "shell.bulk.restore.title":
+    "{count, plural, one {Obnoviť # záznam?} few {Obnoviť # záznamy?} many {Obnoviť # záznamu?} other {Obnoviť # záznamov?}}",
+  "shell.bulk.restore.done":
+    "{count, plural, one {# záznam obnovený} few {# záznamy obnovené} many {# záznamu obnoveného} other {# záznamov obnovených}}",
+  "shell.bulk.allOrNone": "Všetky, alebo žiadny.",
+  "shell.bulk.change.title":
+    "{count, plural, one {Zmeniť # záznam} few {Zmeniť # záznamy} many {Zmeniť # záznamu} other {Zmeniť # záznamov}}",
+  "shell.bulk.change.field": "Pole",
+  "shell.bulk.change.apply":
+    "{count, plural, one {Zmeniť # záznam} few {Zmeniť # záznamy} many {Zmeniť # záznamu} other {Zmeniť # záznamov}}",
+  "shell.bulk.change.ask":
+    "{count, plural, one {Zmeniť # záznam?} few {Zmeniť # záznamy?} many {Zmeniť # záznamu?} other {Zmeniť # záznamov?}}",
+  "shell.bulk.change.set":
+    "Pole „{field}“ dostane v každom rovnakú hodnotu. Ak to pri jednom nejde, nezmení sa žiadny.",
+  "shell.bulk.change.clear": "Pole „{field}“ sa v každom vymaže. Ak to pri jednom nejde, nezmení sa žiadny.",
+  "shell.bulk.change.done":
+    "{count, plural, one {# záznam zmenený} few {# záznamy zmenené} many {# záznamu zmeneného} other {# záznamov zmenených}}",
+  "shell.bulk.refused.title": "Nič sa nezmenilo",
+  "shell.bulk.refused.detail":
+    "Nepodarilo sa spracovať: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamov}} z {total}.",
+  "shell.bulk.refused.more": "Chyby má viac záznamov, než je uvedených.",
+  "shell.bulk.refused.deselect": "Zrušiť ich výber",
+  "shell.bulk.refused.dismiss": "Zavrieť",
+  "shell.bulk.error.notFound": "Záznam už neexistuje, alebo ho nesmiete meniť.",
+  "shell.bulk.error.stale": "Medzitým ho zmenil niekto iný.",
+  "shell.bulk.error.refused": "Odmietnuté ({code}).",
   "shell.deleted.undo": "Späť",
   "shell.deleted.none": "Žiadne odstránené záznamy.",
   "shell.deleted.banner.title": "Tento záznam bol odstránený",
