@@ -129,3 +129,15 @@ describe("a reference to an entity of another module", () => {
     expect(() => parseDefinition(referring('x"); alert(1); ("'))).toThrow("module of references.groupId");
   });
 });
+
+describe("a moment in a list", () => {
+  it("is written for the reader's culture, and a page without one asks for no such hook", () => {
+    const text = page({
+      ...product,
+      fields: [...product.fields, { name: "soldAt", type: "datetime", required: false }],
+    });
+    expect(text).toContain("const dateTime = useDateTime();");
+    expect(text).toContain("cell: (product) => dateTime(textOf(product.soldAt)),");
+    expect(page(product)).not.toContain("useDateTime");
+  });
+});

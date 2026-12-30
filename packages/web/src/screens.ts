@@ -569,6 +569,8 @@ function column(
       "        </RecordLink>",
       "      ),",
     );
+  } else if (field.type === "datetime") {
+    lines.push(`      cell: (${row}) => dateTime(textOf(${value})),`);
   } else {
     const [first, ...rest] = plainValue(field, value, key, targets, "      ");
     lines.push(
@@ -641,6 +643,11 @@ export const namesOf = (target: ReferenceTargetDefinition): string =>
 /** Whether the records carry `createdAt`; the deleted list of a soft-deletable entity uses the date too. */
 export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false || e.softDelete === true;
 
+const showsMoments = (e: EntityDefinition): boolean => {
+  const display = displayOf(e).name;
+  return shownOf(e).some((f) => f.type === "datetime" && f.name !== display);
+};
+
 /** The title of the open record: its name; for a key that is a reference, the name its load read. */
 function titleCode(e: EntityDefinition, display: FieldDefinition, record: string): string {
   const name = nameCode(e.module, e.entity, display.name, record);
@@ -662,6 +669,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     for (const field of formFieldsOf(fields)) used.add(converter(field));
   }
   const shown = shownOf(e);
+  // A moment in a list is written for the reader's culture, as on the record's page.
+  const moments = showsMoments(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
     .map((f) => column(names, f, f.name === display.name, key, targets))
@@ -738,6 +747,7 @@ function page(names: Names, targets: Map<string, Target>): string {
         "declared",
         "t",
         ...(hasCreated(e) ? ["date"] : []),
+        ...(moments ? ["dateTime"] : []),
         ...namedTargets.map(namesOf),
         ...filterLookups.map(optionsOf),
         ...owner.columnDeps,
@@ -815,7 +825,13 @@ function page(names: Names, targets: Map<string, Target>): string {
       "@@NEW_SPECS_FILTER@@",
       fields.some((f) => f.readOnly === true) ? ".filter((spec) => spec.readOnly !== true)" : "",
     ],
-    ["@@DATE_HOOK@@", hasCreated(e) ? "  const date = useDate();" : ""],
+    [
+      "@@DATE_HOOK@@",
+      [
+        ...(hasCreated(e) ? ["  const date = useDate();"] : []),
+        ...(moments ? ["  const dateTime = useDateTime();"] : []),
+      ].join("\n"),
+    ],
     [
       "@@CREATED_COLUMN@@",
       hasCreated(e)
@@ -1099,6 +1115,7 @@ function imports(
     "declaredColumns",
     "pageParameters",
     ...(hasCreated(e) ? ["useDate"] : []),
+    ...(showsMoments(e) ? ["useDateTime"] : []),
     "useListPage",
     "useT",
     ...owner.imports.shell,
