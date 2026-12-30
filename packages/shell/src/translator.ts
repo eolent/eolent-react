@@ -361,7 +361,12 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "The file has {count} rows and the limit is {limit}. Split it into smaller files.",
   "shell.import.problem.tooLarge": "The file is too large. Split it into smaller files.",
-  "shell.import.problem.unreadable": "The file could not be read. Is it an Excel file (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "The file could not be read. Save it as an Excel workbook (.xlsx) and choose it again.",
+  "shell.import.problem.csv":
+    "A .csv file cannot be imported. Save it as an Excel workbook (.xlsx) and choose it again.",
+  "shell.import.problem.notXlsx":
+    "This is not an Excel workbook (.xlsx). Save it as an Excel workbook (.xlsx) and choose it again.",
   "shell.import.problem.forbidden": "You are not allowed to import into this list.",
   "shell.import.problem.serverLimit":
     "The server takes fewer rows at once than this file has. Split it into smaller files.",
@@ -378,13 +383,15 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.import.cell.option": "Use one of: {options}.",
   "shell.import.cell.guid": "Not an identifier.",
   "shell.import.cell.bool": "Write {yes} or {no}.",
-  "shell.import.cell.integer": "Not a whole number.",
-  "shell.import.cell.decimal": "Not a number that can be read in one way.",
-  "shell.import.cell.date": "Not a date, or it can be read two ways. Write it as 2026-03-04.",
-  "shell.import.cell.datetime": "Not a date and time. Write it as 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Not a whole number. Write it like {example}.",
+  "shell.import.cell.decimal": "Not a number that can be read in one way. Write it like {example}.",
+  "shell.import.cell.date": "Not a date, or it can be read two ways. Write it like {example} or 2026-03-25.",
+  "shell.import.cell.datetime": "Not a date and time. Write it like {example}.",
   "shell.import.code.required": "This value is required.",
   "shell.import.code.invalid": "The value is not valid.",
   "shell.import.code.duplicate": "This record is already there, or twice in the file.",
+  "shell.import.code.duplicateRows": "Rows {rows} of the file are the same record. Keep one of them.",
+  "shell.import.code.exists": "A record with this value is already there.",
   "shell.import.code.ambiguous": "More than one record matches. Write its key instead.",
   "shell.import.code.unknown": "No record or value matches.",
 };
@@ -583,7 +590,12 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.import.problem.missingColumns": "Chybějící povinné sloupce: {names}.",
   "shell.import.problem.tooMany": "Soubor má {count} řádků a limit je {limit}. Rozdělte ho na menší soubory.",
   "shell.import.problem.tooLarge": "Soubor je příliš velký. Rozdělte ho na menší soubory.",
-  "shell.import.problem.unreadable": "Soubor nelze přečíst. Je to soubor Excelu (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Soubor nelze přečíst. Uložte ho jako sešit Excelu (.xlsx) a vyberte znovu.",
+  "shell.import.problem.csv":
+    "Soubor .csv nelze importovat. Uložte ho jako sešit Excelu (.xlsx) a vyberte znovu.",
+  "shell.import.problem.notXlsx":
+    "Toto není sešit Excelu (.xlsx). Uložte soubor jako sešit Excelu (.xlsx) a vyberte ho znovu.",
   "shell.import.problem.forbidden": "Do tohoto seznamu nesmíte importovat.",
   "shell.import.problem.serverLimit":
     "Server přijímá najednou méně řádků, než má tento soubor. Rozdělte ho na menší soubory.",
@@ -600,13 +612,17 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.import.cell.option": "Použijte jednu z hodnot: {options}.",
   "shell.import.cell.guid": "Toto není identifikátor.",
   "shell.import.cell.bool": "Napište {yes} nebo {no}.",
-  "shell.import.cell.integer": "Toto není celé číslo.",
-  "shell.import.cell.decimal": "Toto není číslo, které lze číst jediným způsobem.",
-  "shell.import.cell.date": "Toto není datum, nebo ho lze číst dvěma způsoby. Napište ho jako 2026-03-04.",
-  "shell.import.cell.datetime": "Toto není datum a čas. Napište je jako 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Toto není celé číslo. Napište ho například jako {example}.",
+  "shell.import.cell.decimal":
+    "Toto není číslo, které lze číst jediným způsobem. Napište ho například jako {example}.",
+  "shell.import.cell.date":
+    "Toto není datum, nebo ho lze číst dvěma způsoby. Napište ho například jako {example} nebo 2026-03-25.",
+  "shell.import.cell.datetime": "Toto není datum a čas. Napište je například jako {example}.",
   "shell.import.code.required": "Tato hodnota je povinná.",
   "shell.import.code.invalid": "Hodnota není platná.",
   "shell.import.code.duplicate": "Tento záznam už existuje, nebo je v souboru dvakrát.",
+  "shell.import.code.duplicateRows": "Řádky {rows} souboru jsou tentýž záznam. Ponechte jen jeden.",
+  "shell.import.code.exists": "Záznam s touto hodnotou už existuje.",
   "shell.import.code.ambiguous": "Odpovídá více záznamů. Napište jeho klíč.",
   "shell.import.code.unknown": "Žádný záznam ani hodnota neodpovídá.",
 };

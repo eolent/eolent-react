@@ -188,7 +188,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "ファイルは {count} 行ですが、上限は {limit} 行です。小さいファイルに分けてください。",
   "shell.import.problem.tooLarge": "ファイルが大きすぎます。小さいファイルに分けてください。",
-  "shell.import.problem.unreadable": "ファイルを読み込めませんでした。Excel ファイル (.xlsx) ですか？",
+  "shell.import.problem.unreadable":
+    "ファイルを読み取れませんでした。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
+  "shell.import.problem.csv":
+    ".csv ファイルはインポートできません。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
+  "shell.import.problem.notXlsx":
+    "これは Excel ブック（.xlsx）ではありません。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
   "shell.import.problem.forbidden": "この一覧へのインポートは許可されていません。",
   "shell.import.problem.serverLimit":
     "サーバーが一度に受け付ける行数を超えています。小さいファイルに分けてください。",
@@ -206,13 +211,16 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.option": "次のいずれかを入力してください: {options}。",
   "shell.import.cell.guid": "識別子ではありません。",
   "shell.import.cell.bool": "{yes} か {no} を入力してください。",
-  "shell.import.cell.integer": "整数ではありません。",
-  "shell.import.cell.decimal": "一通りに読める数値ではありません。",
-  "shell.import.cell.date": "日付ではないか、二通りに読めます。2026-03-04 の形式で入力してください。",
-  "shell.import.cell.datetime": "日時ではありません。2026-03-04 15:30 の形式で入力してください。",
+  "shell.import.cell.integer": "整数ではありません。{example} のように入力してください。",
+  "shell.import.cell.decimal": "数値として一通りに読み取れません。{example} のように入力してください。",
+  "shell.import.cell.date":
+    "日付ではないか、二通りに読めます。{example} または 2026-03-25 のように入力してください。",
+  "shell.import.cell.datetime": "日付と時刻ではありません。{example} のように入力してください。",
   "shell.import.code.required": "この値は必須です。",
   "shell.import.code.invalid": "値が正しくありません。",
   "shell.import.code.duplicate": "このレコードはすでに存在するか、ファイル内で重複しています。",
+  "shell.import.code.duplicateRows": "ファイルの {rows} 行目は同じレコードです。1 行だけ残してください。",
+  "shell.import.code.exists": "この値のレコードはすでに存在します。",
   "shell.import.code.ambiguous": "複数のレコードが一致します。キーを入力してください。",
   "shell.import.code.unknown": "一致するレコードや値がありません。",
 };

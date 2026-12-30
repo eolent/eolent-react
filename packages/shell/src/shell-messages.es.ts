@@ -190,7 +190,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "El archivo tiene {count} filas y el límite es {limit}. Divídalo en archivos más pequeños.",
   "shell.import.problem.tooLarge": "El archivo es demasiado grande. Divídalo en archivos más pequeños.",
-  "shell.import.problem.unreadable": "No se pudo leer el archivo. ¿Es un archivo de Excel (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "No se pudo leer el archivo. Guárdelo como libro de Excel (.xlsx) y vuelva a elegirlo.",
+  "shell.import.problem.csv":
+    "No se puede importar un archivo .csv. Guárdelo como libro de Excel (.xlsx) y vuelva a elegirlo.",
+  "shell.import.problem.notXlsx":
+    "Esto no es un libro de Excel (.xlsx). Guarde el archivo como libro de Excel (.xlsx) y vuelva a elegirlo.",
   "shell.import.problem.forbidden": "No tiene permiso para importar en esta lista.",
   "shell.import.problem.serverLimit":
     "El servidor admite a la vez menos filas de las que tiene este archivo. Divídalo en archivos más pequeños.",
@@ -209,13 +214,17 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.option": "Use uno de estos: {options}.",
   "shell.import.cell.guid": "No es un identificador.",
   "shell.import.cell.bool": "Escriba {yes} o {no}.",
-  "shell.import.cell.integer": "No es un número entero.",
-  "shell.import.cell.decimal": "No es un número que se pueda leer de una sola forma.",
-  "shell.import.cell.date": "No es una fecha, o se puede leer de dos formas. Escríbala como 2026-03-04.",
-  "shell.import.cell.datetime": "No es una fecha y hora. Escríbala como 2026-03-04 15:30.",
+  "shell.import.cell.integer": "No es un número entero. Escríbalo así: {example}.",
+  "shell.import.cell.decimal":
+    "No es un número que se pueda leer de una sola forma. Escríbalo así: {example}.",
+  "shell.import.cell.date":
+    "No es una fecha, o se puede leer de dos formas. Escríbala así: {example} o 2026-03-25.",
+  "shell.import.cell.datetime": "No es una fecha con hora. Escríbala así: {example}.",
   "shell.import.code.required": "Este valor es obligatorio.",
   "shell.import.code.invalid": "El valor no es válido.",
   "shell.import.code.duplicate": "Este registro ya existe o está dos veces en el archivo.",
+  "shell.import.code.duplicateRows": "Las filas {rows} del archivo son el mismo registro. Deje solo una.",
+  "shell.import.code.exists": "Ya existe un registro con este valor.",
   "shell.import.code.ambiguous": "Coincide más de un registro. Escriba su clave.",
   "shell.import.code.unknown": "No coincide ningún registro ni valor.",
 };

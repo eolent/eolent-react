@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decimalText, headersOf, rowsOf, typedDate, typedNumber } from "./import-rows.ts";
+import { decimalText, headersOf, rowsOf, typedDate, typedExamples, typedNumber } from "./import-rows.ts";
 import type { ImportColumn } from "./import-types.ts";
 import type { SheetCell, SheetContents } from "./xlsx-read.ts";
 
@@ -159,4 +159,23 @@ it("keeps what each cell holds as the person typed it, cut when long and empty w
     { code: "a" },
   ]);
   expect(result.errors).toEqual([{ row: 2, column: "Count", value: "1,5", message: "integer" }]);
+});
+
+describe("the examples of a refusal", () => {
+  it("are themselves read, in every language of the kit", () => {
+    for (const culture of ["en", "cs", "de", "es", "fr", "it", "ja", "nl", "pl", "pt-BR", "sk", "zh-Hans"]) {
+      const examples = typedExamples(culture);
+      expect(typedNumber(examples.integer, culture), `${culture} ${examples.integer}`).toBe("1200");
+      expect(typedNumber(examples.decimal, culture), `${culture} ${examples.decimal}`).toBe("1234.5");
+      expect(typedDate(examples.date, culture), `${culture} ${examples.date}`).toMatchObject({
+        year: 2026,
+        month: 3,
+        day: 25,
+      });
+      expect(typedDate(examples.datetime, culture), `${culture} ${examples.datetime}`).toMatchObject({
+        hour: 14,
+        minute: 30,
+      });
+    }
+  });
 });

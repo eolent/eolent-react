@@ -253,7 +253,7 @@ describe("Import from Excel", () => {
       .filter((cells) => cells.length === 4);
     // The amount of sheet row 2 is wrong here already; the server's word about the same cell is not repeated.
     expect(rows).toEqual([
-      ["2", "Amount", "abc", "Not a number that can be read in one way."],
+      ["2", "Amount", "abc", "Not a number that can be read in one way. Write it like 1,234.50."],
       ["4", "Partner", "Nobody", "No partner is called Nobody."],
     ]);
     expect(screen.getByText("There are more errors than the server listed.")).toBeTruthy();
@@ -312,6 +312,40 @@ describe("Import from Excel", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/creates the rows again/)).toBeNull();
+  });
+
+  it("says what to do with a file that is not a workbook", async () => {
+    const { sent } = setup(ok);
+    await choose(new File(["Number;Amount\n1;2"], "contracts.csv"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "A .csv file cannot be imported. Save it as",
+    );
+    fireEvent.change(input(), { target: { files: [new File(["x"], "contracts.ods")] } });
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain(
+        "This is not an Excel workbook (.xlsx). Save it as",
+      );
+    });
+    fireEvent.change(input(), { target: { files: [new File(["x"], "broken.xlsx")] } });
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("The file could not be read. Save it as");
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("tells rows that are one record in the file from a record that is there already", async () => {
+    const duplicate = (row: number) => ({ row, field: "number", code: "Eolent.Validation.Duplicate" });
+    setup(() => ({
+      wouldCreate: 0,
+      skipped: 0,
+      errors: [duplicate(1), duplicate(2), duplicate(3)],
+    }));
+    await choose(await file([["A-1", null, null], ["B-2", null, null], [], ["a-1 ", null, null]]));
+    await screen.findByText(/3 rows are wrong/);
+    expect(screen.getAllByText("Rows 2, 5 of the file are the same record. Keep one of them.")).toHaveLength(
+      2,
+    );
+    expect(screen.getByText("A record with this value is already there.")).toBeTruthy();
   });
 
   it("is offered on a page that lays itself out, with `ListImport`", async () => {
