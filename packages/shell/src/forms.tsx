@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Fragment, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import {
   Alert,
   AlertDescription,
@@ -8,6 +8,7 @@ import {
   Button,
   Checkbox,
   Code,
+  CodeBlock,
   Columns,
   Detail,
   DetailList,
@@ -27,6 +28,8 @@ import {
 } from "@eolent/ui";
 import { useResource } from "./data.tsx";
 import { useCulture, useDate, useDateTime, useT } from "./i18n.tsx";
+import { errorWithin } from "./field-errors.ts";
+import { jsonProblem, jsonText } from "./json-field.ts";
 import { RecordLink } from "./router.tsx";
 import type { Translator } from "./translator.ts";
 import { ProblemAlert, useCopy } from "./problem.tsx";
@@ -38,9 +41,22 @@ import { ProblemAlert, useCopy } from "./problem.tsx";
 export interface FieldSpecBase {
   readonly name: string;
   readonly label: string;
-  /** `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge. */
+  /**
+   * `json` is a JSON field (hub spec/api-conventions.md, "JSON fields"): the form edits it as text in a fixed-width box and refuses what is not a JSON object before it is sent (`jsonOrNull` makes the value of the request from it, `jsonText` the text from a record's value), and the read view shows it formatted in a `CodeBlock`. `maxLength` counts the characters without white space. No list has a column for it.
+   *
+   * `decimal` and `integer` are text boxes for numbers: a numeric keyboard on a phone, right-aligned digits; what is typed is still sent as text for the backend to judge.
+   */
   readonly type?:
-    "text" | "email" | "textarea" | "select" | "date" | "datetime" | "decimal" | "integer" | "checkbox";
+    | "text"
+    | "email"
+    | "textarea"
+    | "json"
+    | "select"
+    | "date"
+    | "datetime"
+    | "decimal"
+    | "integer"
+    | "checkbox";
   /** For a `select`: its choices. The read view (`RecordFields`) shows the label of the value too, for any display kind but `secret`. */
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** For a text field: values to suggest while typing (a country, a currency), shown by the browser as a list that narrows with the typing. The field stays free text, so any other value is still sent and the backend judges it. */
@@ -162,7 +178,7 @@ export function Fields(props: {
   const { loose, groups } = groupSpecs(props.specs);
   const invalid = [loose, ...groups.map(([, specs]) => specs)]
     .flat()
-    .filter((spec) => props.errors[spec.name] !== undefined)
+    .filter((spec) => errorOf(spec, props.errors) !== undefined)
     .map((spec) => spec.name);
   const invalidKey = invalid.join("|");
   const { prefix } = props;
@@ -179,8 +195,15 @@ export function Fields(props: {
   const Wrapper = props.columns === 2 ? TwoColumns : Fragment;
   const field = (spec: FieldSpec): ReactNode => {
     const id = `${props.prefix}-${spec.name}`;
-    const error = props.errors[spec.name];
+    const error = errorOf(spec, props.errors);
     const value = props.values[spec.name] ?? "";
+    // A `CodeBlock` draws its own label.
+    if (spec.type === "json" && spec.readOnly === true) {
+      const record = (props.record ?? {}) as Readonly<Record<string, unknown>>;
+      if (!isEmpty(record[spec.name])) {
+        return <JsonBlock key={spec.name} id={id} spec={spec} value={record[spec.name]} />;
+      }
+    }
     if (spec.picker !== undefined && spec.readOnly !== true) {
       return (
         <Fragment key={spec.name}>
@@ -213,16 +236,17 @@ export function Fields(props: {
         help={spec.help}
         error={error}
         required={spec.required}
-        wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
+        wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea" || spec.type === "json")}
       >
         {spec.readOnly === true ? (
           // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
           <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
             <RecordValue spec={spec} record={props.record ?? props.values} />
           </Text>
-        ) : spec.type === "textarea" ? (
+        ) : spec.type === "textarea" || spec.type === "json" ? (
           <Textarea
             {...common}
+            {...(spec.type === "json" ? { mono: true, rows: 8, spellCheck: false, autoComplete: "off" } : {})}
             onChange={(event) => {
               props.onChange(spec.name, event.target.value);
             }}
@@ -307,6 +331,39 @@ export function Fields(props: {
   );
 }
 
+/** The message under a field: its own, and for a JSON field also one of a part of its value (`/attributes/colour`), which names the part. */
+function errorOf(spec: FieldSpec, errors: Readonly<Record<string, string>>): string | undefined {
+  const own = errors[spec.name];
+  if (own !== undefined || spec.type !== "json") {
+    return own;
+  }
+  const part = errorWithin(spec.name, errors);
+  return part === undefined ? undefined : `${part[0].slice(spec.name.length + 1)}: ${part[1]}`;
+}
+
+/** The value of a JSON field as the read view shows it: formatted, its first lines, with _Expand_ and _Copy_. */
+function JsonBlock(props: {
+  readonly id: string;
+  readonly spec: FieldSpec;
+  readonly value: unknown;
+}): ReactNode {
+  const t = useT();
+  return (
+    <CodeBlock
+      id={props.id}
+      label={props.spec.label}
+      title={props.spec.label}
+      value={jsonText(props.value)}
+      labels={{
+        expand: t("shell.code.expand"),
+        copy: t("shell.code.copy"),
+        copied: t("shell.code.copied"),
+        done: t("shell.code.done"),
+      }}
+    />
+  );
+}
+
 /** The fields without a group, and the groups by their titles in the order their first fields come in. */
 function groupSpecs(specs: readonly FieldSpec[]): {
   readonly loose: readonly FieldSpec[];
@@ -335,6 +392,8 @@ function TwoColumns(props: { readonly children?: ReactNode }): ReactNode {
 export function FormActions(props: { readonly children?: ReactNode }): ReactNode {
   return <DialogFooter>{props.children}</DialogFooter>;
 }
+
+export { jsonOrNull, jsonText } from "./json-field.ts";
 
 type Translate = Translator["t"];
 
@@ -383,6 +442,11 @@ export function validateValues(
       found[spec.name] = t("shell.validation.email");
     } else if (spec.format === "guid" && !guidPattern.test(value)) {
       found[spec.name] = t("shell.validation.guid");
+    } else if (type === "json") {
+      const problem = jsonProblem(value, spec.maxLength, t);
+      if (problem !== undefined) {
+        found[spec.name] = problem;
+      }
     } else if (spec.maxLength !== undefined && value.length > spec.maxLength) {
       found[spec.name] = t("shell.validation.maxLength", { max: spec.maxLength });
     }
@@ -695,6 +759,7 @@ export function RecordFields(props: {
   readonly columns?: 1 | 2;
 }): ReactNode {
   const record = props.record as Readonly<Record<string, unknown>>;
+  const idPrefix = useId();
   const detail = (spec: FieldSpec): ReactNode => (
     <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
       <RecordValue spec={spec} record={record} />
@@ -706,9 +771,23 @@ export function RecordFields(props: {
       ) : null}
     </Detail>
   );
-  const list = (specs: readonly FieldSpec[]): ReactNode => (
-    <DetailList columns={props.columns === 1 ? 1 : { sm: 2 }}>{specs.map(detail)}</DetailList>
-  );
+  // A JSON value is a block of its own under the list, with its own label; an empty one is a dash in the list like any field.
+  const isBlock = (spec: FieldSpec): boolean => spec.type === "json" && !isEmpty(record[spec.name]);
+  const list = (specs: readonly FieldSpec[]): ReactNode => {
+    const rows = specs.filter((spec) => !isBlock(spec));
+    const table = <DetailList columns={props.columns === 1 ? 1 : { sm: 2 }}>{rows.map(detail)}</DetailList>;
+    const blocks = specs.filter(isBlock);
+    return blocks.length === 0 ? (
+      table
+    ) : (
+      <Stack>
+        {rows.length === 0 ? null : table}
+        {blocks.map((spec) => (
+          <JsonBlock key={spec.name} id={`${idPrefix}-${spec.name}`} spec={spec} value={record[spec.name]} />
+        ))}
+      </Stack>
+    );
+  };
   const { loose, groups } = groupSpecs(props.specs.filter((spec) => spec.formOnly !== true));
   if (groups.length === 0) {
     return list(loose);
@@ -782,6 +861,7 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
   const dateTime = useDateTime();
   const { spec } = props;
   const record = props.record as Readonly<Record<string, unknown>>;
+  const id = useId();
   if (spec.secret === true) {
     // The value itself is never read: only the flag the record sends beside it.
     const set = spec.setField !== undefined && record[spec.setField] === true;
@@ -790,6 +870,9 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
   const value = record[spec.name];
   if (isEmpty(value)) {
     return <EmptyValue />;
+  }
+  if (spec.type === "json") {
+    return <JsonBlock id={id} spec={spec} value={value} />;
   }
   // A text of several lines reads in its lines, as it was typed.
   if (spec.type === "textarea" && typeof value === "string" && value.includes("\n")) {

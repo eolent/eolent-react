@@ -3,14 +3,15 @@
 // operation ids come from the backend, because each stack names them its own way.
 
 /** The types a field can have (the command lines' `--field name:type`). */
-export type FieldType = "string" | "int" | "long" | "decimal" | "bool" | "date" | "datetime" | "guid";
+export type FieldType =
+  "string" | "int" | "long" | "decimal" | "bool" | "date" | "datetime" | "guid" | "json";
 
 export interface FieldDefinition {
   /** The name on the wire (camelCase). */
   readonly name: string;
   readonly type: FieldType;
   readonly required: boolean;
-  /** The longest text of a string field. */
+  /** The longest text of a string field; of a `json` field, the most characters its value takes without white space. */
   readonly length?: number;
   /** A string field of long text: a textarea, no column of a list, and never what names a row. */
   readonly long?: boolean;
@@ -131,7 +132,17 @@ export interface EntityDefinition {
   readonly importKey?: string;
 }
 
-const types: readonly FieldType[] = ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"];
+const types: readonly FieldType[] = [
+  "string",
+  "int",
+  "long",
+  "decimal",
+  "bool",
+  "date",
+  "datetime",
+  "guid",
+  "json",
+];
 const pascal = /^[A-Z][A-Za-z0-9]*$/;
 const camel = /^[a-z][A-Za-z0-9]*$/;
 // The names go into TypeScript string literals and URLs as they are, so each has a shape with nothing to escape.
@@ -153,6 +164,9 @@ export function listQuery(definition: EntityDefinition): string {
     ? "{ ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) }"
     : "pageParameters(query, 25)";
 }
+
+/** Whether a list can have a column of the field: neither long text nor a JSON field, which the items of a list do not carry. */
+export const listed = (field: FieldDefinition): boolean => field.long !== true && field.type !== "json";
 
 /** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other, long text never. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
@@ -376,6 +390,13 @@ export function parseDefinition(json: unknown): EntityDefinition {
       problem(`${field.name} refers to ${String(field.reference)}, which references does not describe`);
   }
   if (d.display !== undefined && !shaped(d.display, "display")) problem("display must be a camelCase name");
+  if (
+    definition.display !== undefined &&
+    definition.fields.some((f) => f.name === definition.display && f.type === "json")
+  )
+    problem(
+      `display names ${definition.display}, a JSON field, which never names a row: name another field, or "id" for a short id`,
+    );
   // Long text is never what names a row, whichever way the name is chosen.
   const isLong = (name: string): boolean => definition.fields.some((f) => f.name === name && f.long === true);
   if (definition.display !== undefined && isLong(definition.display))

@@ -3,6 +3,7 @@
  * nothing; loaded only when a person imports.
  */
 import type { ImportColumn } from "./import-types.ts";
+import { jsonOrNull, jsonProblem } from "./json-field.ts";
 import type { MessageValues } from "./translator.ts";
 import type { SheetCell, SheetContents } from "./xlsx-read.ts";
 
@@ -381,6 +382,14 @@ function converter(
       return text === undefined ? wrong("dateAsText") : { value: text };
     }
     switch (column.type) {
+      case "json": {
+        if (typed === undefined) {
+          return wrong("json");
+        }
+        // The rules of the form; how long the value may be is not in the description of the import, so the server says that.
+        const problem = jsonProblem(typed, undefined, t);
+        return problem === undefined ? { value: jsonOrNull(typed) } : { error: problem };
+      }
       case "guid":
         return typed !== undefined && guid.test(typed) ? { value: typed } : wrong("guid");
       case "bool": {
