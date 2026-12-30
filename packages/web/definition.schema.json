@@ -101,6 +101,12 @@
       "type": "boolean",
       "description": "false when the records carry no createdAt (an imported table without such a column): the list then has no Created column."
     },
+    "columns": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "The columns of the list after the display field, in their order: names of fields and createdAt. A list has a filter only on a column it shows. Left out, the list shows the first fields, then Created."
+    },
     "listFilters": {
       "type": "boolean",
       "description": "false when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to."

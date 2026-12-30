@@ -61,11 +61,18 @@ export function withoutUnusedTextOf(text: string): string {
   });
 }
 
-/** The fields the list shows: the display first, then the others in order, as many as there are columns; long text is no column. */
+/** The fields the list shows: the display first, then those `columns` names, in its order; without it the others in order, as many as there are columns. Long text is no column. */
 const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
-  return [display, ...e.fields.filter((f) => f.name !== display.name && f.long !== true)].slice(0, columns);
+  const others = e.fields.filter((f) => f.name !== display.name && f.long !== true);
+  return e.columns === undefined
+    ? [display, ...others].slice(0, columns)
+    : [display, ...e.columns.flatMap((name) => others.filter((f) => f.name === name))];
 };
+
+/** Whether the list has a _Created_ column: the records carry `createdAt` and `columns`, where the definition says them, names it. */
+const listsCreated = (e: EntityDefinition): boolean =>
+  hasCreated(e) && (e.columns?.includes("createdAt") ?? true);
 
 /** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
 const namedTargetsOf = (targets: Map<string, Target>, shown: readonly FieldDefinition[]): Target[] =>
@@ -672,8 +679,18 @@ function page(names: Names, targets: Map<string, Target>): string {
   // A moment in a list is written for the reader's culture, as on the record's page.
   const moments = showsMoments(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
-  const columns = shown
-    .map((f) => column(names, f, f.name === display.name, key, targets))
+  const cells = shown.map((f) => column(names, f, f.name === display.name, key, targets));
+  const createdColumn = `id: "createdAt", header: t("shell.grid.created"), cell: (${names.camel}) => date(${names.camel}.createdAt)`;
+  // Where the definition says the columns, the moment of creation stands where it is named among them.
+  if (e.columns !== undefined && listsCreated(e)) {
+    const before = e.columns.slice(0, e.columns.indexOf("createdAt"));
+    cells.splice(
+      1 + shown.slice(1).filter((f) => before.includes(f.name)).length,
+      0,
+      `    { ${createdColumn} },`,
+    );
+  }
+  const columns = cells
     .concat(
       owner.column === ""
         ? []
@@ -752,7 +769,7 @@ function page(names: Names, targets: Map<string, Target>): string {
       [
         "declared",
         "t",
-        ...(hasCreated(e) ? ["date"] : []),
+        ...(listsCreated(e) ? ["date"] : []),
         ...(moments ? ["dateTime"] : []),
         ...namedTargets.map(namesOf),
         ...filterLookups.map(optionsOf),
@@ -834,16 +851,11 @@ function page(names: Names, targets: Map<string, Target>): string {
     [
       "@@DATE_HOOK@@",
       [
-        ...(hasCreated(e) ? ["  const date = useDate();"] : []),
+        ...(listsCreated(e) ? ["  const date = useDate();"] : []),
         ...(moments ? ["  const dateTime = useDateTime();"] : []),
       ].join("\n"),
     ],
-    [
-      "@@CREATED_COLUMN@@",
-      hasCreated(e)
-        ? `        { id: "createdAt", header: t("shell.grid.created"), cell: (${names.camel}) => date(${names.camel}.createdAt) },`
-        : "",
-    ],
+    ["@@CREATED_COLUMN@@", e.columns === undefined && hasCreated(e) ? `        { ${createdColumn} },` : ""],
     ["@@REMOVE_PERMISSION@@", removePermission],
   ]);
   let template = resource("page.tsx");
@@ -1120,7 +1132,7 @@ function imports(
       : []),
     "declaredColumns",
     "pageParameters",
-    ...(hasCreated(e) ? ["useDate"] : []),
+    ...(listsCreated(e) ? ["useDate"] : []),
     ...(showsMoments(e) ? ["useDateTime"] : []),
     "useListPage",
     "useT",
