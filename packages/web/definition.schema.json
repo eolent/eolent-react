@@ -64,6 +64,14 @@
         "$ref": "#/$defs/field"
       }
     },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/group"
+      },
+      "description": "Version 2: fields shown together under a title on the form and on the record's page, in this order, after the fields in no group."
+    },
     "lookup": {
       "type": "boolean",
       "description": "Version 2: a lookup, a short list a tenant manages (a category, a priority), with the required fields code and name (string; name names a row) and sortOrder (int). A reference to it is picked with a select of all its rows, by sortOrder."
@@ -130,6 +138,42 @@
       "type": "string",
       "pattern": "^[A-Z][A-Za-z0-9]*$"
     },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "title", "fields"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "description": "Part of the title's message key."
+        },
+        "title": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["en"],
+          "properties": {
+            "en": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cs": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "description": "The wire names of its fields; a field is in one group at most."
+        }
+      }
+    },
     "field": {
       "type": "object",
       "additionalProperties": false,
@@ -150,6 +194,10 @@
           "type": "integer",
           "minimum": 1,
           "description": "The longest text of a string field."
+        },
+        "long": {
+          "type": "boolean",
+          "description": "A string field of long text: a textarea on the form, no column of a list or of a section, and never what names a row."
         },
         "reference": {
           "$ref": "#/$defs/pascal",

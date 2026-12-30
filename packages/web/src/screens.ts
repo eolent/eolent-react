@@ -61,10 +61,10 @@ export function withoutUnusedTextOf(text: string): string {
   });
 }
 
-/** The fields the list shows: the display first, then the others in order, as many as there are columns. */
+/** The fields the list shows: the display first, then the others in order, as many as there are columns; long text is no column. */
 const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
-  return [display, ...e.fields.filter((f) => f.name !== display.name)].slice(0, columns);
+  return [display, ...e.fields.filter((f) => f.name !== display.name && f.long !== true)].slice(0, columns);
 };
 
 /** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
@@ -356,7 +356,12 @@ export function spec(field: FieldDefinition, key: string, read = ""): string {
   let type: string | undefined;
   switch (field.type) {
     case "string":
-      type = lengthOf(field) > 200 ? "textarea" : field.name.toLowerCase() === "email" ? "email" : undefined;
+      type =
+        field.long === true || lengthOf(field) > 200
+          ? "textarea"
+          : field.name.toLowerCase() === "email"
+            ? "email"
+            : undefined;
       break;
     case "int":
     case "long":
@@ -382,6 +387,25 @@ export function spec(field: FieldDefinition, key: string, read = ""): string {
     field.type === "string" && lengthOf(field) > 0 ? `, maxLength: ${String(lengthOf(field))}` : "";
   const format = field.type === "guid" ? ', format: "guid"' : "";
   return `{ name: "${field.name}", label: t("${key}.field.${field.name}")${type === undefined ? "" : `, type: "${type}"`}${required}${maxLength}${format}${read} },`;
+}
+
+/** The specs of the entity's fields: those in no group first, then those of each group of the definition, in its order, each with its group's title. */
+function specLines(e: EntityDefinition, key: string, line: (field: FieldDefinition) => string): string[] {
+  const groups = e.groups ?? [];
+  const byName = new Map(e.fields.map((f) => [f.name, f]));
+  const grouped = new Set(groups.flatMap((g) => g.fields));
+  return [
+    ...e.fields.filter((f) => !grouped.has(f.name)).map(line),
+    ...groups.flatMap((g) =>
+      g.fields.flatMap((name) => {
+        const field = byName.get(name);
+        // The owner's property is named in the definition of some backends, and is not one of the user's fields.
+        return field === undefined
+          ? []
+          : [line(field).replace(/ \},$/, `, group: t("${key}.group.${g.name}") },`)];
+      }),
+    ),
+  ];
 }
 
 /** The name of the loaded record's property that holds the name of the record a reference points at (`ticketIdName`). */
@@ -754,7 +778,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     [
       "@@SPECS@@",
       [
-        ...e.fields.map((f) => "    " + spec(f, key, readSide(names, f, targets.get(f.name)))),
+        ...specLines(e, key, (f) => "    " + spec(f, key, readSide(names, f, targets.get(f.name)))),
         ...(e.owner === undefined ? [] : ["    ...owner,"]),
       ].join("\n"),
     ],
@@ -1400,6 +1424,7 @@ function messages(names: Names): string {
   const ownerLabel = e.owner === undefined ? undefined : ownerLabels(e.owner);
   if (ownerLabel !== undefined) en.push([`${key}.field.${ownerLabel.name}`, ownerLabel.en]);
   en.push(...valueLabels(key, e.fields));
+  en.push(...(e.groups ?? []).map((g): [string, string] => [`${key}.group.${g.name}`, g.title.en]));
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
     en.push([`${key}.noValue`, "Not set"]);
   const references = e.fields.filter((f) => f.reference !== undefined);
@@ -1443,6 +1468,9 @@ function messages(names: Names): string {
   ];
   cs.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
   cs.push(...valueLabels(key, e.fields));
+  cs.push(
+    ...(e.groups ?? []).map((g): [string, string] => [`${key}.group.${g.name}`, g.title.cs ?? g.title.en]),
+  );
   cs.push(...ones);
   const domainWords = cs.length;
   // The owner's label is translated already: it is the kit's word, not one of this entity's.

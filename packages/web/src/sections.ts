@@ -143,7 +143,7 @@ function sectionText(section: ChildSection): string {
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   const shownOthers = child.fields
-    .filter((f) => f.name !== display.name && f !== field)
+    .filter((f) => f.name !== display.name && f !== field && f.long !== true)
     .slice(0, columns - 1);
   const named = distinctTargets(
     new Map(
