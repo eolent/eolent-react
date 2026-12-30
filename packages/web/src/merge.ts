@@ -40,12 +40,16 @@ function hunks(from: readonly string[], to: readonly string[]): Hunk[] {
 
 const namedImport = /^import \{ ([^}]*) \} from ("[^"]+");$/;
 
-/** Both sides changed one line that imports names from one module: the names of ours, plus what theirs added. */
+/** Both sides changed one line that imports names from one module: the names of ours, with what theirs added and without what theirs removed. */
 function mergeImport(base: string, ours: string, theirs: string): string | undefined {
   const [b, o, t] = [base, ours, theirs].map((line) => namedImport.exec(line));
   if (!b || !o || !t || b[2] !== o[2] || b[2] !== t[2]) return undefined;
   const names = (match: RegExpExecArray): string[] => (match[1] ?? "").split(", ");
-  const merged = new Set([...names(o), ...names(t).filter((n) => !names(b).includes(n))]);
+  const removed = names(b).filter((n) => !names(t).includes(n));
+  const merged = new Set([
+    ...names(o).filter((n) => !removed.includes(n)),
+    ...names(t).filter((n) => !names(b).includes(n)),
+  ]);
   return `import { ${[...merged].sort((x, y) => (x < y ? -1 : 1)).join(", ")} } from ${b[2] ?? ""};`;
 }
 

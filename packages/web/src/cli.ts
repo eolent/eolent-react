@@ -391,7 +391,8 @@ function softDelete(report: Report, options: Map<string, string>): number {
     JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
   );
   const module = join(folder, "src", "modules", moduleFolder(definition.module));
-  const { others } = siblings(required(options, "definition"));
+  const { others, unread } = siblings(required(options, "definition"));
+  report.steps.push(...unread);
   const files = softDeleteScreens(definition, module, others);
   for (const file of files) {
     if (file.status === "write" && !report.dryRun) writeFileSync(file.path, file.text ?? "");
@@ -403,7 +404,7 @@ function softDelete(report: Report, options: Map<string, string>): number {
     });
   }
   report.next = [`cd ${folder} && npm run typecheck && npm test`];
-  return files.some((f) => f.status === "left") ? 3 : 0;
+  return unread.length > 0 || files.some((f) => f.status === "left") ? 3 : 0;
 }
 
 function childSections(
