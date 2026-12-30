@@ -80,8 +80,8 @@ describe("the page of a soft-deleted entity", () => {
 
   it("says in the remove question that the record can be brought back, in English and Czech", () => {
     const messages = file(contract, "contract.messages.ts");
-    expect(messages).toContain("A person who may restore it can bring it back.");
-    expect(messages).toContain("Kdo ho smí obnovit, může ho vrátit.");
+    expect(messages).toContain("can be restored for a limited time. Undo is offered");
+    expect(messages).toContain("po omezenou dobu ho lze obnovit");
     expect(messages).not.toContain("deleted for good");
   });
 

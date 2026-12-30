@@ -183,7 +183,9 @@ function sectionText(section: ChildSection): string {
   if (create) lines.push('import { useState } from "react";');
   lines.push('import type { ReactNode } from "react";');
   if (remove) lines.push('import { ifMatch } from "@eolent/api-client";');
-  lines.push('import { Allowed } from "@eolent/core/react";');
+  // The removal of a soft-deleted child offers Undo to a person who may restore.
+  const restores = remove && child.softDelete === true;
+  lines.push(`import { ${restores ? "Allowed, usePermission" : "Allowed"} } from "@eolent/core/react";`);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
   if (create) {
     lines.push('import { Fields, useValidation } from "@eolent/shell/forms";');
@@ -432,6 +434,41 @@ function newForm(
 }
 
 function removeButton(child: EntityDefinition, key: string, camel: string): string[] {
+  const soft = child.softDelete === true;
+  const success = `success: t("${key}.removed")`;
+  const options = soft
+    ? [
+        "                  {",
+        `                    ${success},`,
+        "                    // The server keeps the record: a person who may restore it can take the removal back.",
+        "                    ...(mayRestore",
+        "                      ? {",
+        "                          undo: {",
+        '                            label: t("shell.deleted.undo"),',
+        "                            run: () => {",
+        "                              void restoring",
+        "                                .run(",
+        "                                  () =>",
+        "                                    client",
+        `                                      .post("/api/v1/${child.apiPath}/{${child.idParam}}/actions/restore", {`,
+        `                                        path: { ${child.idParam}: props.${camel}.id },`,
+        "                                      })",
+        "                                      .then(() => true as const),",
+        '                                  { success: t("shell.deleted.restored"), failure: "toast" },',
+        "                                )",
+        "                                .then((done) => {",
+        "                                  // A failed restore says so itself; nothing changed.",
+        "                                  if (done !== undefined) {",
+        "                                    props.onRemoved();",
+        "                                  }",
+        "                                });",
+        "                            },",
+        "                          },",
+        "                        }",
+        "                      : {}),",
+        "                  },",
+      ]
+    : [`                  { ${success} },`];
   return [
     "",
     `/** Removes one ${humanize(child.entity).toLowerCase()} after a question, with the version that was read (If-Match). */`,
@@ -439,6 +476,12 @@ function removeButton(child: EntityDefinition, key: string, camel: string): stri
     "  const t = useT();",
     "  const client = useAppClient();",
     "  const change = useChange();",
+    ...(soft
+      ? [
+          "  const restoring = useChange();",
+          `  const mayRestore = usePermission("${child.module}.${child.plural}.Restore");`,
+        ]
+      : []),
     "  const [ask, asking] = useAsk();",
     "  return (",
     "    <Allowed permission={removePermission}>",
@@ -467,7 +510,7 @@ function removeButton(child: EntityDefinition, key: string, camel: string): stri
     `                        headers: { "If-Match": ifMatch(props.${camel}) },`,
     "                      })",
     "                      .then(() => true as const),",
-    `                  { success: t("${key}.removed") },`,
+    ...options,
     "                )",
     "                .then((done) => {",
     "                  if (done !== undefined) {",
