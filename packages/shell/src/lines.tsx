@@ -200,9 +200,12 @@ export function useLines(spec: LinesSpec, saved: readonly object[] = []): LinesS
 function refusals(
   fields: Readonly<Record<string, string>>,
   sentKeys: readonly string[],
-): { readonly cells: Readonly<Record<string, string>>; readonly general: readonly string[] } {
+): {
+  readonly cells: Readonly<Record<string, string>>;
+  readonly general: readonly { readonly key: string | undefined; readonly message: string }[];
+} {
   const cells: Record<string, string> = {};
-  const general: string[] = [];
+  const general: { key: string | undefined; message: string }[] = [];
   for (const [pointer, message] of Object.entries(fields)) {
     const [head, index, field] = pointer.split("/");
     if (head !== "lines") {
@@ -210,7 +213,7 @@ function refusals(
     }
     const key = index === undefined ? undefined : sentKeys[Number(index)];
     if (key === undefined || field === undefined) {
-      general.push(message);
+      general.push({ key, message });
     } else {
       cells[`${key}/${field}`] ??= message;
     }
@@ -569,11 +572,16 @@ export function LinesTable(props: {
         }}
       >
         <Stack>
-          {refused.general.map((message) => (
-            <Text key={message} tone="destructive" role="alert">
-              {message}
-            </Text>
-          ))}
+          {refused.general.map(({ key, message }) => {
+            const row = present.find((candidate) => candidate.key === key);
+            return (
+              <Text key={`${key ?? ""}${message}`} tone="destructive" role="alert">
+                {row === undefined
+                  ? message
+                  : `${t("shell.lines.line", { line: numberOf(row) })}: ${message}`}
+              </Text>
+            );
+          })}
           {rows.length === 0 ? <Text tone="muted">{t("shell.lines.none")}</Text> : null}
           {rows.length === 0 ? null : narrow ? (
             rows.map((row) =>
@@ -627,11 +635,11 @@ export function LinesTable(props: {
                           </TableCell>
                         ))}
                         {computed.map((field) => (
-                          <TableCell key={field.name} numeric valign="top">
+                          <TableCell key={field.name}>
                             <RecordValue spec={field} record={computedOf(row)} />
                           </TableCell>
                         ))}
-                        <TableCell valign="top">{removeButton(row, false)}</TableCell>
+                        <TableCell>{removeButton(row, false)}</TableCell>
                       </TableRow>
                     ),
                   )}
@@ -691,12 +699,7 @@ export function LinesView(props: { readonly spec: LinesSpec; readonly record: ob
               {lines.map((line) => (
                 <TableRow key={valueText((line as { readonly id?: unknown }).id)}>
                   {columns.map((field) => (
-                    <TableCell
-                      key={field.name}
-                      numeric={
-                        field.type === "decimal" || field.type === "integer" || field.display === "number"
-                      }
-                    >
+                    <TableCell key={field.name}>
                       <RecordValue spec={field} record={line} />
                     </TableCell>
                   ))}

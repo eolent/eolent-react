@@ -1029,3 +1029,12 @@ textarea.plain-control {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+table td .plain-field {
+  min-width: 6rem;
+}
+
+/* A field's list opened in a cell must not be cut off by the scrolling frame. */
+.plain-table-frame:has([role="listbox"]) {
+  padding-bottom: 16rem;
+}

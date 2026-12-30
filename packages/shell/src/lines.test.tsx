@@ -269,13 +269,19 @@ describe("the editor of the lines", () => {
           status: 400,
           code: "Eolent.Validation",
           traceId: "x",
-          errors: [{ pointer: "/lines/0/quantity", code: "c", detail: "Too many" }],
+          errors: [
+            { pointer: "/lines/0/quantity", code: "c", detail: "Too many" },
+            { pointer: "/lines/0", code: "r", detail: "Out of range" },
+          ] as never,
         }),
       ),
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove line 1" }));
     await save();
-    expect(screen.getByRole("alert").textContent).toBe("Too many");
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "Line 1: Out of range",
+      "Too many",
+    ]);
     expect(box("Quantity, line 1").getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(box("Quantity, line 1"));
     // The refused line stays marked when the removed one comes back above it.

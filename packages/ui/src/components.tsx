@@ -209,7 +209,8 @@ export function Spinner({
 
 export function Table({ className, ...props }: ComponentProps<"table">): ReactNode {
   return (
-    <div className="relative w-full overflow-auto">
+    // Fields in cells keep a usable width (the table then scrolls sideways), and while a field's list is open there is room for it inside the scrolling box, which would else cut it off.
+    <div className="relative w-full overflow-auto has-[[role=listbox]]:pb-64 [&_td_[data-form-field]]:min-w-24">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
