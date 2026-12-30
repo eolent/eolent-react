@@ -132,6 +132,10 @@
       "type": "boolean",
       "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
     },
+    "history": {
+      "type": "boolean",
+      "description": "Version 2: the records have a history (hub spec/history.md, the operation GET /api/v1/<plural>/{id}/history exists): the record's page gets a History part for a person who holds <Module>.<Plural>.ReadHistory."
+    },
     "search": {
       "type": "boolean",
       "description": "Version 2: the list takes q together with its sort, filters and cursor: the screen of the list gets a search box."

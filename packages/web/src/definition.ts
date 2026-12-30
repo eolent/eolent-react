@@ -144,6 +144,8 @@ export interface EntityDefinition {
   readonly search?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
+  /** Version 2: the entity's records have a history (hub `spec/history.md`, `eolent history add`): the detail gets a _History_ part, who changed the record, when and what, for a person who holds `<Module>.<Plural>.ReadHistory`. */
+  readonly history?: boolean;
   /**
    * Version 2: the entity's records are owned (`eolent entity add --owned person|department`). Its owner property (`ownerUserId` or `departmentId`) may stay among `fields`, where a backend wrote it before this block existed, or be left out: the screens
    * take it from here either way. A person-owned record shows its owner read-only; a department-owned one gets a department picker in its forms.
@@ -450,6 +452,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
   if (d.attachments !== undefined) {
     if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
     if (!v2) problem("attachments needs definitionVersion 2");
+  }
+  if (d.history !== undefined) {
+    if (typeof d.history !== "boolean") problem("history must be true or false");
+    if (!v2) problem("history needs definitionVersion 2");
   }
   if (d.import !== undefined) {
     if (typeof d.import !== "boolean") problem("import must be true or false");
