@@ -12,6 +12,8 @@ export interface FieldDefinition {
   readonly required: boolean;
   /** The longest text of a string field. */
   readonly length?: number;
+  /** A string field of long text: a textarea, no column of a list, and never what names a row. */
+  readonly long?: boolean;
   /** The entity of the same module whose id this guid field holds. */
   readonly reference?: string;
   /** Version 2: the codes a string field takes, a fixed list the code relies on (`Open`, `InProgress`): a select, a label per value. */
@@ -114,7 +116,7 @@ const shaped = (value: unknown, key: string): boolean => {
   return typeof value === "string" && (shape === undefined || shape[0].test(value));
 };
 
-/** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other. */
+/** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other, long text never. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
   if (definition.display !== undefined) {
     if (definition.display === "id") return { name: "id", type: "guid", required: true };
@@ -125,7 +127,7 @@ export function displayOf(definition: EntityDefinition): FieldDefinition {
   }
   const named = definition.lookup === true ? definition.fields.find((f) => f.name === "name") : undefined;
   if (named !== undefined) return named;
-  const strings = definition.fields.filter((f) => f.type === "string");
+  const strings = definition.fields.filter((f) => f.type === "string" && f.long !== true);
   const free = strings.filter((f) => f.values === undefined);
   const text = free.length > 0 ? free : strings;
   const display = text.find((f) => f.required) ?? text[0];
@@ -167,6 +169,11 @@ export function parseDefinition(json: unknown): EntityDefinition {
     // The length goes into the generated code (maxLength, the form's checks): a whole number, as the schema says.
     if (f.length !== undefined && !(Number.isInteger(f.length) && (f.length as number) >= 1))
       problem(`the length of ${String(f.name)} must be a whole number of 1 or more`);
+    if (
+      f.long !== undefined &&
+      (typeof f.long !== "boolean" || f.type !== "string" || f.values !== undefined)
+    )
+      problem(`long is true or false, of a string field without values (${String(f.name)})`);
     if (f.reference !== undefined && (typeof f.reference !== "string" || !pascal.test(f.reference)))
       problem(`the reference of ${String(f.name)} must be a PascalCase name`);
     if ((f.values !== undefined || f.default !== undefined) && !v2)

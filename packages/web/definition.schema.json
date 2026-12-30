@@ -142,6 +142,10 @@
           "minimum": 1,
           "description": "The longest text of a string field."
         },
+        "long": {
+          "type": "boolean",
+          "description": "A string field of long text: a textarea on the form, no column of a list or of a section, and never what names a row."
+        },
         "reference": {
           "$ref": "#/$defs/pascal",
           "description": "The entity of the same module whose id this guid field holds."

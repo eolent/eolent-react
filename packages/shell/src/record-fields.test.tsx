@@ -286,3 +286,19 @@ describe("Fields with the read side", () => {
     expect((input as HTMLInputElement).value).toBe("");
   });
 });
+
+describe("RecordFields of a long text", () => {
+  it("shows it in the lines it was typed in", () => {
+    render(
+      inCzech(
+        <RecordFields
+          specs={[{ name: "notes", label: "Notes", type: "textarea" }]}
+          record={{ notes: "first line\nsecond line" }}
+        />,
+      ),
+    );
+
+    expect(valueOf("Notes").querySelectorAll("br")).toHaveLength(1);
+    expect(valueOf("Notes").textContent).toBe("first linesecond line");
+  });
+});

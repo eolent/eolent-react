@@ -60,10 +60,10 @@ export function withoutUnusedTextOf(text: string): string {
   });
 }
 
-/** The fields the list shows: the display first, then the others in order, as many as there are columns. */
+/** The fields the list shows: the display first, then the others in order, as many as there are columns; long text is no column. */
 const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
-  return [display, ...e.fields.filter((f) => f.name !== display.name)].slice(0, columns);
+  return [display, ...e.fields.filter((f) => f.name !== display.name && f.long !== true)].slice(0, columns);
 };
 
 /** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
@@ -349,7 +349,12 @@ export function spec(field: FieldDefinition, key: string, read = ""): string {
   let type: string | undefined;
   switch (field.type) {
     case "string":
-      type = lengthOf(field) > 200 ? "textarea" : field.name.toLowerCase() === "email" ? "email" : undefined;
+      type =
+        field.long === true || lengthOf(field) > 200
+          ? "textarea"
+          : field.name.toLowerCase() === "email"
+            ? "email"
+            : undefined;
       break;
     case "int":
     case "long":
