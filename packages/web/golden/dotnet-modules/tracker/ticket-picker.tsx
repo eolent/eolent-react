@@ -3,9 +3,10 @@ import { useCallback } from "react";
 import type { ReactNode } from "react";
 import { EntityPicker } from "@eolent/shell/forms";
 import { useAppClient } from "../../client-context.tsx";
+import { lists } from "../../generated/lists.ts";
 import { textOf } from "../fields.ts";
 
-/** How many matches the picker asks for: a full page says that more match, and typing more of the name narrows them. */
+/** How many matches the picker asks for: more are said to be there, and typing more of the name narrows them. */
 const matches = 25;
 
 export function TicketPicker(props: {
@@ -25,10 +26,12 @@ export function TicketPicker(props: {
   const client = useAppClient();
   const search = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const page = await client.get("/api/v1/tickets", { query: { limit: matches, ...(query === "" ? {} : { q: query }) }, signal });
+      const byName = (lists["/api/v1/tickets"].sortable as readonly string[]).includes("name");
+      const page = await client.get("/api/v1/tickets", { query: { limit: matches, ...(query === "" ? {} : { q: query }), ...(byName ? { sort: "name" } : {}) }, signal });
       return {
         options: page.items.map((record) => ({ id: record.id, name: textOf(record.name) })),
-        more: page.items.length >= matches,
+        // The cursor of the next page says that more match; a list made before cursors went with a search answers a full page without one.
+        more: (page.nextCursor ?? null) !== null || (query !== "" && page.items.length >= matches),
       };
     },
     [client],

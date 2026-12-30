@@ -103,6 +103,11 @@ export interface EntityDefinition {
    * a holder of Restore or Purge with _Restore_ and _Purge_ on its rows, and a notice for a deleted record opened by its address. The entity needs a `delete`.
    */
   readonly softDelete?: boolean;
+  /**
+   * Version 2: the list is searched (`q`) together with its filters, its order and its pages (`eolent entity add` writes it): the screens get the search box. A definition of an entity made before has none, and
+   * its screens are as before.
+   */
+  readonly search?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
   /**
@@ -257,6 +262,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
       !(has("code", ["string"]) && has("name", ["string"]) && has("sortOrder", ["int", "long"]))
     )
       problem("a lookup needs the required fields code and name (string) and sortOrder (int)");
+  }
+  if (d.search !== undefined) {
+    if (typeof d.search !== "boolean") problem("search must be true or false");
+    if (!v2) problem("search needs definitionVersion 2");
   }
   if (d.softDelete !== undefined) {
     if (typeof d.softDelete !== "boolean") problem("softDelete must be true or false");

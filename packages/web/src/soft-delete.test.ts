@@ -25,6 +25,7 @@ const contract: EntityDefinition = {
   deletePermission: "Delete",
   references: {},
   softDelete: true,
+  search: true,
 };
 const owned: EntityDefinition = {
   ...contract,
@@ -107,6 +108,45 @@ describe("the page of a soft-deleted entity", () => {
     expect(text).toContain("<OwnerScopeFilter value={scope} onChange={setScope} />");
     expect(text).toContain("<DeletedScopeFilter");
     expect(text).toContain("client, mine, userId, showDeleted, deletedRows.changes");
+  });
+});
+
+describe("the search of a list", () => {
+  const referred = {
+    ...contract,
+    entity: "Note",
+    plural: "Notes",
+    apiPath: "notes",
+    idParam: "noteId",
+    operationPrefix: "contractsNotes",
+    fields: [{ name: "contractId", type: "guid", required: true, reference: "Contract" }, ...contract.fields],
+    references: {
+      contractId: {
+        entity: "Contract",
+        plural: "Contracts",
+        apiPath: "contracts",
+        idParam: "contractId",
+        display: "title",
+      },
+    },
+  } as EntityDefinition;
+
+  it("has a box that asks the list for q, where the definition says the list takes it", () => {
+    const page = file(contract, "contract.tsx");
+    expect(page).toContain("searchable: true,");
+    expect(page).toContain("...(query.q === undefined ? {} : { q: query.q })");
+    expect(file(contract, "contract.test.tsx")).toContain("searches the list for what is typed");
+    const before = file({ ...contract, search: undefined } as never, "contract.tsx");
+    expect(before).not.toContain("searchable: true,");
+    expect(before).toContain("query: pageParameters(query, 25),");
+    expect(() => parseDefinition({ ...contract, search: "yes" })).toThrow(/true or false/);
+  });
+
+  it("is what the picker says more matches by, in the order of the names", () => {
+    const picker = file(referred, "contract-picker.tsx");
+    expect(picker).toContain("(page.nextCursor ?? null) !== null");
+    expect(picker).toContain('.sortable as readonly string[]).includes("title")');
+    expect(picker).toContain('...(byName ? { sort: "title" } : {})');
   });
 });
 
