@@ -12,11 +12,7 @@ describe("the Czech texts of the shell", () => {
     }
   });
 
-  it("cover every session, user menu and validation text", () => {
-    for (const key of Object.keys(shellMessages).filter((k) =>
-      /^shell\.(session|user|validation)\./.test(k),
-    )) {
-      expect(shellMessagesCs[key], `${key} has no Czech text`).toBeDefined();
-    }
+  it("cover every English text", () => {
+    expect(Object.keys(shellMessages).filter((key) => !Object.hasOwn(shellMessagesCs, key))).toEqual([]);
   });
 });
