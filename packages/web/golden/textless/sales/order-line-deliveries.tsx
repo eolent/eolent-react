@@ -26,7 +26,10 @@ import type { operations } from "../../generated/schema.d.ts";
 import { asText, createBodyOf, textOf } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
-type DeliveryRecord = operations["salesDeliveriesGet"]["responses"][200]["content"]["application/json"];
+type DeliveryRecord = Pick<
+  operations["salesDeliveriesGet"]["responses"][200]["content"]["application/json"],
+  "id" | "version"
+>;
 type CreateBody = operations["salesDeliveriesCreate"]["requestBody"]["content"]["application/json"];
 
 /** How the text of each field of the form becomes the value of the request body; the order line is the open one. */

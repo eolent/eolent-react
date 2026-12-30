@@ -690,7 +690,12 @@ function page(names: Names, targets: Map<string, Target>): string {
     return target === undefined ? [] : [`${f.name}: ${readerOf(target)}`];
   });
   if (owner.exportName !== undefined) linked.push(owner.exportName);
-  const exportNames = linked.length === 0 ? "" : `    exportNames: { ${linked.join(", ")} },`;
+  // A list carries no long text, so neither does its export: the export names what it left out.
+  const leftOut = e.fields.filter((f) => f.long === true).map((f) => `t("${key}.field.${f.name}")`);
+  const exportNames = [
+    ...(linked.length === 0 ? [] : [`    exportNames: { ${linked.join(", ")} },`]),
+    ...(leftOut.length === 0 ? [] : [`    exportLeftOut: [${leftOut.join(", ")}],`]),
+  ].join("\n");
   // Version 2: whether the person may read the records it refers to; their names are read and link to their pages only then.
   const reads = distinctTargets(targets)
     .filter((t) => t.plural !== undefined)
