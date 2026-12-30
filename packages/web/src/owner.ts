@@ -39,6 +39,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePermission } from "@eolent/core/react";
 import { useNamesById } from "@eolent/shell/data";
 import type { NamesReader } from "@eolent/shell/data";
+import type { Client } from "@eolent/api-client";
 ${imp("AppClient", "../../client.ts", "type")}
 ${imp("useAppClient", "../../client-context.tsx")}
 ${imp("textOf", "../fields.ts")}
@@ -48,6 +49,12 @@ export interface Department {
   readonly id: string;
   readonly name: string;
 }
+
+/**
+ * The identity module's reads that owners are named from, typed by the kit's own description of the platform operations (\`createPlatformClient\` of client.ts says why). A host without that module (one that issues
+ * its own tokens) does not describe them, so they are not asked of its typed client: there every read fails, no department is offered and a row shows the id of its owner.
+ */
+const directory = (client: AppClient): Client => client as unknown as Client;
 
 /** The most departments one read takes: a tenant has few, and the picker and the names need all of them. */
 const all = 200;
@@ -71,7 +78,7 @@ export function useDepartments(): Departments {
   const [tenant, setTenant] = useState<readonly (Department & { readonly isActive: boolean })[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    client.get("/api/v1/me/departments", { signal: controller.signal }).then(
+    directory(client).get("/api/v1/me/departments", { signal: controller.signal }).then(
       (answer) => {
         setMine(answer.items.map((department) => ({ id: department.id, name: department.name })));
       },
@@ -90,7 +97,7 @@ export function useDepartments(): Departments {
       return undefined;
     }
     const controller = new AbortController();
-    client.get("/api/v1/departments", { query: { limit: all }, signal: controller.signal }).then(
+    directory(client).get("/api/v1/departments", { query: { limit: all }, signal: controller.signal }).then(
       (page) => {
         setTenant(
           page.items.map((department) => ({ id: department.id, name: department.name, isActive: department.isActive })),
@@ -137,11 +144,11 @@ export async function readDepartmentName(
   canRead: boolean,
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  const mine = await client.get("/api/v1/me/departments", { signal }).catch(() => undefined);
+  const mine = await directory(client).get("/api/v1/me/departments", { signal }).catch(() => undefined);
   const own = mine?.items.find((department) => department.id === id);
   if (own !== undefined) return own.name;
   if (!canRead) return undefined;
-  return client.get("/api/v1/departments/{departmentId}", { path: { departmentId: id }, signal }).then(
+  return directory(client).get("/api/v1/departments/{departmentId}", { path: { departmentId: id }, signal }).then(
     (department) => department.name,
     () => undefined,
   );
@@ -158,7 +165,7 @@ export async function readUserName(
   signal: AbortSignal,
 ): Promise<string | undefined> {
   if (!canRead) return undefined;
-  return client.get("/api/v1/users/{userId}", { path: { userId: id }, signal }).then(userName, () => undefined);
+  return directory(client).get("/api/v1/users/{userId}", { path: { userId: id }, signal }).then(userName, () => undefined);
 }
 
 /** The names of people for a list that shows who owns a row: one read per distinct id, kept while the list grows; without Identity.Users.Read nothing is read and a row shows the id. */

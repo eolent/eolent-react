@@ -455,3 +455,30 @@ describe("the Files part of a record's page (attachments)", () => {
     );
   });
 });
+
+// An entity whose only text field has fixed values is named by that field: the generated tests must look for what its sample row holds.
+describe("the tests of an entity named by a field of fixed values", () => {
+  const signal: EntityDefinition = {
+    definitionVersion: 2,
+    module: "Traffic",
+    entity: "Signal",
+    plural: "Signals",
+    apiPath: "signals",
+    idParam: "signalId",
+    operationPrefix: "trafficSignals",
+    fields: [{ name: "status", type: "string", required: true, length: 10, values: ["Red", "Green"] }],
+    create: true,
+    update: true,
+    delete: true,
+    deletePermission: "Delete",
+    references: {},
+  };
+
+  it("expect the value of the sample row as its name, in the link and in the record", () => {
+    const test = screenFiles(parseDefinition(signal)).find((file) => file.path === "signal.test.tsx")?.text;
+    expect(test).toContain('status: "Red",');
+    expect(test).toContain('findByRole("link", { name: "Red" })');
+    expect(test).toContain('findByRole("region", { name: "Red" })');
+    expect(test).not.toContain("Sample status");
+  });
+});

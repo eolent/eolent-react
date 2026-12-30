@@ -51,19 +51,21 @@ export function @Entity@Page(): ReactNode {
 @@NAMES_BEFORE@@
 @@OWNER_LIST_HOOKS@@
 @@SOFT_LIST_HOOKS@@
-  const date = useDate();
+@@IMPORT_HOOK@@
+@@DATE_HOOK@@
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
     (open: (id: string) => void) =>
       declaredColumns<@Entity@Row>(declared, [
 @@COLUMNS@@
-        { id: "createdAt", header: t("shell.grid.created"), cell: (@entity@) => date(@entity@.createdAt) },
+@@CREATED_COLUMN@@
 @@SOFT_COLUMNS@@
       ]),
     [@@COLUMN_DEPS@@],
   );
   const page = useListPage<@Entity@Row, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("@modulekey@.@entitykey@.title"),
+@@EXTERNAL_LIST@@
     sortable: declared.sortable,
     filterable: declared.filterable,
     base: "/@route@",
@@ -73,6 +75,7 @@ export function @Entity@Page(): ReactNode {
     columns,
 @@OWNER_TOOLBAR@@
 @@EXPORT_NAMES@@
+@@IMPORT_ROWS@@
     getRowId: (@entity@) => @entity@.id,
     empty: {
       none: t("@modulekey@.@entitykey@.none"),
@@ -139,7 +142,7 @@ export function @Entity@Page(): ReactNode {
 function New@Entity@(props: { readonly onCreated: (id: string) => void; readonly onCancel: () => void }): ReactNode {
   const t = useT();
   const client = useAppClient();
-  const specs = use@Entity@Specs(@@NEW_SPECS_ARG@@);
+  const specs = use@Entity@Specs(@@NEW_SPECS_ARG@@)@@NEW_SPECS_FILTER@@;
   const change = useChange();
   const validation = useValidation(specs);
   const [values, setValues] = useState<Values>({@@DEFAULTS@@});
@@ -254,6 +257,7 @@ function @Entity@Detail(props: { readonly id: string; readonly onChanged: () => 
       onRemoved={props.onClose}
 @DeleteEnd@
       onClose={props.onClose}
+@@EXTERNAL_RECORD@@
     />
   );
 }

@@ -97,6 +97,19 @@ function setup(
 }
 
 describe("RecordSection", () => {
+  it("says that changes of the other application are not shown, in the read view and the form, only when externalChanges is set", async () => {
+    const notice = "Changes made in the other application are not shown until the record is loaded again.";
+    setup();
+    await screen.findByRole("region");
+    expect(screen.queryByText(notice)).toBeNull();
+    cleanup();
+    setup({ externalChanges: true });
+    await screen.findByRole("region");
+    expect(screen.getByText(notice)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText(notice)).toBeTruthy();
+  });
+
   it("opens as a read view named by the record, with its state as a badge in the header and not among the fields", async () => {
     setup({ onClose: vi.fn() });
     const region = await screen.findByRole("region", { name: "Alpha Running" });

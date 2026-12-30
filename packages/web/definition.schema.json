@@ -45,12 +45,12 @@
     "apiPath": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "The path of its list under /api/v1 (workitems on .NET, work-items on Kotlin)."
+      "description": "The path of its list under /api/v1 (work-items; workitems for an entity an earlier .NET release made)."
     },
     "idParam": {
       "type": "string",
       "pattern": "^[a-z][A-Za-z0-9]*$",
-      "description": "The id parameter of its record's path (workitemId on .NET, workItemId on Kotlin)."
+      "description": "The id parameter of its record's path (workItemId; workitemId for an entity an earlier .NET release made)."
     },
     "operationPrefix": {
       "type": "string",
@@ -87,6 +87,27 @@
     "search": {
       "type": "boolean",
       "description": "Version 2: the list takes q together with its sort, filters and cursor: the screen of the list gets a search box."
+    },
+    "import": {
+      "type": "boolean",
+      "description": "Version 2: the entity has the import operation (POST /api/v1/<plural>/actions/import, hub spec/import.md): the list gets Import from Excel. The entity needs create: true."
+    },
+    "importKey": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$",
+      "description": "With import: true: the wire name of the field (one of fields) that tells records apart, whose existing rows the import skips. Left out for an entity without a key."
+    },
+    "createdAt": {
+      "type": "boolean",
+      "description": "false when the records carry no createdAt (an imported table without such a column): the list then has no Created column."
+    },
+    "listFilters": {
+      "type": "boolean",
+      "description": "false when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to."
+    },
+    "externalChanges": {
+      "type": "boolean",
+      "description": "Another application writes the same data too (an imported entity): the list and the record say that its changes are not shown until they are loaded again."
     },
     "owner": {
       "type": "object",
@@ -207,6 +228,10 @@
           },
           "description": "Version 2, string fields only: the codes the field takes, a fixed list the code relies on (Open, InProgress). The form shows a select, the list a label per value."
         },
+        "readOnly": {
+          "type": "boolean",
+          "description": "The API answers the value and takes none: it is in the list and on the record page, never on a form."
+        },
         "default": {
           "$ref": "#/$defs/pascal",
           "description": "Version 2: the value a new record starts with; one of values."
@@ -274,6 +299,9 @@
             },
             {
               "required": ["softDelete"]
+            },
+            {
+              "required": ["import"]
             }
           ]
         },

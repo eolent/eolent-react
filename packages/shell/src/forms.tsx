@@ -795,16 +795,19 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
   if (spec.type === "textarea" && typeof value === "string" && value.includes("\n")) {
     // A line is keyed by where it starts in the text.
     let start = 0;
-    return value.split("\n").map((line) => {
-      const at = start;
-      start += line.length + 1;
-      return (
-        <Fragment key={at}>
-          {at === 0 ? null : <br />}
-          {line}
-        </Fragment>
-      );
-    });
+    return value
+      .replaceAll("\r\n", "\n")
+      .split("\n")
+      .map((line) => {
+        const at = start;
+        start += line.length + 1;
+        return (
+          <Fragment key={at}>
+            {at === 0 ? null : <br />}
+            {line}
+          </Fragment>
+        );
+      });
   }
   const option = spec.options?.find((candidate) => candidate.value === textOf(value))?.label;
   switch (spec.display ?? "text") {
