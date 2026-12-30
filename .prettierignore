@@ -8,3 +8,4 @@ apps/sample/openapi
 packages/web/template
 packages/web/golden
 apps/sample/src/notes/modules
+apps/sample/src/sales/modules
