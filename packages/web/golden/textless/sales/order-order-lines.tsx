@@ -80,8 +80,8 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("sales.orderLine.one")}</TableHead>
-                <TableHead>{t("sales.orderLine.field.quantity")}</TableHead>
                 <TableHead>{t("sales.orderLine.field.productId")}</TableHead>
+                <TableHead>{t("sales.orderLine.field.quantity")}</TableHead>
                 <TableHead>{t("sales.orderLine.remove")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -93,7 +93,6 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
                       {`${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`}
                     </RecordLink>
                   </TableCell>
-                  <TableCell>{textOf(orderLine.quantity)}</TableCell>
                   <TableCell>
                     {textOf(orderLine.productId) === "" ? "" : (
                       <Allowed permission="Sales.Products.Read" fallback={productNames(textOf(orderLine.productId))}>
@@ -103,6 +102,7 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
                       </Allowed>
                     )}
                   </TableCell>
+                  <TableCell>{textOf(orderLine.quantity)}</TableCell>
                   <TableCell actions>
                     <OrderLineRemove orderLine={orderLine} onRemoved={list.reload} />
                   </TableCell>

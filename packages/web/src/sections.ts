@@ -153,9 +153,16 @@ function sectionText(section: ChildSection): string {
   const rowName = rowNameOf(child, field);
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
-  const shownOthers = child.fields
-    .filter((f) => f.name !== display.name && f !== field && f.long !== true)
-    .slice(0, columns - 1);
+  // A reference shown by a name (the product of a line) says more of a row than its other fields, so it comes first.
+  const others = child.fields.filter((f) => f.name !== display.name && f !== field && f.long !== true);
+  const readable = (f: FieldDefinition): boolean => {
+    const target = targets.get(f.name);
+    return target?.plural !== undefined && target.display !== "id";
+  };
+  const shownOthers = [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(
+    0,
+    columns - 1,
+  );
   const named = distinctTargets(
     new Map(
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),

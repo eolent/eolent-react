@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
 import { screenFiles, typedSample } from "./screens.ts";
-import { sectionsOf } from "./sections.ts";
+import { sectionFiles, sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
   definitionVersion: 2,
@@ -198,6 +198,34 @@ describe("sameRecordAs", () => {
     const parents = sectionsOf(parsed.line, all).map((s) => `${s.parent.entity} ${s.field.name}`);
     expect(parents).toEqual(["Sale saleId", "Order saleId"]);
     expect(sectionsOf(parsed.order, all).map((s) => s.child.entity)).toEqual(["Line"]);
+  });
+
+  it("shows a reference that has a name before the other columns of a section", () => {
+    const wide = parseDefinition({
+      ...line,
+      fields: [
+        ...line.fields,
+        { name: "quantity", type: "int", required: true },
+        { name: "price", type: "decimal", required: true },
+        { name: "note", type: "string", required: false, length: 100 },
+        { name: "productId", type: "guid", required: false, reference: "Product" },
+      ],
+      display: "name",
+      references: {
+        ...line.references,
+        productId: {
+          entity: "Product",
+          plural: "Products",
+          apiPath: "products",
+          idParam: "productId",
+          display: "name",
+        },
+      },
+    });
+    const [section] = sectionsOf(wide, [parsed.sale, wide]);
+    const text = section === undefined ? "" : (sectionFiles(section)[0]?.text ?? "");
+    const heads = [...text.matchAll(/<TableHead>\{t\("sales\.line\.field\.(\w+)"\)\}/g)].map((m) => m[1]);
+    expect(heads).toEqual(["name", "productId", "quantity", "price"]);
   });
 
   it("changes nothing without it", () => {
