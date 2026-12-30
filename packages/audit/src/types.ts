@@ -46,6 +46,8 @@ export interface AuditEntry {
   readonly changes?: readonly AuditChange[];
   readonly changesTruncated?: boolean;
   readonly suppressed?: number;
+  /** Only on the `action` entry of an import: the number of records created (spec/import.md section 6). */
+  readonly count?: number;
   readonly traceId: string;
 }
 

@@ -23,7 +23,8 @@
   "dependencies": {
     "@eolent/api-client": "workspace:*",
     "@eolent/core": "workspace:*",
-    "intl-messageformat": "12.2.2"
+    "intl-messageformat": "12.2.2",
+    "read-excel-file": "9.3.33"
   },
   "devDependencies": {
     "@eolent/ui": "workspace:*",

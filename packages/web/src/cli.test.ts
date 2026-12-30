@@ -293,6 +293,8 @@ describe("definition.schema.json", () => {
         "attachments",
         "display",
         "groups",
+        "import",
+        "importKey",
         "lookup",
         "owner",
         "softDelete",

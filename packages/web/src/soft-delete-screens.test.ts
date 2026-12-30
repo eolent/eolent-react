@@ -153,6 +153,10 @@ describe("soft-delete", () => {
     expect(section).toContain('usePermission("Contracts.Notes.Restore")');
     expect(section).toContain('label: t("shell.deleted.undo")');
     expect(section).toContain('"/api/v1/notes/{noteId}/actions/restore"');
+    // A restore that failed is not reported to the parent's page as a change.
+    expect(section).toMatch(
+      /\.then\(\(done\) => \{[^}]*if \(done !== undefined\) \{\s*props\.onRemoved\(\);/,
+    );
     const config = await resolveConfig(join(process.cwd(), "packages/web/src/merge.ts"));
     expect(await format(section, { ...config, parser: "typescript" })).toBe(section);
   });

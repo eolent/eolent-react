@@ -9,6 +9,8 @@ import { useGridLabels, useGridQuery } from "./grid.ts";
 import type { GridFilterKey, GridQuery } from "./grid.ts";
 import { useT } from "./i18n.tsx";
 import { defaultExportLimit, useListExport } from "./list-export.tsx";
+import { ListImport } from "./list-import.tsx";
+import type { ImportDescription } from "./import-types.ts";
 import type { NamesReader } from "./names.ts";
 import { ProblemAlert } from "./problem.tsx";
 import { useSelectedRecord } from "./router.tsx";
@@ -80,6 +82,11 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
    * so an action can load the list again after it changed it (a `CollectionAction` with `onDone={controls.reload}`); a node as before keeps working.
    */
   readonly actions?: ReactNode | ((controls: ListPageControls) => ReactNode);
+  /**
+   * _Import from Excel_ (hub spec/import.md): the template, the check that writes nothing and the create, shown to a person who holds every one of its permissions.
+   * The list loads again after an import. It needs an `AccessProvider`.
+   */
+  readonly importRows?: ImportDescription;
   /** `false` takes _Export to Excel_ away. It is a matter of layout, not of protection: who may read the list can read all of it. */
   readonly exportable?: boolean;
   /** How many rows an export holds at most (default 10,000); for a longer list the page asks before it exports the first ones. */
@@ -234,7 +241,16 @@ export function useListPage<T extends object, const S extends string, const F ex
   // One object while reload and setSelected stay the same, so a dialog or a detail that depends on it is not redone.
   const { reload } = list;
   const controls = useMemo<ListPageControls>(() => ({ reload, setSelected }), [reload, setSelected]);
-  const actions = typeof options.actions === "function" ? options.actions(controls) : options.actions;
+  const own = typeof options.actions === "function" ? options.actions(controls) : options.actions;
+  const actions =
+    options.importRows === undefined ? (
+      own
+    ) : (
+      <>
+        <ListImport title={options.title} description={options.importRows} onImported={reload} />
+        {own}
+      </>
+    );
   const toolbar =
     options.searchable === true || options.toolbar !== undefined || grid.filtered ? (
       <Toolbar>
@@ -258,9 +274,9 @@ export function useListPage<T extends object, const S extends string, const F ex
     <Page
       title={options.title}
       actions={
-        exportable ? (
+        exportable || options.importRows !== undefined ? (
           <Stack direction="horizontal" gap="sm" align="center" wrap>
-            {exported.actions}
+            {exportable ? exported.actions : null}
             {actions}
           </Stack>
         ) : (

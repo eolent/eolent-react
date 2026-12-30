@@ -16,6 +16,8 @@ export interface ExportSheet {
   readonly name: string;
   readonly headers: readonly string[];
   readonly rows: readonly (readonly ExportValue[])[];
+  /** Columns, counted from 0, that are formatted as text, so that what a person types into them stays as typed (a code with leading zeros). */
+  readonly textColumns?: readonly number[];
 }
 
 /** The media type of an `.xlsx` file. */
@@ -28,7 +30,7 @@ const maxSheetName = 31;
 const maxSafe = 999_999_999_999_999;
 
 // The cell formats of styles.xml below, by position.
-const styles = { header: 1, date: 2, dateTime: 3 } as const;
+const styles = { header: 1, date: 2, dateTime: 3, text: 4 } as const;
 
 // What XML 1.0 cannot hold (control characters, half a surrogate pair), and what its syntax needs escaped.
 const illegal =
@@ -126,7 +128,7 @@ const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const packageTypes = "http://schemas.openxmlformats.org/package/2006";
 
-function sheetXml({ headers, rows }: ExportSheet): string {
+function sheetXml({ headers, rows, textColumns = [] }: ExportSheet): string {
   const widths = headers.map((header, column) => {
     // The filter's arrow stands beside the header.
     const longest = rows.reduce((room, row) => Math.max(room, widthOf(row[column])), header.length + 3);
@@ -139,7 +141,7 @@ function sheetXml({ headers, rows }: ExportSheet): string {
     head,
     `<worksheet xmlns="${main}"><dimension ref="A1:${last}"/>`,
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>',
-    `<cols>${widths.map((width, column) => `<col min="${String(column + 1)}" max="${String(column + 1)}" width="${String(width)}" customWidth="1"/>`).join("")}</cols>`,
+    `<cols>${widths.map((width, column) => `<col min="${String(column + 1)}" max="${String(column + 1)}" width="${String(width)}" customWidth="1"${textColumns.includes(column) ? ` style="${String(styles.text)}"` : ""}/>`).join("")}</cols>`,
     "<sheetData>",
     line(
       1,
@@ -165,20 +167,24 @@ function sheetName(name: string): string {
 }
 
 // The family (2, sans serif) is what a viewer without Calibri can go by.
-const stylesXml = [
-  head,
-  `<styleSheet xmlns="${main}">`,
-  '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>',
-  '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>',
-  '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>',
-  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
-  '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
-  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
-  // 14 and 22 are Excel's built-in date formats, which it shows in the order the reader's country uses.
-  '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
-  '<xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>',
-  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-].join("");
+// The text format (49) is added only for a sheet that uses it.
+const stylesXml = (textFormat: boolean): string =>
+  [
+    head,
+    `<styleSheet xmlns="${main}">`,
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>',
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>',
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>',
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
+    `<cellXfs count="${textFormat ? "5" : "4"}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`,
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    // 14 and 22 are Excel's built-in date formats, which it shows in the order the reader's country uses.
+    '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+    '<xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+    textFormat ? '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' : "",
+    "</cellXfs>",
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+  ].join("");
 
 const spreadsheetType = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
@@ -200,7 +206,7 @@ function partsOf(sheet: ExportSheet): readonly (readonly [path: string, text: st
       "xl/_rels/workbook.xml.rels",
       `${head}<Relationships xmlns="${packageTypes}/relationships"><Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${relationships}/styles" Target="styles.xml"/></Relationships>`,
     ],
-    ["xl/styles.xml", stylesXml],
+    ["xl/styles.xml", stylesXml((sheet.textColumns ?? []).length > 0)],
     ["xl/worksheets/sheet1.xml", sheetXml(sheet)],
   ];
 }

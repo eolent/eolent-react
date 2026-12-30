@@ -87,6 +87,7 @@ export function softDeleteScreens(
       continue;
     }
     // The soft page and the soft section ask for the permission to restore and offer Undo; the soft test names the permission.
+    // That is all this asks: a page or test edited by hand since then keeps its edits, so its text is not compared.
     const restores = text.includes(`${definition.module}.${definition.plural}.Restore`);
     const undone = !after.path.endsWith(".test.tsx") && !text.includes('"shell.deleted.undo"');
     const done = text === after.text || (restores && !undone);

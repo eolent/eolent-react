@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { Providers, @@FAKE_CLIENT_IMPORT@@, stubDialogs } from "../../test-support.tsx";
+import { use@Entity@Import } from "./@file@.import.tsx";
+import { @Entity@Page } from "./@file@.tsx";
+import { @modulekey@Messages } from "./index.ts";
+
+afterEach(cleanup);
+stubDialogs();
+
+const canImport = @@IMPORT_PERMISSIONS@@;
+const list = (items: readonly unknown[]) => () => ({ items, nextCursor: null });
+@@PICKER_ANSWERS@@
+
+function providers(client: ReturnType<typeof fakeClient>["client"], permissions: readonly string[]) {
+  return (props: { readonly children: ReactNode }) => (
+    <Providers client={client} permissions={permissions} messages={@modulekey@Messages.en}>
+      {props.children}
+    </Providers>
+  );
+}
+
+describe("Import from Excel of the @pluralwords@", () => {
+  it("is offered to a person who may import and create", async () => {
+    const { client } = fakeClient({ "GET /api/v1/@plural@": list([]) });
+    render(<@Entity@Page />, { wrapper: providers(client, canImport) });
+    expect(await screen.findByRole("button", { name: "Import from Excel" })).toBeTruthy();
+  });
+
+  it("is not offered without the Import permission", async () => {
+    const { client } = fakeClient({ "GET /api/v1/@plural@": list([]) });
+    render(<@Entity@Page />, {
+      wrapper: providers(
+        client,
+        canImport.filter((permission) => permission !== "@Module@.@Plural@.Import"),
+      ),
+    });
+    expect((await screen.findAllByRole("button", { name: "New @entityword@" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Import from Excel" })).toBeNull();
+  });
+
+  it("checks without an Idempotency-Key and creates with it", async () => {
+    const { client, calls } = fakeClient({
+      "POST /api/v1/@plural@/actions/import": () => ({ skipped: 0, errors: [] }),
+    });
+    const { result } = renderHook(() => use@Entity@Import(), { wrapper: providers(client, canImport) });
+    const { signal } = new AbortController();
+    await result.current.run([{}], { dryRun: true, signal });
+    await result.current.run([{}], { dryRun: false, idempotencyKey: "one", signal });
+    expect(calls.map((call) => call.options)).toMatchObject([
+      { body: { dryRun: true, rows: [{}] } },
+      { body: { dryRun: false, rows: [{}] }, headers: { "Idempotency-Key": "one" } },
+    ]);
+    expect(calls[0]?.options).not.toHaveProperty("headers");
+  });
+});
