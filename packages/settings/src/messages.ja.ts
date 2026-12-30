@@ -48,5 +48,6 @@ const messages: Readonly<Record<string, string>> = {
   "settings.cancel": "キャンセル",
   "settings.saved": "設定を保存しました",
   "settings.cleared": "設定をクリアしました",
+  "settings.contentLanguages.note": "最初の言語を変えても、テキストは移動しません。",
 };
 export default messages;

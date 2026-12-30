@@ -49,5 +49,6 @@ const messages: Readonly<Record<string, string>> = {
   "settings.cancel": "Anuluj",
   "settings.saved": "Ustawienie zostało zapisane",
   "settings.cleared": "Ustawienie zostało wyczyszczone",
+  "settings.contentLanguages.note": "Zmiana pierwszego języka nie przenosi żadnych tekstów.",
 };
 export default messages;

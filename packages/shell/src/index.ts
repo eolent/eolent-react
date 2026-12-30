@@ -35,6 +35,8 @@ export type {
 } from "./list-import.tsx";
 export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
+export { TranslatedFields, localizedText, translationsPatch, useContentLanguages } from "./translated.tsx";
+export type { TranslatedSpec, Translations } from "./translated.tsx";
 export { RecordFiles } from "./record-files.tsx";
 export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
 export { OwnerScopeFilter, OwnerSelect, useOwnerScope } from "./owner.tsx";
