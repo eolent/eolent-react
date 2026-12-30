@@ -317,11 +317,16 @@ describe("the users screen", () => {
   });
 
   it("cannot be closed with Escape while the invitation is on its way, so the idempotency key of the form is not lost, and can be closed afterwards", async () => {
+    // The answer comes when the test says so, not after a time that a slow machine has used up already.
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     const { client, calls } = fakeClient({
       "GET /api/v1/users": () => ({ items: [], nextCursor: null }),
       "GET /api/v1/users/{userId}": () => jana,
       "POST /api/v1/users": async () => {
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        await held;
         throw problem(400, "Eolent.Validation", [
           { code: "Eolent.Validation.Invalid", pointer: "/email", detail: "That address is not accepted." },
         ]);
@@ -344,6 +349,7 @@ describe("the users screen", () => {
       expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
     });
     expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+    answer();
     expect(await within(dialog).findByText("That address is not accepted.")).toBeTruthy();
     await waitFor(() => {
       expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(false);
