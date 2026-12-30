@@ -39,6 +39,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePermission } from "@eolent/core/react";
 import { useNamesById } from "@eolent/shell/data";
 import type { NamesReader } from "@eolent/shell/data";
+import type { Client } from "@eolent/api-client";
 ${imp("AppClient", "../../client.ts", "type")}
 ${imp("useAppClient", "../../client-context.tsx")}
 ${imp("textOf", "../fields.ts")}
@@ -50,26 +51,10 @@ export interface Department {
 }
 
 /**
- * The identity module's reads that owners are named from. A host without that module (one that issues its own tokens) does not describe them, so they are not asked of the typed client: there every read
- * fails, no department is offered and a row shows the id of its owner.
+ * The identity module's reads that owners are named from, typed by the kit's own description of the platform operations (\`createPlatformClient\` of client.ts says why). A host without that module (one that issues
+ * its own tokens) does not describe them, so they are not asked of its typed client: there every read fails, no department is offered and a row shows the id of its owner.
  */
-interface Directory {
-  get(path: "/api/v1/me/departments", options: { signal: AbortSignal }): Promise<{ items: readonly Department[] }>;
-  get(
-    path: "/api/v1/departments",
-    options: { query: { limit: number }; signal: AbortSignal },
-  ): Promise<{ items: readonly (Department & { readonly isActive: boolean })[] }>;
-  get(
-    path: "/api/v1/departments/{departmentId}",
-    options: { path: { departmentId: string }; signal: AbortSignal },
-  ): Promise<Department>;
-  get(
-    path: "/api/v1/users/{userId}",
-    options: { path: { userId: string }; signal: AbortSignal },
-  ): Promise<{ readonly displayName?: string | null; readonly email: string }>;
-}
-
-const directory = (client: AppClient): Directory => client as unknown as Directory;
+const directory = (client: AppClient): Client => client as unknown as Client;
 
 /** The most departments one read takes: a tenant has few, and the picker and the names need all of them. */
 const all = 200;
