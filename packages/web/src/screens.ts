@@ -1693,7 +1693,8 @@ export function typedSample(field: FieldDefinition): string {
       return targetId;
     default:
       if (field.name.toLowerCase() === "email")
-        return ["sample@example.com", "a@b.co"].find((mail) => mail.length <= lengthOf(field)) ?? "a@b";
+        // The shortest text the form's e-mail rule takes has five characters: a shorter field holds no address at all.
+        return ["sample@example.com", "a@b.co"].find((mail) => mail.length <= lengthOf(field)) ?? "a@b.c";
       return "x".repeat(Math.min(6, Math.max(1, lengthOf(field))));
   }
 }

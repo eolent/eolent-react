@@ -159,9 +159,10 @@ describe("a moment in a list", () => {
 });
 
 describe("the e-mail a generated test types", () => {
-  it.each([100, 18, 17, 6, 5, 3])("fits a field of %i characters", (length) => {
+  it.each([100, 18, 17, 6, 5])("fits a field of %i characters and is an address to the form", (length) => {
     const typed = typedSample({ name: "email", type: "string", required: true, length });
     expect(typed.length).toBeLessThanOrEqual(length);
-    expect(typed).toContain("@");
+    // The rule of the shell's forms (`emailPattern` in packages/shell/src/forms.tsx).
+    expect(typed).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   });
 });
