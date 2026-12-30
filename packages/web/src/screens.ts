@@ -609,6 +609,23 @@ function column(
   return lines.join("\n");
 }
 
+/** The column of a total of the lines: aligned to the end and written like the record's page writes it. */
+function totalColumn(e: EntityDefinition, total: FieldDefinition, key: string): string {
+  const row = e.entity.charAt(0).toLowerCase() + e.entity.slice(1);
+  const scale = e.lines?.totals.find((c) => c.name === total.name)?.scale;
+  const decimals = total.type === "decimal" ? `, decimals: ${String(Math.min(scale ?? 2, 2))}` : "";
+  return [
+    "    {",
+    `      id: "${total.name}",`,
+    `      header: t("${key}.field.${total.name}"),`,
+    "      numeric: true,",
+    `      cell: (${row}) => (`,
+    `        <RecordValue spec={{ name: "${total.name}", label: "", display: "number"${decimals} }} record={${row}} />`,
+    "      ),",
+    "    },",
+  ].join("\n");
+}
+
 /** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, the name of a referred record (version 2), or the text. */
 function plainValue(
   field: FieldDefinition,
@@ -707,7 +724,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
     .map((f) => column(names, f, f.name === display.name, key, targets))
-    .concat(totals.map((f) => column(names, f, false, key, targets)))
+    .concat(totals.map((f) => totalColumn(e, f, key)))
     .concat(
       owner.column === ""
         ? []
@@ -1178,7 +1195,11 @@ function imports(
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
-  if (e.create) lines.push('import { Fields, FormActions, useValidation } from "@eolent/shell/forms";');
+  const fromForms = [
+    ...(e.create ? ["Fields", "FormActions", "useValidation"] : []),
+    ...((e.lines?.totals.length ?? 0) > 0 ? ["RecordValue"] : []),
+  ].sort(ordinal);
+  if (fromForms.length > 0) lines.push(`import { ${fromForms.join(", ")} } from "@eolent/shell/forms";`);
   const values = e.create || (e.update && e.lines !== undefined);
   lines.push(`import type { ${values ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
   if (e.create) {
