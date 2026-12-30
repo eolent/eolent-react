@@ -640,8 +640,8 @@ const optionsOf = (target: ReferenceTargetDefinition): string =>
 export const namesOf = (target: ReferenceTargetDefinition): string =>
   target.entity.charAt(0).toLowerCase() + target.entity.slice(1) + "Names";
 
-/** Whether the records carry `createdAt`; the deleted list of a soft-deletable entity uses the date too. */
-export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false || e.softDelete === true;
+/** Whether the records carry `createdAt`: always, except in some imported tables. */
+export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false;
 
 const showsMoments = (e: EntityDefinition): boolean => {
   const display = displayOf(e).name;
