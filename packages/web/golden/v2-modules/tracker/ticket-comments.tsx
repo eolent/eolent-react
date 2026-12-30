@@ -26,7 +26,10 @@ import type { operations } from "../../generated/schema.d.ts";
 import { asText, createBodyOf, textOf } from "../fields.ts";
 import type { Converter } from "../fields.ts";
 
-type CommentRecord = operations["trackerCommentsGet"]["responses"][200]["content"]["application/json"];
+type CommentRecord = Pick<
+  operations["trackerCommentsGet"]["responses"][200]["content"]["application/json"],
+  "id" | "version"
+>;
 type CreateBody = operations["trackerCommentsCreate"]["requestBody"]["content"]["application/json"];
 
 /** How the text of each field of the form becomes the value of the request body; the ticket is the open one. */

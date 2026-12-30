@@ -88,6 +88,8 @@ export interface ListExportOptions<T extends object> {
   readonly limit: number;
   /** The columns whose property is the id of another record, by the column's id, and how its name is read. */
   readonly names?: Readonly<Record<string, NamesReader | undefined>> | undefined;
+  /** The labels of the properties the list does not carry, named when the file is saved. */
+  readonly leftOut?: readonly string[] | undefined;
   /** True when there is nothing to export. */
   readonly empty: boolean;
 }
@@ -204,11 +206,13 @@ export function useListExport<T extends object>(options: ListExportOptions<T>): 
     if (!signal.aborted) {
       saveFile(file, fileNameOf(title, new Date()));
       const done = t("shell.export.done", { count: number(rows.length) });
-      if (missing === 0) {
-        toasts.notify(done, "success");
-      } else {
-        toasts.notify(`${done}. ${t("shell.export.ids", { count: number(missing) })}`, "info");
-      }
+      const notes = [
+        ...(missing === 0 ? [] : [t("shell.export.ids", { count: number(missing) })]),
+        ...(options.leftOut === undefined || options.leftOut.length === 0
+          ? []
+          : [t("shell.export.leftOut", { fields: options.leftOut.join(", ") })]),
+      ];
+      toasts.notify([done, ...notes].join(". "), notes.length === 0 ? "success" : "info");
     }
   };
 

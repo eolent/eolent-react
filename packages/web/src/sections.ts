@@ -146,7 +146,7 @@ function sectionText(section: ChildSection): string {
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   const shownOthers = child.fields
-    .filter((f) => f.name !== display.name && f !== field)
+    .filter((f) => f.name !== display.name && f !== field && f.long !== true)
     .slice(0, columns - 1);
   const named = distinctTargets(
     new Map(
@@ -217,7 +217,8 @@ function sectionText(section: ChildSection): string {
   if (create) lines.push(importLine("Converter", "../fields.ts", "type"));
   lines.push("");
   lines.push(
-    `type ${child.entity}Record = operations["${child.operationPrefix}Get"]["responses"][200]["content"]["application/json"];`,
+    // What the removal needs, which an item of the list has too: it lacks the long texts of the whole record.
+    `type ${child.entity}Record = Pick<\n  operations["${child.operationPrefix}Get"]["responses"][200]["content"]["application/json"],\n  "id" | "version"\n>;`,
   );
   if (create) {
     lines.push(
@@ -336,7 +337,7 @@ function sectionText(section: ChildSection): string {
   if (remove) lines.push(...removeButton(child, key, camel));
   // The type of a record is used by Remove only; without it the alias would be unused.
   const text = lines.join("\n") + "\n";
-  return withoutUnusedTextOf(remove ? text : text.replace(/^type \w+Record = .*\n/m, ""));
+  return withoutUnusedTextOf(remove ? text : text.replace(/^type \w+Record = Pick<\n[\s\S]*?\n>;\n/m, ""));
 }
 
 function newForm(

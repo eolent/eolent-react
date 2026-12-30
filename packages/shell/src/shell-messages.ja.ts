@@ -85,6 +85,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.export.cancel": "エクスポートをキャンセル",
   "shell.export.done": "エクスポートした行数: {count}",
   "shell.export.ids": "名前なしで ID のままになった関連レコード: {count}",
+  "shell.export.leftOut": "ファイルに含まれない項目: {fields}",
   "shell.export.limit.title": "この一覧は一度にエクスポートするには長すぎます",
   "shell.export.limit.total":
     "この一覧は {total} 行あり、一度にエクスポートできるのは最大 {limit} 行です。フィルターで絞り込むか、表示順の先頭 {limit} 行をエクスポートしてください。",

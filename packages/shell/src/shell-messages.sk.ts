@@ -84,6 +84,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.export.cancel": "Zrušiť export",
   "shell.export.done": "Exportovaných riadkov: {count}",
   "shell.export.ids": "Prepojené záznamy, pri ktorých zostalo id namiesto názvu: {count}",
+  "shell.export.leftOut": "V súbore nie sú: {fields}",
   "shell.export.limit.title": "Zoznam je na jeden export príliš dlhý",
   "shell.export.limit.total":
     "Riadkov je {total} a do exportu sa ich zmestí najviac {limit}. Zoznam môžete zúžiť filtrom, alebo exportovať prvých {limit} v zobrazenom poradí.",
