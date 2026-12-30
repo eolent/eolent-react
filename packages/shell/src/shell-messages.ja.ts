@@ -150,6 +150,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "テンプレートをダウンロードし、1 行に 1 件のレコードを入力して、ファイルを選択してください。最初に内容を確認します。確定するまで何も保存されません。1 ファイルあたり最大 {limit} 行です。",
   "shell.import.keyed": "{key} がすでに存在する行はスキップされます。",
+  "shell.import.keyedTogether": "次の値が同じレコードがすでに存在する行はスキップされます: {key}",
   "shell.import.template": "テンプレートをダウンロード",
   "shell.import.templateName": "テンプレート",
   "shell.import.file": "Excel ファイルを選択 (.xlsx)",

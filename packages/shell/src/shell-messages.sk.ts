@@ -150,6 +150,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Stiahnite šablónu, do každého riadka napíšte jeden záznam a vyberte súbor. Najprv sa skontroluje: kým import nepotvrdíte, nič sa neuloží. V jednom súbore najviac {limit} riadkov.",
   "shell.import.keyed": "Riadok, ktorého {key} už existuje, sa preskočí.",
+  "shell.import.keyedTogether": "Riadok sa preskočí, keď už existuje záznam s rovnakými údajmi: {key}.",
   "shell.import.template": "Stiahnuť šablónu",
   "shell.import.templateName": "šablóna",
   "shell.import.file": "Vybrať súbor Excelu (.xlsx)",

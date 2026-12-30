@@ -150,6 +150,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Pobierz szablon, wpisz w każdym wierszu jeden rekord i wybierz plik. Najpierw zostanie sprawdzony: nic nie zostanie zapisane, dopóki nie potwierdzisz. W jednym pliku najwyżej {limit} wierszy.",
   "shell.import.keyed": "Wiersz, którego {key} już istnieje, zostanie pominięty.",
+  "shell.import.keyedTogether":
+    "Wiersz zostanie pominięty, jeśli istnieje już rekord z tymi samymi danymi: {key}.",
   "shell.import.template": "Pobierz szablon",
   "shell.import.templateName": "szablon",
   "shell.import.file": "Wybierz plik Excela (.xlsx)",

@@ -151,6 +151,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Baixe o modelo, escreva um registro em cada linha e escolha o arquivo. Ele é verificado primeiro: nada é salvo até você confirmar. No máximo {limit} linhas em um arquivo.",
   "shell.import.keyed": "Uma linha cujo {key} já existe é ignorada.",
+  "shell.import.keyedTogether":
+    "Uma linha é ignorada quando já existe um registro com os mesmos dados: {key}.",
   "shell.import.template": "Baixar o modelo",
   "shell.import.templateName": "modelo",
   "shell.import.file": "Escolher um arquivo do Excel (.xlsx)",

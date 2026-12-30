@@ -53,12 +53,15 @@ export function ImportSettingsProvider(props: {
   return <ImportLimit value={props.maxRows}>{props.children}</ImportLimit>;
 }
 
-/** _Import from Excel_ of a list page, with its dialog; nothing for a person who lacks one of the permissions. */
-export function ListImport(props: {
+/** What `ListImport` is given: the title of the list, the description of its import, and what to do after records were created (load the list again). */
+export interface ListImportProps {
   readonly title: string;
   readonly description: ImportDescription;
   readonly onImported: () => void;
-}): ReactNode {
+}
+
+/** _Import from Excel_ of a list, with its dialog; nothing for a person who lacks one of the permissions. `ListPage` draws it for `importRows`; a page that lays itself out puts it among its own actions. */
+export function ListImport(props: ListImportProps): ReactNode {
   const t = useT();
   const access = useAccess();
   const [open, setOpen] = useState(false);
@@ -140,6 +143,10 @@ function ImportForm(props: {
     }
   }, [created]);
   const number = (value: number): string => new Intl.NumberFormat(culture).format(value);
+  // The properties that together tell records apart, as the columns of the file call them.
+  const keys = [description.keyName ?? []]
+    .flat()
+    .map((name) => description.columns.find((column) => column.name === name)?.label ?? name);
 
   /** Runs one step, one at a time: a newer one (another file) cancels the one before it, and a cancelled one says nothing. */
   const run = async (next: Step, work: (signal: AbortSignal) => Promise<void>): Promise<void> => {
@@ -299,12 +306,10 @@ function ImportForm(props: {
   return (
     <Stack>
       <Text size="base">{t("shell.import.intro", { limit: number(limit) })}</Text>
-      {description.keyName === undefined ? null : (
+      {keys.length === 0 ? null : (
         <Text size="sm" tone="muted">
-          {t("shell.import.keyed", {
-            key:
-              description.columns.find((column) => column.name === description.keyName)?.label ??
-              description.keyName,
+          {t(keys.length === 1 ? "shell.import.keyed" : "shell.import.keyedTogether", {
+            key: new Intl.ListFormat(culture, { type: "conjunction" }).format(keys),
           })}
         </Text>
       )}
@@ -374,7 +379,7 @@ function ImportForm(props: {
               {checked.answer.skipped === 0 ? null : (
                 <Text size="base">{t("shell.import.skipped", { count: checked.answer.skipped })}</Text>
               )}
-              {description.keyName === undefined && checked.answer.skipped === 0 && count > 0 ? (
+              {keys.length === 0 && checked.answer.skipped === 0 && count > 0 ? (
                 <Text size="base">{t("shell.import.again")}</Text>
               ) : null}
             </>

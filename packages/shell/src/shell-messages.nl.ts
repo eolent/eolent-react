@@ -152,6 +152,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Download de sjabloon, schrijf in elke rij één record en kies het bestand. Het wordt eerst gecontroleerd: er wordt niets opgeslagen totdat u bevestigt. Hoogstens {limit} rijen in een bestand.",
   "shell.import.keyed": "Een rij waarvan {key} al bestaat, wordt overgeslagen.",
+  "shell.import.keyedTogether":
+    "Een rij wordt overgeslagen als er al een record met dezelfde gegevens bestaat: {key}.",
   "shell.import.template": "Sjabloon downloaden",
   "shell.import.templateName": "sjabloon",
   "shell.import.file": "Excel-bestand kiezen (.xlsx)",

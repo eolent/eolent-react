@@ -151,6 +151,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Descargue la plantilla, escriba un registro en cada fila y elija el archivo. Primero se comprueba: no se guarda nada hasta que confirme. Como máximo {limit} filas en un archivo.",
   "shell.import.keyed": "Se omite la fila cuyo {key} ya existe.",
+  "shell.import.keyedTogether": "Se omite la fila si ya existe un registro con los mismos datos: {key}.",
   "shell.import.template": "Descargar la plantilla",
   "shell.import.templateName": "plantilla",
   "shell.import.file": "Elegir un archivo de Excel (.xlsx)",

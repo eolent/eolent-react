@@ -151,6 +151,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.intro":
     "Laden Sie die Vorlage herunter, schreiben Sie in jede Zeile einen Datensatz und wählen Sie die Datei. Sie wird zuerst geprüft: Nichts wird gespeichert, bevor Sie bestätigen. Höchstens {limit} Zeilen in einer Datei.",
   "shell.import.keyed": "Eine Zeile, deren {key} bereits vorhanden ist, wird übersprungen.",
+  "shell.import.keyedTogether":
+    "Eine Zeile wird übersprungen, wenn es bereits einen Datensatz mit denselben Angaben gibt: {key}.",
   "shell.import.template": "Vorlage herunterladen",
   "shell.import.templateName": "Vorlage",
   "shell.import.file": "Excel-Datei wählen (.xlsx)",
