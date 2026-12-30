@@ -22,6 +22,7 @@ export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { CollectionAction } from "./collection-action.tsx";
 export type { CollectionActionProps } from "./collection-action.tsx";
 export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
+export { wholeNumberCell } from "./list-export.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
 export { ImportSettingsProvider, ListImport, defaultImportLimit } from "./list-import.tsx";
 export type {
