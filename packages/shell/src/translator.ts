@@ -457,10 +457,46 @@ export const shellMessages: Readonly<Record<string, string>> = {
 };
 
 /**
- * The Czech texts of the shell that the kit itself carries: the session, the person's menu and the validation messages. The rest of the Czech shell texts come from the application or the backend's localization resources; an application adds these to the
+ * The Czech texts of the shell, one for every English one. {@link loadShellMessages} gives them for a Czech culture; an application that builds its translator by hand adds them to the
  * fallback of its translator for the culture `cs` (`{ ...shellMessages, ...shellMessagesCs, ...modules }`). Every key is a key of {@link shellMessages}.
  */
 export const shellMessagesCs: Readonly<Record<string, string>> = {
+  "shell.loading": "Načítám…",
+  "shell.signOut": "Odhlásit",
+  "shell.signedInAs": "Přihlášen jako {name}",
+  "shell.menu": "Hlavní nabídka",
+  "shell.menu.toggle": "Nabídka",
+  "shell.toast.saved": "Uloženo",
+  "shell.toast.created": "Vytvořeno",
+  "shell.toast.dismiss": "Zavřít",
+  "shell.unsaved.title": "Odejít bez uložení?",
+  "shell.unsaved.detail": "Co jste na této stránce změnili, není uložené a ztratí se.",
+  "shell.unsaved.leave": "Odejít",
+  "shell.unsaved.stay": "Zůstat",
+  "shell.palette.open": "Přejít na…",
+  "shell.palette.shortcut": "Ctrl K",
+  "shell.palette.shortcutMac": "⌘ K",
+  "shell.palette.title": "Přejít na",
+  "shell.palette.placeholder": "Napište název stránky",
+  "shell.palette.placeholderRecords": "Napište název stránky nebo záznamu",
+  "shell.palette.empty": "Neodpovídá žádná stránka.",
+  "shell.palette.emptyRecords": "Nic neodpovídá.",
+  "shell.palette.searching": "Hledám…",
+  "shell.palette.failed": "Některé záznamy se nepodařilo prohledat.",
+  "shell.create.open": "+ Vytvořit",
+  "shell.create.title": "Vytvořit",
+  "shell.create.placeholder": "Napište, co chcete vytvořit",
+  "shell.create.empty": "Nic takového vytvořit nelze.",
+  "shell.skipToContent": "Přejít na obsah",
+  "shell.notFound.title": "Stránka nenalezena",
+  "shell.notFound.detail": "Na adrese {path} nic není.",
+  "shell.forbidden.title": "Bez přístupu",
+  "shell.forbidden.detail": "Váš účet nemůže tuto stránku otevřít.",
+  "shell.error.title": "Něco se pokazilo",
+  "shell.error.reference": "Odkaz: {traceId}",
+  "shell.error.retry": "Zkusit znovu",
+  "shell.error.copy": "Kopírovat odkaz",
+  "shell.error.copied": "Zkopírováno",
   "shell.version.available": "Je k dispozici nová verze aplikace.",
   "shell.version.reload": "Načíst znovu",
   "shell.version.dismiss": "Teď ne",

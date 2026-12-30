@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { LinesTable, ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, submitOnModEnter, type LineDraft, type RecordLines, useAsk, useCreateRequest, useDate, useLines, useListPage, useT, useUnsavedChanges } from "@eolent/shell";
-import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
+import { Fields, FormActions, RecordValue, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
 import { Button, Dialog, Stack } from "@eolent/ui";
@@ -174,7 +174,10 @@ export function QuotePage(): ReactNode {
         {
           id: "total",
           header: t("sales.quote.field.total"),
-          cell: (quote) => textOf(quote.total),
+          numeric: true,
+          cell: (quote) => (
+            <RecordValue spec={{ name: "total", label: "", display: "number", decimals: 2 }} record={quote} />
+          ),
         },
         { id: "createdAt", header: t("shell.grid.created"), cell: (quote) => date(quote.createdAt) },
       ]),
