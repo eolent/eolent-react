@@ -259,7 +259,12 @@ function ImportForm(props: {
         headers,
         rows: [],
         textColumns: description.columns.flatMap((column, at) =>
-          column.type === "string" || column.type === "guid" || column.textName !== undefined ? [at] : [],
+          column.type === "string" ||
+          column.type === "guid" ||
+          column.type === "json" ||
+          column.textName !== undefined
+            ? [at]
+            : [],
         ),
       });
       // eslint-disable-next-line no-control-regex -- a control character is one of the things a file name cannot hold

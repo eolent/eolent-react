@@ -120,6 +120,17 @@ const messages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Saisissez un nombre, par exemple 12,50.",
   "shell.validation.email": "Saisissez une adresse e-mail, par exemple nom@exemple.com.",
   "shell.validation.guid": "Saisissez un identifiant de la forme 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json":
+    "Ce JSON n’est pas valide. Vérifiez les accolades, les guillemets et les virgules.",
+  "shell.validation.jsonObject": "Saisissez un objet JSON : des noms et des valeurs entre accolades.",
+  "shell.validation.jsonDepth": "Utilisez au plus {max} niveaux d’imbrication.",
+  "shell.validation.jsonCharacter": "Retirez le caractère U+0000.",
+  "shell.validation.jsonLength":
+    "Utilisez au plus {max} caractères, sans compter les espaces et les sauts de ligne.",
+  "shell.code.expand": "Agrandir",
+  "shell.code.copy": "Copier",
+  "shell.code.copied": "Copié",
+  "shell.code.done": "Terminé",
   "shell.palette.open": "Aller à…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -219,6 +230,7 @@ const messages: Readonly<Record<string, string>> = {
     "La cellule contient une date là où un texte est attendu. Mettez la colonne au format texte.",
   "shell.import.cell.option": "Utilisez l’une de ces valeurs : {options}.",
   "shell.import.cell.guid": "Ce n’est pas un identifiant.",
+  "shell.import.cell.json": "Ce n’est pas un objet JSON.",
   "shell.import.cell.bool": "Écrivez {yes} ou {no}.",
   "shell.import.cell.integer": "Ce n’est pas un nombre entier. Écrivez-le ainsi : {example}.",
   "shell.import.cell.decimal":

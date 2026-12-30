@@ -4,7 +4,7 @@
 // text templates are screens/*.txt with @Placeholder@ words.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { displayOf, listQuery } from "./definition.ts";
+import { displayOf, listed, listQuery } from "./definition.ts";
 import { importColumn } from "./import.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
 import { removePermission, removeTests, softTestImports, softTests } from "./remove.ts";
@@ -64,7 +64,7 @@ export function withoutUnusedTextOf(text: string): string {
 /** The fields the list shows: the display first, then the others in order, as many as there are columns; long text is no column. */
 const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
-  return [display, ...e.fields.filter((f) => f.name !== display.name && f.long !== true)].slice(0, columns);
+  return [display, ...e.fields.filter((f) => f.name !== display.name && listed(f))].slice(0, columns);
 };
 
 /** Version 2: the targets whose names the list shows (a reference among the shown fields), one per entity. */
@@ -332,12 +332,17 @@ export function converter(field: FieldDefinition): string {
       return "asBoolean";
     case "datetime":
       return "asDateTime";
+    case "json":
+      return "jsonOrNull";
     default:
       return "asText";
   }
 }
 
 const lengthOf = (field: FieldDefinition): number => field.length ?? 100;
+
+/** The most characters of a `json` field whose definition names none (hub spec/api-conventions.md, "JSON fields"). */
+const jsonDefaultLength = 20000;
 
 /** The key of the label of one fixed value (`tracker.ticket.value.status.InProgress`). */
 const valueKey = (key: string, field: FieldDefinition, value: string): string =>
@@ -391,12 +396,19 @@ function specOf(field: FieldDefinition, key: string, read: string): string {
     case "datetime":
       type = "datetime";
       break;
+    case "json":
+      type = "json";
+      break;
     default:
       type = undefined;
   }
   const required = field.required && field.type !== "bool" ? ", required: true" : "";
   const maxLength =
-    field.type === "string" && lengthOf(field) > 0 ? `, maxLength: ${String(lengthOf(field))}` : "";
+    field.type === "json"
+      ? `, maxLength: ${String(field.length ?? jsonDefaultLength)}`
+      : field.type === "string" && lengthOf(field) > 0
+        ? `, maxLength: ${String(lengthOf(field))}`
+        : "";
   const format = field.type === "guid" ? ', format: "guid"' : "";
   return `{ name: "${field.name}", label: t("${key}.field.${field.name}")${type === undefined ? "" : `, type: "${type}"`}${required}${maxLength}${format}${read} },`;
 }
@@ -712,8 +724,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     return target === undefined ? [] : [`${f.name}: ${readerOf(target)}`];
   });
   if (owner.exportName !== undefined) linked.push(owner.exportName);
-  // A list carries no long text, so neither does its export: the export names what it left out.
-  const leftOut = e.fields.filter((f) => f.long === true).map((f) => `t("${key}.field.${f.name}")`);
+  // A list carries no long text and no JSON field, so neither does its export: the export names what it left out.
+  const leftOut = e.fields.filter((f) => !listed(f)).map((f) => `t("${key}.field.${f.name}")`);
   const exportNames = [
     ...(linked.length === 0 ? [] : [`    exportNames: { ${linked.join(", ")} },`]),
     ...(leftOut.length === 0 ? [] : [`    exportLeftOut: [${leftOut.join(", ")}],`]),
@@ -815,6 +827,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     [
       "@@KINDS@@",
       formFieldsOf(fields)
+        // A JSON value is turned into text by the kit (`jsonText` in `valuesOf` below).
+        .filter((f) => f.type !== "json")
         .map((f) => `  ${f.name}: "${f.type === "datetime" ? "datetime" : "text"}",`)
         .join("\n"),
     ],
@@ -851,7 +865,19 @@ function page(names: Names, targets: Map<string, Target>): string {
     applySoftDelete(tokens);
     template = softDeleteTemplate(template);
   }
-  return withoutUnusedTextOf(fill(template, names, tokens));
+  const text = withoutUnusedTextOf(fill(template, names, tokens));
+  // Only the update form reads the values of the open record back as text.
+  return e.update ? withJsonValues(text, names.camel, formFieldsOf(fields)) : text;
+}
+
+/** The text of a JSON field of the open record is made by the kit: the `kinds` of `fields.ts` know only texts and moments. */
+function withJsonValues(text: string, record: string, fields: readonly FieldDefinition[]): string {
+  const json = fields.filter((f) => f.type === "json").map((f) => `${f.name}: jsonText(${record}.${f.name})`);
+  if (json.length === 0) return text;
+  const plain = `valuesOfRecord(${record}, kinds),`;
+  // Without the marker an edit of the field would silently not be sent.
+  if (!text.includes(plain)) throw new Error(`The detail page has no "${plain}" to add the JSON fields to.`);
+  return text.replace(plain, () => `({ ...valuesOfRecord(${record}, kinds), ${json.join(", ")} }),`);
 }
 
 /** Version 2, `softDelete` (hub ADR 0039): the hooks, the columns, the toolbar choice and the changed load of the list, and the hooks of the detail. The pieces of an owned entity are kept and extended. */
@@ -1129,7 +1155,13 @@ function imports(
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
-  if (e.create) lines.push('import { Fields, FormActions, useValidation } from "@eolent/shell/forms";');
+  const json = formFieldsOf(e.fields).filter((f) => f.type === "json");
+  const forms = [
+    ...(e.create ? ["Fields", "FormActions", "useValidation"] : []),
+    ...(json.length > 0 && edit ? ["jsonOrNull"] : []),
+    ...(json.length > 0 && e.update ? ["jsonText"] : []),
+  ].sort(ordinal);
+  if (forms.length > 0) lines.push(`import { ${forms.join(", ")} } from "@eolent/shell/forms";`);
   lines.push(`import type { ${e.create ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
   if (e.create) {
     lines.push('import { useChange } from "@eolent/shell/data";');
@@ -1138,7 +1170,8 @@ function imports(
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
   lines.push(importLine("lists", "../../generated/lists.ts"));
-  lines.push(importLine(used.join(", "), "../fields.ts"));
+  // The converter of a JSON field is the kit's, not the application's `fields.ts`.
+  lines.push(importLine(used.filter((name) => name !== "jsonOrNull").join(", "), "../fields.ts"));
   lines.push(
     ...distinctTargets(targets)
       .sort(byEntity)
@@ -1723,6 +1756,9 @@ export function typedSample(field: FieldDefinition): string {
       return "2026-01-31T12:00";
     case "guid":
       return targetId;
+    case "json":
+      // No quotes: the text goes into a string literal of the test.
+      return "{}";
     default:
       if (field.name.toLowerCase() === "email")
         // The shortest text the form's e-mail rule takes has five characters: a shorter field holds no address at all.
@@ -1743,6 +1779,8 @@ export function jsonSample(field: FieldDefinition): string {
       return "12.5";
     case "bool":
       return "false";
+    case "json":
+      return '{ colour: "red" }';
     case "date":
       return '"2026-01-31"';
     case "datetime":
@@ -1806,7 +1844,11 @@ function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
   }
   return formFieldsOf(e.fields).find(
     (f) =>
-      f.reference === undefined && f.type !== "bool" && f.values === undefined && f.name !== "departmentId",
+      f.reference === undefined &&
+      f.type !== "bool" &&
+      f.type !== "json" &&
+      f.values === undefined &&
+      f.name !== "departmentId",
   );
 }
 
@@ -1968,7 +2010,14 @@ function test(names: Names, targets: Map<string, Target>): string {
     ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e)],
     ...typedTokens(e),
   ]);
-  return scopedToFields(fill(resource("test.tsx"), names, tokens));
+  const written = scopedToFields(fill(resource("test.tsx"), names, tokens));
+  // A JSON value is read in a read-only box (the kit's `CodeBlock`): what a reader must not get is a box that takes text.
+  return e.fields.some((f) => f.type === "json")
+    ? written.replace(
+        'querySelector("input, select, textarea")',
+        () => 'querySelector("input, select, textarea:not([readonly])")',
+      )
+    : written;
 }
 
 /** The test of the search box of a list that has one: what is typed goes to the list as `q`. */

@@ -2,7 +2,7 @@
 // module that refer to it (the comments of a ticket), with a form that adds one to it and Remove where that entity has
 // a delete. Each section is its own file (`<parent>-<children>.tsx`) with its test, placed in the parent's page at the
 // marker of a page of version 2; a page without the marker (written before, or edited) gets the lines to add by hand.
-import { displayOf } from "./definition.ts";
+import { displayOf, listed } from "./definition.ts";
 import type { EntityDefinition, FieldDefinition } from "./definition.ts";
 import {
   byEntity,
@@ -146,7 +146,7 @@ function sectionText(section: ChildSection): string {
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   const shownOthers = child.fields
-    .filter((f) => f.name !== display.name && f !== field && f.long !== true)
+    .filter((f) => f.name !== display.name && f !== field && listed(f))
     .slice(0, columns - 1);
   const named = distinctTargets(
     new Map(
@@ -193,7 +193,12 @@ function sectionText(section: ChildSection): string {
   lines.push(`import { ${restores ? "Allowed, usePermission" : "Allowed"} } from "@eolent/core/react";`);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
   if (create) {
-    lines.push('import { Fields, useValidation } from "@eolent/shell/forms";');
+    const forms = [
+      "Fields",
+      ...(formFields.some((f) => f.type === "json") ? ["jsonOrNull"] : []),
+      "useValidation",
+    ];
+    lines.push(`import { ${forms.join(", ")} } from "@eolent/shell/forms";`);
     lines.push('import type { FieldSpec, Values } from "@eolent/shell/forms";');
   }
   lines.push(
@@ -205,7 +210,15 @@ function sectionText(section: ChildSection): string {
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   if (child.create || child.delete)
     lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
-  lines.push(importLine([...used].sort(ordinal).join(", "), "../fields.ts"));
+  lines.push(
+    importLine(
+      [...used]
+        .filter((name) => name !== "jsonOrNull")
+        .sort(ordinal)
+        .join(", "),
+      "../fields.ts",
+    ),
+  );
   const pickerImports = new Map<string, string[]>();
   for (const t of distinctTargets(targets)) {
     const names = [
