@@ -26,7 +26,14 @@ import { cn } from "./cn.ts";
  * loaded and linked the way the screen decides. TanStack Table (ADR 0005) runs the column model, the sort cycle and the column visibility behind this interface; none of its types is exported.
  */
 
-/** What a column's filter control is: text (a search), a choice of fixed values, or a range of dates (`datetime` also takes the time of day, to the minute) or numbers. */
+/** What a custom filter control is given: the value of the filter (empty for none), its name for assistive technology and how to say a new value (empty takes the filter away). */
+export interface GridFilterControl {
+  readonly value: string;
+  readonly label: string;
+  readonly onChange: (value: string) => void;
+}
+
+/** What a column's filter control is: text (a search), a choice of fixed values, a range of dates (`datetime` also takes the time of day, to the minute) or numbers, or a control of the caller's own (a picker of a record). */
 export type GridFilter =
   | { readonly kind: "text" }
   | {
@@ -35,7 +42,8 @@ export type GridFilter =
       /** The text of the empty first option of this filter, already localized; without it the grid's `labels.any` is used. For a column the grid-wide text does not fit ("Any state" over a yes/no column). */
       readonly anyLabel?: string;
     }
-  | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" };
+  | { readonly kind: "range"; readonly type: "date" | "datetime" | "number" }
+  | { readonly kind: "custom"; readonly render: (control: GridFilterControl) => ReactNode };
 
 /**
  * A value of a column for a program instead of a person: what a list writes into a file. `date` is a calendar date (`2026-12-16`) and `dateTime` a moment (`2026-12-16T09:30:00Z`), as the API writes them.
@@ -207,6 +215,15 @@ function FilterCell<T extends object>({
         ))}
       </Select>
     );
+  }
+  if (filter.kind === "custom") {
+    return filter.render({
+      value: filters[id] ?? "",
+      label: labels.filterBy(header),
+      onChange: (value) => {
+        onChange({ [id]: value });
+      },
+    });
   }
   return (
     // A date and time takes the width of its own: the two bounds stack, so a column of them does not push the others out of the table.

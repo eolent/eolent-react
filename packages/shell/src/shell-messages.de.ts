@@ -5,6 +5,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header}: von",
   "shell.grid.to": "{header}: bis",
   "shell.grid.any": "Beliebig",
+  "shell.grid.find": "Suchen…",
+  "shell.grid.more": "Weiter tippen, um die Liste einzugrenzen.",
   "shell.grid.columns": "Spalten",
   "shell.grid.created": "Erstellt",
   "shell.grid.clear": "Filter zurücksetzen",

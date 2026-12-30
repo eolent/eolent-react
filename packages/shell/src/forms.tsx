@@ -1,5 +1,14 @@
 import type { ReactNode } from "react";
-import { Fragment, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  Fragment,
+  use,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   AlertDescription,
@@ -499,6 +508,38 @@ export function StaleNotice(props: {
   ) : null;
 }
 
+const InFilter = createContext(false);
+
+/**
+ * Makes the `EntityPicker` inside it a filter of a list's column: the box alone, named for assistive technology by its `label` and not by a visible one, and nothing is asked of the backend before the box is opened.
+ */
+export function PickerFilter(props: { readonly children: ReactNode }): ReactNode {
+  return <InFilter value={true}>{props.children}</InFilter>;
+}
+
+/** The field around a picker's box; in a filter of a list the box stands alone. */
+function PickerBox({
+  compact,
+  id,
+  children,
+  ...field
+}: {
+  readonly compact: boolean;
+  readonly id: string;
+  readonly label: string;
+  readonly error?: string | undefined;
+  readonly help?: string | undefined;
+  readonly children: ReactNode;
+}): ReactNode {
+  return compact ? (
+    children
+  ) : (
+    <FormField htmlFor={id} {...field}>
+      {children}
+    </FormField>
+  );
+}
+
 /** What a picker shows of a record: its identifier and the name that names it. */
 export interface PickerOption {
   readonly id: string;
@@ -535,7 +576,13 @@ export function EntityPicker(props: {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const query = useDeferredValue((text ?? "").trim());
-  const found = useResource((signal) => props.search(query, signal), [props.search, query]);
+  const compact = use(InFilter);
+  // A filter of a list asks for its matches when it is opened: a list with several of them does not ask for all on load.
+  const idle = compact && !open;
+  const found = useResource(
+    async (signal) => (idle ? { options: [], more: false } : props.search(query, signal)),
+    [props.search, query, idle],
+  );
   const chosen = useResource(
     async (signal) => (props.value === "" ? undefined : props.read(props.value, signal)),
     [props.read, props.value],
@@ -564,14 +611,16 @@ export function EntityPicker(props: {
   return (
     <Popover>
       <Stack gap="sm">
-        <FormField
-          htmlFor={props.id}
+        <PickerBox
+          compact={compact}
+          id={props.id}
           label={props.label}
           error={props.error}
           help={more && open ? props.moreLabel : undefined}
         >
           <Input
             id={props.id}
+            aria-label={compact ? props.label : undefined}
             role="combobox"
             aria-expanded={open}
             aria-controls={listId}
@@ -622,7 +671,7 @@ export function EntityPicker(props: {
               }
             }}
           />
-        </FormField>
+        </PickerBox>
         {found.result.state === "failed" ? (
           <ProblemAlert problem={found.result.problem} onRetry={found.reload} />
         ) : null}

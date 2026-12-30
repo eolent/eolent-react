@@ -524,6 +524,49 @@ function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerPa
   ].join("\n");
 }
 
+/** Version 2: the fields of the list's columns that are filtered by picking the record they refer to: a reference that is no lookup, to an entity whose Read permission the screens know. */
+const pickedOf = (
+  e: EntityDefinition,
+  targets: ReadonlyMap<string, Target>,
+  shown: readonly FieldDefinition[],
+): ReadonlySet<string> =>
+  new Set(
+    e.definitionVersion === 2
+      ? shown
+          .map((f) => f.name)
+          .filter((name) => {
+            const target = targets.get(name);
+            return target?.plural !== undefined && target.lookup !== true;
+          })
+      : [],
+  );
+
+/** The filter of a column that picks a record: offered to a person who may read the records it is picked from. */
+function pickerFilterLines(field: FieldDefinition, target: Target): string[] {
+  return [
+    `      ...(${readsOf(target)}`,
+    "        ? {",
+    "            filter: {",
+    '              kind: "custom" as const,',
+    "              render: (control: GridFilterControl) => (",
+    "                <PickerFilter>",
+    `                  <${target.component}`,
+    `                    id="filter-${field.name}"`,
+    "                    label={control.label}",
+    '                    searchLabel={t("shell.grid.find")}',
+    '                    moreLabel={t("shell.grid.more")}',
+    "                    value={control.value}",
+    "                    onChange={control.onChange}",
+    '                    emptyLabel={t("shell.grid.any")}',
+    "                  />",
+    "                </PickerFilter>",
+    "              ),",
+    "            },",
+    "          }",
+    "        : {}),",
+  ];
+}
+
 /** One column of the list: the row's name is the link to its record, a lookup's and a fixed list's values and a text can be filtered where the backend declares it (`declaredColumns` drops the rest). */
 function column(
   names: Names,
@@ -531,6 +574,7 @@ function column(
   isDisplay: boolean,
   key: string,
   targets: ReadonlyMap<string, Target>,
+  picked: ReadonlySet<string>,
 ): string {
   const row = names.camel;
   const value = `${row}.${field.name}`;
@@ -550,6 +594,7 @@ function column(
     `      header: t("${field.name === "id" ? `${key}.one` : `${key}.field.${field.name}`}"),`,
     ...(isDisplay ? ["      hideable: false,"] : []),
     ...(filter === undefined ? [] : [`      filter: ${filter},`]),
+    ...(target !== undefined && picked.has(field.name) ? pickerFilterLines(field, target) : []),
   ];
   if (isDisplay) {
     const id = `${row}.id`;
@@ -679,7 +724,11 @@ function page(names: Names, targets: Map<string, Target>): string {
   // A moment in a list is written for the reader's culture, as on the record's page.
   const moments = showsMoments(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
-  const cells = shown.map((f) => column(names, f, f.name === display.name, key, targets));
+  const picked = pickedOf(e, targets, shown);
+  const pickedTargets = distinctTargets(new Map([...targets].filter(([name]) => picked.has(name)))).sort(
+    byEntity,
+  );
+  const cells = shown.map((f) => column(names, f, f.name === display.name, key, targets, picked));
   const createdColumn = `id: "createdAt", header: t("shell.grid.created"), cell: (${names.camel}) => date(${names.camel}.createdAt)`;
   // Where the definition says the columns, the moment of creation stands where it is named among them.
   if (e.columns !== undefined && listsCreated(e)) {
@@ -718,6 +767,11 @@ function page(names: Names, targets: Map<string, Target>): string {
   ]);
   namesBefore.push(...namedTargets.map((t) => `  const ${readerOf(t)} = ${readerHookOf(t)}();`));
   namesBefore.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
+  namesBefore.push(
+    ...pickedTargets.map(
+      (t) => `  const ${readsOf(t)} = usePermission("${t.readModule}.${t.plural ?? ""}.Read");`,
+    ),
+  );
   const namesAfter = namedTargets.map((t) => {
     const fields = shown.filter((f) => targets.get(f.name)?.entity === t.entity);
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
@@ -750,7 +804,10 @@ function page(names: Names, targets: Map<string, Target>): string {
     "      }),",
   ].join("\n");
   const tokens = new Map<string, string>([
-    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, owner)],
+    [
+      "@@IMPORTS@@",
+      imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, pickedTargets, owner),
+    ],
     [
       "@@SEARCH@@",
       e.search === true
@@ -773,6 +830,7 @@ function page(names: Names, targets: Map<string, Target>): string {
         ...(moments ? ["dateTime"] : []),
         ...namedTargets.map(namesOf),
         ...filterLookups.map(optionsOf),
+        ...pickedTargets.map(readsOf),
         ...owner.columnDeps,
       ].join(", "),
     ],
@@ -1092,6 +1150,7 @@ function imports(
   targets: Map<string, Target>,
   namedTargets: readonly Target[],
   filterLookups: readonly Target[],
+  pickedTargets: readonly Target[],
   owner: OwnerParts,
 ): string {
   const edit = e.create || e.update;
@@ -1141,12 +1200,18 @@ function imports(
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
-  if (e.create) lines.push('import { Fields, FormActions, useValidation } from "@eolent/shell/forms";');
+  const forms = [
+    ...(e.create ? ["Fields", "FormActions"] : []),
+    ...(pickedTargets.length > 0 ? ["PickerFilter"] : []),
+    ...(e.create ? ["useValidation"] : []),
+  ];
+  if (forms.length > 0) lines.push(`import { ${forms.join(", ")} } from "@eolent/shell/forms";`);
   lines.push(`import type { ${e.create ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
   if (e.create) {
     lines.push('import { useChange } from "@eolent/shell/data";');
     lines.push('import { Button, Dialog, Stack } from "@eolent/ui";');
   }
+  if (pickedTargets.length > 0) lines.push('import type { GridFilterControl } from "@eolent/ui";');
   lines.push(importLine("useAppClient", "../../client-context.tsx"));
   lines.push(importLine("operations", "../../generated/schema.d.ts", "type"));
   lines.push(importLine("lists", "../../generated/lists.ts"));
@@ -1156,7 +1221,7 @@ function imports(
       .sort(byEntity)
       .flatMap((t) => {
         const used = [
-          ...(edit ? [t.component] : []),
+          ...(edit || pickedTargets.some((p) => p.entity === t.entity) ? [t.component] : []),
           ...(namedTargets.some((n) => n.entity === t.entity) ? [t.namesHook] : []),
           ...(filterLookups.some((n) => n.entity === t.entity) ? [t.optionsHook] : []),
         ];

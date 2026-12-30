@@ -1714,6 +1714,49 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(optionTexts("Filter Team")[0]).toBe("Every team");
       });
 
+      it("gives a custom filter its value and name, takes a new value, and drops it with a hidden column", () => {
+        const onFiltersChange = vi.fn<(patch: Readonly<Record<string, string>>) => void>();
+        const custom: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
+          { id: "note", header: "Note", cell: () => "n" },
+          {
+            id: "ownerId",
+            header: "Owner",
+            cell: () => "x",
+            filter: {
+              kind: "custom",
+              render: ({ value, label, onChange }) => (
+                <button
+                  type="button"
+                  aria-label={label}
+                  onClick={() => {
+                    onChange("42");
+                  }}
+                >
+                  {value === "" ? "none" : value}
+                </button>
+              ),
+            },
+          },
+        ];
+        render(
+          <ui.DataGrid
+            columns={custom}
+            rows={rows}
+            getRowId={(p) => p.id}
+            labels={labels}
+            filters={{ ownerId: "7" }}
+            onFiltersChange={onFiltersChange}
+          />,
+        );
+        const control = screen.getByLabelText("Filter Owner");
+        expect(control.textContent).toBe("7");
+        fireEvent.click(control);
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ ownerId: "42" });
+        fireEvent.click(screen.getByRole("checkbox", { name: "Owner" }));
+        expect(onFiltersChange).toHaveBeenLastCalledWith({ ownerId: "" });
+      });
+
       it("starts a column hidden when it says so, unless its filter is already set, and the columns menu shows it", () => {
         const hidden: readonly GridColumn<Person>[] = [
           { id: "name", header: "Name", cell: (p) => p.name, hideable: false },
