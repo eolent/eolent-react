@@ -13,6 +13,8 @@ export type {
   SortKey,
   UploadOptions,
 } from "./client.ts";
+export { confirmableWarnings, setWarningHandler } from "./warnings.ts";
+export type { Warning, WarningHandler } from "./warnings.ts";
 export { createServiceClient, ServiceError } from "./service.ts";
 export type { ServiceClient, ServiceClientOptions, ServiceRequest } from "./service.ts";
 export type { FilterableProperties } from "./generated/filterable.ts";

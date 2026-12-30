@@ -26,6 +26,7 @@ import { CommandPalette } from "./palette.tsx";
 import { RouteProvider } from "./router.tsx";
 import type { NavigateOptions } from "./router.tsx";
 import { ToastProvider } from "./toast.tsx";
+import { WarningsQuestion } from "./warnings.tsx";
 import { useUnsavedRegistry } from "./unsaved.tsx";
 import { UserMenu } from "./user-menu.tsx";
 import { NewVersionNotice, useNewVersion } from "./version.tsx";
@@ -471,6 +472,7 @@ export function Shell(props: ShellProps): ReactNode {
           >
             {t("shell.unsaved.detail")}
           </ConfirmDialog>
+          <WarningsQuestion />
         </AppFrame>
       </ToastProvider>
     </unsaved.Provider>

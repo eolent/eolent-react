@@ -1,3 +1,5 @@
+import { confirmableWarnings, currentWarningHandler } from "./warnings.ts";
+import type { WarningHandler } from "./warnings.ts";
 import type { FilterableProperties } from "./generated/filterable.ts";
 import type { SortableProperties } from "./generated/sortable.ts";
 import type { components, paths } from "./generated/schema.ts";
@@ -9,6 +11,8 @@ export type Problem = components["schemas"]["Problem"];
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem;
+  /** True for a refusal of warnings that the person was asked about and did not confirm (spec/warnings.md): the person knows already. */
+  declined = false;
 
   constructor(problem: Problem) {
     super(`${String(problem.status)} ${problem.code}: ${problem.title}`);
@@ -162,6 +166,11 @@ export interface ClientOptions {
    * Whether the call carried a token is told in `sentToken`: a `401` for a call without one only says that nobody is signed in. A failure of this callback does not change the error that is thrown.
    */
   onUnauthorized?: (info: { readonly sentToken: boolean }) => void | Promise<void>;
+  /**
+   * Asks the person about warnings (hub spec/warnings.md), in place of the handler of `setWarningHandler`. When the backend refuses a request only with warnings that may be confirmed and the answer is `true`,
+   * the client sends the same request again with `Eolent-Confirm` and, where the request had an `Idempotency-Key`, a new one.
+   */
+  confirmWarnings?: WarningHandler;
   /**
    * Reads the body of a response that was not a success, for a backend whose errors are not Eolent problem details (a surface with its own error shape next to the Eolent one, `{"errors": {...}}`, say).
    * It gets the status, the text of the body and its content type, and returns the {@link Problem} to throw, or `undefined` to leave the body to the default reading (problem details, or a synthetic `Eolent.Unexpected`).
@@ -483,14 +492,42 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
     if (given?.signal) {
       init.signal = given.signal;
     }
-    const response = await (options.fetch ?? fetch)(url, init);
+    const confirmed = new Set<string>();
+    let response: Response;
+    let text: string;
+    for (;;) {
+      response = await (options.fetch ?? fetch)(url, init);
 
-    if (response.status === 204) {
-      return undefined;
-    }
-    const text = await response.text();
-    if (!response.ok) {
-      return reject(response.status, text, response.headers.get("content-type") ?? "", token);
+      if (response.status === 204) {
+        return undefined;
+      }
+      text = await response.text();
+      if (response.ok) {
+        break;
+      }
+      try {
+        return reject(response.status, text, response.headers.get("content-type") ?? "", token);
+      } catch (error) {
+        const ask = options.confirmWarnings ?? currentWarningHandler();
+        const warnings = error instanceof ApiError ? confirmableWarnings(error.problem) : undefined;
+        if (!(error instanceof ApiError) || warnings === undefined || ask === undefined || method === "get") {
+          throw error;
+        }
+        if (!(await ask(warnings)) || given?.signal?.aborted === true) {
+          error.declined = true;
+          throw error;
+        }
+        for (const warning of warnings) {
+          confirmed.add(warning.confirm);
+        }
+        headers["eolent-confirm"] = [...confirmed].join(", ");
+        // Another request than the refused one, so it has its own key (spec/warnings.md section 3).
+        for (const name of Object.keys(headers)) {
+          if (name.toLowerCase() === "idempotency-key") {
+            headers[name] = crypto.randomUUID();
+          }
+        }
+      }
     }
     if (text.length === 0) {
       return undefined;

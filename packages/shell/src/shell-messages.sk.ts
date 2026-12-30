@@ -79,6 +79,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Upraviť",
   "shell.record.save": "Uložiť",
   "shell.record.cancel": "Zrušiť",
+  "shell.warnings.title": "Pred pokračovaním skontrolujte",
+  "shell.warnings.confirm": "Napriek tomu pokračovať",
+  "shell.warnings.unnamed": "Pravidlo žiada o potvrdenie.",
   "shell.record.close": "Zavrieť",
   "shell.record.stale.title": "Záznam sa medzitým zmenil",
   "shell.record.stale.detail":

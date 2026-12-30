@@ -279,6 +279,10 @@ export function useChange(): ChangeState {
         return value;
       } catch (error) {
         const refusal = problemOf(error);
+        // The person was asked about these warnings and said no: a form marks its fields, and nothing else is said.
+        if (error instanceof ApiError && error.declined && Object.keys(fieldErrors(refusal)).length === 0) {
+          return undefined;
+        }
         if (
           options?.failure === "toast" &&
           // Without a ToastProvider (a page rendered alone) the refusal stays in problem, so it is never lost.

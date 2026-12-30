@@ -96,7 +96,7 @@ function ActionButton(props: CollectionActionProps): ReactNode {
       >
         {label}
       </Button>
-      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+      {change.problem === undefined ? null : <ProblemAlert problem={change.problem} allItems />}
       {dialog}
     </>
   );

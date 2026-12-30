@@ -1,9 +1,10 @@
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import type { ReactNode } from "react";
 import type { Problem } from "@eolent/api-client";
 import { Button, Toast, ToastRegion } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
 import { problemDetail, problemTitle, useCopy } from "./problem.tsx";
+import { itemDetails } from "./warnings.tsx";
 
 export type ToastTone = "success" | "info" | "error";
 
@@ -183,6 +184,12 @@ function ProblemText(props: { readonly problem: Problem }): ReactNode {
           {detail}
         </>
       )}
+      {itemDetails(problem, "all").map((item) => (
+        <Fragment key={item}>
+          <br />
+          {item}
+        </Fragment>
+      ))}
       {problem.traceId === "" ? null : (
         <>
           <br />

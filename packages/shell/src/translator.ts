@@ -250,6 +250,9 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Edit",
   "shell.record.save": "Save",
   "shell.record.cancel": "Cancel",
+  "shell.warnings.title": "Check before you continue",
+  "shell.warnings.confirm": "Continue anyway",
+  "shell.warnings.unnamed": "A rule asks you to confirm this.",
   "shell.record.close": "Close",
   "shell.record.stale.title": "This record changed meanwhile",
   "shell.record.stale.detail":
@@ -510,6 +513,9 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.record.edit": "Upravit",
   "shell.record.save": "Uložit",
   "shell.record.cancel": "Zrušit",
+  "shell.warnings.title": "Před pokračováním zkontrolujte",
+  "shell.warnings.confirm": "Přesto pokračovat",
+  "shell.warnings.unnamed": "Pravidlo žádá o potvrzení.",
   "shell.record.close": "Zavřít",
   "shell.record.stale.title": "Záznam se mezitím změnil",
   "shell.record.stale.detail":

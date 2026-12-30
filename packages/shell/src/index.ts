@@ -36,6 +36,7 @@ export type {
 export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
 export { RecordHistory } from "./record-history.tsx";
+export { WarningsQuestion } from "./warnings.tsx";
 export type {
   HistoryChange,
   HistoryEntry,

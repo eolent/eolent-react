@@ -10,6 +10,7 @@ import { Fields, RecordFields, RecordValue, StaleNotice, patchBody, useValidatio
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
+import { itemDetails } from "./warnings.tsx";
 import { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
 import type { LineDraft, LinesSpec, LinesState } from "./lines.tsx";
 import { useToast, useToastsShown } from "./toast.tsx";
@@ -608,7 +609,11 @@ function RecordForm<R extends object>(props: {
             );
           }}
         />
-        {change.problem === undefined || change.stale || Object.keys(change.fields).length > 0 ? null : (
+        {change.problem === undefined ||
+        change.stale ||
+        // A refusal that only fields explain needs no alert; an item that no field shows does.
+        (Object.keys(change.fields).length > 0 &&
+          itemDetails(change.problem, "withoutField").length === 0) ? null : (
           <ProblemAlert problem={change.problem} />
         )}
         <Toolbar>

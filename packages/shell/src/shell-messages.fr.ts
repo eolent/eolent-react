@@ -80,6 +80,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Modifier",
   "shell.record.save": "Enregistrer",
   "shell.record.cancel": "Annuler",
+  "shell.warnings.title": "À vérifier avant de continuer",
+  "shell.warnings.confirm": "Continuer quand même",
+  "shell.warnings.unnamed": "Une règle demande une confirmation.",
   "shell.record.close": "Fermer",
   "shell.record.stale.title": "Cet enregistrement a été modifié entre-temps",
   "shell.record.stale.detail":
