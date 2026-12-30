@@ -86,8 +86,19 @@ export function softDeleteScreens(
       files.push({ path, ...messagesFile(names, text) });
       continue;
     }
-    // The soft page asks for the permission to restore; the soft test is about Undo.
-    const done = text === after.text || text.includes(`${definition.module}.${definition.plural}.Restore`);
+    // The soft page and the soft section ask for the permission to restore and offer Undo; the soft test names the permission.
+    const restores = text.includes(`${definition.module}.${definition.plural}.Restore`);
+    const undone = !after.path.endsWith(".test.tsx") && !text.includes('"shell.deleted.undo"');
+    const done = text === after.text || (restores && !undone);
+    if (!done && restores) {
+      files.push({
+        path,
+        status: "left",
+        detail:
+          "asks for the permission to restore but offers no Undo after a removal: add it by hand, or delete the file and run eolent-web screens again",
+      });
+      continue;
+    }
     const merged = done || old === undefined ? undefined : merge(old, after.text, text);
     files.push(
       done

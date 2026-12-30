@@ -169,6 +169,30 @@ describe("soft-delete", () => {
     expect(read("contract.messages.ts")).not.toContain("deleted for good");
   });
 
+  it("lists a page that asks for Restore and has lost its Undo", async () => {
+    const soft = definition("Contract", { ...contract, softDelete: true });
+    expect(await run("soft-delete", "--definition", soft)).toBe(0);
+    const edited = read("contract.tsx").replace('t("shell.deleted.undo")', '"Back"');
+    writeFileSync(module("contract.tsx"), edited);
+    output.length = 0;
+
+    expect(await run("soft-delete", "--definition", soft)).toBe(3);
+
+    expect(output.join("")).toContain("offers no Undo after a removal");
+    expect(read("contract.tsx")).toBe(edited);
+  });
+
+  it("names a definition beside it that cannot be read, and does the rest", async () => {
+    const soft = definition("Contract", { ...contract, softDelete: true });
+    writeFileSync(join(root, "Broken.json"), "{");
+    output.length = 0;
+
+    expect(await run("soft-delete", "--definition", soft)).toBe(3);
+
+    expect(output.join("")).toContain("Broken.json");
+    expect(read("contract.messages.ts")).not.toContain("deleted for good");
+  });
+
   it("refuses a definition that says nothing of a soft delete", async () => {
     expect(await run("soft-delete", "--definition", definition("Contract", contract))).toBe(1);
   });
@@ -180,6 +204,11 @@ describe("merge", () => {
   it("applies a change to an edited file", () => {
     expect(merge(base, "a\nB\nc\nd\ne", "a\nb\nc\nd\nmine\ne")).toBe("a\nB\nc\nd\nmine\ne");
     expect(merge(base, "a\nB\nc\nd\ne", "a\nB\nc\nd\ne")).toBe("a\nB\nc\nd\ne");
+  });
+
+  it("keeps a name out of an import that was taken out by hand", () => {
+    const line = (names: string): string => `import { ${names} } from "x";`;
+    expect(merge(line("a, b, c"), line("a, b, c, d"), line("a, c, e"))).toBe(line("a, c, d, e"));
   });
 
   it("does not guess where both changed the same lines", () => {
