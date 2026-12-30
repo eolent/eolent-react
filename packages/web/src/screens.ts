@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { displayOf } from "./definition.ts";
+import { importColumn } from "./import.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
 import { removePermission, removeTests, softTestImports, softTests } from "./remove.ts";
 import {
@@ -214,6 +215,12 @@ export function screenFiles(given: EntityDefinition): { readonly path: string; r
       text: namesReaderText(t, definition.module),
     })),
   );
+  if (definition.import === true) {
+    files.push(
+      { path: `${names.file}.import.tsx`, text: importHook(names) },
+      { path: `${names.file}.import.test.tsx`, text: importTest(names, targets) },
+    );
+  }
   // An owned entity reads the caller's departments and the names of owners from one file of the module, the same for every owned entity.
   if (definition.owner !== undefined) files.push({ path: "owners.tsx", text: ownersFile() });
   return files;
@@ -702,6 +709,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, owner)],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
     ["@@EXPORT_NAMES@@", exportNames],
+    ["@@IMPORT_HOOK@@", e.import === true ? `  const importRows = use${e.entity}Import();` : ""],
+    ["@@IMPORT_ROWS@@", e.import === true ? "    importRows," : ""],
     ["@@NAMES_AFTER@@", [...namesAfter, ...owner.after].join("\n")],
     [
       "@@COLUMN_DEPS@@",
@@ -1084,8 +1093,51 @@ function imports(
   lines.push(...namedTargets.map((t) => importLine(readerHookOf(t), `./${namesFileOf(t)}`)));
   if (owner.imports.owners.length > 0)
     lines.push(importLine(owner.imports.owners.join(", "), "./owners.tsx"));
+  if (e.import === true) lines.push(importLine(`use${e.entity}Import`, `./${kebab(e.entity)}.import.tsx`));
   if (edit) lines.push(importLine("Converter", "../fields.ts", "type"));
   return lines.join("\n");
+}
+
+function importHook(names: Names): string {
+  const e = names.definition;
+  const key = `${names.moduleKey}.${names.camel}`;
+  // A department-owned entity names its department in the rows, as in the request of a create.
+  const owner = ownerFieldOf(e);
+  const fields = owner === undefined ? e.fields : [...e.fields, owner];
+  const options = (field: FieldDefinition): string | undefined =>
+    field.values?.map((v) => `{ value: "${v}", label: t("${valueKey(key, field, v)}") }`).join(", ");
+  const tokens = new Map<string, string>([
+    [
+      "@@HOOK_IMPORTS@@",
+      [
+        importLine("useAppClient", "../../client-context.tsx"),
+        importLine("operations", "../../generated/schema.d.ts", "type"),
+      ].join("\n"),
+    ],
+    ["@@IMPORT_COLUMNS@@", fields.map((f) => importColumn(e, f, key, options(f))).join("\n")],
+    ["@@KEY_NAME@@", e.importKey === undefined ? "" : `      keyName: "${e.importKey}",`],
+  ]);
+  return fill(resource("import.tsx"), names, tokens);
+}
+
+function importTest(names: Names, targets: Map<string, Target>): string {
+  const e = names.definition;
+  const permissions = [
+    ...["Read", "Create", "Import"].map((p) => `"@Module@.@Plural@.${p}"`),
+    ...distinctTargets(targets)
+      .filter((t) => t.plural !== undefined && t.entity !== e.entity)
+      .sort(byEntity)
+      .map((t) => `"${e.module}.${t.plural ?? ""}.Read"`),
+  ];
+  const tokens = new Map<string, string>([
+    [
+      "@@FAKE_CLIENT_IMPORT@@",
+      targets.size === 0 && e.owner === undefined ? "fakeClient" : "fakeClient as fakeClientOf",
+    ],
+    ["@@IMPORT_PERMISSIONS@@", `[${permissions.join(", ")}]`],
+    ["@@PICKER_ANSWERS@@", pickerAnswers(targets, e)],
+  ]);
+  return fill(resource("import-test.tsx"), names, tokens);
 }
 
 function picker(target: Target, module: string): string {
@@ -1656,7 +1708,11 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
 
 /** The field the tests of a create and of a change type into: the one that names a row when it is text, else the first other that takes typed text, if any. */
 function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
-  if (e.display === undefined) return displayOf(e);
+  if (e.display === undefined) {
+    // A field of fixed values names the rows when there is no other text: a change needs a second value.
+    const display = displayOf(e);
+    return display.values?.length === 1 ? undefined : display;
+  }
   return e.fields.find(
     (f) =>
       f.reference === undefined && f.type !== "bool" && f.values === undefined && f.name !== "departmentId",
@@ -1673,7 +1729,8 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     ["@@REFUSED_LABEL@@", refused === undefined ? "" : fieldLabel(refused, e.fields)],
   ];
   if (typed === undefined) return [...tokens, ["@@RETYPE@@", ""]];
-  const text = e.display === undefined;
+  // Free text is typed as words; a fixed value is picked, and changed to one the sample row does not hold.
+  const text = e.display === undefined && typed.values === undefined;
   const again = text ? "Hello" : typedSample(typed);
   // The change must not be what the sample row holds, else nothing is sent.
   const other: Partial<Record<FieldDefinition["type"], string>> = {
@@ -1682,7 +1739,9 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     datetime: "2026-02-01T12:00",
     guid: "22222222-2222-4222-8222-222222222222",
   };
-  const changed = text ? "Edited" : (other[typed.type] ?? typedSample(typed));
+  const changed = text
+    ? "Edited"
+    : (typed.values?.find((value) => value !== typed.values?.[0]) ?? other[typed.type] ?? typedSample(typed));
   const sent =
     typed.type === "int" || typed.type === "long" || typed.type === "decimal"
       ? changed
@@ -1698,7 +1757,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     ],
     ["@@TYPED@@", typed.name],
     ["@@TYPED_PATTERN@@", pattern],
-    ["@@ANSWERED@@", text ? ` ${typed.name}: "${changed}",` : ""],
+    ["@@ANSWERED@@", e.display === undefined ? ` ${typed.name}: "${changed}",` : ""],
     ["@@CHANGED@@", changed],
     ["@@SENT@@", sent],
   ];
@@ -1764,7 +1823,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       fillStep +
         (typed === undefined
           ? ""
-          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined ? "First" : typedSample(typed)}" } });\n`) +
+          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
         // The caller's one department is chosen once their departments are read: a click before that sends nothing.
         (e.owner?.rule === "department"
           ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
@@ -1823,6 +1882,9 @@ const lineTokens = new Set([
   "@@NAMES_BEFORE@@",
   "@@NAMES_AFTER@@",
   "@@EXPORT_NAMES@@",
+  "@@IMPORT_HOOK@@",
+  "@@IMPORT_ROWS@@",
+  "@@KEY_NAME@@",
   "@@SECTION_IMPORTS@@",
   "@@RELATED@@",
   "@@FILES_PERMISSIONS@@",
@@ -1861,7 +1923,9 @@ const keeps = (block: string, e: EntityDefinition): boolean =>
 export function sampleName(e: EntityDefinition, id: string, word = "Sample"): string {
   const display = displayOf(e);
   if (display.name === "id") return shortSample(e.entity, id);
-  if (e.display === undefined) return `${word} ${display.name}`;
+  // A free text holds the word and its name; a fixed value and a key hold what the sample record holds.
+  if (e.display === undefined && (display.values === undefined || word !== "Sample"))
+    return `${word} ${display.name}`;
   // A key that names the row: a number or a guid, as the sample record holds it.
   return word === "Sample" ? jsonSample(display).replace(/"/g, "") : otherKey(display);
 }

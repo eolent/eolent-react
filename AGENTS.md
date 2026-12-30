@@ -161,7 +161,7 @@ CI reads eolent-dotnet at the commit in `dotnet-ref.txt` (`scripts/checkout-sibl
 
 1. TypeScript strict. Do not weaken `tsconfig.base.json` or add `any`, `@ts-ignore` or eslint-disable comments to make a check pass; fix the code, or discuss a rule change in its own pull request.
 2. Package versions are exact (`save-exact`), and `pnpm-lock.yaml` is committed. CI installs with `--frozen-lockfile`.
-3. A new runtime dependency must be permissive (Apache-2.0, MIT, BSD or similar, ADR 0005). The `licences` check fails on a runtime dependency whose licence is not in `allowed-licenses.json`; do not add a licence there without a decision in the hub. Development tools are not scanned.
+3. A new runtime dependency must be permissive (Apache-2.0, MIT, BSD, Blue Oak 1.0.0 or similar, ADR 0005). The `licences` check fails on a runtime dependency whose licence is not in `allowed-licenses.json`; do not add a licence there without a decision in the hub. Development tools are not scanned.
 4. Third-party types stay out of a package's public API where a thin abstraction is practical (ADR 0005, rule 3).
 5. A change to a published package needs a changeset (`pnpm changeset`).
 6. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.

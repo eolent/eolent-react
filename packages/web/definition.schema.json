@@ -84,6 +84,15 @@
       "type": "boolean",
       "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
     },
+    "import": {
+      "type": "boolean",
+      "description": "Version 2: the entity has the import operation (POST /api/v1/<plural>/actions/import, hub spec/import.md): the list gets Import from Excel. The entity needs create: true."
+    },
+    "importKey": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$",
+      "description": "With import: true: the wire name of the field (one of fields) that tells records apart, whose existing rows the import skips. Left out for an entity without a key."
+    },
     "owner": {
       "type": "object",
       "additionalProperties": false,
@@ -270,6 +279,9 @@
             },
             {
               "required": ["softDelete"]
+            },
+            {
+              "required": ["import"]
             }
           ]
         },

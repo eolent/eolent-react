@@ -145,5 +145,76 @@ const messages: Readonly<Record<string, string>> = {
   "shell.error.retry": "Spróbuj ponownie",
   "shell.error.copy": "Kopiuj numer referencyjny",
   "shell.error.copied": "Skopiowano",
+  "shell.import.button": "Importuj z Excela",
+  "shell.import.title": "Importuj z Excela: {title}",
+  "shell.import.intro":
+    "Pobierz szablon, wpisz w każdym wierszu jeden rekord i wybierz plik. Najpierw zostanie sprawdzony: nic nie zostanie zapisane, dopóki nie potwierdzisz. W jednym pliku najwyżej {limit} wierszy.",
+  "shell.import.keyed": "Wiersz, którego {key} już istnieje, zostanie pominięty.",
+  "shell.import.keyedTogether":
+    "Wiersz zostanie pominięty, jeśli istnieje już rekord z tymi samymi danymi: {key}.",
+  "shell.import.template": "Pobierz szablon",
+  "shell.import.templateName": "szablon",
+  "shell.import.file": "Wybierz plik Excela (.xlsx)",
+  "shell.import.chosen": "Plik: {name}",
+  "shell.import.reading": "Sprawdzanie pliku…",
+  "shell.import.importing": "Importowanie…",
+  "shell.import.yes": "Tak",
+  "shell.import.no": "Nie",
+  "shell.import.willCreate":
+    "{count, plural, one {Zostanie utworzony # rekord.} few {Zostaną utworzone # rekordy.} many {Zostanie utworzonych # rekordów.} other {Zostanie utworzone # rekordu.}}",
+  "shell.import.skipped":
+    "{count, plural, one {# wiersz zostanie pominięty: jego rekord już istnieje.} few {# wiersze zostaną pominięte: ich rekordy już istnieją.} many {# wierszy zostanie pominiętych: ich rekordy już istnieją.} other {# wiersza zostanie pominięte: ich rekordy już istnieją.}}",
+  "shell.import.nothing": "Nie ma czego tworzyć.",
+  "shell.import.again":
+    "Ponowne wysłanie tego samego pliku utworzy wiersze jeszcze raz: nic tu nie odróżnia rekordów.",
+  "shell.import.wrong":
+    "{count, plural, one {# wiersz jest błędny.} few {# wiersze są błędne.} many {# wierszy jest błędnych.} other {# wiersza jest błędne.}} Nic nie zostanie zaimportowane, dopóki wszystkie wiersze nie będą poprawne.",
+  "shell.import.confirm":
+    "{count, plural, one {Importuj # rekord} few {Importuj # rekordy} many {Importuj # rekordów} other {Importuj # rekordu}}",
+  "shell.import.recheck": "Sprawdź ponownie",
+  "shell.import.done":
+    "{count, plural, one {Utworzono # rekord.} few {Utworzono # rekordy.} many {Utworzono # rekordów.} other {Utworzono # rekordu.}}",
+  "shell.import.close": "Zamknij",
+  "shell.import.cancel": "Anuluj",
+  "shell.import.sheets": "Czytany jest tylko pierwszy arkusz, {sheet}.",
+  "shell.import.missing": "Kolumny, których nie ma w pliku, pozostaną puste: {names}.",
+  "shell.import.problem.noHeader": "Pierwszy arkusz jest pusty: nie ma wiersza nagłówka.",
+  "shell.import.problem.noRows": "Plik nie ma wierszy pod nagłówkiem.",
+  "shell.import.problem.unknownColumns":
+    "Kolumny, których nie ma w szablonie: {names}. Usuń je lub zmień ich nazwy.",
+  "shell.import.problem.repeatedColumns": "Powtórzone kolumny: {names}.",
+  "shell.import.problem.noHeaderText": "Kolumny z wartościami, ale bez nagłówka: {names}.",
+  "shell.import.problem.missingColumns": "Brakujące wymagane kolumny: {names}.",
+  "shell.import.problem.tooMany":
+    "Plik ma {count} wierszy, a limit wynosi {limit}. Podziel go na mniejsze pliki.",
+  "shell.import.problem.tooLarge": "Plik jest za duży. Podziel go na mniejsze pliki.",
+  "shell.import.problem.unreadable": "Nie można odczytać pliku. Czy to plik Excela (.xlsx)?",
+  "shell.import.problem.forbidden": "Nie możesz importować do tej listy.",
+  "shell.import.problem.serverLimit":
+    "Serwer przyjmuje naraz mniej wierszy, niż ma ten plik. Podziel go na mniejsze pliki.",
+  "shell.import.errors.caption": "Błędy",
+  "shell.import.errors.row": "Wiersz",
+  "shell.import.errors.column": "Kolumna",
+  "shell.import.errors.value": "W pliku",
+  "shell.import.errors.message": "Co jest nie tak",
+  "shell.import.errors.download": "Pobierz błędy",
+  "shell.import.errors.shown": "Tu pokazano pierwsze {count} błędów; pobrany plik zawiera wszystkie.",
+  "shell.import.errors.truncated": "Błędów jest więcej, niż podał serwer.",
+  "shell.import.cell.formula": "Formuła nie ma wartości.",
+  "shell.import.cell.dateAsText":
+    "Komórka zawiera datę tam, gdzie powinien być tekst. Sformatuj kolumnę jako tekst.",
+  "shell.import.cell.option": "Użyj jednej z wartości: {options}.",
+  "shell.import.cell.guid": "To nie jest identyfikator.",
+  "shell.import.cell.bool": "Wpisz {yes} lub {no}.",
+  "shell.import.cell.integer": "To nie jest liczba całkowita.",
+  "shell.import.cell.decimal": "To nie jest liczba, którą można odczytać tylko w jeden sposób.",
+  "shell.import.cell.date":
+    "To nie jest data albo można ją odczytać na dwa sposoby. Wpisz ją jako 2026-03-04.",
+  "shell.import.cell.datetime": "To nie jest data z godziną. Wpisz ją jako 2026-03-04 15:30.",
+  "shell.import.code.required": "Ta wartość jest wymagana.",
+  "shell.import.code.invalid": "Wartość jest nieprawidłowa.",
+  "shell.import.code.duplicate": "Ten rekord już istnieje lub występuje w pliku dwa razy.",
+  "shell.import.code.ambiguous": "Pasuje więcej niż jeden rekord. Wpisz jego klucz.",
+  "shell.import.code.unknown": "Żaden rekord ani wartość nie pasuje.",
 };
 export default messages;

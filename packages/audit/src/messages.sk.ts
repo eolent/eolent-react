@@ -26,6 +26,7 @@ const messages: Readonly<Record<string, string>> = {
   "audit.field.resourceId": "Id záznamu",
   "audit.field.tenantId": "Id tenanta",
   "audit.field.entryId": "Id záznamu auditu",
+  "audit.field.count": "Vytvorené záznamy",
   "audit.actor.system": "Systém",
   "audit.detail.title": "Záznam auditu",
   "audit.changes.title": "Zmeny",

@@ -29,7 +29,7 @@ catalog.register("audit", auditMessages);
 - `auditModule` (function): The frontend module of Audit: the log (`/audit-logs`) and one entry (`/audit-logs/:id`), and a menu entry in the group Administration, with the permission of the backend manifest (`Audit.AuditLogs.Read`). The screens are read-only. Register it with `registry.register(auditModule())`, give the shell an `AuditClientProvider`, and register `auditMessages` in the message catalog.
 - `AuditActor` (interface): A person or a system that acted: `type` is `user`, `agent`, `system` or `host`, and `id` names it when it has an id.
 - `AuditChange` (interface): One property of an entry's change set: its path, the old and the new value, or `redacted` when the value is secret and was not recorded (spec/audit.md section 2).
-- `AuditEntry` (interface): An audit entry as the screens read it. The description types `actor`, `resource` and `changes` as free objects (the contract, `spec/audit-entry.schema.json`, is the authority), so the screens read them through these shapes and treat every property as optional.
+- `AuditEntry` (interface): An audit entry as the screens read it. The description types `actor`, `resource` and `changes` as free objects (the contract, `spec/audit-entry.schema.json`, is the authority), so the screens read them through these shapes and treat every property as optional. `count`, only on the entry of an import, is the number of records created; the list shows it beside the operation and the entry has a field for it.
 - `AuditResource` (interface): The record an entry is about.
 
 Source and documentation: https://github.com/eolent/eolent-react. Licence: Apache-2.0.
