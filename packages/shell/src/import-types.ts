@@ -30,7 +30,7 @@ export interface ImportAnswer {
   readonly created?: number | null | undefined;
   readonly skipped: number;
   readonly errors: readonly ImportRowError[];
-  readonly errorsTruncated?: boolean | undefined;
+  readonly errorsTruncated?: boolean | null | undefined;
 }
 
 export interface ImportRequestOptions {
