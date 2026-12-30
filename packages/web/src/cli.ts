@@ -319,6 +319,31 @@ function screens(report: Report, options: Map<string, string>): void {
   ];
 }
 
+/** The module's other definitions, beside the given one; one that cannot be read is a step that says so. */
+function siblings(definitionPath: string): { others: EntityDefinition[]; unread: Step[] } {
+  const folder = dirname(resolve(definitionPath));
+  const others: EntityDefinition[] = [];
+  const unread: Step[] = [];
+  for (const name of readdirSync(folder)
+    .filter((n) => n.endsWith(".json"))
+    .sort()) {
+    if (name === basename(definitionPath)) continue;
+    try {
+      others.push(parseDefinition(JSON.parse(readFileSync(join(folder, name), "utf8")) as unknown));
+    } catch (error) {
+      // Another entity's definition that cannot be read stops nothing of this entity's screens; its sections wait,
+      // and the report says why.
+      unread.push({
+        action: "read",
+        target: join(folder, name),
+        status: "skipped",
+        detail: `is not an entity definition that can be read (${error instanceof Error ? error.message : String(error)}); the sections it would give are not written`,
+      });
+    }
+  }
+  return { others, unread };
+}
+
 /**
  * Version 2: the sections of the entities that refer to this one, and of this one under the entities it refers to,
  * for the pairs whose screens both exist (or are being written). The parent's page gets the section at its markers; a
@@ -366,7 +391,8 @@ function softDelete(report: Report, options: Map<string, string>): number {
     JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
   );
   const module = join(folder, "src", "modules", moduleFolder(definition.module));
-  const files = softDeleteScreens(definition, module);
+  const { others } = siblings(required(options, "definition"));
+  const files = softDeleteScreens(definition, module, others);
   for (const file of files) {
     if (file.status === "write" && !report.dryRun) writeFileSync(file.path, file.text ?? "");
     report.steps.push({
@@ -388,26 +414,7 @@ function childSections(
   changing: Set<string>,
 ): Step[] {
   if (definition.definitionVersion !== 2) return [];
-  const folder = dirname(resolve(definitionPath));
-  const others: EntityDefinition[] = [];
-  const unread: Step[] = [];
-  for (const name of readdirSync(folder)
-    .filter((n) => n.endsWith(".json"))
-    .sort()) {
-    if (name === basename(definitionPath)) continue;
-    try {
-      others.push(parseDefinition(JSON.parse(readFileSync(join(folder, name), "utf8")) as unknown));
-    } catch (error) {
-      // Another entity's definition that cannot be read stops nothing of this entity's screens; its sections wait,
-      // and the report says why.
-      unread.push({
-        action: "read",
-        target: join(folder, name),
-        status: "skipped",
-        detail: `is not an entity definition that can be read (${error instanceof Error ? error.message : String(error)}); the sections it would give are not written`,
-      });
-    }
-  }
+  const { others, unread } = siblings(definitionPath);
   const page = (entity: string): string => join(module, `${kebab(entity)}.tsx`);
   const hasScreens = (entity: string): boolean => writes.has(page(entity)) || existsSync(page(entity));
   const steps: Step[] = [...unread];

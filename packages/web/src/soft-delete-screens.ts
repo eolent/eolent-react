@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { EntityDefinition } from "./definition.ts";
 import { merge } from "./merge.ts";
 import { Names, screenFiles, softRemoveDetail } from "./screens.ts";
+import { sectionFiles, sectionsOf } from "./sections.ts";
 
 export interface SoftDeleteFile {
   readonly path: string;
@@ -48,16 +49,30 @@ function messagesFile(names: Names, text: string): Omit<SoftDeleteFile, "path"> 
   return detail === undefined ? { status: "skipped" } : { status: "left", detail };
 }
 
-/** What becomes of the screens in `module` (the module's folder of the web project) of a definition with `softDelete`. */
-export function softDeleteScreens(definition: EntityDefinition, module: string): SoftDeleteFile[] {
+/**
+ * What becomes of the screens in `module` (the module's folder of the web project) of a definition with `softDelete`;
+ * `others` are the module's other definitions, whose sections of this entity are screens of it too.
+ */
+export function softDeleteScreens(
+  definition: EntityDefinition,
+  module: string,
+  others: readonly EntityDefinition[] = [],
+): SoftDeleteFile[] {
   if (definition.softDelete !== true)
     throw new Error(
       `the definition of ${definition.entity} does not say softDelete: run the backend's \`entity soft-delete\` first`,
     );
   const names = new Names(definition);
-  const before = new Map(screenFiles({ ...definition, softDelete: false }).map((f) => [f.path, f.text]));
+  const hard = { ...definition, softDelete: false };
+  const all = (of: EntityDefinition): { readonly path: string; readonly text: string }[] => [
+    ...screenFiles(of),
+    ...sectionsOf(of, others)
+      .filter((s) => s.child.entity === of.entity)
+      .flatMap((s) => sectionFiles(s)),
+  ];
+  const before = new Map(all(hard).map((f) => [f.path, f.text]));
   const files: SoftDeleteFile[] = [];
-  for (const after of screenFiles(definition)) {
+  for (const after of all(definition)) {
     const old = before.get(after.path);
     // A picker or a reader of names is the same either way.
     if (old === after.text) continue;

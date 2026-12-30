@@ -2,6 +2,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { format, resolveConfig } from "prettier";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.ts";
 import { merge } from "./merge.ts";
@@ -138,6 +139,22 @@ describe("soft-delete", () => {
     expect(page).toContain("CollectionAction");
     expect(read("contract.messages.ts")).toContain('"More"');
     expect(read("contract.messages.ts")).not.toContain("deleted for good");
+  });
+
+  it("converts the section of a child, which then offers Undo to a person who may restore", async () => {
+    await run("screens", "--definition", definition("Note", note));
+    expect(read("contract-notes.tsx")).not.toContain("actions/restore");
+
+    expect(await run("soft-delete", "--definition", definition("Note", { ...note, softDelete: true }))).toBe(
+      0,
+    );
+
+    const section = read("contract-notes.tsx");
+    expect(section).toContain('usePermission("Contracts.Notes.Restore")');
+    expect(section).toContain('label: t("shell.deleted.undo")');
+    expect(section).toContain('"/api/v1/notes/{noteId}/actions/restore"');
+    const config = await resolveConfig(join(process.cwd(), "packages/web/src/merge.ts"));
+    expect(await format(section, { ...config, parser: "typescript" })).toBe(section);
   });
 
   it("corrects the question and lists the page that it cannot change", async () => {
