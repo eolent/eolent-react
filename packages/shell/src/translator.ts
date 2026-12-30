@@ -81,8 +81,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
 export type ShellMessageLoader = () => Promise<Readonly<Record<string, string>>>;
 
 /**
- * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, kept as it was for
- * applications that wire it by hand). Each is its own file (`shell-messages.de.ts`, ...) so a person's first download carries one language and not twelve; a language whose file cannot be loaded shows English.
+ * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, complete, and exported so that an
+ * application can wire it by hand). Each is its own file (`shell-messages.de.ts`, ...) so a person's first download carries one language and not twelve; a language whose file cannot be loaded shows English.
  */
 const shellMessageLoaders: Readonly<Record<string, ShellMessageLoader>> = {
   de: () => import("./shell-messages.de.ts").then((loaded) => loaded.default),

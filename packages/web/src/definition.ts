@@ -14,7 +14,7 @@ export interface FieldDefinition {
   readonly length?: number;
   /** A string field of long text: a textarea, no column of a list, and never what names a row. */
   readonly long?: boolean;
-  /** The entity of the same module whose id this guid field holds. */
+  /** The entity whose id this guid field holds; `references` describes it. */
   readonly reference?: string;
   /** Version 2: the codes a string field takes, a fixed list the code relies on (`Open`, `InProgress`): a select, a label per value. */
   readonly values?: readonly string[];
@@ -45,6 +45,8 @@ export interface ReferenceTargetDefinition {
   readonly display: string;
   /** Version 2: its plural (PascalCase): the address of its page (`/work-items`) and its Read permission. */
   readonly plural?: string;
+  /** Version 2: its module (PascalCase) where that is not the module of this entity: its Read permission is `<module>.<plural>.Read`. */
+  readonly module?: string;
   /** Version 2: it is a lookup (a short list a tenant manages): its picker is a select of all its rows, by `sortOrder`. */
   readonly lookup?: boolean;
 }
@@ -348,6 +350,13 @@ export function parseDefinition(json: unknown): EntityDefinition {
         v2
           ? `the plural of references.${name} must be a PascalCase name`
           : `the plural of references.${name} needs definitionVersion 2`,
+      );
+    // It goes into permission names in the generated code.
+    if (t.module !== undefined && (typeof t.module !== "string" || !pascal.test(t.module) || !v2))
+      problem(
+        v2
+          ? `the module of references.${name} must be a PascalCase name`
+          : `the module of references.${name} needs definitionVersion 2`,
       );
     if (t.lookup !== undefined && (typeof t.lookup !== "boolean" || !v2))
       problem(

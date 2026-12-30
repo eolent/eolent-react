@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
-import { screenFiles } from "./screens.ts";
+import { screenFiles, typedSample } from "./screens.ts";
 import { sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
@@ -39,6 +39,19 @@ describe("externalChanges", () => {
 
   it("must be true or false", () => {
     expect(() => parseDefinition({ ...product, externalChanges: "yes" })).toThrow("externalChanges");
+  });
+});
+
+describe("the generated tests", () => {
+  it("type words that fit a short field", () => {
+    const short = {
+      ...product,
+      fields: [{ name: "name", type: "string" as const, required: true, length: 3 }],
+    };
+    const text =
+      screenFiles(parseDefinition(short)).find((file) => file.path.endsWith("product.test.tsx"))?.text ?? "";
+    expect(text).toContain('value: "Edi"');
+    expect(text).not.toMatch(/value: "(First|Hello|Edited)"/);
   });
 });
 
@@ -96,5 +109,60 @@ describe("a list without filters", () => {
   it("puts no section of those records under the record they refer to", () => {
     expect(sectionsOf(product, [line()])).toHaveLength(1);
     expect(sectionsOf(product, [line(false)])).toHaveLength(0);
+  });
+});
+
+describe("a reference to an entity of another module", () => {
+  const referring = (module?: string): EntityDefinition => ({
+    ...product,
+    fields: [...product.fields, { name: "groupId", type: "guid", required: true, reference: "Group" }],
+    references: {
+      groupId: {
+        entity: "Group",
+        plural: "Groups",
+        apiPath: "groups",
+        idParam: "groupId",
+        display: "name",
+        ...(module === undefined ? {} : { module }),
+      },
+    },
+  });
+  const all = (definition: EntityDefinition): string =>
+    screenFiles(parseDefinition(definition))
+      .map((file) => file.text)
+      .join("\n");
+
+  it("asks for the Read permission of that module", () => {
+    const own = all(referring());
+    const other = all(referring("Catalog"));
+    expect(own).toContain("Sales.Groups.Read");
+    expect(other).toContain("Catalog.Groups.Read");
+    expect(other).not.toContain("Sales.Groups.Read");
+    expect(other.replaceAll("Catalog.Groups.Read", "Sales.Groups.Read")).toBe(own);
+  });
+
+  it("takes a PascalCase module name", () => {
+    expect(() => parseDefinition(referring('x"); alert(1); ("'))).toThrow("module of references.groupId");
+  });
+});
+
+describe("a moment in a list", () => {
+  it("is written for the reader's culture, and a page without one asks for no such hook", () => {
+    const text = page({
+      ...product,
+      fields: [...product.fields, { name: "soldAt", type: "datetime", required: false }],
+    });
+    expect(text).toContain("const dateTime = useDateTime();");
+    expect(text).toContain("cell: (product) => dateTime(textOf(product.soldAt)),");
+    expect(page(product)).not.toContain("useDateTime");
+  });
+});
+
+describe("the e-mail a generated test types", () => {
+  it.each([100, 18, 17, 6, 5])("fits a field of %i characters and is an address to the form", (length) => {
+    const typed = typedSample({ name: "email", type: "string", required: true, length });
+    expect(typed.length).toBeLessThanOrEqual(length);
+    // The rule of the shell's forms (`emailPattern` in packages/shell/src/forms.tsx).
+    expect(typed).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   });
 });

@@ -147,6 +147,8 @@ export class Names {
 }
 
 export interface Target extends ReferenceTargetDefinition {
+  /** The module whose Read permission lets a person read it. */
+  readonly readModule: string;
   readonly pickerFile: string;
   readonly component: string;
   /** Version 2: the hook that reads the names of its records for a list (`useTicketNames`), in the picker's file. */
@@ -162,6 +164,7 @@ export function targetsOf(definition: EntityDefinition): Map<string, Target> {
     if (target !== undefined) {
       targets.set(field.name, {
         ...target,
+        readModule: target.module ?? definition.module,
         pickerFile: kebab(target.entity) + "-picker.tsx",
         component: target.entity + "Picker",
         namesHook: `use${target.entity}Names`,
@@ -567,7 +570,7 @@ function column(
       "      ),",
     );
   } else {
-    const [first, ...rest] = plainValue(field, value, key, targets, "      ", names.definition.module);
+    const [first, ...rest] = plainValue(field, value, key, targets, "      ");
     lines.push(
       rest.length === 0
         ? `      cell: (${row}) => ${first ?? ""},`
@@ -579,25 +582,26 @@ function column(
   return lines.join("\n");
 }
 
-/** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, the name of a referred record (version 2), or the text. */
+/** What a list shows for a field that is not the row's name, as an expression of one or more lines: a yes or no, the label of a fixed value, a moment in the reader's culture, the name of a referred record (version 2), or the text. */
 function plainValue(
   field: FieldDefinition,
   value: string,
   key: string,
   targets: ReadonlyMap<string, Target>,
   indent: string,
-  module: string,
 ): string[] {
   if (field.type === "bool") return [`${value} === null ? "" : t(${value} ? "${key}.yes" : "${key}.no")`];
   if (field.values !== undefined)
     return [`textOf(${value}) === "" ? "" : t("${key}.value.${field.name}." + textOf(${value}))`];
+  // `dateTime` is the function of `useDateTime`, which the component that holds the cell asks for.
+  if (field.type === "datetime") return [`dateTime(textOf(${value}))`];
   const target = targets.get(field.name);
   if (target?.plural !== undefined) {
     const id = `textOf(${value})`;
     const names = namesOf(target);
     return [
       `${id} === "" ? "" : (`,
-      `${indent}    <Allowed permission="${module}.${target.plural}.Read" fallback={${names}(${id})}>`,
+      `${indent}    <Allowed permission="${target.readModule}.${target.plural}.Read" fallback={${names}(${id})}>`,
       `${indent}      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
       `${indent}        {${names}(${id})}`,
       `${indent}      </RecordLink>`,
@@ -615,9 +619,8 @@ export function plainCell(
   key: string,
   targets: ReadonlyMap<string, Target>,
   indent: string,
-  module: string,
 ): string {
-  const [first, ...rest] = plainValue(field, value, key, targets, indent, module);
+  const [first, ...rest] = plainValue(field, value, key, targets, indent);
   if (rest.length === 0) return `${indent}<TableCell>{${first ?? ""}}</TableCell>`;
   const last = rest.pop() ?? "";
   return [
@@ -640,6 +643,11 @@ export const namesOf = (target: ReferenceTargetDefinition): string =>
 /** Whether the records carry `createdAt`: always, except in some imported tables. */
 export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false;
 
+const showsMoments = (e: EntityDefinition): boolean => {
+  const display = displayOf(e).name;
+  return shownOf(e).some((f) => f.type === "datetime" && f.name !== display);
+};
+
 /** The title of the open record: its name; for a key that is a reference, the name its load read. */
 function titleCode(e: EntityDefinition, display: FieldDefinition, record: string): string {
   const name = nameCode(e.module, e.entity, display.name, record);
@@ -661,6 +669,8 @@ function page(names: Names, targets: Map<string, Target>): string {
     for (const field of formFieldsOf(fields)) used.add(converter(field));
   }
   const shown = shownOf(e);
+  // A moment in a list is written for the reader's culture, as on the record's page.
+  const moments = showsMoments(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
     .map((f) => column(names, f, f.name === display.name, key, targets))
@@ -712,7 +722,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   const reads = distinctTargets(targets)
     .filter((t) => t.plural !== undefined)
     .sort(byEntity)
-    .map((t) => `  const ${readsOf(t)} = usePermission("${e.module}.${t.plural ?? ""}.Read");`);
+    .map((t) => `  const ${readsOf(t)} = usePermission("${t.readModule}.${t.plural ?? ""}.Read");`);
   const defaultLoad = [
     "    load: (query, signal) =>",
     `      client.get("/api/v1/${e.apiPath}", {`,
@@ -743,6 +753,7 @@ function page(names: Names, targets: Map<string, Target>): string {
         "declared",
         "t",
         ...(hasCreated(e) ? ["date"] : []),
+        ...(moments ? ["dateTime"] : []),
         ...namedTargets.map(namesOf),
         ...filterLookups.map(optionsOf),
         ...owner.columnDeps,
@@ -820,7 +831,13 @@ function page(names: Names, targets: Map<string, Target>): string {
       "@@NEW_SPECS_FILTER@@",
       fields.some((f) => f.readOnly === true) ? ".filter((spec) => spec.readOnly !== true)" : "",
     ],
-    ["@@DATE_HOOK@@", hasCreated(e) ? "  const date = useDate();" : ""],
+    [
+      "@@DATE_HOOK@@",
+      [
+        ...(hasCreated(e) ? ["  const date = useDate();"] : []),
+        ...(moments ? ["  const dateTime = useDateTime();"] : []),
+      ].join("\n"),
+    ],
     [
       "@@CREATED_COLUMN@@",
       hasCreated(e)
@@ -1104,6 +1121,7 @@ function imports(
     "declaredColumns",
     "pageParameters",
     ...(hasCreated(e) ? ["useDate"] : []),
+    ...(showsMoments(e) ? ["useDateTime"] : []),
     "useListPage",
     "useT",
     ...owner.imports.shell,
@@ -1170,7 +1188,7 @@ function importTest(names: Names, targets: Map<string, Target>): string {
     ...distinctTargets(targets)
       .filter((t) => t.plural !== undefined && t.entity !== e.entity)
       .sort(byEntity)
-      .map((t) => `"${e.module}.${t.plural ?? ""}.Read"`),
+      .map((t) => `"${t.readModule}.${t.plural ?? ""}.Read"`),
   ];
   const tokens = new Map<string, string>([
     [
@@ -1184,7 +1202,7 @@ function importTest(names: Names, targets: Map<string, Target>): string {
 }
 
 function picker(target: Target, module: string): string {
-  if (target.lookup === true) return withNames(lookupPickerText(target, module), target, module);
+  if (target.lookup === true) return withNames(lookupPickerText(target), target, module);
   const text = pickerText(target, module);
   return target.plural === undefined ? text : withNames(text, target, module);
 }
@@ -1221,7 +1239,7 @@ function naming(
 function namesReaderText(target: Target, module: string): string {
   const by = naming(target, module);
   const many = humanize(target.plural ?? target.entity).toLowerCase();
-  const permission = `${module}.${target.plural ?? ""}.Read`;
+  const permission = `${target.readModule}.${target.plural ?? ""}.Read`;
   return withoutUnusedTextOf(`// How an export to Excel reads the names of ${many}, for the lists of this module that hold their ids. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
 import { useMemo } from "react";
 import { usePermission } from "@eolent/core/react";
@@ -1262,10 +1280,10 @@ function withNames(text: string, target: Target, module: string): string {
   return withoutUnusedTextOf(
     imports +
       `
-/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${module}.${target.plural ?? ""}.Read is needed to read them; without it nothing is read and a row shows the id). */
+/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${target.readModule}.${target.plural ?? ""}.Read is needed to read them; without it nothing is read and a row shows the id). */
 export function ${target.namesHook}(ids: readonly string[]): (id: string) => string {
   const client = useAppClient();
-  const allowed = usePermission("${module}.${target.plural ?? ""}.Read");${by.hook}
+  const allowed = usePermission("${target.readModule}.${target.plural ?? ""}.Read");${by.hook}
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
@@ -1280,7 +1298,7 @@ export function ${target.namesHook}(ids: readonly string[]): (id: string) => str
 }
 
 /** Version 2: the picker of a lookup, a select of all its rows in their order; a lookup is a short list, one page holds it. */
-function lookupPickerText(target: Target, module: string): string {
+function lookupPickerText(target: Target): string {
   return `// The picker of a ${humanize(target.entity).toLowerCase()} for the forms of this module that hold its id: a select of all of them, in their order. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -1294,8 +1312,8 @@ const all = 200;
 /** All the ${humanize(target.plural ?? target.entity).toLowerCase()}, in their order, for the picker and the filter of a list's column; null while they are read. */
 export function ${target.optionsHook}(): readonly { readonly id: string; readonly name: string }[] | null {
   const client = useAppClient();
-  // Without ${module}.${target.plural ?? ""}.Read nothing is read: the select offers only the empty choice.
-  const allowed = usePermission("${module}.${target.plural ?? ""}.Read");
+  // Without ${target.readModule}.${target.plural ?? ""}.Read nothing is read: the select offers only the empty choice.
+  const allowed = usePermission("${target.readModule}.${target.plural ?? ""}.Read");
   const [options, setOptions] = useState<readonly { readonly id: string; readonly name: string }[] | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -1688,6 +1706,9 @@ export function pickStep(target: Target, label: string): string {
   );
 }
 
+/** A word the tests type, cut to what the field holds: a longer one is refused before it is sent. */
+const fitted = (field: FieldDefinition, word: string): string => word.slice(0, lengthOf(field));
+
 export function typedSample(field: FieldDefinition): string {
   if (field.values !== undefined) return field.default ?? field.values[0] ?? "";
   switch (field.type) {
@@ -1704,7 +1725,8 @@ export function typedSample(field: FieldDefinition): string {
       return targetId;
     default:
       if (field.name.toLowerCase() === "email")
-        return lengthOf(field) >= 18 ? "sample@example.com" : "a@b.co";
+        // The shortest text the form's e-mail rule takes has five characters: a shorter field holds no address at all.
+        return ["sample@example.com", "a@b.co"].find((mail) => mail.length <= lengthOf(field)) ?? "a@b.c";
       return "x".repeat(Math.min(6, Math.max(1, lengthOf(field))));
   }
 }
@@ -1738,7 +1760,7 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
   for (const t of namedTargetsOf(targets, shownOf(e).slice(1))) {
     if (t.entity === e.entity) continue;
     const words = humanize(t.entity).toLowerCase();
-    const read = `"${e.module}.${t.plural ?? ""}.Read"`;
+    const read = `"${t.readModule}.${t.plural ?? ""}.Read"`;
     lines.push(
       "",
       `  it("shows the ${words} of a row by its name, as a link to its page", async () => {`,
@@ -1800,7 +1822,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
   if (typed === undefined) return [...tokens, ["@@RETYPE@@", ""]];
   // Free text is typed as words; a fixed value is picked, and changed to one the sample row does not hold.
   const text = e.display === undefined && typed.values === undefined;
-  const again = text ? "Hello" : typedSample(typed);
+  const again = text ? fitted(typed, "Hello") : typedSample(typed);
   // The change must not be what the sample row holds, else nothing is sent.
   const other: Partial<Record<FieldDefinition["type"], string>> = {
     decimal: "13.5",
@@ -1809,7 +1831,7 @@ function typedTokens(e: EntityDefinition): [string, string][] {
     guid: "22222222-2222-4222-8222-222222222222",
   };
   const changed = text
-    ? "Edited"
+    ? fitted(typed, "Edited")
     : (typed.values?.find((value) => value !== typed.values?.[0]) ?? other[typed.type] ?? typedSample(typed));
   const sent =
     typed.type === "int" || typed.type === "long" || typed.type === "decimal"
@@ -1894,7 +1916,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       fillStep +
         (typed === undefined
           ? ""
-          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
+          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? fitted(typed, "First") : typedSample(typed)}" } });\n`) +
         // The caller's one department is chosen once their departments are read: a click before that sends nothing.
         (e.owner?.rule === "department"
           ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
@@ -1938,7 +1960,7 @@ function test(names: Names, targets: Map<string, Target>): string {
           ...distinctTargets(targets)
             .filter((t) => t.plural !== undefined && t.entity !== e.entity)
             .sort(byEntity)
-            .map((t) => `"${e.module}.${t.plural ?? ""}.Read"`),
+            .map((t) => `"${t.readModule}.${t.plural ?? ""}.Read"`),
         ].join(", ") +
         "]",
     ],
