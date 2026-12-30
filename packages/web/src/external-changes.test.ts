@@ -69,6 +69,9 @@ describe("a read-only field", () => {
 
   it("must be true or false", () => {
     expect(() => parseDefinition({ ...product, createdAt: "no" })).toThrow("createdAt");
+    expect(() => parseDefinition({ ...product, createdAt: false, delete: true, softDelete: true })).toThrow(
+      "softDelete needs records with createdAt",
+    );
     expect(() =>
       parseDefinition({
         ...product,

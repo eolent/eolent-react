@@ -288,6 +288,8 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  // Only a table of another application lacks the column, and such an entity is not soft-deletable (hub ADR 0039).
+  if (d.createdAt === false && d.softDelete === true) problem("softDelete needs records with createdAt");
   if (d.listFilters !== undefined && typeof d.listFilters !== "boolean")
     problem("listFilters must be true or false");
   if (d.externalChanges !== undefined && typeof d.externalChanges !== "boolean")
