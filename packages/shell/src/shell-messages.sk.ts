@@ -54,6 +54,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Zahodiť a načítať",
   "shell.list.search": "Hľadať",
   "shell.list.more": "Načítať viac",
+  "shell.list.externalChanges": "Zmeny urobené v druhej aplikácii sa zobrazia až po novom načítaní zoznamu.",
+  "shell.record.externalChanges":
+    "Zmeny urobené v druhej aplikácii sa zobrazia až po novom načítaní záznamu.",
   "shell.owner.scope": "Záznamy",
   "shell.owner.all": "Všetky",
   "shell.owner.mine": "Moje",

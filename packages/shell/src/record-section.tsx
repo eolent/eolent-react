@@ -1,6 +1,6 @@
 import type { Problem } from "@eolent/api-client";
 import { usePermission } from "@eolent/core/react";
-import { Button, Inline, Section, Spinner, Stack, Toolbar } from "@eolent/ui";
+import { Button, Inline, Section, Spinner, Stack, Text, Toolbar } from "@eolent/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAsk } from "./ask.tsx";
@@ -106,6 +106,8 @@ export interface RecordSectionProps<R extends object> {
    * the record again (after a restore). Left out, a `404` is the plain problem like any other.
    */
   readonly notFound?: (problem: Problem, reload: () => void) => ReactNode;
+  /** True when another application writes the same data (an imported entity): the section says that its changes are not shown until the record is loaded again. */
+  readonly externalChanges?: boolean;
   /** _Close_, last in the header; not shown when left out. */
   readonly onClose?: () => void;
 }
@@ -412,6 +414,11 @@ function RecordView<R extends object>(
       actions={header}
     >
       {asking}
+      {props.externalChanges === true ? (
+        <Text size="base" tone="muted">
+          {t("shell.record.externalChanges")}
+        </Text>
+      ) : null}
       {props.problem === undefined ? null : <ProblemAlert problem={props.problem} onRetry={props.onReload} />}
       {editing && update !== undefined ? (
         <RecordForm

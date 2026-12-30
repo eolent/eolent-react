@@ -20,6 +20,8 @@ export interface FieldDefinition {
   readonly values?: readonly string[];
   /** Version 2: the value a new record starts with; one of `values`. */
   readonly default?: string;
+  /** The API answers the value and takes none (a column the server or the other application writes): it is in the list and on the record page, never on a form. */
+  readonly readOnly?: boolean;
 }
 
 /** Version 2: fields shown together under a title, on the form and on the record's page. */
@@ -74,9 +76,9 @@ export interface EntityDefinition {
   readonly entity: string;
   /** Its plural (PascalCase, `WorkItems`): the permissions are `<module>.<plural>.Read` and so on. */
   readonly plural: string;
-  /** The path of its list under /api/v1, as the backend serves it (`workitems` on .NET, `work-items` on Kotlin). */
+  /** The path of its list under /api/v1, as the backend serves it (`work-items`; `workitems` for an entity an earlier .NET release made). */
   readonly apiPath: string;
-  /** The id parameter of its record's path (`workitemId` on .NET, `workItemId` on Kotlin). */
+  /** The id parameter of its record's path (`workItemId`; `workitemId` for an entity an earlier .NET release made). */
   readonly idParam: string;
   /** The operation ids' prefix (`trackerWorkItems`): `<prefix>Get`, `<prefix>Create`, `<prefix>Update`. */
   readonly operationPrefix: string;
@@ -112,6 +114,12 @@ export interface EntityDefinition {
   readonly owner?: OwnerDefinition;
   /** Version 2: the entity has the import operation (`POST /api/v1/<plural>/actions/import`, hub spec/import.md): the list gets _Import from Excel_. The entity needs a create. */
   readonly import?: boolean;
+  /** Another application writes the same data too (an imported entity, `x-eolent-imported`): the list and the record say that its changes are not shown until they are loaded again. */
+  readonly externalChanges?: boolean;
+  /** `false` when the records carry no `createdAt` (an imported table without such a column): the list then has no _Created_ column. */
+  readonly createdAt?: boolean;
+  /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
+  readonly listFilters?: boolean;
   /** With `import`: the wire name of the field that tells records apart, whose existing rows the import skips. Left out for an entity without a key: sending a file again then creates its rows again. */
   readonly importKey?: string;
 }
@@ -185,6 +193,8 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (!types.includes(f.type as FieldType))
       problem(`the type of ${String(f.name)} is not one of ${types.join(", ")}`);
     if (typeof f.required !== "boolean") problem(`required of ${String(f.name)} must be true or false`);
+    if (f.readOnly !== undefined && typeof f.readOnly !== "boolean")
+      problem(`readOnly of ${String(f.name)} must be true or false`);
     // The length goes into the generated code (maxLength, the form's checks): a whole number, as the schema says.
     if (f.length !== undefined && !(Number.isInteger(f.length) && (f.length as number) >= 1))
       problem(`the length of ${String(f.name)} must be a whole number of 1 or more`);
@@ -276,6 +286,14 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (!v2) problem("import needs definitionVersion 2");
     if (d.import && d.create !== true) problem("import needs an entity with a create");
   }
+  if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
+    problem("createdAt must be true or false");
+  // Only a table of another application lacks the column, and such an entity is not soft-deletable (hub ADR 0039).
+  if (d.createdAt === false && d.softDelete === true) problem("softDelete needs records with createdAt");
+  if (d.listFilters !== undefined && typeof d.listFilters !== "boolean")
+    problem("listFilters must be true or false");
+  if (d.externalChanges !== undefined && typeof d.externalChanges !== "boolean")
+    problem("externalChanges must be true or false");
   if (d.importKey !== undefined) {
     if (d.import !== true) problem("importKey needs import: true");
     if (!(d.fields as Record<string, unknown>[]).some((f) => f.name === d.importKey))

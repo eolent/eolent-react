@@ -54,6 +54,10 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Odrzuć i wczytaj",
   "shell.list.search": "Szukaj",
   "shell.list.more": "Załaduj więcej",
+  "shell.list.externalChanges":
+    "Zmiany wprowadzone w drugiej aplikacji pojawią się dopiero po ponownym wczytaniu listy.",
+  "shell.record.externalChanges":
+    "Zmiany wprowadzone w drugiej aplikacji pojawią się dopiero po ponownym wczytaniu rekordu.",
   "shell.owner.scope": "Rekordy",
   "shell.owner.all": "Wszystkie",
   "shell.owner.mine": "Moje",

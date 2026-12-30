@@ -1,0 +1,100 @@
+// `externalChanges` (hub spec/api-conventions.md section 8): the screens of an imported entity say that changes made in the
+// other application are not shown.
+import { describe, expect, it } from "vitest";
+import { parseDefinition } from "./definition.ts";
+import type { EntityDefinition } from "./definition.ts";
+import { screenFiles } from "./screens.ts";
+import { sectionsOf } from "./sections.ts";
+
+const product: EntityDefinition = {
+  definitionVersion: 2,
+  module: "Sales",
+  entity: "Product",
+  plural: "Products",
+  apiPath: "products",
+  idParam: "productId",
+  operationPrefix: "salesProducts",
+  fields: [{ name: "name", type: "string", required: true, length: 100 }],
+  create: true,
+  update: true,
+  delete: false,
+  deletePermission: "Delete",
+  references: {},
+};
+
+const page = (definition: EntityDefinition): string =>
+  screenFiles(parseDefinition(definition)).find((file) => file.path.endsWith("product.tsx"))?.text ?? "";
+
+describe("externalChanges", () => {
+  it("is passed to the list page and the record section, and nothing changes without it", () => {
+    const without = page(product);
+    const withIt = page({ ...product, externalChanges: true });
+    expect(without).not.toContain("externalChanges");
+    expect(withIt).toContain("    externalChanges: true,\n");
+    expect(withIt).toContain("      externalChanges\n    />");
+    expect(withIt.replace("    externalChanges: true,\n", "").replace("      externalChanges\n", "")).toBe(
+      without,
+    );
+  });
+
+  it("must be true or false", () => {
+    expect(() => parseDefinition({ ...product, externalChanges: "yes" })).toThrow("externalChanges");
+  });
+});
+
+describe("a read-only field", () => {
+  const stamped: EntityDefinition = {
+    ...product,
+    createdAt: false,
+    fields: [...product.fields, { name: "registeredOn", type: "date", required: false, readOnly: true }],
+  };
+
+  it("is listed and shown on the record, and is not on a form", () => {
+    const text = page(stamped);
+    expect(text).toContain(
+      '{ name: "registeredOn", label: t("sales.product.field.registeredOn"), type: "date", display: "date", readOnly: true },',
+    );
+    expect(text).toContain('id: "registeredOn"');
+    expect(text).toContain("useProductSpecs().filter((spec) => spec.readOnly !== true);");
+    expect(text).not.toContain("registeredOn: ");
+    const test = screenFiles(parseDefinition(stamped)).find((file) => file.path.endsWith("product.test.tsx"));
+    expect(test?.text).not.toContain("/^Registered on/");
+  });
+
+  it("leaves out the Created column where the records have no createdAt", () => {
+    const text = page(stamped);
+    expect(text).not.toContain('id: "createdAt"');
+    expect(text).not.toContain("useDate");
+  });
+
+  it("must be true or false", () => {
+    expect(() => parseDefinition({ ...product, createdAt: "no" })).toThrow("createdAt");
+    expect(() => parseDefinition({ ...product, createdAt: false, delete: true, softDelete: true })).toThrow(
+      "softDelete needs records with createdAt",
+    );
+    expect(() =>
+      parseDefinition({
+        ...product,
+        fields: [{ name: "name", type: "string", required: true, readOnly: 1 }],
+      }),
+    ).toThrow("readOnly");
+  });
+});
+
+describe("a list without filters", () => {
+  const line = (listFilters?: boolean): EntityDefinition => ({
+    ...product,
+    entity: "Line",
+    plural: "Lines",
+    apiPath: "lines",
+    idParam: "lineId",
+    operationPrefix: "salesLines",
+    fields: [{ name: "productId", type: "guid", required: true, reference: "Product" }],
+    ...(listFilters === undefined ? {} : { listFilters }),
+  });
+
+  it("puts no section of those records under the record they refer to", () => {
+    expect(sectionsOf(product, [line()])).toHaveLength(1);
+    expect(sectionsOf(product, [line(false)])).toHaveLength(0);
+  });
+});

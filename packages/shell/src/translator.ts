@@ -225,6 +225,10 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Discard and load",
   "shell.list.search": "Search",
   "shell.list.more": "Load more",
+  "shell.list.externalChanges":
+    "Changes made in the other application are not shown until the list is loaded again.",
+  "shell.record.externalChanges":
+    "Changes made in the other application are not shown until the record is loaded again.",
   "shell.owner.scope": "Records",
   "shell.owner.all": "All",
   "shell.owner.mine": "Mine",
@@ -446,6 +450,8 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Zahodit a načíst",
   "shell.list.search": "Hledat",
   "shell.list.more": "Načíst další",
+  "shell.list.externalChanges": "Změny provedené v druhé aplikaci se zobrazí až po novém načtení seznamu.",
+  "shell.record.externalChanges": "Změny provedené v druhé aplikaci se zobrazí až po novém načtení záznamu.",
   "shell.owner.scope": "Záznamy",
   "shell.owner.all": "Všechny",
   "shell.owner.mine": "Moje",

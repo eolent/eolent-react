@@ -30,6 +30,7 @@ import {
   nameCode,
   targetRecord,
   withoutUnusedTextOf,
+  formFieldsOf,
 } from "./screens.ts";
 import type { Target } from "./screens.ts";
 
@@ -62,6 +63,8 @@ export function sectionsOf(
       const parent = v2.find((d) => d.entity === field.reference);
       // A lookup (a category) is named by many records: its page lists none of them.
       if (parent === undefined || parent.entity === child.entity || parent.lookup === true) continue;
+      // The section is the child's list filtered by the parent: none where the list takes no filters.
+      if (child.listFilters === false) continue;
       if (parent.entity !== definition.entity && child.entity !== definition.entity) continue;
       sections.push({ parent, child, field });
     }
@@ -150,7 +153,7 @@ function sectionText(section: ChildSection): string {
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),
     ),
   ).sort(byEntity);
-  const formFields = child.fields.filter((f) => f !== field);
+  const formFields = formFieldsOf(child.fields).filter((f) => f !== field);
   const plainFields = formFields.filter((f) => !targets.has(f.name));
   const create = child.create;
   const remove = child.delete;
@@ -204,7 +207,7 @@ function sectionText(section: ChildSection): string {
   const pickerImports = new Map<string, string[]>();
   for (const t of distinctTargets(targets)) {
     const names = [
-      ...(create ? [t.component] : []),
+      ...(create && formFields.some((f) => targets.get(f.name)?.entity === t.entity) ? [t.component] : []),
       ...(named.some((n) => n.entity === t.entity) ? [t.namesHook] : []),
     ];
     if (names.length > 0) pickerImports.set(t.pickerFile, names);
@@ -348,7 +351,7 @@ function newForm(
   const camel = camelOf(child.entity);
   const prefix = `${camelOf(section.parent.entity)}-new-${camel}`;
   const pickers: string[] = [];
-  for (const f of child.fields) {
+  for (const f of formFieldsOf(child.fields)) {
     const t = targets.get(f.name);
     if (t === undefined) continue;
     pickers.push(
@@ -550,8 +553,9 @@ function sectionTest(section: ChildSection): string {
       f === field ? `  ${f.name}: "${parentId}",` : `  ${f.name}: ${jsonSample(f)},`,
     ),
     '  version: "v1",',
-    '  createdAt: "2026-11-26T10:00:00Z",',
-    '  updatedAt: "2026-11-26T10:00:00Z",',
+    ...(child.createdAt === false
+      ? []
+      : ['  createdAt: "2026-11-26T10:00:00Z",', '  updatedAt: "2026-11-26T10:00:00Z",']),
   ];
   const answers = [`  "GET /api/v1/${child.apiPath}": list([${camel}]),`];
   for (const t of distinctTargets(targets).sort(byEntity)) {
@@ -609,7 +613,7 @@ function sectionTest(section: ChildSection): string {
     "  });",
   ];
   if (child.create) {
-    const formFields = child.fields.filter((f) => f !== field);
+    const formFields = formFieldsOf(child.fields).filter((f) => f !== field);
     const filled = formFields.filter((f) => f.required && f.type !== "bool");
     let fill = "";
     for (const f of filled) {
