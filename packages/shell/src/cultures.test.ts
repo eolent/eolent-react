@@ -69,7 +69,7 @@ describe("the shell's own texts of a culture", () => {
     expect(await loadShellMessages("en")).toEqual(shellMessages);
     const czech = await loadShellMessages("cs-CZ");
     expect(czech["shell.session.signIn"]).toBe(shellMessagesCs["shell.session.signIn"]);
-    expect(czech["shell.loading"]).toBe(shellMessages["shell.loading"]);
+    expect(czech["shell.loading"]).toBe(shellMessagesCs["shell.loading"]);
     expect(Object.keys(czech).sort()).toEqual(Object.keys(shellMessages).sort());
     const german = await loadShellMessages("de");
     expect(Object.keys(german).sort()).toEqual(Object.keys(shellMessages).sort());
