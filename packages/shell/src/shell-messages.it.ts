@@ -55,6 +55,10 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Scarta e carica",
   "shell.list.search": "Cerca",
   "shell.list.more": "Carica altro",
+  "shell.list.externalChanges":
+    "Le modifiche fatte nell’altra applicazione compaiono solo quando l’elenco viene ricaricato.",
+  "shell.record.externalChanges":
+    "Le modifiche fatte nell’altra applicazione compaiono solo quando il record viene ricaricato.",
   "shell.owner.scope": "Record",
   "shell.owner.all": "Tutti",
   "shell.owner.mine": "Miei",

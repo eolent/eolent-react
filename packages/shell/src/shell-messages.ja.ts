@@ -54,6 +54,10 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "破棄して読み込む",
   "shell.list.search": "検索",
   "shell.list.more": "さらに読み込む",
+  "shell.list.externalChanges":
+    "他のアプリケーションで行われた変更は、一覧を再読み込みするまで表示されません。",
+  "shell.record.externalChanges":
+    "他のアプリケーションで行われた変更は、レコードを再読み込みするまで表示されません。",
   "shell.owner.scope": "レコード",
   "shell.owner.all": "すべて",
   "shell.owner.mine": "自分の分",

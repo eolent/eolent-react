@@ -31,6 +31,8 @@ interface Harness {
   readonly queries: Query[];
   /** Things made by the page's dialog, listed after the others. */
   readonly added: Thing[];
+  /** Gives the page `externalChanges`. */
+  externalChanges?: boolean;
   /** The answer of the next calls; a function of the query. */
   answer: (query: Query) => Promise<{ items: readonly Thing[]; nextCursor: string | null }>;
 }
@@ -92,6 +94,7 @@ function Things(props: { readonly harness: Harness }): ReactNode {
     <ListPage<Thing, "name", "state">
       title="Things"
       description="Everything there is."
+      {...(harness.externalChanges === true ? { externalChanges: true } : {})}
       sortable={["name"]}
       filterable={["state"]}
       searchable
@@ -201,6 +204,16 @@ function App(props: {
 }
 
 describe("ListPage", () => {
+  it("says that changes of the other application are not shown, only when externalChanges is set", async () => {
+    const notice = "Changes made in the other application are not shown until the list is loaded again.";
+    render(<App harness={makeHarness()} moves={[]} />);
+    await screen.findByText("Alpha");
+    expect(screen.queryByText(notice)).toBeNull();
+    cleanup();
+    render(<App harness={{ ...makeHarness(), externalChanges: true }} moves={[]} />);
+    expect(await screen.findByText(notice)).toBeTruthy();
+  });
+
   it("lays the page out: the title with its actions, the description, the search box and the grid", async () => {
     render(<App harness={makeHarness()} moves={[]} />);
     expect(screen.getByRole("heading", { level: 1, name: "Things" })).toBeTruthy();

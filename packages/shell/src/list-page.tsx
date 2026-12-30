@@ -60,6 +60,8 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
   /** The properties the list's operation declares as filterable (`FilterableProperties[path]`); a column filters only on one of these. */
   readonly filterable: readonly F[];
   readonly defaultSort?: readonly SortKey<S>[];
+  /** True when another application writes the same data (an imported entity): the page says that its changes are not shown until the list is loaded again. */
+  readonly externalChanges?: boolean;
   /** True when the operation takes a search `q`: the page then shows a search box, kept in the address. */
   readonly searchable?: boolean;
   /** Loads one page: call the client with the query's `sort`, `filter` and `q`, and with `pageParameters(query, 25)`. A new sort, filter or search starts again from the first page. */
@@ -295,6 +297,11 @@ export function useListPage<T extends object, const S extends string, const F ex
           {options.description}
         </Text>
       )}
+      {options.externalChanges === true ? (
+        <Text size="base" tone="muted">
+          {t("shell.list.externalChanges")}
+        </Text>
+      ) : null}
       {toolbar}
       {list.problem === undefined ? null : <ProblemAlert problem={list.problem} onRetry={list.reload} />}
       {exported.problem === undefined ? null : <ProblemAlert problem={exported.problem} />}

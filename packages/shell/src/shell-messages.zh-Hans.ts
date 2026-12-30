@@ -53,6 +53,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "放弃并加载",
   "shell.list.search": "搜索",
   "shell.list.more": "加载更多",
+  "shell.list.externalChanges": "在另一个应用程序中所做的更改，要重新加载列表后才会显示。",
+  "shell.record.externalChanges": "在另一个应用程序中所做的更改，要重新加载记录后才会显示。",
   "shell.owner.scope": "记录",
   "shell.owner.all": "全部",
   "shell.owner.mine": "我的",

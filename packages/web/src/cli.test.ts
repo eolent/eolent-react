@@ -291,9 +291,12 @@ describe("definition.schema.json", () => {
       [
         ...Object.keys(definition),
         "attachments",
+        "createdAt",
         "display",
+        "externalChanges",
         "import",
         "importKey",
+        "listFilters",
         "lookup",
         "owner",
         "softDelete",

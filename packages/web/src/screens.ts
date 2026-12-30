@@ -345,6 +345,15 @@ const hasEmptyChoice = (field: FieldDefinition): boolean => !(field.required && 
 
 /** One field of a form; `read` is how the open record shows it (`readSide`), left out where there is only a form. */
 export function spec(field: FieldDefinition, key: string, read = ""): string {
+  const written = specOf(field, key, read);
+  return field.readOnly === true ? written.replace(/ \},$/, ", readOnly: true },") : written;
+}
+
+/** The fields a form has: the ones the API takes a value for. */
+export const formFieldsOf = (fields: readonly FieldDefinition[]): FieldDefinition[] =>
+  fields.filter((f) => f.readOnly !== true);
+
+function specOf(field: FieldDefinition, key: string, read: string): string {
   if (field.values !== undefined) {
     const options = [
       ...(hasEmptyChoice(field) ? [`{ value: "", label: t("${key}.noValue") }`] : []),
@@ -604,6 +613,9 @@ const optionsOf = (target: ReferenceTargetDefinition): string =>
 export const namesOf = (target: ReferenceTargetDefinition): string =>
   target.entity.charAt(0).toLowerCase() + target.entity.slice(1) + "Names";
 
+/** Whether the records carry `createdAt`; the deleted list of a soft-deletable entity uses the date too. */
+export const hasCreated = (e: EntityDefinition): boolean => e.createdAt !== false || e.softDelete === true;
+
 /** The title of the open record: its name; for a key that is a reference, the name its load read. */
 function titleCode(e: EntityDefinition, display: FieldDefinition, record: string): string {
   const name = nameCode(e.module, e.entity, display.name, record);
@@ -622,7 +634,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   if (e.create) used.add("createBodyOf");
   if (e.update) used.add("valuesOfRecord");
   if (e.create || e.update) {
-    for (const field of fields) used.add(converter(field));
+    for (const field of formFieldsOf(fields)) used.add(converter(field));
   }
   const shown = shownOf(e);
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
@@ -687,13 +699,15 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@EXPORT_NAMES@@", exportNames],
     ["@@IMPORT_HOOK@@", e.import === true ? `  const importRows = use${e.entity}Import();` : ""],
     ["@@IMPORT_ROWS@@", e.import === true ? "    importRows," : ""],
+    ["@@EXTERNAL_LIST@@", e.externalChanges === true ? "    externalChanges: true," : ""],
+    ["@@EXTERNAL_RECORD@@", e.externalChanges === true ? "      externalChanges" : ""],
     ["@@NAMES_AFTER@@", [...namesAfter, ...owner.after].join("\n")],
     [
       "@@COLUMN_DEPS@@",
       [
         "declared",
         "t",
-        "date",
+        ...(hasCreated(e) ? ["date"] : []),
         ...namedTargets.map(namesOf),
         ...filterLookups.map(optionsOf),
         ...owner.columnDeps,
@@ -746,10 +760,17 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     ["@@A_FORM@@", e.create ? "a form to create one, " : ""],
     ["@@THE_FORM@@", e.create ? "the form of a new one, " : ""],
-    ["@@CONVERTERS@@", fields.map((f) => `  ${f.name}: ${converter(f)},`).join("\n")],
+    [
+      "@@CONVERTERS@@",
+      formFieldsOf(fields)
+        .map((f) => `  ${f.name}: ${converter(f)},`)
+        .join("\n"),
+    ],
     [
       "@@KINDS@@",
-      fields.map((f) => `  ${f.name}: "${f.type === "datetime" ? "datetime" : "text"}",`).join("\n"),
+      formFieldsOf(fields)
+        .map((f) => `  ${f.name}: "${f.type === "datetime" ? "datetime" : "text"}",`)
+        .join("\n"),
     ],
     [
       "@@SPECS@@",
@@ -759,7 +780,18 @@ function page(names: Names, targets: Map<string, Target>): string {
       ].join("\n"),
     ],
     ["@@COLUMNS@@", columns],
-    ["@@DEFAULTS@@", defaultsOf(fields)],
+    ["@@DEFAULTS@@", defaultsOf(formFieldsOf(fields))],
+    [
+      "@@NEW_SPECS_FILTER@@",
+      fields.some((f) => f.readOnly === true) ? ".filter((spec) => spec.readOnly !== true)" : "",
+    ],
+    ["@@DATE_HOOK@@", hasCreated(e) ? "  const date = useDate();" : ""],
+    [
+      "@@CREATED_COLUMN@@",
+      hasCreated(e)
+        ? `        { id: "createdAt", header: t("shell.grid.created"), cell: (${names.camel}) => date(${names.camel}.createdAt) },`
+        : "",
+    ],
     ["@@REMOVE_PERMISSION@@", removePermission],
   ]);
   let template = resource("page.tsx");
@@ -1036,7 +1068,7 @@ function imports(
       : []),
     "declaredColumns",
     "pageParameters",
-    "useDate",
+    ...(hasCreated(e) ? ["useDate"] : []),
     "useListPage",
     "useT",
     ...owner.imports.shell,
@@ -1685,7 +1717,7 @@ function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
     const display = displayOf(e);
     return display.values?.length === 1 ? undefined : display;
   }
-  return e.fields.find(
+  return formFieldsOf(e.fields).find(
     (f) =>
       f.reference === undefined && f.type !== "bool" && f.values === undefined && f.name !== "departmentId",
   );
@@ -1695,7 +1727,7 @@ function typedFieldOf(e: EntityDefinition): FieldDefinition | undefined {
 function typedTokens(e: EntityDefinition): [string, string][] {
   const typed = typedFieldOf(e);
   // The field the refusal of the backend is about.
-  const refused = typed ?? e.fields[0];
+  const refused = typed ?? formFieldsOf(e.fields)[0];
   const tokens: [string, string][] = [
     ["@@REFUSED@@", refused?.name ?? ""],
     ["@@REFUSED_LABEL@@", refused === undefined ? "" : fieldLabel(refused, e.fields)],
@@ -1749,11 +1781,13 @@ function test(names: Names, targets: Map<string, Target>): string {
             : `  departmentId: "${ownDepartmentId}",`,
         ]),
     '  version: "v1",',
-    '  createdAt: "2026-11-26T10:00:00Z",',
-    '  updatedAt: "2026-11-26T10:00:00Z",',
+    ...(e.createdAt === false
+      ? []
+      : ['  createdAt: "2026-11-26T10:00:00Z",', '  updatedAt: "2026-11-26T10:00:00Z",']),
   ];
-  const number = e.fields.find((f) => f.type === "int" || f.type === "long");
-  const filled = e.fields.filter(
+  const writable = formFieldsOf(e.fields);
+  const number = writable.find((f) => f.type === "int" || f.type === "long");
+  const filled = writable.filter(
     (f) => f.name !== typed?.name && ((f.required && f.type !== "bool") || f === number),
   );
   let fillStep = "";
@@ -1765,7 +1799,7 @@ function test(names: Names, targets: Map<string, Target>): string {
       fillStep += `    fireEvent.change(await screen.findByLabelText(/${labelPattern(f, e.fields)}/), { target: { value: "${typedSample(f)}" } });\n`;
     }
   }
-  const requiredField = e.fields.find((f) => f.required && f.type !== "bool");
+  const requiredField = writable.find((f) => f.required && f.type !== "bool");
   const clientStep =
     requiredField === undefined
       ? ""
@@ -1856,6 +1890,10 @@ const lineTokens = new Set([
   "@@EXPORT_NAMES@@",
   "@@IMPORT_HOOK@@",
   "@@IMPORT_ROWS@@",
+  "@@DATE_HOOK@@",
+  "@@CREATED_COLUMN@@",
+  "@@EXTERNAL_LIST@@",
+  "@@EXTERNAL_RECORD@@",
   "@@KEY_NAME@@",
   "@@SECTION_IMPORTS@@",
   "@@RELATED@@",

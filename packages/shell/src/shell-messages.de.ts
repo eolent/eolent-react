@@ -54,6 +54,10 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.discard.confirm": "Verwerfen und laden",
   "shell.list.search": "Suchen",
   "shell.list.more": "Mehr laden",
+  "shell.list.externalChanges":
+    "Änderungen aus der anderen Anwendung erscheinen erst, wenn die Liste neu geladen wird.",
+  "shell.record.externalChanges":
+    "Änderungen aus der anderen Anwendung erscheinen erst, wenn der Datensatz neu geladen wird.",
   "shell.owner.scope": "Datensätze",
   "shell.owner.all": "Alle",
   "shell.owner.mine": "Meine",
