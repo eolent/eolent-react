@@ -295,6 +295,7 @@ describe("definition.schema.json", () => {
         "groups",
         "lookup",
         "owner",
+        "search",
         "softDelete",
       ].sort(),
     );
