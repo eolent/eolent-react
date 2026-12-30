@@ -146,5 +146,74 @@ const messages: Readonly<Record<string, string>> = {
   "shell.error.retry": "Erneut versuchen",
   "shell.error.copy": "Referenz kopieren",
   "shell.error.copied": "Kopiert",
+  "shell.import.button": "Aus Excel importieren",
+  "shell.import.title": "Aus Excel importieren: {title}",
+  "shell.import.intro":
+    "Laden Sie die Vorlage herunter, schreiben Sie in jede Zeile einen Datensatz und wählen Sie die Datei. Sie wird zuerst geprüft: Nichts wird gespeichert, bevor Sie bestätigen. Höchstens {limit} Zeilen in einer Datei.",
+  "shell.import.keyed": "Eine Zeile, deren {key} bereits vorhanden ist, wird übersprungen.",
+  "shell.import.template": "Vorlage herunterladen",
+  "shell.import.templateName": "Vorlage",
+  "shell.import.file": "Excel-Datei wählen (.xlsx)",
+  "shell.import.chosen": "Datei: {name}",
+  "shell.import.reading": "Datei wird geprüft…",
+  "shell.import.importing": "Import läuft…",
+  "shell.import.yes": "Ja",
+  "shell.import.no": "Nein",
+  "shell.import.willCreate":
+    "{count, plural, one {# Datensatz wird angelegt.} other {# Datensätze werden angelegt.}}",
+  "shell.import.skipped":
+    "{count, plural, one {# Zeile wird übersprungen: Ihr Datensatz ist bereits vorhanden.} other {# Zeilen werden übersprungen: Ihre Datensätze sind bereits vorhanden.}}",
+  "shell.import.nothing": "Es gibt nichts anzulegen.",
+  "shell.import.again":
+    "Wird dieselbe Datei erneut gesendet, werden die Zeilen noch einmal angelegt: Hier unterscheidet nichts die Datensätze.",
+  "shell.import.wrong":
+    "{count, plural, one {# Zeile ist fehlerhaft.} other {# Zeilen sind fehlerhaft.}} Es wird nichts importiert, bis alle Zeilen richtig sind.",
+  "shell.import.confirm": "{count, plural, one {# Datensatz importieren} other {# Datensätze importieren}}",
+  "shell.import.recheck": "Erneut prüfen",
+  "shell.import.done":
+    "{count, plural, one {# Datensatz wurde angelegt.} other {# Datensätze wurden angelegt.}}",
+  "shell.import.close": "Schließen",
+  "shell.import.cancel": "Abbrechen",
+  "shell.import.sheets": "Nur das erste Blatt, {sheet}, wird gelesen.",
+  "shell.import.missing": "Spalten, die in der Datei fehlen und leer bleiben: {names}.",
+  "shell.import.problem.noHeader": "Das erste Blatt ist leer: Es hat keine Kopfzeile.",
+  "shell.import.problem.noRows": "Die Datei hat keine Zeilen unter der Kopfzeile.",
+  "shell.import.problem.unknownColumns":
+    "Spalten, die nicht in der Vorlage sind: {names}. Entfernen oder benennen Sie sie um.",
+  "shell.import.problem.repeatedColumns": "Doppelt vorhandene Spalten: {names}.",
+  "shell.import.problem.noHeaderText": "Spalten mit Werten, aber ohne Überschrift: {names}.",
+  "shell.import.problem.missingColumns": "Fehlende Pflichtspalten: {names}.",
+  "shell.import.problem.tooMany":
+    "Die Datei hat {count} Zeilen, die Grenze ist {limit}. Teilen Sie sie in kleinere Dateien auf.",
+  "shell.import.problem.tooLarge": "Die Datei ist zu groß. Teilen Sie sie in kleinere Dateien auf.",
+  "shell.import.problem.unreadable":
+    "Die Datei konnte nicht gelesen werden. Ist es eine Excel-Datei (.xlsx)?",
+  "shell.import.problem.forbidden": "Sie dürfen in diese Liste nicht importieren.",
+  "shell.import.problem.serverLimit":
+    "Der Server nimmt weniger Zeilen auf einmal an, als diese Datei hat. Teilen Sie sie in kleinere Dateien auf.",
+  "shell.import.errors.caption": "Fehler",
+  "shell.import.errors.row": "Zeile",
+  "shell.import.errors.column": "Spalte",
+  "shell.import.errors.value": "In der Datei",
+  "shell.import.errors.message": "Was falsch ist",
+  "shell.import.errors.download": "Fehler herunterladen",
+  "shell.import.errors.shown": "Die ersten {count} Fehler werden hier angezeigt; der Download enthält alle.",
+  "shell.import.errors.truncated": "Es gibt mehr Fehler, als der Server aufgelistet hat.",
+  "shell.import.cell.formula": "Die Formel hat keinen Wert.",
+  "shell.import.cell.dateAsText":
+    "Die Zelle enthält ein Datum, wo Text erwartet wird. Formatieren Sie die Spalte als Text.",
+  "shell.import.cell.option": "Verwenden Sie einen dieser Werte: {options}.",
+  "shell.import.cell.guid": "Keine Kennung.",
+  "shell.import.cell.bool": "Schreiben Sie {yes} oder {no}.",
+  "shell.import.cell.integer": "Keine ganze Zahl.",
+  "shell.import.cell.decimal": "Keine Zahl, die eindeutig gelesen werden kann.",
+  "shell.import.cell.date":
+    "Kein Datum, oder es kann auf zwei Arten gelesen werden. Schreiben Sie es als 2026-03-04.",
+  "shell.import.cell.datetime": "Kein Datum mit Uhrzeit. Schreiben Sie es als 2026-03-04 15:30.",
+  "shell.import.code.required": "Dieser Wert ist erforderlich.",
+  "shell.import.code.invalid": "Der Wert ist ungültig.",
+  "shell.import.code.duplicate": "Dieser Datensatz ist bereits vorhanden oder steht zweimal in der Datei.",
+  "shell.import.code.ambiguous": "Mehrere Datensätze passen. Schreiben Sie stattdessen seinen Schlüssel.",
+  "shell.import.code.unknown": "Kein Datensatz oder Wert passt.",
 };
 export default messages;

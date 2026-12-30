@@ -26,6 +26,7 @@ const messages: Readonly<Record<string, string>> = {
   "audit.field.resourceId": "レコード ID",
   "audit.field.tenantId": "テナント ID",
   "audit.field.entryId": "エントリ ID",
+  "audit.field.count": "作成されたレコード数",
   "audit.actor.system": "システム",
   "audit.detail.title": "監査エントリ",
   "audit.changes.title": "変更内容",
