@@ -4,7 +4,7 @@
 // text templates are screens/*.txt with @Placeholder@ words.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { displayOf } from "./definition.ts";
+import { displayOf, listQuery } from "./definition.ts";
 import { importColumn } from "./import.ts";
 import type { EntityDefinition, FieldDefinition, ReferenceTargetDefinition } from "./definition.ts";
 import { removePermission, removeTests, softTestImports, softTests } from "./remove.ts";
@@ -716,9 +716,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   const defaultLoad = [
     "    load: (query, signal) =>",
     `      client.get("/api/v1/${e.apiPath}", {`,
-    e.search === true
-      ? "        query: { ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) },"
-      : "        query: pageParameters(query, 25),",
+    `        query: ${listQuery(e)},`,
     "        sort: query.sort,",
     "        ...(Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),",
     "        signal,",

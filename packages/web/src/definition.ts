@@ -145,6 +145,13 @@ const shaped = (value: unknown, key: string): boolean => {
   return typeof value === "string" && (shape === undefined || shape[0].test(value));
 };
 
+/** The `query` of the call that loads a page of a list: with what the person searches for, when the list takes it. */
+export function listQuery(definition: EntityDefinition): string {
+  return definition.search === true
+    ? "{ ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) }"
+    : "pageParameters(query, 25)";
+}
+
 /** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other, long text never. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
   if (definition.display !== undefined) {
