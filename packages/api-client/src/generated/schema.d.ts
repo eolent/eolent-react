@@ -286,7 +286,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+        /** Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
         post: operations["jobsHostJobsRun"];
         delete?: never;
         options?: never;
@@ -589,6 +589,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/job-runs/{jobRunId}/actions/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+        post: operations["jobsJobRunsRetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -640,6 +657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{jobName}/actions/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run every failed entry of a queued job again; needs the job's own run permission. 404 for a job that is not queued. */
+        post: operations["jobsJobsRetryFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobName}/actions/run": {
         parameters: {
             query?: never;
@@ -649,7 +683,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+        /** Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
         post: operations["jobsJobsRun"];
         delete?: never;
         options?: never;
@@ -2762,6 +2796,8 @@ export interface operations {
                             nextAttemptAt?: string | null;
                             error?: string | null;
                             traceparent?: string | null;
+                            /** @default null */
+                            key?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -2839,6 +2875,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -2910,6 +2948,10 @@ export interface operations {
                             nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
+                            /** @default false */
+                            queue?: boolean;
+                            /** @default false */
+                            canRetry?: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -2966,6 +3008,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -3038,6 +3084,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -3090,7 +3140,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -3120,6 +3170,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -3159,7 +3211,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4581,6 +4633,8 @@ export interface operations {
                             nextAttemptAt?: string | null;
                             error?: string | null;
                             traceparent?: string | null;
+                            /** @default null */
+                            key?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -4658,6 +4712,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -4699,6 +4755,99 @@ export interface operations {
             };
         };
     };
+    jobsJobRunsRetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        job: string;
+                        /** Format: uuid */
+                        tenantId?: string | null;
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        trigger: string;
+                        startedBy?: {
+                            type: string;
+                            /** Format: uuid */
+                            id: string | null;
+                        } | null;
+                        status: string;
+                        attempt: number;
+                        /** Format: date-time */
+                        startedAt?: string | null;
+                        /** Format: date-time */
+                        finishedAt?: string | null;
+                        /** Format: date-time */
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     jobsJobsList: {
         parameters: {
             query?: never;
@@ -4729,6 +4878,10 @@ export interface operations {
                             nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
+                            /** @default false */
+                            queue?: boolean;
+                            /** @default false */
+                            canRetry?: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -4794,6 +4947,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -4866,6 +5023,70 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    jobsJobsRetryFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run every failed entry of a queued job again; needs the job's own run permission. 404 for a job that is not queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
                     };
                 };
             };
@@ -4921,7 +5142,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -4951,6 +5172,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -4990,7 +5213,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             409: {
                 headers: {
                     [name: string]: unknown;
