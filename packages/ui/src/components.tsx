@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, use, useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import type { Gap } from "./layout.tsx";
@@ -332,6 +332,16 @@ export function Select({ maxWidth, className, ...props }: SelectProps): ReactNod
   );
 }
 
+const HiddenFieldLabels = createContext(false);
+
+/**
+ * Inside it the labels of `FormField` are read out and not shown: for fields under a column heading, such as the cells of a table of lines, where each label says the column and the row (_Quantity, line 3_). The fields keep their names, their
+ * errors and their help.
+ */
+export function FieldLabelsHidden({ children }: { readonly children?: ReactNode }): ReactNode {
+  return <HiddenFieldLabels.Provider value>{children}</HiddenFieldLabels.Provider>;
+}
+
 /**
  * A labelled form field: the label (with the id `${htmlFor}-label`, for a value that is not a control to name itself with `aria-labelledby`), the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. The error is announced (`role="alert"`) and
  * linked to the control through `aria-describedby` by the caller (`${htmlFor}-error`, `${htmlFor}-help`). Texts are passed in already localized.
@@ -357,6 +367,7 @@ export function FormField({
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
+  const hidden = use(HiddenFieldLabels);
   return (
     // data-form-field lets a Toolbar line its controls up by the control when it holds a field.
     <div
@@ -366,7 +377,13 @@ export function FormField({
       <Label
         id={`${htmlFor}-label`}
         htmlFor={htmlFor}
-        className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+        className={
+          hidden
+            ? "sr-only"
+            : required === true
+              ? "after:ml-0.5 after:text-destructive after:content-['*']"
+              : undefined
+        }
       >
         {label}
       </Label>

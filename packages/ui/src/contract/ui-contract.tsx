@@ -329,6 +329,18 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(control.getAttribute("aria-describedby")).toBe("name-help name-error");
       });
 
+      it("a form field with a hidden label keeps its name, its help and its error", () => {
+        render(
+          <ui.FieldLabelsHidden>
+            <ui.FormField htmlFor="cell" label="Quantity, line 3" error="Required">
+              <ui.Input id="cell" aria-invalid="true" aria-describedby="cell-error" />
+            </ui.FormField>
+          </ui.FieldLabelsHidden>,
+        );
+        expect(screen.getByRole("textbox", { name: "Quantity, line 3" })).toBeDefined();
+        expect(screen.getByRole("alert").id).toBe("cell-error");
+      });
+
       it("a form field's label has an id, so a value that is not a control can be named by it", () => {
         render(
           <ui.FormField htmlFor="id" label="Id">

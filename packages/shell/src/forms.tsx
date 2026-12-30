@@ -157,6 +157,8 @@ export function Fields(props: {
   readonly disabled?: boolean;
   /** Two columns from the small breakpoint up, for a long form that has room (a record's own page, not a dialog). Default one. */
   readonly columns?: 1 | 2;
+  /** False where the focus is moved by the caller (the cells of a `LinesEditor`): a newly refused field then does not take it. */
+  readonly focusErrors?: boolean;
 }): ReactNode {
   // When a refusal names fields that were not named before, focus goes to the first of them (in the order of the form), which scrolls it into view: the error of a field below the fold, in a long dialog, is not missed. Typing in a field that is still refused does not move focus again.
   const { loose, groups } = groupSpecs(props.specs);
@@ -172,10 +174,10 @@ export function Fields(props: {
     const now = invalidKey === "" ? [] : invalidKey.split("|");
     const first = now.find((field) => !named.current.has(field));
     named.current = new Set(now);
-    if (first !== undefined) {
+    if (first !== undefined && props.focusErrors !== false) {
       document.getElementById(`${prefix}-${first}`)?.focus();
     }
-  }, [invalidKey, prefix]);
+  }, [invalidKey, prefix, props.focusErrors]);
   const Wrapper = props.columns === 2 ? TwoColumns : Fragment;
   const field = (spec: FieldSpec): ReactNode => {
     const id = `${props.prefix}-${spec.name}`;
