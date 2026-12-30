@@ -302,3 +302,31 @@ describe("RecordFields of a long text", () => {
     expect(valueOf("Notes").textContent).toBe("first linesecond line");
   });
 });
+
+describe("fields with groups", () => {
+  const specs: readonly FieldSpec[] = [
+    { name: "street", label: "Street", group: "Address" },
+    { name: "name", label: "Name" },
+    { name: "city", label: "City", group: "Address" },
+  ];
+  const headings = (): string[] => screen.queryAllByRole("heading").map((h) => h.textContent);
+  const order = (labels: readonly string[]): string[] =>
+    [...document.querySelectorAll("label, dt")].map((e) => e.textContent).filter((t) => labels.includes(t));
+
+  it("shows the fields without a group first, then each group under its title, in the form and in the read view", () => {
+    render(inCzech(<Fields specs={specs} values={{}} errors={{}} onChange={() => undefined} prefix="p" />));
+    expect(headings()).toEqual(["Address"]);
+    expect(order(["Street", "Name", "City"])).toEqual(["Name", "Street", "City"]);
+    cleanup();
+
+    render(inCzech(<RecordFields specs={specs} record={{ street: "Main", name: "A", city: "B" }} />));
+    expect(headings()).toEqual(["Address"]);
+    expect(order(["Street", "Name", "City"])).toEqual(["Name", "Street", "City"]);
+  });
+
+  it("adds no section to fields without groups", () => {
+    render(inCzech(<RecordFields specs={[{ name: "name", label: "Name" }]} record={{ name: "A" }} />));
+
+    expect(headings()).toEqual([]);
+  });
+});

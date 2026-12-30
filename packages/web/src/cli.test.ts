@@ -286,9 +286,17 @@ describe("definition.schema.json", () => {
     properties: Record<string, unknown>;
   };
 
-  it("describes every property of a definition, all of them required but lookup and attachments", () => {
+  it("describes every property of a definition, all of them required but the optional ones", () => {
     expect(Object.keys(schema.properties).sort()).toEqual(
-      [...Object.keys(definition), "attachments", "display", "lookup", "owner", "softDelete"].sort(),
+      [
+        ...Object.keys(definition),
+        "attachments",
+        "display",
+        "groups",
+        "lookup",
+        "owner",
+        "softDelete",
+      ].sort(),
     );
     expect([...schema.required].sort()).toEqual(Object.keys(definition).sort());
   });

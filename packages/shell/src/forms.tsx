@@ -19,6 +19,7 @@ import {
   Listbox,
   ListboxOption,
   Popover,
+  Section,
   Select,
   Stack,
   Text,
@@ -53,6 +54,11 @@ export interface FieldSpecBase {
   readonly format?: "guid";
   /** In a form of two columns, and in the read view, the field takes the whole row (a textarea always does). */
   readonly wide?: boolean;
+  /**
+   * The title, already localized, of the group the field is in: `Fields` and `RecordFields` show the fields of one title together in a section under it, after the fields without a group, the groups in the order their first fields come in.
+   * Specs without a group look as they always did.
+   */
+  readonly group?: string;
   /** Shown in the read view and in the form, never an input: `Fields` shows its value as text and validation skips it. It must not be sent: leave it out of the names given to `createBody` and `patchBody` (`RecordSection` does). */
   readonly readOnly?: boolean;
   /** An input of the form that the read view does not show (a field that only matters while editing). */
@@ -153,7 +159,9 @@ export function Fields(props: {
   readonly columns?: 1 | 2;
 }): ReactNode {
   // When a refusal names fields that were not named before, focus goes to the first of them (in the order of the form), which scrolls it into view: the error of a field below the fold, in a long dialog, is not missed. Typing in a field that is still refused does not move focus again.
-  const invalid = props.specs
+  const { loose, groups } = groupSpecs(props.specs);
+  const invalid = [loose, ...groups.map(([, specs]) => specs)]
+    .flat()
     .filter((spec) => props.errors[spec.name] !== undefined)
     .map((spec) => spec.name);
   const invalidKey = invalid.join("|");
@@ -169,125 +177,151 @@ export function Fields(props: {
     }
   }, [invalidKey, prefix]);
   const Wrapper = props.columns === 2 ? TwoColumns : Fragment;
-  return (
-    <Wrapper>
-      {props.specs.map((spec) => {
-        const id = `${props.prefix}-${spec.name}`;
-        const error = props.errors[spec.name];
-        const value = props.values[spec.name] ?? "";
-        if (spec.picker !== undefined && spec.readOnly !== true) {
-          return (
-            <Fragment key={spec.name}>
-              {spec.picker({
-                id,
-                label: spec.label,
-                value,
-                onChange: (next) => {
-                  props.onChange(spec.name, next);
-                },
-                disabled: props.disabled === true,
-                error,
-              })}
-            </Fragment>
-          );
-        }
-        const common = {
-          id,
-          value,
-          disabled: props.disabled === true,
-          required: spec.required === true,
-          "aria-invalid": error === undefined ? undefined : true,
-          "aria-describedby": error === undefined ? undefined : `${id}-error`,
-        } as const;
-        return (
-          <FormField
-            key={spec.name}
-            htmlFor={id}
-            label={spec.label}
-            help={spec.help}
-            error={error}
-            required={spec.required}
-            wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
+  const field = (spec: FieldSpec): ReactNode => {
+    const id = `${props.prefix}-${spec.name}`;
+    const error = props.errors[spec.name];
+    const value = props.values[spec.name] ?? "";
+    if (spec.picker !== undefined && spec.readOnly !== true) {
+      return (
+        <Fragment key={spec.name}>
+          {spec.picker({
+            id,
+            label: spec.label,
+            value,
+            onChange: (next) => {
+              props.onChange(spec.name, next);
+            },
+            disabled: props.disabled === true,
+            error,
+          })}
+        </Fragment>
+      );
+    }
+    const common = {
+      id,
+      value,
+      disabled: props.disabled === true,
+      required: spec.required === true,
+      "aria-invalid": error === undefined ? undefined : true,
+      "aria-describedby": error === undefined ? undefined : `${id}-error`,
+    } as const;
+    return (
+      <FormField
+        key={spec.name}
+        htmlFor={id}
+        label={spec.label}
+        help={spec.help}
+        error={error}
+        required={spec.required}
+        wide={props.columns === 2 && (spec.wide === true || spec.type === "textarea")}
+      >
+        {spec.readOnly === true ? (
+          // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
+          <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
+            <RecordValue spec={spec} record={props.record ?? props.values} />
+          </Text>
+        ) : spec.type === "textarea" ? (
+          <Textarea
+            {...common}
+            onChange={(event) => {
+              props.onChange(spec.name, event.target.value);
+            }}
+          />
+        ) : spec.type === "checkbox" ? (
+          <Checkbox
+            id={id}
+            checked={value === "true"}
+            disabled={props.disabled === true}
+            aria-invalid={error === undefined ? undefined : true}
+            aria-describedby={error === undefined ? undefined : `${id}-error`}
+            onChange={(event) => {
+              props.onChange(spec.name, event.target.checked ? "true" : "false");
+            }}
+          />
+        ) : spec.type === "select" ? (
+          <Select
+            {...common}
+            onChange={(event) => {
+              props.onChange(spec.name, event.target.value);
+            }}
           >
-            {spec.readOnly === true ? (
-              // Not a control, so the label's `for` does not reach it: the value is a group named by the label's id (a plain span may not be named).
-              <Text as="span" id={id} role="group" aria-labelledby={`${id}-label`}>
-                <RecordValue spec={spec} record={props.record ?? props.values} />
-              </Text>
-            ) : spec.type === "textarea" ? (
-              <Textarea
-                {...common}
-                onChange={(event) => {
-                  props.onChange(spec.name, event.target.value);
-                }}
-              />
-            ) : spec.type === "checkbox" ? (
-              <Checkbox
-                id={id}
-                checked={value === "true"}
-                disabled={props.disabled === true}
-                aria-invalid={error === undefined ? undefined : true}
-                aria-describedby={error === undefined ? undefined : `${id}-error`}
-                onChange={(event) => {
-                  props.onChange(spec.name, event.target.checked ? "true" : "false");
-                }}
-              />
-            ) : spec.type === "select" ? (
-              <Select
-                {...common}
-                onChange={(event) => {
-                  props.onChange(spec.name, event.target.value);
-                }}
-              >
-                {(spec.options ?? []).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input
-                {...common}
-                {...(spec.secret === true ? { autoComplete: "new-password" } : {})}
-                type={
-                  spec.secret === true
-                    ? "password"
-                    : spec.type === "email"
-                      ? "email"
-                      : spec.type === "date"
-                        ? "date"
-                        : spec.type === "datetime"
-                          ? "datetime-local"
-                          : "text"
+            {(spec.options ?? []).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <Input
+            {...common}
+            {...(spec.secret === true ? { autoComplete: "new-password" } : {})}
+            type={
+              spec.secret === true
+                ? "password"
+                : spec.type === "email"
+                  ? "email"
+                  : spec.type === "date"
+                    ? "date"
+                    : spec.type === "datetime"
+                      ? "datetime-local"
+                      : "text"
+            }
+            {...(spec.suggestions === undefined ? {} : { list: `${id}-suggestions`, autoComplete: "off" })}
+            {...(spec.type === "decimal" || spec.type === "integer"
+              ? {
+                  inputMode: spec.type === "decimal" ? ("decimal" as const) : ("numeric" as const),
+                  numeric: true,
                 }
-                {...(spec.suggestions === undefined
-                  ? {}
-                  : { list: `${id}-suggestions`, autoComplete: "off" })}
-                {...(spec.type === "decimal" || spec.type === "integer"
-                  ? {
-                      inputMode: spec.type === "decimal" ? ("decimal" as const) : ("numeric" as const),
-                      numeric: true,
-                    }
-                  : {})}
-                onChange={(event) => {
-                  props.onChange(spec.name, event.target.value);
-                }}
-              />
-            )}
-            {spec.suggestions === undefined ? null : (
-              <datalist id={`${id}-suggestions`}>
-                {spec.suggestions.map((suggestion) => (
-                  <option key={suggestion.value} value={suggestion.value}>
-                    {suggestion.label}
-                  </option>
-                ))}
-              </datalist>
-            )}
-          </FormField>
-        );
-      })}
-    </Wrapper>
+              : {})}
+            onChange={(event) => {
+              props.onChange(spec.name, event.target.value);
+            }}
+          />
+        )}
+        {spec.suggestions === undefined ? null : (
+          <datalist id={`${id}-suggestions`}>
+            {spec.suggestions.map((suggestion) => (
+              <option key={suggestion.value} value={suggestion.value}>
+                {suggestion.label}
+              </option>
+            ))}
+          </datalist>
+        )}
+      </FormField>
+    );
+  };
+  if (groups.length === 0) {
+    return <Wrapper>{loose.map(field)}</Wrapper>;
+  }
+  // In a section the fields have no container of the form's around them, so one column is a stack of its own.
+  const GroupWrapper = props.columns === 2 ? TwoColumns : Stack;
+  return (
+    <>
+      {loose.length === 0 ? null : <Wrapper>{loose.map(field)}</Wrapper>}
+      {groups.map(([title, specs]) => (
+        <Section key={title} title={title} level={3}>
+          <GroupWrapper>{specs.map(field)}</GroupWrapper>
+        </Section>
+      ))}
+    </>
   );
+}
+
+/** The fields without a group, and the groups by their titles in the order their first fields come in. */
+function groupSpecs(specs: readonly FieldSpec[]): {
+  readonly loose: readonly FieldSpec[];
+  readonly groups: readonly (readonly [string, readonly FieldSpec[]])[];
+} {
+  const loose: FieldSpec[] = [];
+  const groups = new Map<string, FieldSpec[]>();
+  for (const spec of specs) {
+    if (spec.group === undefined) {
+      loose.push(spec);
+    } else {
+      groups.set(spec.group, [...(groups.get(spec.group) ?? []), spec]);
+    }
+  }
+  return { loose, groups: [...groups] };
 }
 
 function TwoColumns(props: { readonly children?: ReactNode }): ReactNode {
@@ -661,22 +695,33 @@ export function RecordFields(props: {
   readonly columns?: 1 | 2;
 }): ReactNode {
   const record = props.record as Readonly<Record<string, unknown>>;
+  const detail = (spec: FieldSpec): ReactNode => (
+    <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
+      <RecordValue spec={spec} record={record} />
+      {/* A read-only field has no input to carry its help, so the read view shows it under the value (why a tenant's id matters). */}
+      {spec.readOnly === true && spec.help !== undefined ? (
+        <Text size="sm" tone="muted">
+          {spec.help}
+        </Text>
+      ) : null}
+    </Detail>
+  );
+  const list = (specs: readonly FieldSpec[]): ReactNode => (
+    <DetailList columns={props.columns === 1 ? 1 : { sm: 2 }}>{specs.map(detail)}</DetailList>
+  );
+  const { loose, groups } = groupSpecs(props.specs.filter((spec) => spec.formOnly !== true));
+  if (groups.length === 0) {
+    return list(loose);
+  }
   return (
-    <DetailList columns={props.columns === 1 ? 1 : { sm: 2 }}>
-      {props.specs
-        .filter((spec) => spec.formOnly !== true)
-        .map((spec) => (
-          <Detail key={spec.name} label={spec.label} wide={spec.wide === true || spec.type === "textarea"}>
-            <RecordValue spec={spec} record={record} />
-            {/* A read-only field has no input to carry its help, so the read view shows it under the value (why a tenant's id matters). */}
-            {spec.readOnly === true && spec.help !== undefined ? (
-              <Text size="sm" tone="muted">
-                {spec.help}
-              </Text>
-            ) : null}
-          </Detail>
-        ))}
-    </DetailList>
+    <Stack>
+      {loose.length === 0 ? null : list(loose)}
+      {groups.map(([title, specs]) => (
+        <Section key={title} title={title} level={3}>
+          {list(specs)}
+        </Section>
+      ))}
+    </Stack>
   );
 }
 

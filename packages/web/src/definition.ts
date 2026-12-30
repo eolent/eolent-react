@@ -22,6 +22,16 @@ export interface FieldDefinition {
   readonly default?: string;
 }
 
+/** Version 2: fields shown together under a title, on the form and on the record's page. */
+export interface GroupDefinition {
+  /** camelCase: it is part of the title's message key. */
+  readonly name: string;
+  /** The title by culture; `en` is what a culture without one shows. */
+  readonly title: { readonly en: string; readonly cs?: string };
+  /** The wire names of its fields. A field is in one group at most; the fields in none come first. */
+  readonly fields: readonly string[];
+}
+
 /** An entity a reference field points at, as its picker needs it. */
 export interface ReferenceTargetDefinition {
   readonly entity: string;
@@ -54,6 +64,8 @@ export const ownerColumnOf = (rule: OwnerRule): string =>
   rule === "person" ? "ownerUserId" : "departmentId";
 
 export interface EntityDefinition {
+  /** Version 2: the groups of the fields, in the order they are shown. */
+  readonly groups?: readonly GroupDefinition[];
   /** 1, or 2 (fixed values and a default on a field, the plural of a reference's target, the children sections). */
   readonly definitionVersion: 1 | 2;
   /** The module's name (PascalCase, `Tracker`). */
@@ -193,6 +205,32 @@ export function parseDefinition(json: unknown): EntityDefinition {
     }
     if (f.default !== undefined && !(Array.isArray(f.values) && (f.values as unknown[]).includes(f.default)))
       problem(`the default of ${String(f.name)} must be one of its values`);
+  }
+  if (d.groups !== undefined) {
+    if (!v2) problem("groups need definitionVersion 2");
+    if (!Array.isArray(d.groups) || d.groups.length === 0) problem("groups must be a non-empty list");
+    const titled = new Set<unknown>();
+    const grouped = new Set<unknown>();
+    for (const group of d.groups as unknown[]) {
+      const g = (typeof group === "object" && group !== null ? group : {}) as Record<string, unknown>;
+      if (typeof g.name !== "string" || !camel.test(g.name)) problem("a group's name must be camelCase");
+      if (titled.has(g.name)) problem(`the group ${String(g.name)} is given twice`);
+      titled.add(g.name);
+      const title = (typeof g.title === "object" && g.title !== null ? g.title : {}) as Record<
+        string,
+        unknown
+      >;
+      const text = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+      if (!text(title.en) || (title.cs !== undefined && !text(title.cs)))
+        problem(`the title of the group ${String(g.name)} must be a text in en (and in cs when given)`);
+      if (!Array.isArray(g.fields) || g.fields.length === 0)
+        problem(`the group ${String(g.name)} must list its fields`);
+      for (const field of g.fields as unknown[]) {
+        if (!names.has(field)) problem(`the group ${String(g.name)} names no field ${String(field)}`);
+        if (grouped.has(field)) problem(`the field ${String(field)} is in two groups`);
+        grouped.add(field);
+      }
+    }
   }
   if (d.lookup !== undefined) {
     if (typeof d.lookup !== "boolean") problem("lookup must be true or false");
