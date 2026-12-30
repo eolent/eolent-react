@@ -466,6 +466,10 @@ function BulkRefusal(props: {
   );
 }
 
+/** What the value starts with: a checkbox says yes or no and never "clear", so it starts at no. */
+const startOf = (spec: FieldSpec | undefined): Values =>
+  spec?.type === "checkbox" ? { [spec.name]: "false" } : {};
+
 /** Which field, and its new value; the question before the change follows. */
 function BulkChangeDialog(props: {
   readonly fields: readonly FieldSpec[];
@@ -475,7 +479,7 @@ function BulkChangeDialog(props: {
 }): ReactNode {
   const t = useT();
   const [name, setName] = useState(props.fields[0]?.name ?? "");
-  const [values, setValues] = useState<Values>({});
+  const [values, setValues] = useState<Values>(() => startOf(props.fields[0]));
   const spec = props.fields.find((field) => field.name === name);
   const specs = useMemo(() => (spec === undefined ? [] : [{ ...spec, formOnly: true }]), [spec]);
   const validation = useValidation(specs);
@@ -497,7 +501,7 @@ function BulkChangeDialog(props: {
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setValues({});
+                setValues(startOf(props.fields.find((field) => field.name === event.target.value)));
                 validation.clear();
               }}
             >

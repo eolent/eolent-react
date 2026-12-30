@@ -65,6 +65,7 @@ function Screen(props: { readonly c: ReturnType<typeof calls>; readonly deleted?
       fields: [
         { name: "title", label: "Title", required: true },
         { name: "note", label: "Note" },
+        { name: "paid", label: "Paid", type: "checkbox" },
       ],
       run: props.c.change,
     },
@@ -195,6 +196,19 @@ describe("several records in a list page", () => {
     const report = await screen.findByRole("alert");
     expect(c.change).toHaveBeenCalledWith([{ id: "a", version: "1" }], "note", "seen");
     expect(report.textContent).toContain("Alpha: Note: The record is locked.");
+  });
+
+  it("sends no for a checkbox that is left unchecked, not an empty value", async () => {
+    const c = calls();
+    show(c);
+    await pick("Alpha");
+    click("Change…");
+    fireEvent.change(screen.getByRole("combobox", { name: "Field" }), { target: { value: "paid" } });
+    confirm("Change 1 record");
+    screen.getByText("“Paid” gets the same value in each. If one cannot be changed, none is.");
+    confirm("Change 1 record");
+    await screen.findByText("1 record changed");
+    expect(c.change).toHaveBeenCalledWith([{ id: "a", version: "1" }], "paid", "false");
   });
 
   it("does not send a required field empty", async () => {
