@@ -1,4 +1,13 @@
 // The texts of the Order screens, by culture. Every key starts with the module's name (`sales.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "sales.order.title": "Orders",
+  "sales.order.menu": "Orders",
+  "sales.order.field.number": "Number",
+  "sales.order.field.orderedOn": "Ordered on",
+  "sales.order.field.productId": "Product",
+} as const;
+
 export const orderMessages = {
   en: {
     "sales.order.title": "Orders",
@@ -24,12 +33,7 @@ export const orderMessages = {
     "sales.order.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 5 entries) are still the English words: translate them. The rest is Czech already.
-    "sales.order.title": "Orders",
-    "sales.order.menu": "Orders",
-    "sales.order.field.number": "Number",
-    "sales.order.field.orderedOn": "Ordered on",
-    "sales.order.field.productId": "Product",
+    ...toTranslate,
     "sales.order.field.ownerUserId": "Vlastník",
     "sales.order.none": "Zatím tu nic není.",
     "sales.order.find.productId": "Najít záznam",

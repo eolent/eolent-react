@@ -1,4 +1,19 @@
 // The texts of the Ticket screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.ticket.title": "Tickets",
+  "tracker.ticket.menu": "Tickets",
+  "tracker.ticket.field.title": "Title",
+  "tracker.ticket.field.status": "Status",
+  "tracker.ticket.field.priority": "Priority",
+  "tracker.ticket.field.categoryId": "Category",
+  "tracker.ticket.value.status.Open": "Open",
+  "tracker.ticket.value.status.InProgress": "In progress",
+  "tracker.ticket.value.status.Closed": "Closed",
+  "tracker.ticket.value.priority.Low": "Low",
+  "tracker.ticket.value.priority.High": "High",
+} as const;
+
 export const ticketMessages = {
   en: {
     "tracker.ticket.title": "Tickets",
@@ -27,18 +42,7 @@ export const ticketMessages = {
     "tracker.ticket.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 11 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.ticket.title": "Tickets",
-    "tracker.ticket.menu": "Tickets",
-    "tracker.ticket.field.title": "Title",
-    "tracker.ticket.field.status": "Status",
-    "tracker.ticket.field.priority": "Priority",
-    "tracker.ticket.field.categoryId": "Category",
-    "tracker.ticket.value.status.Open": "Open",
-    "tracker.ticket.value.status.InProgress": "In progress",
-    "tracker.ticket.value.status.Closed": "Closed",
-    "tracker.ticket.value.priority.Low": "Low",
-    "tracker.ticket.value.priority.High": "High",
+    ...toTranslate,
     "tracker.ticket.noValue": "Nezadáno",
     "tracker.ticket.none": "Zatím tu nic není.",
     "tracker.ticket.new": "Nový záznam",

@@ -1415,17 +1415,24 @@ function messages(names: Names): string {
       [`${key}.removed`, "Removed"],
     );
   }
-  const cs: [string, string][] = [
+  // The words of this entity itself have no translation anywhere: they are kept together, in English, for a person to write. A guess would be a wrong word that looks finished.
+  const toTranslate: [string, string][] = [
     [`${key}.title`, title],
     [`${key}.menu`, title],
   ];
-  cs.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
-  cs.push(...valueLabels(key, e.fields));
-  cs.push(
-    ...(e.groups ?? []).map((g): [string, string] => [`${key}.group.${g.name}`, g.title.cs ?? g.title.en]),
+  toTranslate.push(
+    ...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]),
   );
-  cs.push(...ones);
-  const domainWords = cs.length;
+  toTranslate.push(...valueLabels(key, e.fields));
+  toTranslate.push(
+    ...(e.groups ?? [])
+      .filter((g) => g.title.cs === undefined)
+      .map((g): [string, string] => [`${key}.group.${g.name}`, g.title.en]),
+  );
+  toTranslate.push(...ones);
+  const cs: [string, string][] = (e.groups ?? []).flatMap((g): [string, string][] =>
+    g.title.cs === undefined ? [] : [[`${key}.group.${g.name}`, g.title.cs]],
+  );
   // The owner's label is translated already: it is the kit's word, not one of this entity's.
   if (ownerLabel !== undefined) cs.push([`${key}.field.${ownerLabel.name}`, ownerLabel.cs]);
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
@@ -1454,15 +1461,20 @@ function messages(names: Names): string {
       [`${key}.removed`, "Odstraněno"],
     );
   }
-  const block = (items: [string, string][]): string =>
-    items.map(([k, text]) => `    "${k}": ${jsonString(text)},`).join("\n");
+  const block = (items: [string, string][], indent = "    "): string =>
+    items.map(([k, text]) => `${indent}"${k}": ${jsonString(text)},`).join("\n");
   return `// The texts of the ${e.entity} screens, by culture. Every key starts with the module's name (\`${names.moduleKey}.\`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+${block(toTranslate, "  ")}
+} as const;
+
 export const ${names.camel}Messages = {
   en: {
 ${block(en)}
   },
   cs: {
-    // The names of this entity and its fields (the first ${String(domainWords)} entries) are still the English words: translate them. The rest is Czech already.
+    ...toTranslate,
 ${block(cs)}
   },
 } as const;

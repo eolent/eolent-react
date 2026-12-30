@@ -1,4 +1,13 @@
 // The texts of the Category screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.category.title": "Categories",
+  "tracker.category.menu": "Categories",
+  "tracker.category.field.code": "Code",
+  "tracker.category.field.name": "Name",
+  "tracker.category.field.sortOrder": "Sort order",
+} as const;
+
 export const categoryMessages = {
   en: {
     "tracker.category.title": "Categories",
@@ -20,12 +29,7 @@ export const categoryMessages = {
     "tracker.category.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 5 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.category.title": "Categories",
-    "tracker.category.menu": "Categories",
-    "tracker.category.field.code": "Code",
-    "tracker.category.field.name": "Name",
-    "tracker.category.field.sortOrder": "Sort order",
+    ...toTranslate,
     "tracker.category.none": "Zatím tu nic není.",
     "tracker.category.new": "Nový záznam",
     "tracker.category.create": "Vytvořit",
