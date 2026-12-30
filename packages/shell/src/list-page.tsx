@@ -89,6 +89,8 @@ export interface ListPageOptions<T extends object, S extends string, F extends s
    * `undefined`, when the person may not read those records.
    */
   readonly exportNames?: Readonly<Record<string, NamesReader | undefined>>;
+  /** The labels of what the records have and the list does not carry, so the file lacks it (a long text): the export says so. */
+  readonly exportLeftOut?: readonly string[] | undefined;
   /** Filters that are not a column (a date range the API names `issuedFrom`/`issuedTo`), in the toolbar after the search box. */
   readonly toolbar?: ReactNode;
   /** The open record, under the list: given its id, a function that closes it, and the page's controls. It is mounted afresh for each id. */
@@ -210,6 +212,7 @@ export function useListPage<T extends object, const S extends string, const F ex
     columns: visible === undefined ? columns : columns.filter((column) => visible.includes(column.id)),
     limit: options.exportLimit ?? defaultExportLimit,
     names: options.exportNames,
+    leftOut: options.exportLeftOut,
     empty: list.items.length === 0,
     loader: () => {
       const { load, grid: current } = latest.current;

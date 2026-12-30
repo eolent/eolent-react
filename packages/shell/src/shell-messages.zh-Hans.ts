@@ -80,6 +80,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.export.cancel": "取消导出",
   "shell.export.done": "已导出的行数：{count}",
   "shell.export.ids": "仅保留标识符、未带名称的关联记录：{count}",
+  "shell.export.leftOut": "文件中不含：{fields}",
   "shell.export.limit.title": "此列表过长，无法一次导出",
   "shell.export.limit.total":
     "它有 {total} 行，而一次导出最多可容纳 {limit} 行。请筛选列表以减少导出内容，或按当前顺序导出前 {limit} 行。",

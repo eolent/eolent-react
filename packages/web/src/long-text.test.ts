@@ -69,4 +69,8 @@ describe("long text in a definition", () => {
     expect(page).not.toContain(`id: "body"`);
     expect(page).toContain(`id: "title"`);
   });
+
+  it("is named by the export as what the file does not have", () => {
+    expect(page).toMatch(/exportLeftOut: \[t\("[^"]+\.field\.body"\)\]/);
+  });
 });

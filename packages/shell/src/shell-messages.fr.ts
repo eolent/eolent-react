@@ -83,6 +83,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.export.cancel": "Annuler l’exportation",
   "shell.export.done": "Lignes exportées : {count}",
   "shell.export.ids": "Enregistrements liés laissés sous forme d’identifiant, sans leur nom : {count}",
+  "shell.export.leftOut": "Absents du fichier : {fields}",
   "shell.export.limit.title": "Cette liste est trop longue pour une seule exportation",
   "shell.export.limit.total":
     "Elle compte {total} lignes et une exportation en contient au maximum {limit}. Filtrez la liste pour exporter moins de lignes, ou exportez les {limit} premières dans l’ordre affiché.",

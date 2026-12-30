@@ -96,6 +96,7 @@ function Contracts(props: {
   readonly load: (query: Query, signal: AbortSignal) => ReturnType<ReturnType<typeof backend>["load"]>;
   readonly exportLimit?: number;
   readonly exportable?: boolean;
+  readonly exportLeftOut?: readonly string[];
 }) {
   return (
     <ToastProvider>
@@ -401,5 +402,12 @@ describe("the names of linked records in an export", () => {
     expect(many).toHaveBeenCalledTimes(1);
     expect([...(many.mock.calls[0]?.[0] ?? [])].sort()).toEqual(["a", "b", "gone"]);
     await screen.findByText(/Linked records left as an id.*: 1$/);
+  });
+
+  it("says which fields the list does not carry, so the file does not have them", async () => {
+    render(<Contracts load={backend(2).load} exportLeftOut={["Body", "Terms"]} />);
+    await ready();
+    fireEvent.click(button());
+    await screen.findByText("Exported rows: 2. Not in the file: Body, Terms");
   });
 });

@@ -27,7 +27,10 @@ import { asNumber, asText, createBodyOf, textOf } from "../fields.ts";
 import { ProductPicker, useProductNames } from "./product-picker.tsx";
 import type { Converter } from "../fields.ts";
 
-type OrderLineRecord = operations["salesOrderLinesGet"]["responses"][200]["content"]["application/json"];
+type OrderLineRecord = Pick<
+  operations["salesOrderLinesGet"]["responses"][200]["content"]["application/json"],
+  "id" | "version"
+>;
 type CreateBody = operations["salesOrderLinesCreate"]["requestBody"]["content"]["application/json"];
 
 /** How the text of each field of the form becomes the value of the request body; the order is the open one. */

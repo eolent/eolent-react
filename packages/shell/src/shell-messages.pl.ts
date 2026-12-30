@@ -81,6 +81,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.export.cancel": "Anuluj eksport",
   "shell.export.done": "Wyeksportowane wiersze: {count}",
   "shell.export.ids": "Powiązane rekordy pozostawione jako identyfikator, bez nazwy: {count}",
+  "shell.export.leftOut": "Brak w pliku: {fields}",
   "shell.export.limit.title": "Ta lista jest za długa na jeden eksport",
   "shell.export.limit.total":
     "Ma {total} wierszy, a eksport mieści najwyżej {limit}. Przefiltruj listę, aby wyeksportować mniej, albo wyeksportuj pierwsze {limit} w wyświetlanej kolejności.",
