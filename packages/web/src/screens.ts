@@ -553,7 +553,7 @@ function pickerFilterLines(field: FieldDefinition, target: Target): string[] {
     `                  <${target.component}`,
     `                    id="filter-${field.name}"`,
     "                    label={control.label}",
-    '                    searchLabel={t("shell.grid.find")}',
+    "                    searchLabel={control.label}",
     '                    moreLabel={t("shell.grid.more")}',
     "                    value={control.value}",
     "                    onChange={control.onChange}",

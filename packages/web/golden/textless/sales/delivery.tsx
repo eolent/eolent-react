@@ -111,7 +111,7 @@ export function DeliveryPage(): ReactNode {
                       <OrderLinePicker
                         id="filter-orderLineId"
                         label={control.label}
-                        searchLabel={t("shell.grid.find")}
+                        searchLabel={control.label}
                         moreLabel={t("shell.grid.more")}
                         value={control.value}
                         onChange={control.onChange}

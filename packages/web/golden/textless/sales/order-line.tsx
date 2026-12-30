@@ -137,7 +137,7 @@ export function OrderLinePage(): ReactNode {
                       <OrderPicker
                         id="filter-orderId"
                         label={control.label}
-                        searchLabel={t("shell.grid.find")}
+                        searchLabel={control.label}
                         moreLabel={t("shell.grid.more")}
                         value={control.value}
                         onChange={control.onChange}
@@ -169,7 +169,7 @@ export function OrderLinePage(): ReactNode {
                       <ProductPicker
                         id="filter-productId"
                         label={control.label}
-                        searchLabel={t("shell.grid.find")}
+                        searchLabel={control.label}
                         moreLabel={t("shell.grid.more")}
                         value={control.value}
                         onChange={control.onChange}
