@@ -315,6 +315,9 @@ function screens(report: Report, options: Map<string, string>): void {
           `replace ${script} with the one of this version of the template (it also writes src/generated/lists.ts, which the list screens read), then run npm run api:generate`,
         ]
       : []),
+    ...[...writes.keys()]
+      .filter((path) => path.endsWith(".messages.ts"))
+      .map((path) => `write the Czech words of toTranslate in ${path}: they are English until you do`),
     `cd ${folder} && npm run typecheck && npm test`,
   ];
 }

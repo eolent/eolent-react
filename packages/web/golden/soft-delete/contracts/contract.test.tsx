@@ -43,6 +43,15 @@ describe("the Contract screens", () => {
     expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
   });
 
+  it("searches the list for what is typed in the search box", async () => {
+    const { client, calls } = fakeClient({ "GET /api/v1/contracts": list([contract]) });
+    page(client, readAndCreate);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "sample" } });
+    await waitFor(() => {
+      expect(calls.some((call) => (call.options?.query as { q?: string } | undefined)?.q === "sample")).toBe(true);
+    });
+  });
+
   it("sends nothing while a required field is empty, and says so under the field", async () => {
     const { client, calls } = fakeClient({ "GET /api/v1/contracts": list([]) });
     page(client, readAndCreate);

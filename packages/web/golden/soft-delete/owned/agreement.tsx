@@ -117,11 +117,11 @@ export function AgreementPage(): ReactNode {
     filterable: declared.filterable,
     base: "/agreements",
     deps: [client, mine, userId, showDeleted, deletedRows.changes],
-    // A search box (`searchable: true`) also needs `q: query.q` in the query below, where the list operation takes `q`.
+    searchable: true,
     // Mine is a choice of this page: the list has no filter on the owner, so the rows of a page are cut here (a page may then hold fewer rows, or none; Load more goes on).
     load: async (query, signal) => {
       const page = await client.get("/api/v1/agreements", {
-        query: pageParameters(query, 25),
+        query: { ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) },
         sort: query.sort,
         ...(showDeleted ? { filter: { ...query.filter, deleted: "true" as const } } : Object.keys(query.filter).length === 0 ? {} : { filter: query.filter }),
         signal,

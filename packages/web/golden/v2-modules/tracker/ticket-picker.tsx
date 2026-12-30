@@ -5,10 +5,14 @@ import { EntityPicker } from "@eolent/shell/forms";
 import { usePermission } from "@eolent/core/react";
 import { useNamesById } from "@eolent/shell/data";
 import { useAppClient } from "../../client-context.tsx";
+import { lists } from "../../generated/lists.ts";
 import { textOf } from "../fields.ts";
 
-/** How many matches the picker asks for: a full page says that more match, and typing more of the name narrows them. */
+/** How many matches the picker asks for: more are said to be there, and typing more of the name narrows them. */
 const matches = 25;
+
+/** What each list can be sorted by: a list that says neither a sort nor a filter is not among them. */
+const declared: Readonly<Record<string, { readonly sortable: readonly string[] } | undefined>> = lists;
 
 export function TicketPicker(props: {
   readonly id: string;
@@ -27,10 +31,12 @@ export function TicketPicker(props: {
   const client = useAppClient();
   const search = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const page = await client.get("/api/v1/tickets", { query: { limit: matches, ...(query === "" ? {} : { q: query }) }, signal });
+      const byName = declared["/api/v1/tickets"]?.sortable.includes("title") === true;
+      const page = await client.get("/api/v1/tickets", { query: { limit: matches, ...(query === "" ? {} : { q: query }), ...(byName ? { sort: "title" } : {}) }, signal });
       return {
         options: page.items.map((record) => ({ id: record.id, name: textOf(record.title) })),
-        more: page.items.length >= matches,
+        // The cursor of the next page says that more match; a list made before cursors went with a search answers a full page without one.
+        more: (page.nextCursor ?? null) !== null || (query !== "" && page.items.length >= matches),
       };
     },
     [client],

@@ -84,6 +84,10 @@
       "type": "boolean",
       "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
     },
+    "search": {
+      "type": "boolean",
+      "description": "Version 2: the list takes q together with its sort, filters and cursor: the screen of the list gets a search box."
+    },
     "import": {
       "type": "boolean",
       "description": "Version 2: the entity has the import operation (POST /api/v1/<plural>/actions/import, hub spec/import.md): the list gets Import from Excel. The entity needs create: true."

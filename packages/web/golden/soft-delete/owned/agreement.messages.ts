@@ -1,4 +1,11 @@
 // The texts of the Agreement screens, by culture. Every key starts with the module's name (`contracts.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "contracts.agreement.title": "Agreements",
+  "contracts.agreement.menu": "Agreements",
+  "contracts.agreement.field.title": "Title",
+} as const;
+
 export const agreementMessages = {
   en: {
     "contracts.agreement.title": "Agreements",
@@ -19,10 +26,7 @@ export const agreementMessages = {
     "contracts.agreement.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
-    "contracts.agreement.title": "Agreements",
-    "contracts.agreement.menu": "Agreements",
-    "contracts.agreement.field.title": "Title",
+    ...toTranslate,
     "contracts.agreement.field.ownerUserId": "Vlastník",
     "contracts.agreement.none": "Zatím tu nic není.",
     "contracts.agreement.new": "Nový záznam",

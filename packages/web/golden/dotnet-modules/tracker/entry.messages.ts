@@ -1,4 +1,11 @@
 // The texts of the Entry screens, by culture. Every key starts with the module's name (`tracker.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "tracker.entry.title": "Entrys",
+  "tracker.entry.menu": "Entrys",
+  "tracker.entry.field.label": "Label",
+} as const;
+
 export const entryMessages = {
   en: {
     "tracker.entry.title": "Entrys",
@@ -11,10 +18,7 @@ export const entryMessages = {
     "tracker.entry.no": "No",
   },
   cs: {
-    // The names of this entity and its fields (the first 3 entries) are still the English words: translate them. The rest is Czech already.
-    "tracker.entry.title": "Entrys",
-    "tracker.entry.menu": "Entrys",
-    "tracker.entry.field.label": "Label",
+    ...toTranslate,
     "tracker.entry.none": "Zatím tu nic není.",
     "tracker.entry.cancel": "Zrušit",
     "tracker.entry.more": "Načíst další",

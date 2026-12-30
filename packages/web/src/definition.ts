@@ -107,6 +107,11 @@ export interface EntityDefinition {
    * a holder of Restore or Purge with _Restore_ and _Purge_ on its rows, and a notice for a deleted record opened by its address. The entity needs a `delete`.
    */
   readonly softDelete?: boolean;
+  /**
+   * Version 2: the list is searched (`q`) together with its filters, its order and its pages (`eolent entity add` writes it): the screens get the search box. A definition of an entity made before has none, and
+   * its screens are as before.
+   */
+  readonly search?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
   /**
@@ -146,6 +151,13 @@ const shaped = (value: unknown, key: string): boolean => {
   const shape = shapes[key];
   return typeof value === "string" && (shape === undefined || shape[0].test(value));
 };
+
+/** The `query` of the call that loads a page of a list: with what the person searches for, when the list takes it. */
+export function listQuery(definition: EntityDefinition): string {
+  return definition.search === true
+    ? "{ ...pageParameters(query, 25), ...(query.q === undefined ? {} : { q: query.q }) }"
+    : "pageParameters(query, 25)";
+}
 
 /** The field that names a row: `name` of a lookup; otherwise the first required text field, else the first text field; a field of fixed values (a status) only when there is no other, long text never. */
 export function displayOf(definition: EntityDefinition): FieldDefinition {
@@ -278,6 +290,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
       !(has("code", ["string"]) && has("name", ["string"]) && has("sortOrder", ["int", "long"]))
     )
       problem("a lookup needs the required fields code and name (string) and sortOrder (int)");
+  }
+  if (d.search !== undefined) {
+    if (typeof d.search !== "boolean") problem("search must be true or false");
+    if (!v2) problem("search needs definitionVersion 2");
   }
   if (d.softDelete !== undefined) {
     if (typeof d.softDelete !== "boolean") problem("softDelete must be true or false");

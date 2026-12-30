@@ -1,4 +1,13 @@
 // The texts of the Delivery screens, by culture. Every key starts with the module's name (`sales.`). The backend's own localization resources are applied over these; add a culture by adding a block.
+// The Czech words that are still to be written, all of them in this one list: each stands in English until you write it here. The rest of the Czech texts is Czech.
+const toTranslate = {
+  "sales.delivery.title": "Deliveries",
+  "sales.delivery.menu": "Deliveries",
+  "sales.delivery.field.carrier": "Carrier",
+  "sales.delivery.field.orderLineId": "Order line",
+  "sales.orderLine.one": "Order line",
+} as const;
+
 export const deliveryMessages = {
   en: {
     "sales.delivery.title": "Deliveries",
@@ -22,12 +31,7 @@ export const deliveryMessages = {
     "sales.delivery.removed": "Removed",
   },
   cs: {
-    // The names of this entity and its fields (the first 5 entries) are still the English words: translate them. The rest is Czech already.
-    "sales.delivery.title": "Deliveries",
-    "sales.delivery.menu": "Deliveries",
-    "sales.delivery.field.carrier": "Carrier",
-    "sales.delivery.field.orderLineId": "Order line",
-    "sales.orderLine.one": "Order line",
+    ...toTranslate,
     "sales.delivery.none": "Zatím tu nic není.",
     "sales.delivery.find.orderLineId": "Najít záznam",
     "sales.delivery.pickMore": "Zobrazí se jen první shody: pište dál a seznam se zúží.",
