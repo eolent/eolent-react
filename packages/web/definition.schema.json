@@ -217,7 +217,7 @@
         },
         "reference": {
           "$ref": "#/$defs/pascal",
-          "description": "The entity of the same module whose id this guid field holds."
+          "description": "The entity whose id this guid field holds; references describes it."
         },
         "values": {
           "type": "array",
@@ -262,6 +262,10 @@
         "plural": {
           "$ref": "#/$defs/pascal",
           "description": "Version 2, required there: the target's plural, for the address of its page and its Read permission."
+        },
+        "module": {
+          "$ref": "#/$defs/pascal",
+          "description": "Version 2: the target's module where that is not this entity's: its Read permission is <module>.<plural>.Read."
         },
         "lookup": {
           "type": "boolean",
@@ -315,6 +319,9 @@
                   },
                   {
                     "required": ["lookup"]
+                  },
+                  {
+                    "required": ["module"]
                   }
                 ]
               }

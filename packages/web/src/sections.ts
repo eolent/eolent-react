@@ -254,9 +254,7 @@ function sectionText(section: ChildSection): string {
     `                    {${nameCode(child.module, child.entity, rowName, camel)}}`,
     "                  </RecordLink>",
     "                </TableCell>",
-    ...shownOthers.map((f) =>
-      plainCell(f, `${camel}.${f.name}`, key, targets, "                ", child.module),
-    ),
+    ...shownOthers.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
   ];
   if (remove)
     cells.push(

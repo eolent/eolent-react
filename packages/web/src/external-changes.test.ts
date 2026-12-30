@@ -95,3 +95,37 @@ describe("a list without filters", () => {
     expect(sectionsOf(product, [line(false)])).toHaveLength(0);
   });
 });
+
+describe("a reference to an entity of another module", () => {
+  const referring = (module?: string): EntityDefinition => ({
+    ...product,
+    fields: [...product.fields, { name: "groupId", type: "guid", required: true, reference: "Group" }],
+    references: {
+      groupId: {
+        entity: "Group",
+        plural: "Groups",
+        apiPath: "groups",
+        idParam: "groupId",
+        display: "name",
+        ...(module === undefined ? {} : { module }),
+      },
+    },
+  });
+  const all = (definition: EntityDefinition): string =>
+    screenFiles(parseDefinition(definition))
+      .map((file) => file.text)
+      .join("\n");
+
+  it("asks for the Read permission of that module", () => {
+    const own = all(referring());
+    const other = all(referring("Catalog"));
+    expect(own).toContain("Sales.Groups.Read");
+    expect(other).toContain("Catalog.Groups.Read");
+    expect(other).not.toContain("Sales.Groups.Read");
+    expect(other.replaceAll("Catalog.Groups.Read", "Sales.Groups.Read")).toBe(own);
+  });
+
+  it("takes a PascalCase module name", () => {
+    expect(() => parseDefinition(referring('x"); alert(1); ("'))).toThrow("module of references.groupId");
+  });
+});
