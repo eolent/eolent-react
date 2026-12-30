@@ -19,6 +19,15 @@ import {
   withoutOwnerColumn,
 } from "./owner.ts";
 import type { OwnerParts } from "./owner.ts";
+import {
+  applyLines,
+  lineMessages,
+  lineNames,
+  lineSample,
+  lineShellImports,
+  lineTargetsOf,
+  lineTests,
+} from "./lines.ts";
 
 /** The line above which the imports of the children sections go in a page of version 2. */
 export const sectionImportsMarker =
@@ -209,7 +218,10 @@ export function screenFiles(given: EntityDefinition): { readonly path: string; r
   ];
   // One picker per entity that is referenced, shared by every entity of the module that holds its id.
   files.push(
-    ...distinctTargets(targets).map((t) => ({ path: t.pickerFile, text: picker(t, definition.module) })),
+    ...distinctTargets(new Map([...targets, ...lineTargetsOf(definition)])).map((t) => ({
+      path: t.pickerFile,
+      text: picker(t, definition.module),
+    })),
     ...namedTargetsOf(targets, shownOf(definition)).map((t) => ({
       path: namesFileOf(t),
       text: namesReaderText(t, definition.module),
@@ -424,7 +436,12 @@ const nameProperty = (field: FieldDefinition): string => `${field.name}Name`;
 const readsOf = (target: Target): string => `reads${target.plural ?? ""}`;
 
 /** How the open record shows a field, and for a reference the picker that the forms draw. */
-function readSide(names: Names, field: FieldDefinition, target: Target | undefined): string {
+export function readSide(
+  names: Names,
+  field: FieldDefinition,
+  target: Target | undefined,
+  key = `${names.moduleKey}.${names.camel}`,
+): string {
   if (target === undefined) {
     if (field.values !== undefined) return "";
     switch (field.type) {
@@ -444,7 +461,6 @@ function readSide(names: Names, field: FieldDefinition, target: Target | undefin
         return "";
     }
   }
-  const key = `${names.moduleKey}.${names.camel}`;
   const e = names.definition;
   // Version 1 does not say where the page of the record is: its name is shown as text.
   const link =
@@ -480,15 +496,25 @@ function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerPa
   const row = names.camel;
   const read = (apiPath: string, idParam: string, id: string): string =>
     `client.get("/api/v1/${apiPath}/{${idParam}}", { path: { ${idParam}: ${id} }, signal })`;
-  if (targets.size === 0 && owner.load === undefined)
+  const ofLines = lineNames(names);
+  if (targets.size === 0 && owner.load === undefined && ofLines === undefined)
     return `      load={(signal) => ${read(e.apiPath, e.idParam, "props.id")}}`;
   const properties = [
     ...[...targets.keys()].map((field) => `${field}Name`),
     ...(owner.load ? [owner.load.property] : []),
   ].join(", ");
-  return [
+  const open = [
     "      load={async (signal) => {",
     `        const ${row} = await ${read(e.apiPath, e.idParam, "props.id")};`,
+    ...(ofLines?.code ?? []),
+  ];
+  const close = [
+    `        return { ...${row}, ${[properties, ofLines?.property ?? ""].filter((p) => p !== "").join(", ")} };`,
+    "      }}",
+  ];
+  if (properties === "") return [...open, ...close].join("\n");
+  return [
+    ...open,
     "        // The names of the records it refers to; one that cannot be read is shown by its id.",
     `        const [${properties}] = await Promise.all([`,
     ...[...targets].flatMap(([field, target]) => {
@@ -509,8 +535,7 @@ function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerPa
           ...owner.load.lines(row).map((line) => `          ${line}`),
         ]),
     "        ]);",
-    `        return { ...${row}, ${properties} };`,
-    "      }}",
+    ...close,
   ].join("\n");
 }
 
@@ -656,14 +681,23 @@ function page(names: Names, targets: Map<string, Target>): string {
   const display = displayOf(e);
   const used = new Set<string>(["textOf"]);
   if (e.create) used.add("createBodyOf");
+  if (e.lines !== undefined && (e.create || e.update)) {
+    used.add("createBodyOf");
+    if (e.update) used.add("valuesOfRecord");
+    for (const field of formFieldsOf(e.lines.fields)) used.add(converter(field));
+  }
+  if (e.lines !== undefined && lineTargetsOf(e).size > 0) used.add("textOf");
   if (e.update) used.add("valuesOfRecord");
   if (e.create || e.update) {
     for (const field of formFieldsOf(fields)) used.add(converter(field));
   }
   const shown = shownOf(e);
+  // A total of the lines is a column of its own: the list carries it.
+  const totals: FieldDefinition[] = (e.lines?.totals ?? []).map((c) => ({ ...c, required: false }));
   // The columns sit inside the options of useListPage, four spaces deeper than a statement.
   const columns = shown
     .map((f) => column(names, f, f.name === display.name, key, targets))
+    .concat(totals.map((f) => column(names, f, false, key, targets)))
     .concat(
       owner.column === ""
         ? []
@@ -723,7 +757,17 @@ function page(names: Names, targets: Map<string, Target>): string {
     "      }),",
   ].join("\n");
   const tokens = new Map<string, string>([
-    ["@@IMPORTS@@", imports(e, [...used].sort(ordinal), targets, namedTargets, filterLookups, owner)],
+    [
+      "@@IMPORTS@@",
+      imports(
+        e,
+        [...used].sort(ordinal),
+        new Map([...targets, ...lineTargetsOf(e)]),
+        namedTargets,
+        filterLookups,
+        owner,
+      ),
+    ],
     ["@@NAMES_BEFORE@@", namesBefore.join("\n")],
     ["@@EXPORT_NAMES@@", exportNames],
     ["@@IMPORT_HOOK@@", e.import === true ? `  const importRows = use${e.entity}Import();` : ""],
@@ -774,7 +818,7 @@ function page(names: Names, targets: Map<string, Target>): string {
       e.delete ||
       e.attachments === true ||
       e.display === "id" ||
-      [...targets.values()].some((t) => t.display === "id")
+      [...targets.values(), ...lineTargetsOf(e).values()].some((t) => t.display === "id")
         ? "  const t = useT();"
         : "",
     ],
@@ -828,6 +872,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     applySoftDelete(tokens);
     template = softDeleteTemplate(template);
   }
+  if (e.lines !== undefined) template = applyLines(template, names);
   return withoutUnusedTextOf(fill(template, names, tokens));
 }
 
@@ -1064,6 +1109,7 @@ function imports(
   const react = [
     "useCallback",
     ...(namedTargets.length > 0 || owner.imports.react.includes("useRef") ? ["useRef"] : []),
+    ...(e.create && e.lines !== undefined ? ["useEffect"] : []),
     ...(e.create ? ["useState"] : []),
   ];
   lines.push(`import { ${react.join(", ")} } from "react";`);
@@ -1101,12 +1147,14 @@ function imports(
     "useListPage",
     "useT",
     ...owner.imports.shell,
+    ...lineShellImports(e),
   ];
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
   shell.sort(ordinal);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
   if (e.create) lines.push('import { Fields, FormActions, useValidation } from "@eolent/shell/forms";');
-  lines.push(`import type { ${e.create ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
+  const values = e.create || (e.update && e.lines !== undefined);
+  lines.push(`import type { ${values ? "FieldSpec, Values" : "FieldSpec"} } from "@eolent/shell/forms";`);
   if (e.create) {
     lines.push('import { useChange } from "@eolent/shell/data";');
     lines.push('import { Button, Dialog, Stack } from "@eolent/ui";');
@@ -1464,6 +1512,8 @@ function messages(names: Names): string {
   en.push(...(e.groups ?? []).map((g): [string, string] => [`${key}.group.${g.name}`, g.title.en]));
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
     en.push([`${key}.noValue`, "Not set"]);
+  const ofLines = lineMessages(names);
+  en.push(...ofLines.en);
   const references = e.fields.filter((f) => f.reference !== undefined);
   // A lookup is picked from a select of all its rows: nothing to search, no first matches.
   const searched = references.filter((f) => e.references[f.name]?.lookup !== true);
@@ -1509,7 +1559,9 @@ function messages(names: Names): string {
     ...(e.groups ?? []).map((g): [string, string] => [`${key}.group.${g.name}`, g.title.cs ?? g.title.en]),
   );
   cs.push(...ones);
+  cs.push(...ofLines.words);
   const domainWords = cs.length;
+  cs.push(...ofLines.cs);
   // The owner's label is translated already: it is the kit's word, not one of this entity's.
   if (ownerLabel !== undefined) cs.push([`${key}.field.${ownerLabel.name}`, ownerLabel.cs]);
   if (e.fields.some((f) => f.values !== undefined && hasEmptyChoice(f)))
@@ -1813,6 +1865,7 @@ function test(names: Names, targets: Map<string, Target>): string {
             ? `  ownerUserId: "${ownerUserId}",`
             : `  departmentId: "${ownDepartmentId}",`,
         ]),
+    ...lineSample(e),
     '  version: "v1",',
     ...(e.createdAt === false
       ? []
@@ -1851,23 +1904,23 @@ function test(names: Names, targets: Map<string, Target>): string {
           "",
           "",
         ].join("\n");
+  const allTargets = new Map([...targets, ...lineTargetsOf(e)]);
+  const headSteps =
+    fillStep +
+    (typed === undefined
+      ? ""
+      : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
+    // The caller's one department is chosen once their departments are read: a click before that sends nothing.
+    (e.owner?.rule === "department"
+      ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
+      : "");
   const permissions = ["Read", e.create ? "Create" : undefined, e.update ? "Update" : undefined].filter(
     (p) => p !== undefined,
   );
   const tokens = new Map<string, string>([
     ["@@SAMPLE_RECORD@@", record.join("\n")],
     ["@@CLIENT_STEP@@", clientStep],
-    [
-      "@@FILL_STEP@@",
-      fillStep +
-        (typed === undefined
-          ? ""
-          : `    fireEvent.change(screen.getByLabelText(/${labelPattern(typed, e.fields)}/), { target: { value: "${e.display === undefined && typed.values === undefined ? "First" : typedSample(typed)}" } });\n`) +
-        // The caller's one department is chosen once their departments are read: a click before that sends nothing.
-        (e.owner?.rule === "department"
-          ? `    await waitFor(() => {\n      expect((screen.getByLabelText(/^Department$/) as HTMLSelectElement).value).toBe("${ownDepartmentId}");\n    });\n`
-          : ""),
-    ],
+    ["@@FILL_STEP@@", headSteps],
     [
       "@@NUMBER_ASSERT@@",
       (number === undefined ? "" : `    expect(first.body.${number.name}).toBe(4);\n`) +
@@ -1882,9 +1935,9 @@ function test(names: Names, targets: Map<string, Target>): string {
     ],
     [
       "@@FAKE_CLIENT_IMPORT@@",
-      targets.size === 0 && e.owner === undefined ? "fakeClient" : "fakeClient as fakeClientOf",
+      allTargets.size === 0 && e.owner === undefined ? "fakeClient" : "fakeClient as fakeClientOf",
     ],
-    ["@@PICKER_ANSWERS@@", pickerAnswers(targets, e)],
+    ["@@PICKER_ANSWERS@@", pickerAnswers(allTargets, e)],
     ["@@OWNER_TEST_IMPORTS@@", e.owner?.rule === "person" ? personTestImports : ""],
     ["@@REMOVE_TESTS@@", removeTests],
     ["@@SOFT_TESTS@@", e.softDelete === true ? softTests : ""],
@@ -1903,14 +1956,14 @@ function test(names: Names, targets: Map<string, Target>): string {
         [
           ...permissions.map((p) => `"@Module@.@Plural@.${p}"`),
           // The pickers read the records they offer, which needs their Read permission.
-          ...distinctTargets(targets)
+          ...distinctTargets(allTargets)
             .filter((t) => t.plural !== undefined && t.entity !== e.entity)
             .sort(byEntity)
             .map((t) => `"${e.module}.${t.plural ?? ""}.Read"`),
         ].join(", ") +
         "]",
     ],
-    ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e)],
+    ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e) + lineTests(names, headSteps)],
     ...typedTokens(e),
   ]);
   return scopedToFields(fill(resource("test.tsx"), names, tokens));

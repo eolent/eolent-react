@@ -80,6 +80,54 @@
       "type": "boolean",
       "description": "Version 2: a delete keeps the record (hub ADR 0039): the screens offer Undo after a removal to a caller who holds <Module>.<Plural>.Restore, a Deleted view of the list to a holder of Restore or Purge with Restore and Purge on its rows, and a notice for a deleted record opened by its address. The entity needs delete: true."
     },
+    "lines": {
+      "type": "object",
+      "description": "Version 2: the lines of the entity's records (`eolent entity add --lines-of`), saved together with them. The record is read with `lines`; a create and a change take the whole set.",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "plural",
+        "apiPath",
+        "parentProperty",
+        "operationPrefix",
+        "fields",
+        "references",
+        "computed",
+        "totals"
+      ],
+      "properties": {
+        "entity": { "$ref": "#/$defs/pascal" },
+        "plural": { "$ref": "#/$defs/pascal" },
+        "apiPath": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "parentProperty": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "description": "The property of a line that holds the id of its record; not one of `fields`."
+        },
+        "operationPrefix": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/field" },
+          "description": "The fields of a line a person writes."
+        },
+        "references": {
+          "type": "object",
+          "description": "The targets of the reference fields, by field name (empty when no field refers).",
+          "additionalProperties": { "$ref": "#/$defs/referenceTarget" }
+        },
+        "computed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/computed" },
+          "description": "What the server computes for a line."
+        },
+        "totals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/computed" },
+          "description": "What the server computes for the record from its lines."
+        }
+      }
+    },
     "attachments": {
       "type": "boolean",
       "description": "Version 2: the entity's records carry files (the operations of a file on a record exist): the record's page gets a Files part."
@@ -184,6 +232,15 @@
           },
           "description": "The wire names of its fields; a field is in one group at most."
         }
+      }
+    },
+    "computed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "type": { "enum": ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"] }
       }
     },
     "field": {
