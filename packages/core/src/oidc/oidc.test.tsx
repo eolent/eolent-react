@@ -388,4 +388,18 @@ describe("OIDC session", () => {
     expect(await session.getToken()).toBeUndefined();
     expect(gone.silent).toHaveBeenCalledTimes(1);
   });
+
+  it("does not call a session ended when the renewal of an expired token got no answer", async () => {
+    let online = false;
+    const f = renewable(stale, () =>
+      online ? Promise.resolve(fresh) : Promise.reject(new TypeError("Failed to fetch")),
+    );
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBeUndefined();
+    expect(session.hasEnded?.()).toBe(false);
+    online = true;
+    vi.useFakeTimers({ now: Date.now() + 6000, toFake: ["Date"] });
+    expect(await session.getToken()).toBe("at2");
+    expect(session.hasEnded?.()).toBe(false);
+  });
 });

@@ -66,7 +66,7 @@ describe("OIDC session over oidc-client-ts", () => {
     expect(requests[0]).toContain("refresh_token=rt1");
   });
 
-  it("knows the library's refusal and does not send the refresh token again", async () => {
+  it("does not send a refresh token again that the provider refused (the library's ErrorResponse)", async () => {
     store(-60);
     const requests = provider(400, { error: "invalid_grant" });
     const session = createOidcSession(options);

@@ -116,6 +116,8 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   let renewing: Promise<OidcUser | null> | undefined;
   // What the provider refused to renew (the refresh token, or without one the access token of the session): it is not asked again.
   let refused: string | undefined;
+  // The last renewal got no answer (no network): the session is not lost, it can still be renewed.
+  let unanswered = false;
   let failedAt = Number.NEGATIVE_INFINITY;
   // Above zero while a sign-in is completed or the user is removed: a renewal then would store a user over the result.
   let paused = 0;
@@ -140,6 +142,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
             failedAt = Date.now();
             return stored;
           }
+          unanswered = false;
           // Applied here, not only by the event of the library, so that whoever waited for the token sees the user too.
           const before = current;
           apply(renewed);
@@ -151,7 +154,8 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
         },
         (error: unknown) => {
           // `ErrorResponse` is the provider's own refusal; anything else may work at the next attempt.
-          if (error instanceof Error && error.name === "ErrorResponse") {
+          unanswered = !(error instanceof Error && error.name === "ErrorResponse");
+          if (!unanswered) {
             refused = credential(stored);
           }
           failedAt = Date.now();
@@ -188,7 +192,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     const before = current;
     apply(found);
     // A stored user that has already expired (the page was reloaded after the token ran out) is a lost session as well; the library does not remove it.
-    if (current === undefined && (before !== undefined || found?.expired === true)) {
+    if (current === undefined && !unanswered && (before !== undefined || found?.expired === true)) {
       ended = true;
     }
     if (before !== current) {
