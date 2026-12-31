@@ -529,6 +529,10 @@ function load(names: Names, targets: ReadonlyMap<string, Target>, owner: OwnerPa
   ].join("\n");
 }
 
+/** Whether the column of a field says what an export holds: a 64-bit whole number, which is no id and no reference. */
+const exportsWholeNumber = (field: FieldDefinition): boolean =>
+  field.type === "long" && field.name !== "id" && field.reference === undefined && field.values === undefined;
+
 /** One column of the list: the row's name is the link to its record, a lookup's and a fixed list's values and a text can be filtered where the backend declares it (`declaredColumns` drops the rest). */
 function column(
   names: Names,
@@ -555,6 +559,8 @@ function column(
     `      header: t("${field.name === "id" ? `${key}.one` : `${key}.field.${field.name}`}"),`,
     ...(isDisplay ? ["      hideable: false,"] : []),
     ...(filter === undefined ? [] : [`      filter: ${filter},`]),
+    // A number of 64 bits may arrive as a string of digits: the file of an export still gets a number.
+    ...(exportsWholeNumber(field) ? [`      value: (${row}) => wholeNumberCell(${value}),`] : []),
   ];
   if (isDisplay) {
     const id = `${row}.id`;
@@ -1150,6 +1156,7 @@ function imports(
     ...(showsMoments(e) ? ["useDateTime"] : []),
     "useListPage",
     "useT",
+    ...(shownOf(e).some(exportsWholeNumber) ? ["wholeNumberCell"] : []),
     ...owner.imports.shell,
   ];
   if (e.create) shell.push("ProblemAlert", "useCreateRequest");
