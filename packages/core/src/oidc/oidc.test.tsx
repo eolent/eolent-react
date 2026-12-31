@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { AuthProvider, useAuthUser } from "../react/index.tsx";
 import { createOidcSession } from "./index.ts";
@@ -44,6 +44,10 @@ const options = { authority: "https://idp", clientId: "app", redirectUri: "https
 const user: OidcUser = { access_token: "at", profile: { sub: "u1", name: "Una", email: "u@x" } };
 
 describe("OIDC session", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("serves the stored user's token and profile", async () => {
     const { manager } = fake(user);
     const session = createOidcSession({ ...options, manager });
@@ -330,7 +334,6 @@ describe("OIDC session", () => {
     expect(await session.getToken()).toBeUndefined();
     f.expiring();
     await Promise.resolve();
-    vi.useRealTimers();
     expect(f.silent).toHaveBeenCalledTimes(1);
     expect(session.hasEnded?.()).toBe(true);
   });
@@ -347,7 +350,6 @@ describe("OIDC session", () => {
     online = true;
     vi.useFakeTimers({ now: Date.now() + 6000, toFake: ["Date"] });
     expect(await session.getToken()).toBe("at2");
-    vi.useRealTimers();
   });
 
   it("waits for a renewal in flight before it signs out, so that the renewal does not bring the user back", async () => {
@@ -371,5 +373,19 @@ describe("OIDC session", () => {
     await out;
     expect(session.getUser()).toBeUndefined();
     expect(await session.getToken()).toBeUndefined();
+  });
+
+  it("renews without a refresh token too (a hidden frame), and does not ask again after a refusal", async () => {
+    const framed: OidcUser = { ...user, expired: true, expires_in: -60 };
+    const renewed = renewable(framed, () => Promise.resolve(fresh));
+    expect(await createOidcSession({ ...options, manager: renewed.manager }).getToken()).toBe("at2");
+
+    const refusal = Object.assign(new Error("login_required"), { name: "ErrorResponse" });
+    const gone = renewable(framed, () => Promise.reject(refusal));
+    const session = createOidcSession({ ...options, manager: gone.manager });
+    expect(await session.getToken()).toBeUndefined();
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
+    expect(await session.getToken()).toBeUndefined();
+    expect(gone.silent).toHaveBeenCalledTimes(1);
   });
 });

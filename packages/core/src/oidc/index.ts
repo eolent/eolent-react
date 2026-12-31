@@ -114,11 +114,12 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   };
   // The one renewal in flight; it never rejects.
   let renewing: Promise<OidcUser | null> | undefined;
-  // The refresh token the provider refused: it is not sent again.
+  // What the provider refused to renew (the refresh token, or without one the access token of the session): it is not asked again.
   let refused: string | undefined;
   let failedAt = Number.NEGATIVE_INFINITY;
   // Above zero while a sign-in is completed or the user is removed: a renewal then would store a user over the result.
   let paused = 0;
+  const credential = (user: OidcUser): string => user.refresh_token ?? user.access_token;
   const renew = (stored: OidcUser): Promise<OidcUser | null> => {
     if (renewing !== undefined) {
       return renewing;
@@ -126,7 +127,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     if (
       manager.signinSilent === undefined ||
       paused > 0 ||
-      (stored.refresh_token !== undefined && stored.refresh_token === refused) ||
+      credential(stored) === refused ||
       Date.now() - failedAt < retryAfterMilliseconds
     ) {
       return Promise.resolve(stored);
@@ -151,7 +152,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
         (error: unknown) => {
           // `ErrorResponse` is the provider's own refusal; anything else may work at the next attempt.
           if (error instanceof Error && error.name === "ErrorResponse") {
-            refused = stored.refresh_token;
+            refused = credential(stored);
           }
           failedAt = Date.now();
           return stored;
@@ -162,9 +163,9 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       });
     return renewing;
   };
+  // With a refresh token or with a hidden frame alike; `renew` does nothing for a session that cannot renew.
   const due = (user: OidcUser): boolean =>
-    user.refresh_token !== undefined &&
-    (user.expired === true || (user.expires_in !== undefined && user.expires_in <= renewAheadSeconds));
+    user.expired === true || (user.expires_in !== undefined && user.expires_in <= renewAheadSeconds);
   const withoutRenewal = async <T>(action: () => Promise<T>): Promise<T> => {
     paused += 1;
     try {
