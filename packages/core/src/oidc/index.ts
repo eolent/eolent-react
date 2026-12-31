@@ -9,9 +9,12 @@ export interface OidcManager {
   readonly signinCallback: (url?: string) => Promise<OidcUser | undefined>;
   readonly signoutRedirect: () => Promise<void>;
   readonly removeUser: () => Promise<void>;
+  /** Renews the stored user without leaving the page. Absent when the session cannot renew. */
+  readonly signinSilent?: () => Promise<OidcUser | undefined>;
   readonly events: {
     readonly addUserLoaded: (callback: () => void) => void;
     readonly addUserUnloaded: (callback: () => void) => void;
+    readonly addAccessTokenExpiring?: (callback: () => void) => void;
     readonly addAccessTokenExpired: (callback: () => void) => void;
     readonly addSilentRenewError: (callback: () => void) => void;
   };
@@ -20,6 +23,9 @@ export interface OidcManager {
 export interface OidcUser {
   readonly access_token: string;
   readonly expired?: boolean | undefined;
+  /** Seconds left of the access token's life; absent when the provider does not say. */
+  readonly expires_in?: number | undefined;
+  readonly refresh_token?: string | undefined;
   readonly state?: unknown;
   readonly profile: {
     readonly sub: string;
@@ -37,6 +43,7 @@ export interface OidcSessionOptions {
   readonly postLogoutRedirectUri?: string;
   /**
    * Renewal without leaving the page. Either give the page that the library loads in a hidden frame for a silent renewal (it must call `signinSilentCallback()` of oidc-client-ts), or ask for the `offline_access` scope in `scope` so that the provider issues a refresh token and no page is needed.
+   * The session renews shortly before the token expires, and also when a token is asked for, or the page is loaded, after the timer could not do it (a reload, a computer that slept).
    * With neither, the session does not renew: the token expires and `getToken` then returns undefined, so the user signs in again.
    */
   readonly silentRedirectUri?: string;
@@ -45,6 +52,11 @@ export interface OidcSessionOptions {
   /** For tests and special set-ups: a ready-made manager in place of one built from the options above. */
   readonly manager?: OidcManager;
 }
+
+// A token asked for this close to its end is renewed before it is handed out. It is inside the last minute, in which the timer of the library normally renews, so it acts only when that timer did not.
+const renewAheadSeconds = 30;
+// After a renewal that failed without an answer of the provider (no network), the next attempt waits this long.
+const retryAfterMilliseconds = 5000;
 
 function toUser(user: OidcUser | null | undefined): AuthUser | undefined {
   if (user === null || user === undefined || user.expired === true) {
@@ -55,7 +67,7 @@ function toUser(user: OidcUser | null | undefined): AuthUser | undefined {
 }
 
 /**
- * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal by the library when the options allow it (see `silentRedirectUri`).
+ * An {@link AuthSession} over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal when the options allow it (see `silentRedirectUri`).
  * No oidc-client-ts type is part of the interface the application sees.
  */
 export function createOidcSession(options: OidcSessionOptions): AuthSession {
@@ -74,11 +86,11 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
         ...(options.silentRedirectUri === undefined
           ? {}
           : { silent_redirect_uri: options.silentRedirectUri }),
-        automaticSilentRenew:
-          options.silentRedirectUri !== undefined ||
-          (options.scope ?? "").split(" ").includes("offline_access"),
+        // The session renews by itself (below), one attempt at a time: a second renewer would send the same refresh token twice, and a provider that rotates them refuses the second.
+        automaticSilentRenew: false,
         userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       }),
+      options.silentRedirectUri !== undefined || (options.scope ?? "").split(" ").includes("offline_access"),
     );
   // The user as the UI sees it is kept as one object and replaced only when the stored user changes, because `useSyncExternalStore` compares snapshots by identity.
   let current: AuthUser | undefined;
@@ -100,10 +112,75 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     }
     return user ?? null;
   };
+  // The one renewal in flight; it never rejects.
+  let renewing: Promise<OidcUser | null> | undefined;
+  // The refresh token the provider refused: it is not sent again.
+  let refused: string | undefined;
+  let failedAt = Number.NEGATIVE_INFINITY;
+  // Above zero while a sign-in is completed or the user is removed: a renewal then would store a user over the result.
+  let paused = 0;
+  const renew = (stored: OidcUser): Promise<OidcUser | null> => {
+    if (renewing !== undefined) {
+      return renewing;
+    }
+    if (
+      manager.signinSilent === undefined ||
+      paused > 0 ||
+      (stored.refresh_token !== undefined && stored.refresh_token === refused) ||
+      Date.now() - failedAt < retryAfterMilliseconds
+    ) {
+      return Promise.resolve(stored);
+    }
+    renewing = manager
+      .signinSilent()
+      .then(
+        (renewed) => {
+          if (renewed === undefined) {
+            failedAt = Date.now();
+            return stored;
+          }
+          // Applied here, not only by the event of the library, so that whoever waited for the token sees the user too.
+          const before = current;
+          apply(renewed);
+          ended = false;
+          if (before !== current) {
+            notify();
+          }
+          return renewed;
+        },
+        (error: unknown) => {
+          // `ErrorResponse` is the provider's own refusal; anything else may work at the next attempt.
+          if (error instanceof Error && error.name === "ErrorResponse") {
+            refused = stored.refresh_token;
+          }
+          failedAt = Date.now();
+          return stored;
+        },
+      )
+      .finally(() => {
+        renewing = undefined;
+      });
+    return renewing;
+  };
+  const due = (user: OidcUser): boolean =>
+    user.refresh_token !== undefined &&
+    (user.expired === true || (user.expires_in !== undefined && user.expires_in <= renewAheadSeconds));
+  const withoutRenewal = async <T>(action: () => Promise<T>): Promise<T> => {
+    paused += 1;
+    try {
+      await renewing;
+      return await action();
+    } finally {
+      paused -= 1;
+    }
+  };
   // Reads the stored user, and keeps only the newest read: a slow read that was started before a sign-in or a sign-out finished must not overwrite their result.
   const read = async (): Promise<OidcUser | null> => {
     const started = ++sequence;
-    const found = await manager.getUser();
+    let found = await manager.getUser();
+    if (found !== null && due(found)) {
+      found = await renew(found);
+    }
     if (started !== sequence) {
       return found;
     }
@@ -127,6 +204,15 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   manager.events.addUserUnloaded(refresh);
   manager.events.addAccessTokenExpired(refresh);
   manager.events.addSilentRenewError(refresh);
+  // The timer of the library says that the token is about to expire.
+  manager.events.addAccessTokenExpiring?.(() => {
+    manager
+      .getUser()
+      .then((user) => (user === null ? undefined : renew(user)))
+      .catch(() => {
+        // A failed read: the next token request reads and renews.
+      });
+  });
   refresh();
 
   return {
@@ -137,20 +223,21 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
     },
     getUser: () => current,
     hasEnded: () => ended,
-    invalidate: async () => {
-      const wasSignedIn = current !== undefined;
-      sequence += 1;
-      try {
-        await manager.removeUser();
-      } finally {
-        apply(null);
-        ended = ended || wasSignedIn;
-        notify();
-      }
-    },
+    invalidate: () =>
+      withoutRenewal(async () => {
+        const wasSignedIn = current !== undefined;
+        sequence += 1;
+        try {
+          await manager.removeUser();
+        } finally {
+          apply(null);
+          ended = ended || wasSignedIn;
+          notify();
+        }
+      }),
     signIn: (returnTo) => manager.signinRedirect(returnTo === undefined ? undefined : { state: returnTo }),
     completeSignIn: async (url) => {
-      const signedIn = await manager.signinCallback(url);
+      const signedIn = await withoutRenewal(() => manager.signinCallback(url));
       sequence += 1;
       apply(signedIn);
       ended = current === undefined && ended;
@@ -158,21 +245,22 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
       const state = signedIn?.state;
       return typeof state === "string" ? state : undefined;
     },
-    signOut: async () => {
-      // The library builds the end-session request from the stored user (its id token is the hint) and removes the user itself; removing it first would lose the hint.
-      try {
-        await manager.signoutRedirect();
-      } catch (error) {
-        // The provider could not be asked (no end-session endpoint, a request that cannot be built): the user still leaves locally, and the error goes on to the caller.
-        await manager.removeUser().catch(() => undefined);
-        throw error;
-      } finally {
-        sequence += 1;
-        apply(null);
-        ended = false;
-        notify();
-      }
-    },
+    signOut: () =>
+      withoutRenewal(async () => {
+        // The library builds the end-session request from the stored user (its id token is the hint) and removes the user itself; removing it first would lose the hint.
+        try {
+          await manager.signoutRedirect();
+        } catch (error) {
+          // The provider could not be asked (no end-session endpoint, a request that cannot be built): the user still leaves locally, and the error goes on to the caller.
+          await manager.removeUser().catch(() => undefined);
+          throw error;
+        } finally {
+          sequence += 1;
+          apply(null);
+          ended = false;
+          notify();
+        }
+      }),
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -182,13 +270,15 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   };
 }
 
-function adapt(manager: UserManager): OidcManager {
+function adapt(manager: UserManager, renews: boolean): OidcManager {
   const asUser = (user: User | null | undefined): OidcUser | null =>
     user === null || user === undefined
       ? null
       : {
           access_token: user.access_token,
           expired: user.expired,
+          expires_in: user.expires_in,
+          refresh_token: user.refresh_token,
           state: user.state,
           profile: user.profile,
         };
@@ -197,6 +287,7 @@ function adapt(manager: UserManager): OidcManager {
     signinRedirect: (args) => manager.signinRedirect(args),
     signinCallback: async (url) => asUser(await manager.signinCallback(url)) ?? undefined,
     signoutRedirect: () => manager.signoutRedirect(),
+    ...(renews ? { signinSilent: async () => asUser(await manager.signinSilent()) ?? undefined } : {}),
     removeUser: () => manager.removeUser(),
     events: {
       addUserLoaded: (cb) => {
@@ -204,6 +295,9 @@ function adapt(manager: UserManager): OidcManager {
       },
       addUserUnloaded: (cb) => {
         manager.events.addUserUnloaded(cb);
+      },
+      addAccessTokenExpiring: (cb) => {
+        manager.events.addAccessTokenExpiring(cb);
       },
       addAccessTokenExpired: (cb) => {
         manager.events.addAccessTokenExpired(cb);

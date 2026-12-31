@@ -264,4 +264,112 @@ describe("OIDC session", () => {
     });
     expect(session.getUser()?.subject).toBe("u1");
   });
+
+  const stale: OidcUser = { ...user, expired: true, expires_in: -60, refresh_token: "rt1" };
+  const fresh: OidcUser = { ...user, access_token: "at2", expires_in: 900, refresh_token: "rt2" };
+  const renewable = (initial: OidcUser, signinSilent: () => Promise<OidcUser | undefined>) => {
+    const f = fake(initial);
+    const silent = vi.fn(signinSilent);
+    let expiring: () => void = () => undefined;
+    const manager: OidcManager = {
+      ...f.manager,
+      signinSilent: silent,
+      events: {
+        ...f.manager.events,
+        addAccessTokenExpiring: (cb) => {
+          expiring = cb;
+        },
+      },
+    };
+    return {
+      ...f,
+      manager,
+      silent,
+      expiring: () => {
+        expiring();
+      },
+    };
+  };
+
+  it("renews a stored user that had expired at load, with one attempt for everyone who asks", async () => {
+    const f = renewable(stale, () => {
+      f.set(fresh);
+      return Promise.resolve(fresh);
+    });
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await Promise.all([session.getToken(), session.getToken()])).toEqual(["at2", "at2"]);
+    expect(f.silent).toHaveBeenCalledTimes(1);
+    expect(session.getUser()?.subject).toBe("u1");
+    expect(session.hasEnded?.()).toBe(false);
+  });
+
+  it("renews a token that is about to expire when it is asked for, and leaves a longer one alone", async () => {
+    const f = renewable({ ...user, expires_in: 31, refresh_token: "rt1" }, () => Promise.resolve(fresh));
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBe("at");
+    expect(f.silent).not.toHaveBeenCalled();
+    f.set({ ...user, expires_in: 30, refresh_token: "rt1" });
+    expect(await session.getToken()).toBe("at2");
+  });
+
+  it("renews when the library says that the token is about to expire", async () => {
+    const f = renewable({ ...user, expires_in: 60, refresh_token: "rt1" }, () => Promise.resolve(fresh));
+    createOidcSession({ ...options, manager: f.manager });
+    f.expiring();
+    await vi.waitFor(() => {
+      expect(f.silent).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not send a refused refresh token again", async () => {
+    const refusal = Object.assign(new Error("invalid_grant"), { name: "ErrorResponse" });
+    const f = renewable(stale, () => Promise.reject(refusal));
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBeUndefined();
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
+    expect(await session.getToken()).toBeUndefined();
+    f.expiring();
+    await Promise.resolve();
+    vi.useRealTimers();
+    expect(f.silent).toHaveBeenCalledTimes(1);
+    expect(session.hasEnded?.()).toBe(true);
+  });
+
+  it("tries again later after a renewal that got no answer, and keeps a token that is still valid", async () => {
+    let online = false;
+    const f = renewable({ ...user, expires_in: 20, refresh_token: "rt1" }, () =>
+      online ? Promise.resolve(fresh) : Promise.reject(new TypeError("Failed to fetch")),
+    );
+    const session = createOidcSession({ ...options, manager: f.manager });
+    expect(await session.getToken()).toBe("at");
+    expect(await session.getToken()).toBe("at");
+    expect(f.silent).toHaveBeenCalledTimes(1);
+    online = true;
+    vi.useFakeTimers({ now: Date.now() + 6000, toFake: ["Date"] });
+    expect(await session.getToken()).toBe("at2");
+    vi.useRealTimers();
+  });
+
+  it("waits for a renewal in flight before it signs out, so that the renewal does not bring the user back", async () => {
+    let finish: () => void = () => undefined;
+    const f = renewable(
+      stale,
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            f.set(fresh);
+            resolve(fresh);
+          };
+        }),
+    );
+    const session = createOidcSession({ ...options, manager: f.manager });
+    await vi.waitFor(() => {
+      expect(f.silent).toHaveBeenCalled();
+    });
+    const out = session.signOut();
+    finish();
+    await out;
+    expect(session.getUser()).toBeUndefined();
+    expect(await session.getToken()).toBeUndefined();
+  });
 });

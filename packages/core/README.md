@@ -100,7 +100,7 @@ The expiry is `expiresAt` from `login`, else the JWT's `exp` claim. A token with
 
 ### `@eolent/core/oidc`
 
-- `createOidcSession` (function): An `AuthSession` over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal by the library when the options allow it (see `silentRedirectUri`). No oidc-client-ts type is part of the interface the application sees.
+- `createOidcSession` (function): An `AuthSession` over oidc-client-ts: authorization code flow with PKCE, tokens kept in the browser's sessionStorage (so script running in the page can read them: keep the application free of injected script), silent renewal when the options allow it (see `silentRedirectUri`). No oidc-client-ts type is part of the interface the application sees.
 - `OidcManager` (interface): The part of oidc-client-ts's `UserManager` that the session uses; a test supplies a fake.
 - `OidcUser` (interface): The user of an OIDC session as the library gives it: `access_token`, `expired?`, `state?` and a `profile` with `sub`, `name?` and `email?`, which the session maps to an `AuthUser`.
 - `OidcSessionOptions` (interface): The options of `createOidcSession`: `authority`, `clientId`, `redirectUri`, `postLogoutRedirectUri?`, `silentRedirectUri?`, `scope?` (default `openid profile`) and, for a test, a fake `manager`.
