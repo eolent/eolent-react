@@ -88,6 +88,8 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
           : { silent_redirect_uri: options.silentRedirectUri }),
         // The session renews by itself (below), one attempt at a time: a second renewer would send the same refresh token twice, and a provider that rotates them refuses the second.
         automaticSilentRenew: false,
+        // A sign-out waits for a renewal in flight, so a request to the provider that hangs must end by itself.
+        requestTimeoutInSeconds: 10,
         userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       }),
       options.silentRedirectUri !== undefined || (options.scope ?? "").split(" ").includes("offline_access"),
@@ -114,7 +116,7 @@ export function createOidcSession(options: OidcSessionOptions): AuthSession {
   };
   // The one renewal in flight; it never rejects.
   let renewing: Promise<OidcUser | null> | undefined;
-  // What the provider refused to renew (the refresh token, or without one the access token of the session): it is not asked again.
+  // What the provider refused to renew (the refresh token, or without one the access token of the session): it is not asked again. A duplicated tab starts with the same refresh token, so with a provider that rotates them one of the two tabs ends here.
   let refused: string | undefined;
   // The last renewal got no answer (no network): the session is not lost, it can still be renewed.
   let unanswered = false;
