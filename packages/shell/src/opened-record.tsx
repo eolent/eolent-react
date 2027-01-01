@@ -4,6 +4,18 @@ import type { ReactNode } from "react";
 // What shows that the record is there to be read: its heading, or why it could not be loaded.
 const landing = "h2, h3, [role='alert']";
 
+// What opened each open record, by its wrapper: a record opened from inside another one is closed back to what opened that one, which is still there then.
+const openers = new WeakMap<Element, Element | null>();
+
+function openerNow(): Element | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const active = document.activeElement;
+  const within = active?.closest("[data-opened-record]");
+  return within ? (openers.get(within) ?? null) : active;
+}
+
 // A person who went on to type somewhere while the record was loading keeps the focus there.
 function typing(element: Element | null): boolean {
   return element?.matches("input, textarea, select, [contenteditable='true']") === true;
@@ -23,10 +35,13 @@ export function OpenedRecord(props: {
   const wrapper = useRef<HTMLDivElement>(null);
   // Taken while rendering for the first time, before anything inside the record can take the focus.
   const opener = useRef<Element | null | undefined>(undefined);
-  opener.current ??= typeof document === "undefined" ? null : document.activeElement;
+  opener.current ??= openerNow();
 
   useLayoutEffect(() => {
     const node = wrapper.current;
+    if (node !== null) {
+      openers.set(node, opener.current ?? null);
+    }
     return () => {
       const back = opener.current;
       // Only when the focus would be lost with the record; another record's name that was pressed keeps it.
@@ -34,7 +49,9 @@ export function OpenedRecord(props: {
         return;
       }
       queueMicrotask(() => {
-        if (back.isConnected && back !== document.body) {
+        // The record that replaced this one may have the focus already.
+        const lost = document.activeElement === null || document.activeElement === document.body;
+        if (lost && back.isConnected && back !== document.body) {
           back.focus();
         }
       });
@@ -77,5 +94,9 @@ export function OpenedRecord(props: {
     };
   }, [ready, reveal]);
 
-  return <div ref={wrapper}>{props.children}</div>;
+  return (
+    <div ref={wrapper} data-opened-record="">
+      {props.children}
+    </div>
+  );
 }
