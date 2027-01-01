@@ -499,11 +499,15 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof d.bulk !== "object" || d.bulk === null || Object.keys(bulk).some((key) => key !== "change"))
       problem("bulk must be an object with at most change");
     const change = bulk.change ?? [];
-    const names = new Set(
-      (Array.isArray(d.fields) ? (d.fields as Record<string, unknown>[]) : []).map((f) => f.name),
-    );
+    const fields = Array.isArray(d.fields) ? (d.fields as Record<string, unknown>[]) : [];
+    const names = new Set(fields.map((f) => f.name));
+    // One value for many records is no use for a field the update does not have, or for the key an import finds records by.
+    const fixed = new Set(fields.filter((f) => f.readOnly === true).map((f) => f.name));
+    if (d.importKey !== undefined) fixed.add(d.importKey);
     if (!Array.isArray(change) || change.some((name) => !names.has(name)))
       problem("bulk.change must list names of fields");
+    else if (change.some((name) => fixed.has(name)))
+      problem("bulk.change must not list a read-only field or the import key");
     else if (change.length > 0 && d.update !== true) problem("bulk.change needs an entity with an update");
     if (d.delete !== true && d.update !== true) problem("bulk needs an entity with a delete or an update");
   }
