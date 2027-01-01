@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Riprendi",
   "jobs.action.resume.done":
     "La pianificazione riprende. Le esecuzioni perse durante la pausa non vengono eseguite.",
+  "jobs.schedule.queue": "Esegue ciò che l’applicazione aggiunge",
+  "jobs.run.addedAt": "Aggiunta",
+  "jobs.run.key": "Chiave",
+  "jobs.run.actions": "Azioni",
+  "jobs.action.retry": "Esegui di nuovo",
+  "jobs.action.retry.of": "Esegui di nuovo la voce {key}",
+  "jobs.action.retry.done": "La voce verrà eseguita di nuovo",
+  "jobs.action.retryFailed": "Esegui di nuovo tutte quelle non riuscite",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Nessuna voce era non riuscita.} one {# voce non riuscita verrà eseguita di nuovo.} many {# voci non riuscite verranno eseguite di nuovo.} other {# voci non riuscite verranno eseguite di nuovo.}}",
+  "jobs.action.pause.queueDone":
+    "In pausa. Le nuove voci attendono la ripresa; un’esecuzione in corso continua.",
+  "jobs.action.resume.queueDone": "Ripreso. Le voci in attesa vengono eseguite ora.",
 };
 export default messages;

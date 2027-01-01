@@ -163,6 +163,11 @@
       "type": "boolean",
       "description": "false when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to."
     },
+    "sameRecordAs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+      "description": "Other entities of the module whose records include these, under the same id (an imported record over several tables): the sections of the entities that refer to one of them are put under this record too."
+    },
     "externalChanges": {
       "type": "boolean",
       "description": "Another application writes the same data too (an imported entity): the list and the record say that its changes are not shown until they are loaded again."

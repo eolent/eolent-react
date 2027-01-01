@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Hervatten",
   "jobs.action.resume.done":
     "De planning loopt weer. De uitvoeringen die tijdens de pauze zijn gemist, worden niet uitgevoerd.",
+  "jobs.schedule.queue": "Voert uit wat de toepassing toevoegt",
+  "jobs.run.addedAt": "Toegevoegd",
+  "jobs.run.key": "Sleutel",
+  "jobs.run.actions": "Acties",
+  "jobs.action.retry": "Opnieuw uitvoeren",
+  "jobs.action.retry.of": "Item {key} opnieuw uitvoeren",
+  "jobs.action.retry.done": "Het item wordt opnieuw uitgevoerd",
+  "jobs.action.retryFailed": "Alle mislukte opnieuw uitvoeren",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Er was geen mislukt item.} one {# mislukt item wordt opnieuw uitgevoerd.} other {# mislukte items worden opnieuw uitgevoerd.}}",
+  "jobs.action.pause.queueDone":
+    "Gepauzeerd. Nieuwe items wachten tot u hervat; een lopende uitvoering gaat door.",
+  "jobs.action.resume.queueDone": "Hervat. De wachtende items worden nu uitgevoerd.",
 };
 export default messages;
