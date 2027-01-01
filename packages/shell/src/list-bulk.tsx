@@ -205,12 +205,16 @@ export function useBulk<T extends object>(
         }
         void send(chosen, description.deleteMany, (answer) => {
           const names = chosen.map(description.nameOf);
+          // The Undo sends the versions of the deleted records. An answer without one of them cannot be undone here: the
+          // server would refuse an empty version as if somebody else had changed the record.
+          const items = answer.items.flatMap((item) =>
+            item.version ? [{ id: item.id, version: item.version }] : [],
+          );
           const undo =
-            soft !== undefined && access?.canRestore === true
+            soft !== undefined && access?.canRestore === true && items.length === answer.items.length
               ? {
                   label: t("shell.deleted.undo"),
                   run: () => {
-                    const items = answer.items.map((item) => ({ id: item.id, version: item.version ?? "" }));
                     void change
                       .run(() => soft(items), { success: null, failure: "toast" })
                       .then((restored) => {

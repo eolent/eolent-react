@@ -149,6 +149,22 @@ describe("several records in a list page", () => {
     ]);
   });
 
+  it("offers no Undo when the answer lacks a version", async () => {
+    const c = calls();
+    c.deleteMany.mockResolvedValueOnce({
+      changed: 2,
+      items: [{ id: "a", version: "10" }, { id: "b" }],
+      errors: [],
+    });
+    show(c);
+    await screen.findByText("Alpha");
+    click("Select all");
+    click("Delete");
+    confirm("Delete");
+    await screen.findByText("2 records deleted");
+    expect(screen.queryByText("Undo")).toBeNull();
+  });
+
   it("names every wrong record of a refused request and lets them be left out", async () => {
     const c = calls();
     c.deleteMany.mockResolvedValueOnce({

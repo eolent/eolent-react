@@ -51,6 +51,7 @@ export const settingsMessages: Readonly<Record<string, Readonly<Record<string, s
     "settings.cancel": "Cancel",
     "settings.saved": "The setting was saved",
     "settings.cleared": "The setting was cleared",
+    "settings.contentLanguages.note": "Changing the first language moves no text.",
   },
   cs: {
     "settings.menu.tenant": "Nastavení",
@@ -101,6 +102,7 @@ export const settingsMessages: Readonly<Record<string, Readonly<Record<string, s
     "settings.cancel": "Zrušit",
     "settings.saved": "Nastavení bylo uloženo",
     "settings.cleared": "Nastavení bylo vymazáno",
+    "settings.contentLanguages.note": "Změna prvního jazyka žádné texty nepřesune.",
   },
 };
 

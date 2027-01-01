@@ -38,6 +38,8 @@ export type {
 } from "./list-import.tsx";
 export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
+export { TranslatedFields, localizedText, translationsPatch, useContentLanguages } from "./translated.tsx";
+export type { TranslatedSpec, Translations } from "./translated.tsx";
 export { RecordHistory } from "./record-history.tsx";
 export { WarningsQuestion } from "./warnings.tsx";
 export type {

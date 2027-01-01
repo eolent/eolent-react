@@ -16,6 +16,7 @@ export default defineConfig({
     "sample.spec.ts",
     "gadgets.spec.ts",
     "soft-delete.spec.ts",
+    "lines.spec.ts",
     "integrations.spec.ts",
     "proxy.spec.ts",
   ],

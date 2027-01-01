@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EntityPicker,
+  PickerFilter,
   Fields,
   booleanOrNull,
   integerOrNull,
@@ -129,6 +130,64 @@ describe("EntityPicker", () => {
     expect(box.value).toBe("xx");
     fireEvent.blur(box);
     expect(box.value).toBe("Zeta");
+  });
+});
+
+describe("PickerFilter", () => {
+  it("shows the box alone, named by its label, and asks for matches only when it is opened", async () => {
+    const search = vi.fn(() => Promise.resolve({ options: [{ id: "1", name: "Acme" }], more: false }));
+    const read = vi.fn((id: string) => Promise.resolve({ id, name: "Acme" }));
+    const onChange = vi.fn<(id: string) => void>();
+    render(
+      <I18nProvider translator={createTranslator({ culture: "en", messages: {}, fallback: shellMessages })}>
+        <PickerFilter>
+          <EntityPicker
+            id="filter-customerId"
+            label="Filter Customer"
+            searchLabel="Find…"
+            moreLabel="More"
+            value=""
+            onChange={onChange}
+            search={search}
+            read={read}
+            emptyLabel="Any"
+          />
+        </PickerFilter>
+      </I18nProvider>,
+    );
+    const box = screen.getByRole("combobox", { name: "Filter Customer" });
+    expect(screen.queryByText("Filter Customer")).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "Ac" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Acme" }));
+    expect(onChange).toHaveBeenLastCalledWith("1");
+  });
+});
+
+describe("PickerFilter with more matches than it shows", () => {
+  it("says so under the box and describes the box with it", async () => {
+    const search = vi.fn(() => Promise.resolve({ options: [{ id: "1", name: "Acme" }], more: true }));
+    render(
+      <I18nProvider translator={createTranslator({ culture: "en", messages: {}, fallback: shellMessages })}>
+        <PickerFilter>
+          <EntityPicker
+            id="filter-customerId"
+            label="Filter Customer"
+            searchLabel="Find…"
+            moreLabel="Type more to narrow"
+            value=""
+            onChange={() => undefined}
+            search={search}
+            read={(id) => Promise.resolve({ id, name: "Acme" })}
+            emptyLabel="Any"
+          />
+        </PickerFilter>
+      </I18nProvider>,
+    );
+    const box = screen.getByRole("combobox", { name: "Filter Customer" });
+    fireEvent.change(box, { target: { value: "Ac" } });
+    await screen.findByText("Type more to narrow");
+    expect(box.getAttribute("aria-describedby")).toBe("filter-customerId-help");
   });
 });
 

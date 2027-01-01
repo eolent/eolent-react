@@ -1,0 +1,34 @@
+{
+  "definitionVersion": 2,
+  "module": "Sales",
+  "entity": "Quote",
+  "plural": "Quotes",
+  "apiPath": "quotes",
+  "idParam": "quoteId",
+  "operationPrefix": "salesQuotes",
+  "fields": [
+    { "name": "title", "type": "string", "required": true, "length": 200 },
+    { "name": "note", "type": "string", "required": false, "length": 2000 }
+  ],
+  "create": true,
+  "update": true,
+  "delete": true,
+  "deletePermission": "Delete",
+  "references": {},
+  "lines": {
+    "entity": "QuoteLine",
+    "plural": "QuoteLines",
+    "apiPath": "quote-lines",
+    "parentProperty": "quoteId",
+    "operationPrefix": "salesQuoteLines",
+    "fields": [
+      { "name": "description", "type": "string", "required": true, "length": 200 },
+      { "name": "code", "type": "string", "required": false, "length": 40 },
+      { "name": "quantity", "type": "decimal", "required": true },
+      { "name": "unitPrice", "type": "decimal", "required": true }
+    ],
+    "references": {},
+    "computed": [{ "name": "amount", "type": "decimal" }],
+    "totals": [{ "name": "total", "type": "decimal" }]
+  }
+}
