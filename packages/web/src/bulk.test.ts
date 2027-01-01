@@ -41,6 +41,11 @@ describe("the bulk block of a definition", () => {
     );
     expect(() => parseDefinition({ ...note, bulk: { change: ["missing"] } })).toThrow(/names of fields/);
     expect(() => parseDefinition({ ...note, bulk: { other: 1 } })).toThrow(/at most change/);
+    const readOnly = note.fields.map((f) => (f.name === "title" ? { ...f, readOnly: true } : f));
+    expect(() => parseDefinition({ ...note, fields: readOnly })).toThrow(/read-only field or the import key/);
+    expect(() => parseDefinition({ ...note, import: true, create: true, importKey: "title" })).toThrow(
+      /read-only field or the import key/,
+    );
     expect(() => parseDefinition({ ...note, update: false })).toThrow(/needs an entity with an update/);
     expect(() =>
       parseDefinition({ ...note, update: false, delete: false, softDelete: false, bulk: {} }),
