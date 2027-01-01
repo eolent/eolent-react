@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, use, useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import type { Gap } from "./layout.tsx";
@@ -209,7 +209,8 @@ export function Spinner({
 
 export function Table({ className, ...props }: ComponentProps<"table">): ReactNode {
   return (
-    <div className="relative w-full overflow-auto">
+    // Fields in cells keep a usable width (the table then scrolls sideways), and while a field's list is open there is room for it inside the scrolling box, which would else cut it off.
+    <div className="relative w-full overflow-auto has-[[role=listbox]]:pb-64 [&_td_[data-form-field]]:min-w-24">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -252,10 +253,19 @@ export function TableRow({ className, ...props }: ComponentProps<"tr">): ReactNo
   );
 }
 
-export function TableHead({ className, ...props }: ComponentProps<"th">): ReactNode {
+export type TableHeadProps = ComponentProps<"th"> & {
+  /** The heading of a column of numbers: aligned to the end, like its cells. */
+  readonly numeric?: boolean;
+};
+
+export function TableHead({ numeric, className, ...props }: TableHeadProps): ReactNode {
   return (
     <th
-      className={cn("h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground", className)}
+      className={cn(
+        "h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground",
+        numeric === true && "text-right",
+        className,
+      )}
       {...props}
     />
   );
@@ -332,6 +342,16 @@ export function Select({ maxWidth, className, ...props }: SelectProps): ReactNod
   );
 }
 
+const HiddenFieldLabels = createContext(false);
+
+/**
+ * Inside it the labels of `FormField` are read out and not shown: for fields under a column heading, such as the cells of a table of lines, where each label says the column and the row (_Quantity, line 3_). The fields keep their names, their
+ * errors and their help.
+ */
+export function FieldLabelsHidden({ children }: { readonly children?: ReactNode }): ReactNode {
+  return <HiddenFieldLabels.Provider value>{children}</HiddenFieldLabels.Provider>;
+}
+
 /**
  * A labelled form field: the label (with the id `${htmlFor}-label`, for a value that is not a control to name itself with `aria-labelledby`), the control (the child, which must have the `id` that `htmlFor` names), a help text and the error of the field. The error is announced (`role="alert"`) and
  * linked to the control through `aria-describedby` by the caller (`${htmlFor}-error`, `${htmlFor}-help`). Texts are passed in already localized.
@@ -357,6 +377,7 @@ export function FormField({
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
+  const hidden = use(HiddenFieldLabels);
   return (
     // data-form-field lets a Toolbar line its controls up by the control when it holds a field.
     <div
@@ -366,7 +387,13 @@ export function FormField({
       <Label
         id={`${htmlFor}-label`}
         htmlFor={htmlFor}
-        className={required === true ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+        className={
+          hidden
+            ? "sr-only"
+            : required === true
+              ? "after:ml-0.5 after:text-destructive after:content-['*']"
+              : undefined
+        }
       >
         {label}
       </Label>

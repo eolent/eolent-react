@@ -1,5 +1,5 @@
 // The controls and content parts of the plain kit: the browser's own elements with a class of the kit each, styled by styles.css. Behaviour (roles, names, keyboard, focus) is the contract's.
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, use, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cn, shows, space } from "./base.ts";
 import type {
@@ -14,6 +14,7 @@ import type {
   PropsOf,
   SelectProps,
   TableCellProps,
+  TableHeadProps,
   TextareaProps,
   Ui,
 } from "./types.ts";
@@ -110,6 +111,12 @@ export function Fieldset({ legend, className, children, ...props }: FieldsetProp
   );
 }
 
+const HiddenFieldLabels = createContext(false);
+
+export function FieldLabelsHidden({ children }: PropsOf<"FieldLabelsHidden">): ReactNode {
+  return <HiddenFieldLabels.Provider value>{children}</HiddenFieldLabels.Provider>;
+}
+
 export function FormField({
   htmlFor,
   label,
@@ -120,12 +127,13 @@ export function FormField({
   className,
   children,
 }: PropsOf<"FormField">): ReactNode {
+  const hidden = use(HiddenFieldLabels);
   return (
     <div className={cn("plain-field", wide === true && "plain-wide", className)}>
       <label
         id={`${htmlFor}-label`}
         htmlFor={htmlFor}
-        className={cn("plain-label", required === true && "plain-required")}
+        className={hidden ? "plain-hidden" : cn("plain-label", required === true && "plain-required")}
       >
         {label}
       </label>
@@ -239,8 +247,8 @@ export function TableRow(props: PropsOf<"TableRow">): ReactNode {
   return <tr {...props} />;
 }
 
-export function TableHead(props: PropsOf<"TableHead">): ReactNode {
-  return <th {...props} />;
+export function TableHead({ numeric, className, ...props }: TableHeadProps): ReactNode {
+  return <th className={cn(numeric === true && "plain-numeric", className)} {...props} />;
 }
 
 export function TableCell({
