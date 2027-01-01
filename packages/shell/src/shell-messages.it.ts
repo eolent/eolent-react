@@ -41,6 +41,21 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.copied": "Copiato",
   "shell.record.copyLabel": "Copia {label}",
   "shell.record.copiedLabel": "{label} copiato",
+  "shell.lines.cell": "{field}, riga {line}",
+  "shell.lines.line": "Riga {line}",
+  "shell.lines.remove": "Rimuovi",
+  "shell.lines.removeLine": "Rimuovi la riga {line}",
+  "shell.lines.removed": "Rimossa: {line}",
+  "shell.lines.undo": "Annulla",
+  "shell.lines.undoRemove": "Annulla la rimozione di {line}",
+  "shell.lines.none": "Ancora nessuna riga.",
+  "shell.lines.add": "Aggiungi riga",
+  "shell.lines.keys": "Invio: una riga sotto. {remove}: rimuove la riga. {save}: salva.",
+  "shell.lines.keys.remove": "Ctrl+Maiusc+Backspace",
+  "shell.lines.keys.save": "Ctrl+Invio",
+  "shell.lines.updating": "Aggiornamento degli importi…",
+  "shell.lines.previewFailed":
+    "Gli importi non possono essere calcolati ora. Vengono calcolati al salvataggio.",
   "shell.record.edit": "Modifica",
   "shell.record.save": "Salva",
   "shell.record.cancel": "Annulla",
@@ -202,7 +217,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "Il file ha {count} righe e il limite è {limit}. Dividilo in file più piccoli.",
   "shell.import.problem.tooLarge": "Il file è troppo grande. Dividilo in file più piccoli.",
-  "shell.import.problem.unreadable": "Impossibile leggere il file. È un file Excel (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Impossibile leggere il file. Salvalo come cartella di lavoro di Excel (.xlsx) e sceglilo di nuovo.",
+  "shell.import.problem.csv":
+    "Un file .csv non può essere importato. Salvalo come cartella di lavoro di Excel (.xlsx) e sceglilo di nuovo.",
+  "shell.import.problem.notXlsx":
+    "Questa non è una cartella di lavoro di Excel (.xlsx). Salva il file come cartella di lavoro di Excel (.xlsx) e sceglilo di nuovo.",
   "shell.import.problem.forbidden": "Non ti è consentito importare in questo elenco.",
   "shell.import.problem.serverLimit":
     "Il server accetta per volta meno righe di quante ne ha questo file. Dividilo in file più piccoli.",
@@ -222,13 +242,17 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.guid": "Non è un identificatore.",
   "shell.import.cell.json": "Questo non è un oggetto JSON.",
   "shell.import.cell.bool": "Scrivi {yes} o {no}.",
-  "shell.import.cell.integer": "Non è un numero intero.",
-  "shell.import.cell.decimal": "Non è un numero leggibile in un solo modo.",
-  "shell.import.cell.date": "Non è una data, o si può leggere in due modi. Scrivila come 2026-03-04.",
-  "shell.import.cell.datetime": "Non è una data con ora. Scrivila come 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Non è un numero intero. Scrivilo così: {example}.",
+  "shell.import.cell.decimal": "Non è un numero leggibile in un solo modo. Scrivilo così: {example}.",
+  "shell.import.cell.date":
+    "Non è una data, oppure si può leggere in due modi. Scrivila così: {example} o 2026-03-25.",
+  "shell.import.cell.datetime": "Non è una data con un orario. Scrivila così: {example}.",
   "shell.import.code.required": "Questo valore è obbligatorio.",
   "shell.import.code.invalid": "Il valore non è valido.",
   "shell.import.code.duplicate": "Questo record esiste già o compare due volte nel file.",
+  "shell.import.code.duplicateRows":
+    "Le righe {rows} del file sono lo stesso record. Tienine al massimo una.",
+  "shell.import.code.exists": "Esiste già un record con questo valore.",
   "shell.import.code.ambiguous": "Corrisponde più di un record. Scrivi la sua chiave.",
   "shell.import.code.unknown": "Nessun record o valore corrisponde.",
 };

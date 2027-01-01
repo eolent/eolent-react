@@ -41,6 +41,20 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.copied": "Gekopieerd",
   "shell.record.copyLabel": "{label} kopiëren",
   "shell.record.copiedLabel": "{label} gekopieerd",
+  "shell.lines.cell": "{field}, regel {line}",
+  "shell.lines.line": "Regel {line}",
+  "shell.lines.remove": "Verwijderen",
+  "shell.lines.removeLine": "Regel {line} verwijderen",
+  "shell.lines.removed": "Verwijderd: {line}",
+  "shell.lines.undo": "Ongedaan maken",
+  "shell.lines.undoRemove": "Verwijderen van {line} ongedaan maken",
+  "shell.lines.none": "Nog geen regels.",
+  "shell.lines.add": "Regel toevoegen",
+  "shell.lines.keys": "Enter: een regel omlaag. {remove}: regel verwijderen. {save}: opslaan.",
+  "shell.lines.keys.remove": "Ctrl+Shift+Backspace",
+  "shell.lines.keys.save": "Ctrl+Enter",
+  "shell.lines.updating": "De bedragen worden bijgewerkt…",
+  "shell.lines.previewFailed": "De bedragen kunnen nu niet worden berekend. Dat gebeurt bij het opslaan.",
   "shell.record.edit": "Bewerken",
   "shell.record.save": "Opslaan",
   "shell.record.cancel": "Annuleren",
@@ -202,7 +216,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "Het bestand heeft {count} rijen en de limiet is {limit}. Splits het in kleinere bestanden.",
   "shell.import.problem.tooLarge": "Het bestand is te groot. Splits het in kleinere bestanden.",
-  "shell.import.problem.unreadable": "Het bestand kon niet worden gelezen. Is het een Excel-bestand (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Het bestand kon niet worden gelezen. Sla het op als Excel-werkmap (.xlsx) en kies het opnieuw.",
+  "shell.import.problem.csv":
+    "Een .csv-bestand kan niet worden geïmporteerd. Sla het op als Excel-werkmap (.xlsx) en kies het opnieuw.",
+  "shell.import.problem.notXlsx":
+    "Dit is geen Excel-werkmap (.xlsx). Sla het bestand op als Excel-werkmap (.xlsx) en kies het opnieuw.",
   "shell.import.problem.forbidden": "U mag niet in deze lijst importeren.",
   "shell.import.problem.serverLimit":
     "De server neemt minder rijen tegelijk aan dan dit bestand heeft. Splits het in kleinere bestanden.",
@@ -220,13 +239,18 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.guid": "Geen identificatie.",
   "shell.import.cell.json": "Dit is geen JSON-object.",
   "shell.import.cell.bool": "Schrijf {yes} of {no}.",
-  "shell.import.cell.integer": "Geen geheel getal.",
-  "shell.import.cell.decimal": "Geen getal dat op één manier te lezen is.",
-  "shell.import.cell.date": "Geen datum, of op twee manieren te lezen. Schrijf hem als 2026-03-04.",
-  "shell.import.cell.datetime": "Geen datum met tijd. Schrijf hem als 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Geen geheel getal. Schrijf het bijvoorbeeld zo: {example}.",
+  "shell.import.cell.decimal":
+    "Geen getal dat maar op één manier te lezen is. Schrijf het bijvoorbeeld zo: {example}.",
+  "shell.import.cell.date":
+    "Geen datum, of op twee manieren te lezen. Schrijf het bijvoorbeeld zo: {example} of 2026-03-25.",
+  "shell.import.cell.datetime": "Geen datum met tijd. Schrijf het bijvoorbeeld zo: {example}.",
   "shell.import.code.required": "Deze waarde is verplicht.",
   "shell.import.code.invalid": "De waarde is niet geldig.",
   "shell.import.code.duplicate": "Dit record bestaat al of staat twee keer in het bestand.",
+  "shell.import.code.duplicateRows":
+    "De rijen {rows} van het bestand zijn hetzelfde record. Houd er hooguit één over.",
+  "shell.import.code.exists": "Er bestaat al een record met deze waarde.",
   "shell.import.code.ambiguous": "Meer dan één record komt overeen. Schrijf de sleutel ervan.",
   "shell.import.code.unknown": "Geen record of waarde komt overeen.",
 };

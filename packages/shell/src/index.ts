@@ -22,6 +22,7 @@ export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { CollectionAction } from "./collection-action.tsx";
 export type { CollectionActionProps } from "./collection-action.tsx";
 export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
+export { wholeNumberCell } from "./list-export.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
 export { ImportSettingsProvider, ListImport, defaultImportLimit } from "./list-import.tsx";
 export type {
@@ -39,8 +40,11 @@ export { RecordFiles } from "./record-files.tsx";
 export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
 export { OwnerScopeFilter, OwnerSelect, useOwnerScope } from "./owner.tsx";
 export type { OwnerOption, OwnerScope } from "./owner.tsx";
+export { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
+export type { LineDraft, LinesPreview, LinesSpec, LinesState } from "./lines.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {
+  RecordLines,
   RecordAction,
   RecordAsk,
   RecordSectionProps,

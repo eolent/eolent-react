@@ -19,6 +19,8 @@ import { errorWithin } from "./field-errors.ts";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
+import { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
+import type { LineDraft, LinesSpec, LinesState } from "./lines.tsx";
 import { useToast, useToastsShown } from "./toast.tsx";
 import { useUnsavedChanges } from "./unsaved.tsx";
 
@@ -67,10 +69,27 @@ export interface RecordUpdate<R> {
   /**
    * Saves the merge patch of the changed fields: only the fields that differ from the loaded record, as trimmed text, an emptied one as `null`; a `readOnly` field is never in it and an empty `secret` is never sent. Convert numbers and
    * booleans before sending (`numberOrNull`, `booleanOrNull`) and send `If-Match` with `ifMatch(record)`.
+   *
+   * Of a record with `lines`, `changes` may be empty and `lines` is the whole set of lines, given only when a line was added, changed or removed (left out, the lines stay as they are).
    */
-  readonly save: (record: R, changes: Readonly<Record<string, string | null>>) => Promise<unknown>;
+  readonly save: (
+    record: R,
+    changes: Readonly<Record<string, string | null>>,
+    lines?: readonly LineDraft[],
+  ) => Promise<unknown>;
   /** The text values of the form for the record, when the default (a text as it is, a number or a boolean as its text, anything else and every `secret` empty) does not fit (a list edited one entry per line). */
   readonly valuesOf?: (record: R) => Values;
+}
+
+/** The lines of a record, saved together with it: shown under its fields, and edited in its form when it has `update`. The record read has them as `lines`, in their order. */
+export interface RecordLines<R> extends LinesSpec {
+  /** Asks what the record would become with the typed fields and lines (the preview operation); nothing is written. Left out where the server computes nothing. */
+  readonly preview?: (
+    record: R,
+    values: Values,
+    lines: readonly LineDraft[],
+    signal: AbortSignal,
+  ) => Promise<object>;
 }
 
 /** A related part of a record under its fields (the deliveries of a subscription, the roles of a user): its own section, permission, loading and problem. */
@@ -100,6 +119,8 @@ export interface RecordSectionProps<R extends object> {
   readonly update?: RecordUpdate<R>;
   /** The destructive action (_Delete_, _Remove_), after _Edit_ in the destructive variant. After a success the record is not read again: `onRemoved` is called. */
   readonly remove?: RecordAction<R>;
+  /** The lines of the record, saved with it. */
+  readonly lines?: RecordLines<R>;
   /** Related parts under the fields. */
   readonly related?: readonly RelatedPart<R>[];
   /** Whether the record is in a state that moves on its own (a deployment, a job run): it is then read again every `interval` milliseconds, except while the form is open. */
@@ -438,6 +459,7 @@ function RecordView<R extends object>(
           fields={formFields}
           record={record}
           update={update}
+          lines={props.lines}
           change={change}
           onReload={props.onReloadForm}
           onSaved={() => {
@@ -453,6 +475,7 @@ function RecordView<R extends object>(
         <Stack>
           {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
           <RecordFields specs={readFields} record={record} />
+          {props.lines === undefined ? null : <LinesView spec={props.lines} record={record} />}
         </Stack>
       )}
       {editing
@@ -491,6 +514,7 @@ function RecordForm<R extends object>(props: {
   readonly fields: readonly FieldSpec[];
   readonly record: R;
   readonly update: RecordUpdate<R>;
+  readonly lines: RecordLines<R> | undefined;
   readonly change: ChangeState;
   readonly onReload: () => void;
   readonly onSaved: () => void;
@@ -508,7 +532,9 @@ function RecordForm<R extends object>(props: {
   const names = useMemo(() => editable.map((spec) => spec.name), [editable]);
   const validation = useValidation(editable);
   const changes = patchBody(values, original, names);
-  const dirty = Object.keys(changes).length > 0;
+  const lines = useLines(props.lines ?? noLines, (record as { readonly lines?: readonly object[] }).lines);
+  const linesChanged = props.lines !== undefined && lines.dirty;
+  const dirty = Object.keys(changes).length > 0 || linesChanged;
   useUnsavedChanges(dirty);
   // The backend may name a part of a field (`/eventTypes/0`): the message shows at the field.
   const errors: Record<string, string> = { ...validation.errors };
@@ -521,13 +547,20 @@ function RecordForm<R extends object>(props: {
   return (
     <form
       noValidate
+      {...(props.lines === undefined ? {} : { onKeyDown: submitOnModEnter })}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!dirty || !validation.check(values, Object.keys(changes))) {
+        if (!dirty) {
+          return;
+        }
+        // Both are checked, so every wrong field and line is marked at once.
+        const valid = validation.check(values, Object.keys(changes));
+        const sent = linesChanged ? lines.check() : undefined;
+        if (!valid || (linesChanged && sent === undefined)) {
           return;
         }
         void change
-          .run(() => update.save(record, changes))
+          .run(() => (sent === undefined ? update.save(record, changes) : update.save(record, changes, sent)))
           .then((saved) => {
             if (saved !== undefined) {
               props.onSaved();
@@ -551,6 +584,17 @@ function RecordForm<R extends object>(props: {
             validation.edit(name, next);
           }}
         />
+        {props.lines === undefined ? null : (
+          <RecordLinesEditor
+            part={props.lines}
+            lines={lines}
+            record={record}
+            values={values}
+            errors={change.fields}
+            disabled={change.pending}
+            focusErrors={Object.keys(errors).length === 0}
+          />
+        )}
         <StaleNotice
           stale={change.stale}
           title={t("shell.record.stale.title")}
@@ -586,5 +630,35 @@ function RecordForm<R extends object>(props: {
         </Toolbar>
       </Stack>
     </form>
+  );
+}
+
+// What a form without lines gives the hook of the lines, which is always called.
+const noLines: LinesSpec = { title: "", specs: [] };
+
+function RecordLinesEditor<R extends object>(props: {
+  readonly part: RecordLines<R>;
+  readonly lines: LinesState;
+  readonly record: R;
+  readonly values: Values;
+  readonly errors: Readonly<Record<string, string>>;
+  readonly disabled: boolean;
+  readonly focusErrors: boolean;
+}): ReactNode {
+  const { part, record, values } = props;
+  const preview = part.preview;
+  return (
+    <LinesTable
+      lines={props.lines}
+      prefix="record"
+      record={record}
+      head={JSON.stringify(values)}
+      errors={props.errors}
+      disabled={props.disabled}
+      focusErrors={props.focusErrors}
+      {...(preview === undefined
+        ? {}
+        : { preview: (drafts, signal) => preview(record, values, drafts, signal) })}
+    />
   );
 }

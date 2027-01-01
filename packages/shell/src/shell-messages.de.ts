@@ -41,6 +41,21 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.copied": "Kopiert",
   "shell.record.copyLabel": "{label} kopieren",
   "shell.record.copiedLabel": "{label} kopiert",
+  "shell.lines.cell": "{field}, Zeile {line}",
+  "shell.lines.line": "Zeile {line}",
+  "shell.lines.remove": "Entfernen",
+  "shell.lines.removeLine": "Zeile {line} entfernen",
+  "shell.lines.removed": "Entfernt: {line}",
+  "shell.lines.undo": "Rückgängig",
+  "shell.lines.undoRemove": "Entfernen von {line} rückgängig machen",
+  "shell.lines.none": "Noch keine Zeilen.",
+  "shell.lines.add": "Zeile hinzufügen",
+  "shell.lines.keys": "Eingabetaste: eine Zeile tiefer. {remove}: Zeile entfernen. {save}: speichern.",
+  "shell.lines.keys.remove": "Strg+Umschalt+Rücktaste",
+  "shell.lines.keys.save": "Strg+Eingabe",
+  "shell.lines.updating": "Die Beträge werden aktualisiert…",
+  "shell.lines.previewFailed":
+    "Die Beträge können gerade nicht berechnet werden. Beim Speichern werden sie berechnet.",
   "shell.record.edit": "Bearbeiten",
   "shell.record.save": "Speichern",
   "shell.record.cancel": "Abbrechen",
@@ -205,7 +220,11 @@ const messages: Readonly<Record<string, string>> = {
     "Die Datei hat {count} Zeilen, die Grenze ist {limit}. Teilen Sie sie in kleinere Dateien auf.",
   "shell.import.problem.tooLarge": "Die Datei ist zu groß. Teilen Sie sie in kleinere Dateien auf.",
   "shell.import.problem.unreadable":
-    "Die Datei konnte nicht gelesen werden. Ist es eine Excel-Datei (.xlsx)?",
+    "Die Datei konnte nicht gelesen werden. Speichern Sie sie als Excel-Arbeitsmappe (.xlsx) und wählen Sie sie erneut aus.",
+  "shell.import.problem.csv":
+    "Eine .csv-Datei kann nicht importiert werden. Speichern Sie sie als Excel-Arbeitsmappe (.xlsx) und wählen Sie sie erneut aus.",
+  "shell.import.problem.notXlsx":
+    "Dies ist keine Excel-Arbeitsmappe (.xlsx). Speichern Sie die Datei als Excel-Arbeitsmappe (.xlsx) und wählen Sie sie erneut aus.",
   "shell.import.problem.forbidden": "Sie dürfen in diese Liste nicht importieren.",
   "shell.import.problem.serverLimit":
     "Der Server nimmt weniger Zeilen auf einmal an, als diese Datei hat. Teilen Sie sie in kleinere Dateien auf.",
@@ -224,14 +243,17 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.guid": "Keine Kennung.",
   "shell.import.cell.json": "Das ist kein JSON-Objekt.",
   "shell.import.cell.bool": "Schreiben Sie {yes} oder {no}.",
-  "shell.import.cell.integer": "Keine ganze Zahl.",
-  "shell.import.cell.decimal": "Keine Zahl, die eindeutig gelesen werden kann.",
+  "shell.import.cell.integer": "Keine ganze Zahl. Schreiben Sie sie zum Beispiel so: {example}.",
+  "shell.import.cell.decimal": "Keine eindeutig lesbare Zahl. Schreiben Sie sie zum Beispiel so: {example}.",
   "shell.import.cell.date":
-    "Kein Datum, oder es kann auf zwei Arten gelesen werden. Schreiben Sie es als 2026-03-04.",
-  "shell.import.cell.datetime": "Kein Datum mit Uhrzeit. Schreiben Sie es als 2026-03-04 15:30.",
+    "Kein Datum oder auf zwei Arten lesbar. Schreiben Sie es zum Beispiel so: {example} oder 2026-03-25.",
+  "shell.import.cell.datetime": "Kein Datum mit Uhrzeit. Schreiben Sie es zum Beispiel so: {example}.",
   "shell.import.code.required": "Dieser Wert ist erforderlich.",
   "shell.import.code.invalid": "Der Wert ist ungültig.",
   "shell.import.code.duplicate": "Dieser Datensatz ist bereits vorhanden oder steht zweimal in der Datei.",
+  "shell.import.code.duplicateRows":
+    "Die Zeilen {rows} der Datei sind derselbe Datensatz. Behalten Sie höchstens eine davon.",
+  "shell.import.code.exists": "Ein Datensatz mit diesem Wert ist bereits vorhanden.",
   "shell.import.code.ambiguous": "Mehrere Datensätze passen. Schreiben Sie stattdessen seinen Schlüssel.",
   "shell.import.code.unknown": "Kein Datensatz oder Wert passt.",
 };

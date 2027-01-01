@@ -163,7 +163,7 @@ describe("the e-mail a generated test types", () => {
     const typed = typedSample({ name: "email", type: "string", required: true, length });
     expect(typed.length).toBeLessThanOrEqual(length);
     // The rule of the shell's forms (`emailPattern` in packages/shell/src/forms.tsx).
-    expect(typed).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    expect(typed).toMatch(/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/);
   });
 });
 

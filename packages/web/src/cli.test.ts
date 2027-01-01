@@ -297,6 +297,7 @@ describe("definition.schema.json", () => {
         "groups",
         "import",
         "importKey",
+        "lines",
         "listFilters",
         "lookup",
         "owner",
