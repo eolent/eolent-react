@@ -493,6 +493,8 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
       init.signal = given.signal;
     }
     const confirmed = new Set<string>();
+    // The caller's idempotency keys as given: a confirmed request's key is made from them.
+    const idempotency = Object.entries(headers).filter(([name]) => name.toLowerCase() === "idempotency-key");
     let response: Response;
     let text: string;
     for (;;) {
@@ -521,11 +523,10 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
           confirmed.add(warning.confirm);
         }
         headers["eolent-confirm"] = [...confirmed].join(", ");
-        // Another request than the refused one, so it has its own key (spec/warnings.md section 3).
-        for (const name of Object.keys(headers)) {
-          if (name.toLowerCase() === "idempotency-key") {
-            headers[name] = crypto.randomUUID();
-          }
+        // Another request than the refused one, so it has its own key (spec/warnings.md section 3), and the same one every
+        // time: a retry with the caller's key that confirms the same warnings finds the answer of the request already done.
+        for (const [name, key] of idempotency) {
+          headers[name] = await confirmedKey(key, confirmed);
         }
       }
     }
@@ -624,4 +625,12 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
 /** Creates the client of the default description (the sample's golden file); a backend with other modules makes its own with `createClientFor`. */
 export function createClient(options: ClientOptions): Client {
   return createClientFor<paths, FilterableProperties, SortableProperties>(options);
+}
+
+// A UUID-shaped key made from the caller's key and what was confirmed.
+async function confirmedKey(key: string, confirmed: ReadonlySet<string>): Promise<string> {
+  const text = JSON.stringify([key, ...[...confirmed].sort()]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const hex = [...new Uint8Array(digest.slice(0, 16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

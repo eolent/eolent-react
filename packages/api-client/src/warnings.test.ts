@@ -59,6 +59,17 @@ describe("warnings", () => {
     expect(keys[0]).toBe("first");
   });
 
+  it("confirms with the same key when the caller tries again with its own", async () => {
+    release = setWarningHandler(() => Promise.resolve(true));
+    const first = fake(() => problem([warning("k1")]));
+    const again = fake(() => problem([warning("k1")]));
+    await create(first.client);
+    await create(again.client);
+    const key = first.seen[1]?.headers.get("idempotency-key");
+    expect(key).not.toBe("first");
+    expect(again.seen[1]?.headers.get("idempotency-key")).toBe(key);
+  });
+
   it("leaves the request refused when the person says no", async () => {
     release = setWarningHandler(() => Promise.resolve(false));
     const { client, seen } = fake(() => problem([warning("k1")]));

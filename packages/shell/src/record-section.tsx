@@ -474,7 +474,7 @@ function RecordView<R extends object>(
         />
       ) : (
         <Stack>
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} allItems />}
           <RecordFields specs={readFields} record={record} />
           {props.lines === undefined ? null : <LinesView spec={props.lines} record={record} />}
         </Stack>
