@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { ApiError } from "@eolent/api-client";
 import type { GridColumn } from "@eolent/ui";
-import { exportValueOf } from "./list-export.tsx";
+import { exportValueOf, wholeNumberCell } from "./list-export.tsx";
 import { ListPage, pageParameters } from "./list-page.tsx";
 import type { ListQuery } from "./list-page.tsx";
 import { ToastProvider } from "./toast.tsx";
@@ -409,5 +409,21 @@ describe("the names of linked records in an export", () => {
     await ready();
     fireEvent.click(button());
     await screen.findByText("Exported rows: 2. Not in the file: Body, Terms");
+  });
+});
+
+describe("a 64-bit whole number in the file", () => {
+  it.each([
+    ["42", 42],
+    ["-5", -5],
+    [7, 7],
+    ["999999999999999", 999999999999999],
+    // A spreadsheet keeps 15 digits: a longer number stays text, every digit of it.
+    ["9007199254740993", "9007199254740993"],
+    ["-9223372036854775808", "-9223372036854775808"],
+    ["", undefined],
+    [null, undefined],
+  ] as const)("%s", (sent, held) => {
+    expect(wholeNumberCell(sent)).toBe(held);
   });
 });

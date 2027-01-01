@@ -132,6 +132,15 @@ const messages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Introduzca un número, por ejemplo 12,50.",
   "shell.validation.email": "Introduzca una dirección de correo electrónico, por ejemplo nombre@example.com.",
   "shell.validation.guid": "Introduzca un identificador con el formato 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json": "Este JSON no es válido. Revise las llaves, las comillas y las comas.",
+  "shell.validation.jsonObject": "Introduzca un objeto JSON: nombres y valores entre llaves.",
+  "shell.validation.jsonDepth": "Use como máximo {max} niveles de anidamiento.",
+  "shell.validation.jsonCharacter": "Quite el carácter U+0000.",
+  "shell.validation.jsonLength": "Use como máximo {max} caracteres, sin contar espacios ni saltos de línea.",
+  "shell.code.expand": "Ampliar",
+  "shell.code.copy": "Copiar",
+  "shell.code.copied": "Copiado",
+  "shell.code.done": "Listo",
   "shell.palette.open": "Ir a…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -204,7 +213,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "El archivo tiene {count} filas y el límite es {limit}. Divídalo en archivos más pequeños.",
   "shell.import.problem.tooLarge": "El archivo es demasiado grande. Divídalo en archivos más pequeños.",
-  "shell.import.problem.unreadable": "No se pudo leer el archivo. ¿Es un archivo de Excel (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "No se pudo leer el archivo. Guárdelo como libro de Excel (.xlsx) y vuelva a elegirlo.",
+  "shell.import.problem.csv":
+    "No se puede importar un archivo .csv. Guárdelo como libro de Excel (.xlsx) y vuelva a elegirlo.",
+  "shell.import.problem.notXlsx":
+    "Esto no es un libro de Excel (.xlsx). Guarde el archivo como libro de Excel (.xlsx) y vuelva a elegirlo.",
   "shell.import.problem.forbidden": "No tiene permiso para importar en esta lista.",
   "shell.import.problem.serverLimit":
     "El servidor admite a la vez menos filas de las que tiene este archivo. Divídalo en archivos más pequeños.",
@@ -222,14 +236,20 @@ const messages: Readonly<Record<string, string>> = {
     "La celda contiene una fecha donde va un texto. Dé a la columna formato de texto.",
   "shell.import.cell.option": "Use uno de estos: {options}.",
   "shell.import.cell.guid": "No es un identificador.",
+  "shell.import.cell.json": "Esto no es un objeto JSON.",
   "shell.import.cell.bool": "Escriba {yes} o {no}.",
-  "shell.import.cell.integer": "No es un número entero.",
-  "shell.import.cell.decimal": "No es un número que se pueda leer de una sola forma.",
-  "shell.import.cell.date": "No es una fecha, o se puede leer de dos formas. Escríbala como 2026-03-04.",
-  "shell.import.cell.datetime": "No es una fecha y hora. Escríbala como 2026-03-04 15:30.",
+  "shell.import.cell.integer": "No es un número entero. Escríbalo así: {example}.",
+  "shell.import.cell.decimal":
+    "No es un número que se pueda leer de una sola forma. Escríbalo así: {example}.",
+  "shell.import.cell.date":
+    "No es una fecha, o se puede leer de dos formas. Escríbala así: {example} o 2026-03-25.",
+  "shell.import.cell.datetime": "No es una fecha con hora. Escríbala así: {example}.",
   "shell.import.code.required": "Este valor es obligatorio.",
   "shell.import.code.invalid": "El valor no es válido.",
   "shell.import.code.duplicate": "Este registro ya existe o está dos veces en el archivo.",
+  "shell.import.code.duplicateRows":
+    "Las filas {rows} del archivo son el mismo registro. Deje como máximo una.",
+  "shell.import.code.exists": "Ya existe un registro con este valor.",
   "shell.import.code.ambiguous": "Coincide más de un registro. Escriba su clave.",
   "shell.import.code.unknown": "No coincide ningún registro ni valor.",
 };

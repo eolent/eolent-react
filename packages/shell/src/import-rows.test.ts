@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decimalText, headersOf, rowsOf, typedDate, typedNumber } from "./import-rows.ts";
+import { decimalText, headersOf, rowsOf, typedDate, typedExamples, typedNumber } from "./import-rows.ts";
 import type { ImportColumn } from "./import-types.ts";
 import type { SheetCell, SheetContents } from "./xlsx-read.ts";
 
@@ -25,6 +25,7 @@ const columns: readonly ImportColumn[] = [
     ],
   },
   { name: "partnerId", label: "Partner", type: "int", textName: "partner" },
+  { name: "data", label: "Data", type: "json" },
 ];
 
 const number = (digits: string): SheetCell => ({ number: digits });
@@ -33,6 +34,17 @@ const one = (column: string, cell: SheetCell, culture = "de") => {
   const result = rowsOf(sheet(["Code", column], ["x", cell]), columns, culture, t);
   return result.errors[0]?.message ?? result.rows[0];
 };
+
+describe("a cell of a JSON column", () => {
+  it("is the JSON text of an object", () => {
+    expect(one("Data", ' {"a": 1} ')).toEqual({ code: "x", data: { a: 1 } });
+    expect(one("Data", "[1]")).toBe("shell.validation.jsonObject");
+    expect(one("Data", "not json")).toBe("shell.validation.json");
+    expect(one("Data", '{"a":"\\u0000"}')).toBe("shell.validation.jsonCharacter");
+    expect(one("Data", `${'{"a":'.repeat(33)}1${"}".repeat(33)}`)).toBe("shell.validation.jsonDepth");
+    expect(one("Data", number("1"))).toBe("json");
+  });
+});
 
 describe("the headers", () => {
   const read = (...header: SheetCell[]) => rowsOf(sheet(header, ["a", "b", "c"]), columns, "en", t).problems;
@@ -159,4 +171,23 @@ it("keeps what each cell holds as the person typed it, cut when long and empty w
     { code: "a" },
   ]);
   expect(result.errors).toEqual([{ row: 2, column: "Count", value: "1,5", message: "integer" }]);
+});
+
+describe("the examples of a refusal", () => {
+  it("are themselves read, in every language of the kit", () => {
+    for (const culture of ["en", "cs", "de", "es", "fr", "it", "ja", "nl", "pl", "pt-BR", "sk", "zh-Hans"]) {
+      const examples = typedExamples(culture);
+      expect(typedNumber(examples.integer, culture), `${culture} ${examples.integer}`).toBe("1200");
+      expect(typedNumber(examples.decimal, culture), `${culture} ${examples.decimal}`).toBe("1234.5");
+      expect(typedDate(examples.date, culture), `${culture} ${examples.date}`).toMatchObject({
+        year: 2026,
+        month: 3,
+        day: 25,
+      });
+      expect(typedDate(examples.datetime, culture), `${culture} ${examples.datetime}`).toMatchObject({
+        hour: 14,
+        minute: 30,
+      });
+    }
+  });
 });

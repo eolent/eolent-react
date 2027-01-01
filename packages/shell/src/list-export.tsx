@@ -39,6 +39,18 @@ function propertyOf(row: object, id: string): unknown {
     );
 }
 
+// A spreadsheet keeps 15 digits of a number.
+const exact = 1e15;
+
+/**
+ * A whole number of up to 64 bits for the file of a list, which the API may send as a string of its digits: a number while a spreadsheet keeps every digit, so that it sorts and adds, else the digits as text. Nothing for an empty value.
+ */
+export function wholeNumberCell(value: unknown): number | string | undefined {
+  if (typeof value === "number") return Math.abs(value) < exact ? value : String(value);
+  if (typeof value !== "string" || value === "") return undefined;
+  return /^-?\d+$/.test(value) && Math.abs(Number(value)) < exact ? Number(value) : value;
+}
+
 /**
  * What a column's cell holds in the file. A column that says so (`value`) decides. Otherwise a date, a number or a yes/no is the property itself, so that Excel can sort and add it; then the text the cell shows, when it is plain text (a
  * status in the reader's words); then the property as text.
