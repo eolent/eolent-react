@@ -60,6 +60,8 @@ export function ProblemAlert(props: {
   readonly problem: Problem;
   readonly onRetry?: () => void;
   readonly allItems?: boolean;
+  /** The fields the form renders: the message of any other field is shown here. */
+  readonly shownFields?: readonly string[];
 }): ReactNode {
   const t = useT();
   const { problem } = props;
@@ -80,9 +82,11 @@ export function ProblemAlert(props: {
     <Alert variant="destructive" ref={ref}>
       <AlertTitle>{problemTitle(problem, t)}</AlertTitle>
       {detail === undefined ? null : <AlertDescription>{detail}</AlertDescription>}
-      {itemDetails(problem, props.allItems === true ? "all" : "withoutField").map((item) => (
-        <AlertDescription key={item}>{item}</AlertDescription>
-      ))}
+      {itemDetails(problem, props.allItems === true ? "all" : "withoutField", props.shownFields).map(
+        (item) => (
+          <AlertDescription key={item}>{item}</AlertDescription>
+        ),
+      )}
       {problem.traceId === "" ? null : (
         <AlertDescription
           action={

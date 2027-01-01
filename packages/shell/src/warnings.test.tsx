@@ -174,6 +174,14 @@ describe("the question about warnings", () => {
     expect(sent.map((s) => s.confirm)).toEqual([null, "k3"]);
   });
 
+  it("shows in the form the message of a field the form does not render", async () => {
+    const { client } = backend({ ...won, pointer: "/owner" }, undefined);
+    show(section(client, () => undefined));
+    await rename();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("The thing is won.")).toBeTruthy();
+  });
+
   it("shows the message of a refused field where there is no form", async () => {
     const { client } = backend(taken, undefined);
     show(

@@ -68,8 +68,20 @@ export function WarningsQuestion(): ReactNode {
   );
 }
 
-/** The messages of the items of a refusal, each once: all of them, or only those that no field of a form shows. */
-export function itemDetails(problem: Problem, which: "all" | "withoutField"): readonly string[] {
+/** Whether a form with these fields shows the message of this field or of a part of one (`addresses/0/city`). */
+export function shownByField(field: string, shown: readonly string[]): boolean {
+  return shown.some((name) => field === name || field.startsWith(`${name}/`));
+}
+
+/**
+ * The messages of the items of a refusal, each once: all of them, or only those that no field of a form shows. With `shown` (the fields the form renders), an item of another field is one that no field shows; without it,
+ * every item that names a field is taken as shown.
+ */
+export function itemDetails(
+  problem: Problem,
+  which: "all" | "withoutField",
+  shown?: readonly string[],
+): readonly string[] {
   if (problem.code !== "Eolent.Validation") {
     return [];
   }
@@ -81,11 +93,16 @@ export function itemDetails(problem: Problem, which: "all" | "withoutField"): re
   return [
     ...new Set(
       items.flatMap((item) =>
-        item.detail === undefined ||
-        (which === "withoutField" && (item.pointer !== undefined || item.parameter !== undefined))
-          ? []
-          : [item.detail],
+        item.detail === undefined || (which === "withoutField" && atField(item, shown)) ? [] : [item.detail],
       ),
     ),
   ];
+}
+
+function atField(
+  item: { readonly pointer?: string; readonly parameter?: string },
+  shown: readonly string[] | undefined,
+): boolean {
+  const field = item.pointer === undefined ? item.parameter : item.pointer.replace(/^\//, "");
+  return field !== undefined && (shown === undefined || shownByField(field, shown));
 }
