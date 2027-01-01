@@ -53,7 +53,9 @@ export function localizedText<K extends string>(
   >,
   property: K,
 ): string {
-  return record.localized?.[property] ?? record[property] ?? "";
+  // An empty translation is no translation.
+  const text = record.localized?.[property];
+  return text === undefined || text === "" ? (record[property] ?? "") : text;
 }
 
 /**
@@ -110,8 +112,11 @@ export function TranslatedFields(props: {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const others = props.languages?.slice(1) ?? [];
   const errors = fieldErrors(props.problem);
-  const refused = Object.keys(errors).find((field) => field.startsWith("translations/"));
-  const refusedLanguage = others.find((language) => refused?.split("/")[1] === language);
+  // The first refusal that is about a language offered here: one about another text must not hide it.
+  const refusedLanguage = Object.keys(errors)
+    .filter((field) => field.startsWith("translations/"))
+    .map((field) => field.split("/")[1] ?? "")
+    .find((tag) => others.includes(tag));
   // Each refusal chooses its language once; the person may then look at another one.
   useEffect(() => {
     if (refusedLanguage !== undefined) {

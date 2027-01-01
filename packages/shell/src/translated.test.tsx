@@ -36,6 +36,31 @@ describe("the texts of the other languages", () => {
     expect([...choice.options].map((o) => o.textContent)).toEqual(["English", "German"]);
   });
 
+  it("chooses the language of a refused text, also after a refusal of a language it does not offer", () => {
+    render(
+      <TranslatedFields
+        idPrefix="product"
+        languages={["cs", "en", "de"]}
+        specs={[{ name: "name", label: "Name" }]}
+        main={{ name: "Židle" }}
+        value={{}}
+        onChange={() => undefined}
+        problem={{
+          type: "about:blank",
+          title: "Validation failed",
+          status: 400,
+          code: "Eolent.Validation.Failed",
+          traceId: "t",
+          errors: [
+            { code: "Eolent.Validation.Required", pointer: "/translations/cs/name" },
+            { code: "Eolent.Validation.TooLong", pointer: "/translations/de/name" },
+          ] as unknown as Record<string, never>[],
+        }}
+      />,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>("Language").value).toBe("de");
+  });
+
   it("shows nothing when the tenant keeps one language", () => {
     render(<Form languages={["cs"]} start={{}} />);
     expect(screen.queryByLabelText("Language")).toBeNull();
@@ -55,5 +80,6 @@ describe("the texts of the other languages", () => {
       "Chair",
     );
     expect(localizedText({ name: "Židle" }, "name")).toBe("Židle");
+    expect(localizedText({ name: "Židle", localized: { name: "" } }, "name")).toBe("Židle");
   });
 });
