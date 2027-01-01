@@ -186,9 +186,10 @@ describe("the question about warnings", () => {
     const { client } = backend(taken, undefined, { code: "A.Thing.Closed", detail: "The thing is closed." });
     show(section(client, () => undefined));
     await rename();
-    const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText("The thing is closed.")).toBeTruthy();
-    expect(within(alert).queryByText("Another thing has this name.")).toBeNull();
+    // The field has its own alert; the form's alert has the message that no field shows.
+    const closed = await screen.findByText("The thing is closed.");
+    expect(closed.closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getAllByText("Another thing has this name.")).toHaveLength(1);
   });
 
   it("shows the message of a refused field where there is no form", async () => {
