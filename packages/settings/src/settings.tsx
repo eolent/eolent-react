@@ -233,7 +233,14 @@ function SettingRow(props: {
   return (
     <TableRow>
       <TableCell>
-        <Code size="sm">{setting.name}</Code>
+        <Stack gap="xs">
+          <Code size="sm">{setting.name}</Code>
+          {setting.name === "Localization.ContentLanguages" ? (
+            <Text size="sm" tone="muted">
+              {t("settings.contentLanguages.note")}
+            </Text>
+          ) : null}
+        </Stack>
       </TableCell>
       <TableCell>
         <TypeLabel valueType={setting.valueType} />
