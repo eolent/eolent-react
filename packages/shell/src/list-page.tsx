@@ -12,6 +12,7 @@ import type { GridFilterKey, GridQuery } from "./grid.ts";
 import { useT } from "./i18n.tsx";
 import { defaultExportLimit, useListExport } from "./list-export.tsx";
 import { ListImport } from "./list-import.tsx";
+import { OpenedRecord } from "./opened-record.tsx";
 import type { ImportDescription } from "./import-types.ts";
 import type { NamesReader } from "./names.ts";
 import { ProblemAlert } from "./problem.tsx";
@@ -192,9 +193,16 @@ export function useListPage<T extends object, const S extends string, const F ex
     ...(options.defaultSort === undefined ? {} : { defaultSort: options.defaultSort }),
   });
   const [selected, setSelected] = useSelectedRecord(options.base);
+  // Pressing the name of the record that is already open shows it again.
+  const [reveal, setReveal] = useState(0);
   // The columns and the screen's load are read through refs: a caller's inline function is new on every render, and the list must reload only when the query or `deps` change.
   const select = useRef(setSelected);
-  select.current = setSelected;
+  select.current = (id) => {
+    if (id !== undefined && id === selected) {
+      setReveal((count) => count + 1);
+    }
+    setSelected(id);
+  };
   const latest = useRef({ load: options.load, grid });
   latest.current = { load: options.load, grid };
   const list = useList(
@@ -212,6 +220,9 @@ export function useListPage<T extends object, const S extends string, const F ex
     },
     [grid.key, ...(options.deps ?? [])],
   );
+  // True from the first answer of the list on: before it, the rows would still push an open record further down.
+  const listed = useRef(false);
+  listed.current ||= !list.loading;
   const { columns: given } = options;
   const columns = useMemo(
     () =>
@@ -306,7 +317,9 @@ export function useListPage<T extends object, const S extends string, const F ex
       detail={
         <>
           {selected === undefined || options.detail === undefined ? null : (
-            <PageDetail key={selected}>{options.detail(selected, close, controls)}</PageDetail>
+            <OpenedRecord key={selected} ready={listed.current} reveal={reveal}>
+              {options.detail(selected, close, controls)}
+            </OpenedRecord>
           )}
           {options.dialogs?.(controls)}
           {exportable ? exported.dialog : null}
@@ -362,11 +375,6 @@ export function useListPage<T extends object, const S extends string, const F ex
     </Page>
   );
   return { element, items: list.items, reload: list.reload, selected, setSelected, grid };
-}
-
-// A boundary for the key: the open record mounts afresh for each id, so it never shows the previous one while the next loads.
-function PageDetail(props: { readonly children: ReactNode }): ReactNode {
-  return props.children;
 }
 
 /** A list page for a screen that needs nothing back from it; see {@link useListPage}. */

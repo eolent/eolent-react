@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Reanudar",
   "jobs.action.resume.done":
     "La programación vuelve a ejecutarse. Las ejecuciones que se perdieron durante la pausa no se ejecutan.",
+  "jobs.schedule.queue": "Ejecuta lo que añade la aplicación",
+  "jobs.run.addedAt": "Añadida",
+  "jobs.run.key": "Clave",
+  "jobs.run.actions": "Acciones",
+  "jobs.action.retry": "Ejecutar de nuevo",
+  "jobs.action.retry.of": "Ejecutar de nuevo la entrada {key}",
+  "jobs.action.retry.done": "La entrada se ejecutará de nuevo",
+  "jobs.action.retryFailed": "Ejecutar de nuevo todas las fallidas",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Ninguna entrada había fallado.} one {# entrada fallida se ejecutará de nuevo.} many {# entradas fallidas se ejecutarán de nuevo.} other {# entradas fallidas se ejecutarán de nuevo.}}",
+  "jobs.action.pause.queueDone":
+    "En pausa. Las entradas nuevas esperan hasta que reanude; una ejecución en curso continúa.",
+  "jobs.action.resume.queueDone": "Reanudada. Las entradas que esperaban se ejecutan ahora.",
 };
 export default messages;

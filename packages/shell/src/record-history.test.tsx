@@ -83,6 +83,16 @@ describe("RecordHistory", () => {
     expect(row).not.toContain("→");
   });
 
+  it("shows no value of a secret field, also one the server did not redact", async () => {
+    show([entry({ id: "1", changes: [{ path: "/apiKey", old: "abc123", new: "def456" }] })], {
+      fields: [{ name: "apiKey", label: "Key", secret: true }],
+    });
+    const [row] = await rows();
+    expect(row).toContain("KeyValue hidden");
+    expect(row).not.toContain("abc123");
+    expect(row).not.toContain("def456");
+  });
+
   it("shows a create with the new values only and without the bookkeeping of the record", async () => {
     show([
       entry({

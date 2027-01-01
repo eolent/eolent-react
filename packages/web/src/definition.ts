@@ -165,6 +165,11 @@ export interface EntityDefinition {
   readonly createdAt?: boolean;
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
+  /**
+   * Version 2: other entities of the module whose records include these, under the same id (an imported record that is also in an entity over its first table alone: a sales order and the sale it is).
+   * The sections of the entities that refer to one of them are put under this entity's record too.
+   */
+  readonly sameRecordAs?: readonly string[];
   /** With `import`: the wire name of the field that tells records apart, whose existing rows the import skips. Left out for an entity without a key: sending a file again then creates its rows again. */
   readonly importKey?: string;
 }
@@ -504,6 +509,14 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  if (d.sameRecordAs !== undefined) {
+    if (
+      !Array.isArray(d.sameRecordAs) ||
+      !(d.sameRecordAs as unknown[]).every((name) => typeof name === "string" && pascal.test(name))
+    )
+      problem("sameRecordAs must be a list of PascalCase entity names");
+    if (!v2) problem("sameRecordAs needs definitionVersion 2");
+  }
   // Only a table of another application lacks the column, and such an entity is not soft-deletable (hub ADR 0039).
   if (d.createdAt === false && d.softDelete === true) problem("softDelete needs records with createdAt");
   if (d.listFilters !== undefined && typeof d.listFilters !== "boolean")
