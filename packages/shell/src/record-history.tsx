@@ -131,7 +131,7 @@ export function RecordHistory(props: RecordHistoryProps): ReactNode {
     }
     // The other values of the same side are given too: an amount may take its currency from one of them.
     const record = Object.fromEntries(all.map((other) => [other.path.slice(1), other[side]]));
-    return <RecordValue spec={{ ...spec, secret: false }} record={{ ...record, [spec.name]: raw }} />;
+    return <RecordValue spec={spec} record={{ ...record, [spec.name]: raw }} />;
   };
 
   const changeOf = (entry: HistoryEntry, change: HistoryChange, fields: readonly FieldSpec[]): ReactNode => {
@@ -140,7 +140,8 @@ export function RecordHistory(props: RecordHistoryProps): ReactNode {
     const all = entry.changes ?? [];
     return (
       <Detail key={change.path} label={spec?.label ?? name}>
-        {change.redacted === true ? (
+        {/* A secret is not shown here either, also where the server did not redact it. */}
+        {change.redacted === true || spec?.secret === true ? (
           <Text as="span" tone="muted">
             {t("shell.history.hidden")}
           </Text>
