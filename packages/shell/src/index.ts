@@ -36,12 +36,23 @@ export type {
 } from "./list-import.tsx";
 export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
+export { RecordHistory } from "./record-history.tsx";
+export type {
+  HistoryChange,
+  HistoryEntry,
+  HistoryLines,
+  HistoryParty,
+  RecordHistoryProps,
+} from "./record-history.tsx";
 export { RecordFiles } from "./record-files.tsx";
 export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
 export { OwnerScopeFilter, OwnerSelect, useOwnerScope } from "./owner.tsx";
 export type { OwnerOption, OwnerScope } from "./owner.tsx";
+export { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
+export type { LineDraft, LinesPreview, LinesSpec, LinesState } from "./lines.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {
+  RecordLines,
   RecordAction,
   RecordAsk,
   RecordSectionProps,

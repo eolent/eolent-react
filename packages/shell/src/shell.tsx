@@ -30,6 +30,7 @@ import { useUnsavedRegistry } from "./unsaved.tsx";
 import { UserMenu } from "./user-menu.tsx";
 import { NewVersionNotice, useNewVersion } from "./version.tsx";
 import type { VersionCheck } from "./version.tsx";
+import { onMac } from "./platform.ts";
 
 export interface ShellProps {
   /** The routes and menu of the installed frontend modules. */
@@ -99,11 +100,6 @@ function componentKey(component: ComponentType): number {
     componentKeys.set(component, key);
   }
   return key;
-}
-
-/** Whether the shortcut hint is Cmd + K (Apple devices) rather than Ctrl + K; both open the palette. A best-effort guess from `navigator.platform` (deprecated, but the one source every browser has). */
-function onMac(): boolean {
-  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 }
 
 function isPlainClick(event: MouseEvent): boolean {

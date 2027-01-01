@@ -1,0 +1,96 @@
+{
+  "definitionVersion": 2,
+  "module": "Sales",
+  "entity": "Quote",
+  "plural": "Quotes",
+  "apiPath": "quotes",
+  "idParam": "quoteId",
+  "operationPrefix": "salesQuotes",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string",
+      "required": true,
+      "length": 100
+    },
+    {
+      "name": "note",
+      "type": "string",
+      "required": false,
+      "length": 100
+    }
+  ],
+  "create": true,
+  "update": true,
+  "delete": true,
+  "deletePermission": "Delete",
+  "references": {},
+  "lines": {
+    "entity": "QuoteLine",
+    "plural": "QuoteLines",
+    "apiPath": "quote-lines",
+    "parentProperty": "quoteId",
+    "operationPrefix": "salesQuoteLines",
+    "fields": [
+      {
+        "name": "description",
+        "type": "string",
+        "required": true,
+        "length": 100
+      },
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "unitPrice",
+        "type": "decimal",
+        "required": true
+      },
+      {
+        "name": "productId",
+        "type": "guid",
+        "required": false,
+        "reference": "Product"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": false,
+        "length": 100,
+        "values": [
+          "Goods",
+          "Work"
+        ],
+        "default": "Goods"
+      },
+      {
+        "name": "delivery",
+        "type": "date",
+        "required": false
+      }
+    ],
+    "references": {
+      "productId": {
+        "entity": "Product",
+        "apiPath": "products",
+        "idParam": "productId",
+        "display": "name",
+        "plural": "Products"
+      }
+    },
+    "computed": [
+      {
+        "name": "amount",
+        "type": "decimal"
+      }
+    ],
+    "totals": [
+      {
+        "name": "total",
+        "type": "decimal"
+      }
+    ]
+  }
+}
