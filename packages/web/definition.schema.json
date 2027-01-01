@@ -274,7 +274,7 @@
           "description": "The name on the wire (camelCase)."
         },
         "type": {
-          "enum": ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid"]
+          "enum": ["string", "int", "long", "decimal", "bool", "date", "datetime", "guid", "json"]
         },
         "required": {
           "type": "boolean"
@@ -282,7 +282,7 @@
         "length": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest text of a string field."
+          "description": "The longest text of a string field; of a json field, the most characters its value takes without white space."
         },
         "long": {
           "type": "boolean",

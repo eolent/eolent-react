@@ -194,6 +194,15 @@ const messages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Voer een getal in, bijvoorbeeld 12,50.",
   "shell.validation.email": "Voer een e-mailadres in, bijvoorbeeld naam@example.com.",
   "shell.validation.guid": "Voer een identificatiecode in van de vorm 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json": "Dit is geen geldige JSON. Controleer de accolades, aanhalingstekens en komma's.",
+  "shell.validation.jsonObject": "Voer een JSON-object in: namen en waarden tussen accolades.",
+  "shell.validation.jsonDepth": "Gebruik hoogstens {max} niveaus van nesting.",
+  "shell.validation.jsonCharacter": "Verwijder het teken U+0000.",
+  "shell.validation.jsonLength": "Gebruik hoogstens {max} tekens, spaties en regeleinden niet meegeteld.",
+  "shell.code.expand": "Uitvouwen",
+  "shell.code.copy": "Kopiëren",
+  "shell.code.copied": "Gekopieerd",
+  "shell.code.done": "Gereed",
   "shell.palette.open": "Ga naar…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -268,7 +277,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "Het bestand heeft {count} rijen en de limiet is {limit}. Splits het in kleinere bestanden.",
   "shell.import.problem.tooLarge": "Het bestand is te groot. Splits het in kleinere bestanden.",
-  "shell.import.problem.unreadable": "Het bestand kon niet worden gelezen. Is het een Excel-bestand (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Het bestand kon niet worden gelezen. Sla het op als Excel-werkmap (.xlsx) en kies het opnieuw.",
+  "shell.import.problem.csv":
+    "Een .csv-bestand kan niet worden geïmporteerd. Sla het op als Excel-werkmap (.xlsx) en kies het opnieuw.",
+  "shell.import.problem.notXlsx":
+    "Dit is geen Excel-werkmap (.xlsx). Sla het bestand op als Excel-werkmap (.xlsx) en kies het opnieuw.",
   "shell.import.problem.forbidden": "U mag niet in deze lijst importeren.",
   "shell.import.problem.serverLimit":
     "De server neemt minder rijen tegelijk aan dan dit bestand heeft. Splits het in kleinere bestanden.",
@@ -284,14 +298,20 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.dateAsText": "De cel bevat een datum waar tekst hoort. Maak de kolom op als tekst.",
   "shell.import.cell.option": "Gebruik een van: {options}.",
   "shell.import.cell.guid": "Geen identificatie.",
+  "shell.import.cell.json": "Dit is geen JSON-object.",
   "shell.import.cell.bool": "Schrijf {yes} of {no}.",
-  "shell.import.cell.integer": "Geen geheel getal.",
-  "shell.import.cell.decimal": "Geen getal dat op één manier te lezen is.",
-  "shell.import.cell.date": "Geen datum, of op twee manieren te lezen. Schrijf hem als 2026-03-04.",
-  "shell.import.cell.datetime": "Geen datum met tijd. Schrijf hem als 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Geen geheel getal. Schrijf het bijvoorbeeld zo: {example}.",
+  "shell.import.cell.decimal":
+    "Geen getal dat maar op één manier te lezen is. Schrijf het bijvoorbeeld zo: {example}.",
+  "shell.import.cell.date":
+    "Geen datum, of op twee manieren te lezen. Schrijf het bijvoorbeeld zo: {example} of 2026-03-25.",
+  "shell.import.cell.datetime": "Geen datum met tijd. Schrijf het bijvoorbeeld zo: {example}.",
   "shell.import.code.required": "Deze waarde is verplicht.",
   "shell.import.code.invalid": "De waarde is niet geldig.",
   "shell.import.code.duplicate": "Dit record bestaat al of staat twee keer in het bestand.",
+  "shell.import.code.duplicateRows":
+    "De rijen {rows} van het bestand zijn hetzelfde record. Houd er hooguit één over.",
+  "shell.import.code.exists": "Er bestaat al een record met deze waarde.",
   "shell.import.code.ambiguous": "Meer dan één record komt overeen. Schrijf de sleutel ervan.",
   "shell.import.code.unknown": "Geen record of waarde komt overeen.",
 };

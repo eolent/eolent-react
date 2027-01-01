@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
-import { screenFiles } from "./screens.ts";
+import { screenFiles, typedSample } from "./screens.ts";
 import { sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
@@ -155,5 +155,22 @@ describe("a moment in a list", () => {
     expect(text).toContain("const dateTime = useDateTime();");
     expect(text).toContain("cell: (product) => dateTime(textOf(product.soldAt)),");
     expect(page(product)).not.toContain("useDateTime");
+  });
+});
+
+describe("the e-mail a generated test types", () => {
+  it.each([100, 18, 17, 6, 5])("fits a field of %i characters and is an address to the form", (length) => {
+    const typed = typedSample({ name: "email", type: "string", required: true, length });
+    expect(typed.length).toBeLessThanOrEqual(length);
+    // The rule of the shell's forms (`emailPattern` in packages/shell/src/forms.tsx).
+    expect(typed).toMatch(/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/);
+  });
+});
+
+describe("the generated test of a search box", () => {
+  it("imports what it uses where the entity is read-only and refers to nothing", () => {
+    const files = screenFiles(parseDefinition({ ...product, search: true, create: false, update: false }));
+    const test = files.find((file) => file.path.endsWith("product.test.tsx"))?.text ?? "";
+    expect(test).toContain("cleanup, fireEvent, render, screen, waitFor");
   });
 });

@@ -24,6 +24,7 @@ export type { CollectionActionProps } from "./collection-action.tsx";
 export { useBulkAccess } from "./list-bulk.tsx";
 export type { BulkAccess, BulkAnswer, BulkDescription, BulkError, BulkItem } from "./list-bulk.tsx";
 export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
+export { wholeNumberCell } from "./list-export.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
 export { ImportSettingsProvider, ListImport, defaultImportLimit } from "./list-import.tsx";
 export type {
