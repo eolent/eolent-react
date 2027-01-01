@@ -248,6 +248,12 @@ describe("the public address of a picture", () => {
     });
   });
 
+  it("is no link where the address is not one of the web", async () => {
+    show({}, [{ ...picture, publicUrl: "javascript:alert(1)" }]);
+    expect(await screen.findByText("javascript:alert(1)")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "Public address of shop.jpg" })).toBeNull();
+  });
+
   it("is shown to whoever sees the files, and taken back only where that is offered", async () => {
     const published = { ...picture, publicUrl: "/api/v1/public-images/abc" };
     show({}, [published]);

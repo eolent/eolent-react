@@ -78,6 +78,16 @@ interface Sending {
   readonly problem: Problem | undefined;
 }
 
+/** The published copy is linked only at an address of the web: a relative one, or http and https, never one a click would run. */
+function isLinkable(address: string): boolean {
+  try {
+    const { protocol } = new URL(address, window.location.href);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 const units = ["B", "KB", "MB", "GB"] as const;
 
 /** `1.5 MB`: a size in the unit that reads best, in the reader's number format. */
@@ -350,14 +360,18 @@ export function RecordFiles(props: RecordFilesProps): ReactNode {
                   <TableCell>
                     {file.publicUrl ? (
                       <Inline gap="sm" wrap>
-                        <Link
-                          href={file.publicUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={t("shell.files.publicAddressLabel", { name: file.name })}
-                        >
-                          {t("shell.files.publicAddress")}
-                        </Link>
+                        {isLinkable(file.publicUrl) ? (
+                          <Link
+                            href={file.publicUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={t("shell.files.publicAddressLabel", { name: file.name })}
+                          >
+                            {t("shell.files.publicAddress")}
+                          </Link>
+                        ) : (
+                          file.publicUrl
+                        )}
                         {props.unpublish !== undefined && (
                           <Button
                             variant="outline"
