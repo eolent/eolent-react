@@ -63,6 +63,7 @@ export type {
   DataGridProps,
   GridColumn,
   GridFilter,
+  GridFilterControl,
   GridFilters,
   GridSort,
   GridValue,

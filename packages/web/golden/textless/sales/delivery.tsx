@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
-import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
+import { Fields, FormActions, PickerFilter, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
 import { Button, Dialog, Stack } from "@eolent/ui";
+import type { GridFilterControl } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
@@ -73,6 +74,7 @@ export function DeliveryPage(): ReactNode {
   const orderLineNamesRef = useRef<(id: string) => string>(() => "");
   const orderLineNames = useCallback((id: string): string => orderLineNamesRef.current(id), []);
   const orderLineNamesReader = useOrderLineNamesReader();
+  const readsOrderLines = usePermission("Sales.OrderLines.Read");
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -100,6 +102,26 @@ export function DeliveryPage(): ReactNode {
         {
           id: "orderLineId",
           header: t("sales.delivery.field.orderLineId"),
+          ...(readsOrderLines
+            ? {
+                filter: {
+                  kind: "custom" as const,
+                  render: (control: GridFilterControl) => (
+                    <PickerFilter>
+                      <OrderLinePicker
+                        id="filter-orderLineId"
+                        label={control.label}
+                        searchLabel={control.label}
+                        moreLabel={t("shell.grid.more")}
+                        value={control.value}
+                        onChange={control.onChange}
+                        emptyLabel={t("shell.grid.any")}
+                      />
+                    </PickerFilter>
+                  ),
+                },
+              }
+            : {}),
           cell: (delivery) =>
             textOf(delivery.orderLineId) === "" ? "" : (
               <Allowed permission="Sales.OrderLines.Read" fallback={orderLineNames(textOf(delivery.orderLineId))}>
@@ -111,7 +133,7 @@ export function DeliveryPage(): ReactNode {
         },
         { id: "createdAt", header: t("shell.grid.created"), cell: (delivery) => date(delivery.createdAt) },
       ]),
-    [declared, t, date, orderLineNames],
+    [declared, t, date, orderLineNames, readsOrderLines],
   );
   const page = useListPage<DeliveryRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("sales.delivery.title"),

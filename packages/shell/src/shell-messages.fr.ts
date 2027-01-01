@@ -5,6 +5,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header} : de",
   "shell.grid.to": "{header} : à",
   "shell.grid.any": "Tous",
+  "shell.grid.more": "Continuez à saisir pour affiner la liste.",
   "shell.grid.columns": "Colonnes",
   "shell.grid.created": "Créé le",
   "shell.grid.clear": "Effacer les filtres",
@@ -42,12 +43,30 @@ const messages: Readonly<Record<string, string>> = {
   "shell.files.removeLabel": "Retirer {name}",
   "shell.files.removeTitle": "Retirer {name} ?",
   "shell.files.removeDetail": "Le fichier est retiré de cet enregistrement.",
+  "shell.files.publish": "Publier",
+  "shell.files.publishLabel": "Publier {name}",
+  "shell.files.publishTitle": "Publier {name} ?",
+  "shell.files.publishDetail":
+    "Toute personne qui a l’adresse voit cette image sans se connecter. Une copie sans les données de l’appareil photo, comme le lieu, est publiée.",
+  "shell.files.published": "{name} est publié",
+  "shell.files.publicAddress": "Adresse publique",
+  "shell.files.publicAddressLabel": "Adresse publique de {name}",
+  "shell.files.unpublish": "Retirer",
+  "shell.files.unpublishLabel": "Retirer l’adresse publique de {name}",
+  "shell.files.unpublishTitle": "Retirer l’adresse publique de {name} ?",
+  "shell.files.unpublishDetail":
+    "L’adresse cesse de fonctionner. Un navigateur ou un proxy peut garder l’image un moment, une heure sauf réglage contraire de l’application.",
+  "shell.files.unpublished": "L’adresse publique de {name} est retirée",
+  "shell.files.public": "Public",
   "shell.files.removed": "{name} retiré",
   "shell.files.added": "{name} ajouté",
   "shell.files.sending": "Envoi de {name} : {percent} %",
   "shell.files.cancel": "Annuler",
   "shell.files.failed": "{name} n’a pas été ajouté",
   "shell.files.dismiss": "Ignorer",
+  "shell.translations.language": "Langue",
+  "shell.translations.missing": "{language} (manquant)",
+  "shell.translations.main": "Les champs ci-dessus sont dans la langue principale ({language}).",
   "shell.files.atCreation": "Fichiers à ajouter une fois l’enregistrement sauvegardé (facultatif)",
   "shell.files.sendingAtCreation": "Ajout des fichiers au nouvel enregistrement…",
   "shell.files.removeChosenLabel": "Ne pas ajouter {name}",
@@ -111,6 +130,50 @@ const messages: Readonly<Record<string, string>> = {
   "shell.deleted.purge.detail":
     "L'enregistrement est supprimé pour toujours, avec ses fichiers. Il ne pourra pas être récupéré.",
   "shell.deleted.purge.confirm": "Purger définitivement",
+  "shell.bulk.select": "Sélection",
+  "shell.bulk.selectRow": "Sélectionner {name}",
+  "shell.bulk.selectAll": "Tout sélectionner",
+  "shell.bulk.group": "Enregistrements sélectionnés",
+  "shell.bulk.selected": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
+  "shell.bulk.clear": "Effacer la sélection",
+  "shell.bulk.delete": "Supprimer",
+  "shell.bulk.change": "Modifier…",
+  "shell.bulk.tooMany": "Au plus {limit} enregistrements à la fois.",
+  "shell.bulk.delete.title":
+    "{count, plural, one {Supprimer # enregistrement ?} other {Supprimer # enregistrements ?}}",
+  "shell.bulk.delete.soft":
+    "Ils sont supprimés ensemble : si l’un ne peut pas l’être, aucun ne l’est. Ils peuvent être restaurés depuis la vue Supprimés.",
+  "shell.bulk.delete.hard":
+    "Ils sont supprimés ensemble et définitivement : si l’un ne peut pas l’être, aucun ne l’est.",
+  "shell.bulk.delete.done":
+    "{count, plural, one {# enregistrement supprimé} other {# enregistrements supprimés}}",
+  "shell.bulk.restore.title":
+    "{count, plural, one {Restaurer # enregistrement ?} other {Restaurer # enregistrements ?}}",
+  "shell.bulk.restore.done":
+    "{count, plural, one {# enregistrement restauré} other {# enregistrements restaurés}}",
+  "shell.bulk.allOrNone": "Tous ou aucun.",
+  "shell.bulk.change.title":
+    "{count, plural, one {Modifier # enregistrement} other {Modifier # enregistrements}}",
+  "shell.bulk.change.field": "Champ",
+  "shell.bulk.change.apply":
+    "{count, plural, one {Modifier # enregistrement} other {Modifier # enregistrements}}",
+  "shell.bulk.change.ask":
+    "{count, plural, one {Modifier # enregistrement ?} other {Modifier # enregistrements ?}}",
+  "shell.bulk.change.set":
+    "« {field} » reçoit la même valeur dans chacun. Si l’un ne peut pas être modifié, aucun ne l’est.",
+  "shell.bulk.change.clear":
+    "« {field} » est vidé dans chacun. Si l’un ne peut pas être modifié, aucun ne l’est.",
+  "shell.bulk.change.done":
+    "{count, plural, one {# enregistrement modifié} other {# enregistrements modifiés}}",
+  "shell.bulk.refused.title": "Rien n’a été modifié",
+  "shell.bulk.refused.detail":
+    "Non traités : {count, plural, one {# enregistrement} other {# enregistrements}} sur {total}.",
+  "shell.bulk.refused.more": "Plus d’enregistrements sont en erreur que ceux indiqués.",
+  "shell.bulk.refused.deselect": "Les désélectionner",
+  "shell.bulk.refused.dismiss": "Fermer",
+  "shell.bulk.error.notFound": "Il n’existe plus, ou vous ne pouvez pas le modifier.",
+  "shell.bulk.error.stale": "Quelqu’un d’autre l’a modifié depuis que vous l’avez vu.",
+  "shell.bulk.error.refused": "Refusé ({code}).",
   "shell.deleted.undo": "Annuler",
   "shell.deleted.none": "Aucun enregistrement supprimé.",
   "shell.deleted.banner.title": "Cet enregistrement a été supprimé",

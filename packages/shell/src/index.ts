@@ -21,6 +21,8 @@ export { declaredColumns, useGridLabels, useGridQuery } from "./grid.ts";
 export type { GridFilterKey, GridQuery, GridQueryOptions } from "./grid.ts";
 export { CollectionAction } from "./collection-action.tsx";
 export type { CollectionActionProps } from "./collection-action.tsx";
+export { useBulkAccess } from "./list-bulk.tsx";
+export type { BulkAccess, BulkAnswer, BulkDescription, BulkError, BulkItem } from "./list-bulk.tsx";
 export { ListPage, pageParameters, useListPage } from "./list-page.tsx";
 export { wholeNumberCell } from "./list-export.tsx";
 export type { ListPageControls, ListPageOptions, ListPageState, ListQuery } from "./list-page.tsx";
@@ -36,6 +38,8 @@ export type {
 } from "./list-import.tsx";
 export { FilesToAdd, useFilesAtCreation } from "./files-at-creation.tsx";
 export type { FilesAtCreation } from "./files-at-creation.tsx";
+export { TranslatedFields, localizedText, translationsPatch, useContentLanguages } from "./translated.tsx";
+export type { TranslatedSpec, Translations } from "./translated.tsx";
 export { RecordHistory } from "./record-history.tsx";
 export type {
   HistoryChange,

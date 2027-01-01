@@ -136,6 +136,12 @@
       "type": "boolean",
       "description": "Version 2: the records have a history (hub spec/history.md, the operation GET /api/v1/<plural>/{id}/history exists): the record's page gets a History part for a person who holds <Module>.<Plural>.ReadHistory."
     },
+    "bulk": {
+      "type": "object",
+      "description": "Version 2: several records at once (hub spec/many-rows.md): the list's rows can be chosen and then deleted, restored (with softDelete) or changed by a person who holds the permissions for many. change names the fields that one value can be given to in every chosen record.",
+      "additionalProperties": false,
+      "properties": { "change": { "type": "array", "items": { "type": "string" }, "uniqueItems": true } }
+    },
     "search": {
       "type": "boolean",
       "description": "Version 2: the list takes q together with its sort, filters and cursor: the screen of the list gets a search box."
@@ -152,6 +158,12 @@
     "createdAt": {
       "type": "boolean",
       "description": "false when the records carry no createdAt (an imported table without such a column): the list then has no Created column."
+    },
+    "columns": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "The columns of the list after the display field, in their order: names of fields and createdAt. The display field is always first, so naming it changes nothing; long text and JSON fields, and createdAt where createdAt is false, are refused. A list has a filter only on a column it shows. Left out, the list shows the first fields, then Created."
     },
     "listFilters": {
       "type": "boolean",

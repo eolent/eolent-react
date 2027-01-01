@@ -148,6 +148,11 @@ export interface EntityDefinition {
   /** Version 2: the entity's records have a history (hub `spec/history.md`, `eolent history add`): the detail gets a _History_ part, who changed the record, when and what, for a person who holds `<Module>.<Plural>.ReadHistory`. */
   readonly history?: boolean;
   /**
+   * Version 2: several records at once (hub `spec/many-rows.md`, `eolent entity add --bulk`): the list's rows can be chosen, and then deleted (where the entity has a `delete`), restored (with `softDelete`) and changed, by a person who
+   * holds the permissions for many. `change` names the fields that one value can be given to in every chosen record: those of the update without unique keys, secrets and lines.
+   */
+  readonly bulk?: { readonly change?: readonly string[] };
+  /**
    * Version 2: the entity's records are owned (`eolent entity add --owned person|department`). Its owner property (`ownerUserId` or `departmentId`) may stay among `fields`, where a backend wrote it before this block existed, or be left out: the screens
    * take it from here either way. A person-owned record shows its owner read-only; a department-owned one gets a department picker in its forms.
    */
@@ -158,6 +163,11 @@ export interface EntityDefinition {
   readonly externalChanges?: boolean;
   /** `false` when the records carry no `createdAt` (an imported table without such a column): the list then has no _Created_ column. */
   readonly createdAt?: boolean;
+  /**
+   * Version 2: the columns of the list after the display field, in their order: wire names of fields and `createdAt`. A list has a filter only on a column it shows.
+   * Left out, the list shows the first fields, then _Created_.
+   */
+  readonly columns?: readonly string[];
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
   /**
@@ -483,6 +493,20 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof d.history !== "boolean") problem("history must be true or false");
     if (!v2) problem("history needs definitionVersion 2");
   }
+  if (d.bulk !== undefined) {
+    if (!v2) problem("bulk needs definitionVersion 2");
+    const bulk = (typeof d.bulk === "object" && d.bulk !== null ? d.bulk : {}) as Record<string, unknown>;
+    if (typeof d.bulk !== "object" || d.bulk === null || Object.keys(bulk).some((key) => key !== "change"))
+      problem("bulk must be an object with at most change");
+    const change = bulk.change ?? [];
+    const names = new Set(
+      (Array.isArray(d.fields) ? (d.fields as Record<string, unknown>[]) : []).map((f) => f.name),
+    );
+    if (!Array.isArray(change) || change.some((name) => !names.has(name)))
+      problem("bulk.change must list names of fields");
+    else if (change.length > 0 && d.update !== true) problem("bulk.change needs an entity with an update");
+    if (d.delete !== true && d.update !== true) problem("bulk needs an entity with a delete or an update");
+  }
   if (d.import !== undefined) {
     if (typeof d.import !== "boolean") problem("import must be true or false");
     if (!v2) problem("import needs definitionVersion 2");
@@ -490,6 +514,25 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  if (d.columns !== undefined) {
+    const named = Array.isArray(d.fields) ? (d.fields as { name?: unknown }[]).map((f) => f.name) : [];
+    const names = d.columns as unknown[];
+    if (
+      !Array.isArray(d.columns) ||
+      !names.every((name) => name === "createdAt" || named.includes(name)) ||
+      new Set(names).size !== names.length
+    )
+      problem("columns must be a list of field names and createdAt, each once");
+    else {
+      // A name the list could not show would be dropped without a word.
+      const fields = Array.isArray(d.fields) ? (d.fields as FieldDefinition[]) : [];
+      const hidden = fields.filter((f) => !listed(f) && names.includes(f.name)).map((f) => f.name);
+      if (hidden.length > 0) problem(`columns names ${hidden.join(", ")}: long text and JSON are no columns`);
+      if (d.createdAt === false && names.includes("createdAt"))
+        problem("columns names createdAt, which records with createdAt false do not carry");
+    }
+    if (!v2) problem("columns needs definitionVersion 2");
+  }
   if (d.sameRecordAs !== undefined) {
     if (
       !Array.isArray(d.sameRecordAs) ||

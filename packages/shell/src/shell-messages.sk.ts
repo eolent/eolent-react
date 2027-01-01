@@ -5,6 +5,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header}: od",
   "shell.grid.to": "{header}: do",
   "shell.grid.any": "Ľubovoľný",
+  "shell.grid.more": "Píšte ďalej a zoznam sa zúži.",
   "shell.grid.columns": "Stĺpce",
   "shell.grid.created": "Vytvorené",
   "shell.grid.clear": "Zrušiť filtre",
@@ -42,12 +43,30 @@ const messages: Readonly<Record<string, string>> = {
   "shell.files.removeLabel": "Odobrať {name}",
   "shell.files.removeTitle": "Odobrať {name}?",
   "shell.files.removeDetail": "Súbor sa z tohto záznamu odoberie.",
+  "shell.files.publish": "Zverejniť",
+  "shell.files.publishLabel": "Zverejniť {name}",
+  "shell.files.publishTitle": "Zverejniť {name}?",
+  "shell.files.publishDetail":
+    "Kto pozná adresu, uvidí tento obrázok bez prihlásenia. Zverejní sa kópia bez údajov z fotoaparátu, napríklad o mieste.",
+  "shell.files.published": "Súbor {name} je zverejnený",
+  "shell.files.publicAddress": "Verejná adresa",
+  "shell.files.publicAddressLabel": "Verejná adresa súboru {name}",
+  "shell.files.unpublish": "Stiahnuť zverejnenie",
+  "shell.files.unpublishLabel": "Zrušiť verejnú adresu súboru {name}",
+  "shell.files.unpublishTitle": "Zrušiť verejnú adresu súboru {name}?",
+  "shell.files.unpublishDetail":
+    "Adresa prestane fungovať. Prehliadač alebo proxy si môžu obrázok chvíľu ponechať, hodinu, ak aplikácia nenastaví inak.",
+  "shell.files.unpublished": "Verejná adresa súboru {name} je zrušená",
+  "shell.files.public": "Verejne",
   "shell.files.removed": "{name}: odobrané",
   "shell.files.added": "{name}: pridané",
   "shell.files.sending": "Odosiela sa {name}: {percent} %",
   "shell.files.cancel": "Zrušiť",
   "shell.files.failed": "{name} sa nepodarilo pridať",
   "shell.files.dismiss": "Zavrieť",
+  "shell.translations.language": "Jazyk",
+  "shell.translations.missing": "{language} (chýba)",
+  "shell.translations.main": "Polia vyššie sú v hlavnom jazyku ({language}).",
   "shell.files.atCreation": "Súbory, ktoré sa pridajú po uložení záznamu (nepovinné)",
   "shell.files.sendingAtCreation": "Pridávajú sa súbory k novému záznamu…",
   "shell.files.removeChosenLabel": "Nepridávať {name}",
@@ -107,6 +126,49 @@ const messages: Readonly<Record<string, string>> = {
   "shell.deleted.purge.title": "Odstrániť tento záznam natrvalo?",
   "shell.deleted.purge.detail": "Záznam sa spolu so súbormi odstráni natrvalo a nemožno ho vrátiť.",
   "shell.deleted.purge.confirm": "Odstrániť natrvalo",
+  "shell.bulk.select": "Výber",
+  "shell.bulk.selectRow": "Vybrať {name}",
+  "shell.bulk.selectAll": "Vybrať všetko",
+  "shell.bulk.group": "Vybrané záznamy",
+  "shell.bulk.selected":
+    "{count, plural, one {# vybraný} few {# vybrané} many {# vybraného} other {# vybraných}}",
+  "shell.bulk.clear": "Zrušiť výber",
+  "shell.bulk.delete": "Odstrániť",
+  "shell.bulk.change": "Zmeniť…",
+  "shell.bulk.tooMany": "Naraz najviac {limit} záznamov.",
+  "shell.bulk.delete.title":
+    "{count, plural, one {Odstrániť # záznam?} few {Odstrániť # záznamy?} many {Odstrániť # záznamu?} other {Odstrániť # záznamov?}}",
+  "shell.bulk.delete.soft":
+    "Odstránia sa spolu: ak to pri jednom nejde, neodstráni sa žiadny. Dajú sa obnoviť v zobrazení Odstránené.",
+  "shell.bulk.delete.hard": "Odstránia sa spolu a natrvalo: ak to pri jednom nejde, neodstráni sa žiadny.",
+  "shell.bulk.delete.done":
+    "{count, plural, one {# záznam odstránený} few {# záznamy odstránené} many {# záznamu odstráneného} other {# záznamov odstránených}}",
+  "shell.bulk.restore.title":
+    "{count, plural, one {Obnoviť # záznam?} few {Obnoviť # záznamy?} many {Obnoviť # záznamu?} other {Obnoviť # záznamov?}}",
+  "shell.bulk.restore.done":
+    "{count, plural, one {# záznam obnovený} few {# záznamy obnovené} many {# záznamu obnoveného} other {# záznamov obnovených}}",
+  "shell.bulk.allOrNone": "Všetky, alebo žiadny.",
+  "shell.bulk.change.title":
+    "{count, plural, one {Zmeniť # záznam} few {Zmeniť # záznamy} many {Zmeniť # záznamu} other {Zmeniť # záznamov}}",
+  "shell.bulk.change.field": "Pole",
+  "shell.bulk.change.apply":
+    "{count, plural, one {Zmeniť # záznam} few {Zmeniť # záznamy} many {Zmeniť # záznamu} other {Zmeniť # záznamov}}",
+  "shell.bulk.change.ask":
+    "{count, plural, one {Zmeniť # záznam?} few {Zmeniť # záznamy?} many {Zmeniť # záznamu?} other {Zmeniť # záznamov?}}",
+  "shell.bulk.change.set":
+    "Pole „{field}“ dostane v každom rovnakú hodnotu. Ak to pri jednom nejde, nezmení sa žiadny.",
+  "shell.bulk.change.clear": "Pole „{field}“ sa v každom vymaže. Ak to pri jednom nejde, nezmení sa žiadny.",
+  "shell.bulk.change.done":
+    "{count, plural, one {# záznam zmenený} few {# záznamy zmenené} many {# záznamu zmeneného} other {# záznamov zmenených}}",
+  "shell.bulk.refused.title": "Nič sa nezmenilo",
+  "shell.bulk.refused.detail":
+    "Nepodarilo sa spracovať: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamov}} z {total}.",
+  "shell.bulk.refused.more": "Chyby má viac záznamov, než je uvedených.",
+  "shell.bulk.refused.deselect": "Zrušiť ich výber",
+  "shell.bulk.refused.dismiss": "Zavrieť",
+  "shell.bulk.error.notFound": "Záznam už neexistuje, alebo ho nesmiete meniť.",
+  "shell.bulk.error.stale": "Medzitým ho zmenil niekto iný.",
+  "shell.bulk.error.refused": "Odmietnuté ({code}).",
   "shell.deleted.undo": "Späť",
   "shell.deleted.none": "Žiadne odstránené záznamy.",
   "shell.deleted.banner.title": "Tento záznam bol odstránený",

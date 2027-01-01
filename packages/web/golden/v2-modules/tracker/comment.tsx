@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
-import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
+import { Fields, FormActions, PickerFilter, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
 import { Button, Dialog, Stack } from "@eolent/ui";
+import type { GridFilterControl } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
@@ -73,6 +74,7 @@ export function CommentPage(): ReactNode {
   const ticketNamesRef = useRef<(id: string) => string>(() => "");
   const ticketNames = useCallback((id: string): string => ticketNamesRef.current(id), []);
   const ticketNamesReader = useTicketNamesReader();
+  const readsTickets = usePermission("Tracker.Tickets.Read");
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -100,6 +102,26 @@ export function CommentPage(): ReactNode {
         {
           id: "ticketId",
           header: t("tracker.comment.field.ticketId"),
+          ...(readsTickets
+            ? {
+                filter: {
+                  kind: "custom" as const,
+                  render: (control: GridFilterControl) => (
+                    <PickerFilter>
+                      <TicketPicker
+                        id="filter-ticketId"
+                        label={control.label}
+                        searchLabel={control.label}
+                        moreLabel={t("shell.grid.more")}
+                        value={control.value}
+                        onChange={control.onChange}
+                        emptyLabel={t("shell.grid.any")}
+                      />
+                    </PickerFilter>
+                  ),
+                },
+              }
+            : {}),
           cell: (comment) =>
             textOf(comment.ticketId) === "" ? "" : (
               <Allowed permission="Tracker.Tickets.Read" fallback={ticketNames(textOf(comment.ticketId))}>
@@ -111,7 +133,7 @@ export function CommentPage(): ReactNode {
         },
         { id: "createdAt", header: t("shell.grid.created"), cell: (comment) => date(comment.createdAt) },
       ]),
-    [declared, t, date, ticketNames],
+    [declared, t, date, ticketNames, readsTickets],
   );
   const page = useListPage<CommentRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("tracker.comment.title"),

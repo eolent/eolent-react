@@ -5,6 +5,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header}: od",
   "shell.grid.to": "{header}: do",
   "shell.grid.any": "Dowolne",
+  "shell.grid.more": "Pisz dalej, aby zawęzić listę.",
   "shell.grid.columns": "Kolumny",
   "shell.grid.created": "Utworzono",
   "shell.grid.clear": "Wyczyść filtry",
@@ -42,12 +43,30 @@ const messages: Readonly<Record<string, string>> = {
   "shell.files.removeLabel": "Usuń {name}",
   "shell.files.removeTitle": "Usunąć {name}?",
   "shell.files.removeDetail": "Plik zostanie usunięty z tego rekordu.",
+  "shell.files.publish": "Opublikuj",
+  "shell.files.publishLabel": "Opublikuj {name}",
+  "shell.files.publishTitle": "Opublikować {name}?",
+  "shell.files.publishDetail":
+    "Każdy, kto ma adres, zobaczy ten obraz bez logowania. Publikowana jest kopia bez danych z aparatu, takich jak miejsce.",
+  "shell.files.published": "Plik {name} jest opublikowany",
+  "shell.files.publicAddress": "Adres publiczny",
+  "shell.files.publicAddressLabel": "Adres publiczny pliku {name}",
+  "shell.files.unpublish": "Wycofaj",
+  "shell.files.unpublishLabel": "Wycofaj adres publiczny pliku {name}",
+  "shell.files.unpublishTitle": "Wycofać adres publiczny pliku {name}?",
+  "shell.files.unpublishDetail":
+    "Adres przestanie działać. Przeglądarka lub serwer proxy mogą jeszcze przez chwilę przechowywać obraz, godzinę, jeśli aplikacja nie ustawi inaczej.",
+  "shell.files.unpublished": "Adres publiczny pliku {name} został wycofany",
+  "shell.files.public": "Publiczny",
   "shell.files.removed": "Usunięto {name}",
   "shell.files.added": "Dodano {name}",
   "shell.files.sending": "Wysyłanie {name}: {percent} %",
   "shell.files.cancel": "Anuluj",
   "shell.files.failed": "Nie dodano {name}",
   "shell.files.dismiss": "Zamknij",
+  "shell.translations.language": "Język",
+  "shell.translations.missing": "{language} (brak)",
+  "shell.translations.main": "Pola powyżej są w języku głównym ({language}).",
   "shell.files.atCreation": "Pliki do dodania po zapisaniu rekordu (opcjonalnie)",
   "shell.files.sendingAtCreation": "Dodawanie plików do nowego rekordu…",
   "shell.files.removeChosenLabel": "Nie dodawaj {name}",
@@ -108,6 +127,51 @@ const messages: Readonly<Record<string, string>> = {
   "shell.deleted.purge.title": "Usunąć ten rekord trwale?",
   "shell.deleted.purge.detail": "Rekord zostanie usunięty na zawsze razem z plikami. Nie można go odzyskać.",
   "shell.deleted.purge.confirm": "Usuń trwale",
+  "shell.bulk.select": "Wybór",
+  "shell.bulk.selectRow": "Zaznacz {name}",
+  "shell.bulk.selectAll": "Zaznacz wszystko",
+  "shell.bulk.group": "Zaznaczone rekordy",
+  "shell.bulk.selected":
+    "{count, plural, one {# zaznaczony} few {# zaznaczone} many {# zaznaczonych} other {# zaznaczonego}}",
+  "shell.bulk.clear": "Wyczyść zaznaczenie",
+  "shell.bulk.delete": "Usuń",
+  "shell.bulk.change": "Zmień…",
+  "shell.bulk.tooMany": "Naraz najwyżej {limit} rekordów.",
+  "shell.bulk.delete.title":
+    "{count, plural, one {Usunąć # rekord?} few {Usunąć # rekordy?} many {Usunąć # rekordów?} other {Usunąć # rekordu?}}",
+  "shell.bulk.delete.soft":
+    "Zostaną usunięte razem: jeśli jednego nie da się usunąć, nie zostanie usunięty żaden. Można je przywrócić w widoku Usunięte.",
+  "shell.bulk.delete.hard":
+    "Zostaną usunięte razem i na stałe: jeśli jednego nie da się usunąć, nie zostanie usunięty żaden.",
+  "shell.bulk.delete.done":
+    "{count, plural, one {Usunięto # rekord} few {Usunięto # rekordy} many {Usunięto # rekordów} other {Usunięto # rekordu}}",
+  "shell.bulk.restore.title":
+    "{count, plural, one {Przywrócić # rekord?} few {Przywrócić # rekordy?} many {Przywrócić # rekordów?} other {Przywrócić # rekordu?}}",
+  "shell.bulk.restore.done":
+    "{count, plural, one {Przywrócono # rekord} few {Przywrócono # rekordy} many {Przywrócono # rekordów} other {Przywrócono # rekordu}}",
+  "shell.bulk.allOrNone": "Wszystkie albo żaden.",
+  "shell.bulk.change.title":
+    "{count, plural, one {Zmień # rekord} few {Zmień # rekordy} many {Zmień # rekordów} other {Zmień # rekordu}}",
+  "shell.bulk.change.field": "Pole",
+  "shell.bulk.change.apply":
+    "{count, plural, one {Zmień # rekord} few {Zmień # rekordy} many {Zmień # rekordów} other {Zmień # rekordu}}",
+  "shell.bulk.change.ask":
+    "{count, plural, one {Zmienić # rekord?} few {Zmienić # rekordy?} many {Zmienić # rekordów?} other {Zmienić # rekordu?}}",
+  "shell.bulk.change.set":
+    "Pole „{field}” otrzyma w każdym tę samą wartość. Jeśli jednego nie da się zmienić, nie zmieni się żaden.",
+  "shell.bulk.change.clear":
+    "Pole „{field}” zostanie w każdym wyczyszczone. Jeśli jednego nie da się zmienić, nie zmieni się żaden.",
+  "shell.bulk.change.done":
+    "{count, plural, one {Zmieniono # rekord} few {Zmieniono # rekordy} many {Zmieniono # rekordów} other {Zmieniono # rekordu}}",
+  "shell.bulk.refused.title": "Nic nie zostało zmienione",
+  "shell.bulk.refused.detail":
+    "Nie udało się: {count, plural, one {# rekord} few {# rekordy} many {# rekordów} other {# rekordu}} z {total}.",
+  "shell.bulk.refused.more": "Błędy ma więcej rekordów, niż wymieniono.",
+  "shell.bulk.refused.deselect": "Odznacz je",
+  "shell.bulk.refused.dismiss": "Zamknij",
+  "shell.bulk.error.notFound": "Rekordu już nie ma albo nie wolno go zmieniać.",
+  "shell.bulk.error.stale": "Ktoś inny zmienił go w międzyczasie.",
+  "shell.bulk.error.refused": "Odrzucono ({code}).",
   "shell.deleted.undo": "Cofnij",
   "shell.deleted.none": "Brak usuniętych rekordów.",
   "shell.deleted.banner.title": "Ten rekord został usunięty",
