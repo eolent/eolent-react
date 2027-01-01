@@ -299,6 +299,7 @@ describe("definition.schema.json", () => {
         "importKey",
         "lines",
         "listFilters",
+        "sameRecordAs",
         "lookup",
         "owner",
         "search",
