@@ -295,6 +295,7 @@ describe("definition.schema.json", () => {
         "display",
         "externalChanges",
         "groups",
+        "history",
         "import",
         "importKey",
         "lines",
