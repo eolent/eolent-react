@@ -169,6 +169,10 @@
       "type": "boolean",
       "description": "false when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to."
     },
+    "menu": {
+      "type": "boolean",
+      "description": "false leaves the entity out of the menu: a table that others share and that people reach through them. Its page and its address stay."
+    },
     "sameRecordAs": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
@@ -289,6 +293,16 @@
         },
         "required": {
           "type": "boolean"
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28,
+          "description": "The decimal places of a decimal field; the screens write at least two of them (or all, when it has fewer). Left out, a value is written with the places it has."
+        },
+        "grouping": {
+          "type": "boolean",
+          "description": "false for an int or long field that is a number people use (an order number, a year): it is written without grouping."
         },
         "length": {
           "type": "integer",
