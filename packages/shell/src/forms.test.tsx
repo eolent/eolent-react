@@ -164,6 +164,33 @@ describe("PickerFilter", () => {
   });
 });
 
+describe("PickerFilter with more matches than it shows", () => {
+  it("says so under the box and describes the box with it", async () => {
+    const search = vi.fn(() => Promise.resolve({ options: [{ id: "1", name: "Acme" }], more: true }));
+    render(
+      <I18nProvider translator={createTranslator({ culture: "en", messages: {}, fallback: shellMessages })}>
+        <PickerFilter>
+          <EntityPicker
+            id="filter-customerId"
+            label="Filter Customer"
+            searchLabel="Find…"
+            moreLabel="Type more to narrow"
+            value=""
+            onChange={() => undefined}
+            search={search}
+            read={(id) => Promise.resolve({ id, name: "Acme" })}
+            emptyLabel="Any"
+          />
+        </PickerFilter>
+      </I18nProvider>,
+    );
+    const box = screen.getByRole("combobox", { name: "Filter Customer" });
+    fireEvent.change(box, { target: { value: "Ac" } });
+    await screen.findByText("Type more to narrow");
+    expect(box.getAttribute("aria-describedby")).toBe("filter-customerId-help");
+  });
+});
+
 describe("useNamesById", () => {
   it("names each id once and falls back to the id when a record cannot be read", async () => {
     const read = vi.fn((id: string) =>

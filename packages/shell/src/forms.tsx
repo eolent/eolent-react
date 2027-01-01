@@ -587,7 +587,7 @@ export function PickerFilter(props: { readonly children: ReactNode }): ReactNode
   return <InFilter value={true}>{props.children}</InFilter>;
 }
 
-/** The field around a picker's box; in a filter of a list the box stands alone. */
+/** The field around a picker's box; in a filter of a list the box stands alone, without a visible label but with its hint and message. */
 function PickerBox({
   compact,
   id,
@@ -602,7 +602,19 @@ function PickerBox({
   readonly children: ReactNode;
 }): ReactNode {
   return compact ? (
-    children
+    <>
+      {children}
+      {field.help === undefined ? null : (
+        <Text id={`${id}-help`} size="sm" tone="muted">
+          {field.help}
+        </Text>
+      )}
+      {field.error === undefined ? null : (
+        <Text id={`${id}-error`} role="alert" size="sm" tone="destructive">
+          {field.error}
+        </Text>
+      )}
+    </>
   ) : (
     <FormField htmlFor={id} {...field}>
       {children}
@@ -678,16 +690,17 @@ export function EntityPicker(props: {
     setOpen(false);
   };
   const more = found.result.state === "done" && found.result.value.more;
+  const help = more && open ? props.moreLabel : undefined;
+  const describedBy = [
+    help === undefined ? "" : `${props.id}-help`,
+    props.error === undefined ? "" : `${props.id}-error`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Popover>
       <Stack gap="sm">
-        <PickerBox
-          compact={compact}
-          id={props.id}
-          label={props.label}
-          error={props.error}
-          help={more && open ? props.moreLabel : undefined}
-        >
+        <PickerBox compact={compact} id={props.id} label={props.label} error={props.error} help={help}>
           <Input
             id={props.id}
             aria-label={compact ? props.label : undefined}
@@ -699,7 +712,7 @@ export function EntityPicker(props: {
               open && choices[active] !== undefined ? `${props.id}-option-${String(active)}` : undefined
             }
             aria-invalid={props.error === undefined ? undefined : true}
-            aria-describedby={props.error === undefined ? undefined : `${props.id}-error`}
+            aria-describedby={describedBy === "" ? undefined : describedBy}
             autoComplete="off"
             placeholder={props.emptyLabel ?? props.searchLabel}
             value={text ?? chosenName}
