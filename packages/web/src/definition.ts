@@ -126,6 +126,11 @@ export interface EntityDefinition {
   readonly externalChanges?: boolean;
   /** `false` when the records carry no `createdAt` (an imported table without such a column): the list then has no _Created_ column. */
   readonly createdAt?: boolean;
+  /**
+   * Version 2: the columns of the list after the display field, in their order: wire names of fields and `createdAt`. A list has a filter only on a column it shows.
+   * Left out, the list shows the first fields, then _Created_.
+   */
+  readonly columns?: readonly string[];
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
   /**
@@ -325,6 +330,17 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  if (d.columns !== undefined) {
+    const named = Array.isArray(d.fields) ? (d.fields as { name?: unknown }[]).map((f) => f.name) : [];
+    const listed = d.columns as unknown[];
+    if (
+      !Array.isArray(d.columns) ||
+      !listed.every((name) => name === "createdAt" || named.includes(name)) ||
+      new Set(listed).size !== listed.length
+    )
+      problem("columns must be a list of field names and createdAt, each once");
+    if (!v2) problem("columns needs definitionVersion 2");
+  }
   if (d.sameRecordAs !== undefined) {
     if (
       !Array.isArray(d.sameRecordAs) ||

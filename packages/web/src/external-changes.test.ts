@@ -248,6 +248,27 @@ describe("the e-mail a generated test types", () => {
   });
 });
 
+describe("columns", () => {
+  const two: EntityDefinition = {
+    ...product,
+    fields: [...product.fields, { name: "kind", type: "string", required: true, length: 20 }],
+  };
+  const listed = (columns: readonly string[]): string => page(parseDefinition({ ...two, columns }));
+  const ids = (text: string): string[] => [...text.matchAll(/\bid: "([A-Za-z]+)",/g)].map((m) => m[1] ?? "");
+
+  it("says the columns after the display field, in its order, and where Created stands", () => {
+    const [first, second] = two.fields.map((f) => f.name);
+    expect(ids(listed(["createdAt", second ?? ""]))).toEqual([first, "createdAt", second]);
+    expect(ids(listed([]))).toEqual([first]);
+    expect(listed([])).not.toContain("useDate");
+  });
+
+  it("names fields and createdAt, each once", () => {
+    expect(() => listed(["colour"])).toThrow("columns");
+    expect(() => listed(["createdAt", "createdAt"])).toThrow("columns");
+  });
+});
+
 describe("the generated test of a search box", () => {
   it("imports what it uses where the entity is read-only and refers to nothing", () => {
     const files = screenFiles(parseDefinition({ ...product, search: true, create: false, update: false }));
