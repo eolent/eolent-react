@@ -526,7 +526,7 @@ export function createClientFor<Ps, F, S = unknown>(options: ClientOptions): Cli
         // Another request than the refused one, so it has its own key (spec/warnings.md section 3), and the same one every
         // time: a retry with the caller's key that confirms the same warnings finds the answer of the request already done.
         for (const [name, key] of idempotency) {
-          headers[name] = await confirmedKey(key, confirmed);
+          headers[name] = confirmedKey(key, confirmed);
         }
       }
     }
@@ -627,10 +627,17 @@ export function createClient(options: ClientOptions): Client {
   return createClientFor<paths, FilterableProperties, SortableProperties>(options);
 }
 
-// A UUID-shaped key made from the caller's key and what was confirmed.
-async function confirmedKey(key: string, confirmed: ReadonlySet<string>): Promise<string> {
+// A UUID-shaped key made from the caller's key and what was confirmed: the same input gives the same key. It is not a secret, so a
+// plain hash (FNV-1a in two lanes) will do; `crypto.subtle` does not exist on a page served without HTTPS.
+function confirmedKey(key: string, confirmed: ReadonlySet<string>): string {
   const text = JSON.stringify([key, ...[...confirmed].sort()]);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  const hex = [...new Uint8Array(digest.slice(0, 16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const lanes = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b].map((seed) => {
+    let hash = seed;
+    for (let i = 0; i < text.length; i += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, "0");
+  });
+  const hex = lanes.join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
