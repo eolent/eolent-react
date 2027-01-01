@@ -152,6 +152,15 @@ const messages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "数値を入力してください。例: 12.50",
   "shell.validation.email": "メールアドレスを入力してください。例: name@example.com",
   "shell.validation.guid": "0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c の形式の識別子を入力してください。",
+  "shell.validation.json": "有効な JSON ではありません。波かっこ、引用符、コンマを確認してください。",
+  "shell.validation.jsonObject": "JSON オブジェクトを入力してください。名前と値を波かっこで囲みます。",
+  "shell.validation.jsonDepth": "入れ子は {max} 階層までにしてください。",
+  "shell.validation.jsonCharacter": "U+0000 の文字を削除してください。",
+  "shell.validation.jsonLength": "空白と改行を除いて {max} 文字以内で入力してください。",
+  "shell.code.expand": "展開",
+  "shell.code.copy": "コピー",
+  "shell.code.copied": "コピーしました",
+  "shell.code.done": "完了",
   "shell.palette.open": "移動…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -223,7 +232,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "ファイルは {count} 行ですが、上限は {limit} 行です。小さいファイルに分けてください。",
   "shell.import.problem.tooLarge": "ファイルが大きすぎます。小さいファイルに分けてください。",
-  "shell.import.problem.unreadable": "ファイルを読み込めませんでした。Excel ファイル (.xlsx) ですか？",
+  "shell.import.problem.unreadable":
+    "ファイルを読み取れませんでした。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
+  "shell.import.problem.csv":
+    ".csv ファイルはインポートできません。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
+  "shell.import.problem.notXlsx":
+    "これは Excel ブック（.xlsx）ではありません。Excel ブック（.xlsx）として保存し、もう一度選択してください。",
   "shell.import.problem.forbidden": "この一覧へのインポートは許可されていません。",
   "shell.import.problem.serverLimit":
     "サーバーが一度に受け付ける行数を超えています。小さいファイルに分けてください。",
@@ -240,14 +254,19 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.dateAsText": "文字列のセルに日付が入っています。列の書式を文字列にしてください。",
   "shell.import.cell.option": "次のいずれかを入力してください: {options}。",
   "shell.import.cell.guid": "識別子ではありません。",
+  "shell.import.cell.json": "JSON オブジェクトではありません。",
   "shell.import.cell.bool": "{yes} か {no} を入力してください。",
-  "shell.import.cell.integer": "整数ではありません。",
-  "shell.import.cell.decimal": "一通りに読める数値ではありません。",
-  "shell.import.cell.date": "日付ではないか、二通りに読めます。2026-03-04 の形式で入力してください。",
-  "shell.import.cell.datetime": "日時ではありません。2026-03-04 15:30 の形式で入力してください。",
+  "shell.import.cell.integer": "整数ではありません。{example} のように入力してください。",
+  "shell.import.cell.decimal": "数値として一通りに読み取れません。{example} のように入力してください。",
+  "shell.import.cell.date":
+    "日付ではないか、二通りに読めます。{example} または 2026-03-25 のように入力してください。",
+  "shell.import.cell.datetime": "日付と時刻ではありません。{example} のように入力してください。",
   "shell.import.code.required": "この値は必須です。",
   "shell.import.code.invalid": "値が正しくありません。",
   "shell.import.code.duplicate": "このレコードはすでに存在するか、ファイル内で重複しています。",
+  "shell.import.code.duplicateRows":
+    "ファイルの {rows} 行目は同じレコードです。残すのは多くても 1 行にしてください。",
+  "shell.import.code.exists": "この値のレコードはすでに存在します。",
   "shell.import.code.ambiguous": "複数のレコードが一致します。キーを入力してください。",
   "shell.import.code.unknown": "一致するレコードや値がありません。",
 };
