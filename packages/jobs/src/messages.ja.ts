@@ -47,5 +47,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.pause.done": "スケジュールを一時停止しました。実行中のジョブは継続されます。",
   "jobs.action.resume": "再開",
   "jobs.action.resume.done": "スケジュールを再開しました。一時停止中に実行されなかった分は実行されません。",
+  "jobs.schedule.queue": "アプリケーションが追加した項目を実行",
+  "jobs.run.addedAt": "追加日時",
+  "jobs.run.key": "キー",
+  "jobs.run.actions": "操作",
+  "jobs.action.retry": "再実行",
+  "jobs.action.retry.of": "項目 {key} を再実行",
+  "jobs.action.retry.done": "この項目はもう一度実行されます",
+  "jobs.action.retryFailed": "失敗した項目をすべて再実行",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {失敗した項目はありませんでした。} other {失敗した # 件の項目がもう一度実行されます。}}",
+  "jobs.action.pause.queueDone":
+    "一時停止しました。新しい項目は再開するまで待機します。実行中の処理は続行されます。",
+  "jobs.action.resume.queueDone": "再開しました。待機していた項目が実行されます。",
 };
 export default messages;

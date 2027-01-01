@@ -45,5 +45,16 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.pause.done": "计划已暂停。正在进行的运行将继续。",
   "jobs.action.resume": "恢复",
   "jobs.action.resume.done": "计划将再次运行。暂停期间错过的运行不会补跑。",
+  "jobs.schedule.queue": "执行应用添加的条目",
+  "jobs.run.addedAt": "添加时间",
+  "jobs.run.key": "键",
+  "jobs.run.actions": "操作",
+  "jobs.action.retry": "重新运行",
+  "jobs.action.retry.of": "重新运行条目 {key}",
+  "jobs.action.retry.done": "该条目将重新运行",
+  "jobs.action.retryFailed": "重新运行全部失败条目",
+  "jobs.action.retryFailed.done": "{count, plural, =0 {没有失败的条目。} other {# 个失败条目将重新运行。}}",
+  "jobs.action.pause.queueDone": "已暂停。新条目会等到恢复后再运行；正在进行的运行会继续。",
+  "jobs.action.resume.queueDone": "已恢复。等待中的条目现在开始运行。",
 };
 export default messages;
