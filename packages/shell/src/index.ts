@@ -40,8 +40,11 @@ export { RecordFiles } from "./record-files.tsx";
 export type { RecordFile, RecordFilesProps } from "./record-files.tsx";
 export { OwnerScopeFilter, OwnerSelect, useOwnerScope } from "./owner.tsx";
 export type { OwnerOption, OwnerScope } from "./owner.tsx";
+export { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
+export type { LineDraft, LinesPreview, LinesSpec, LinesState } from "./lines.tsx";
 export { RecordSection } from "./record-section.tsx";
 export type {
+  RecordLines,
   RecordAction,
   RecordAsk,
   RecordSectionProps,
