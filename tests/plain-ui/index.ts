@@ -21,6 +21,7 @@ export {
   DialogFooter,
   EmptyState,
   Fieldset,
+  FieldLabelsHidden,
   FormField,
   Input,
   Label,
