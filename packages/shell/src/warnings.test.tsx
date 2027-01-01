@@ -24,7 +24,7 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-const refusal = (item: object): Response =>
+const refusal = (...items: object[]): Response =>
   new Response(
     JSON.stringify({
       type: "t",
@@ -32,7 +32,7 @@ const refusal = (item: object): Response =>
       status: 400,
       code: "Eolent.Validation",
       traceId: "x",
-      errors: [item],
+      errors: items,
     }),
     { status: 400, headers: { "content-type": "application/problem+json" } },
   );
@@ -41,14 +41,14 @@ const taken = { code: "A.Thing.NameTaken", pointer: "/name", detail: "Another th
 const won = { code: "A.Thing.Won", detail: "The thing is won." };
 
 // A backend that warns until the key is sent; without `key`, a person who may not confirm.
-function backend(item: object, key: string | undefined) {
+function backend(item: object, key: string | undefined, ...more: object[]) {
   const sent: { method: string; confirm: string | null }[] = [];
   const fetchFake: typeof fetch = (_input, init) => {
     const confirm = new Headers(init?.headers).get("eolent-confirm");
     sent.push({ method: init?.method ?? "GET", confirm });
     return Promise.resolve(
       confirm === null
-        ? refusal(key === undefined ? item : { ...item, confirm: key })
+        ? refusal(key === undefined ? item : { ...item, confirm: key }, ...more)
         : init?.method === "PATCH"
           ? new Response(JSON.stringify(record), {
               status: 200,
@@ -180,6 +180,15 @@ describe("the question about warnings", () => {
     await rename();
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("The thing is won.")).toBeTruthy();
+  });
+
+  it("shows in the form the message of no field that comes with a field's message", async () => {
+    const { client } = backend(taken, undefined, { code: "A.Thing.Closed", detail: "The thing is closed." });
+    show(section(client, () => undefined));
+    await rename();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("The thing is closed.")).toBeTruthy();
+    expect(within(alert).queryByText("Another thing has this name.")).toBeNull();
   });
 
   it("shows the message of a refused field where there is no form", async () => {

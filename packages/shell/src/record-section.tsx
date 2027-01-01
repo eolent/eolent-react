@@ -19,7 +19,7 @@ import { errorWithin } from "./field-errors.ts";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
-import { shownByField } from "./warnings.tsx";
+import { itemDetails, shownByField } from "./warnings.tsx";
 import { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
 import type { LineDraft, LinesSpec, LinesState } from "./lines.tsx";
 import { useToast, useToastsShown } from "./toast.tsx";
@@ -623,7 +623,9 @@ function RecordForm<R extends object>(props: {
         {change.problem === undefined ||
         change.stale ||
         // A refusal that only the form's fields explain needs no alert; an item that no field shows does.
-        (refused.length > 0 && refused.every((field) => shownByField(field, rendered))) ? null : (
+        (refused.length > 0 &&
+          refused.every((field) => shownByField(field, rendered)) &&
+          itemDetails(change.problem, "withoutField", rendered).length === 0) ? null : (
           <ProblemAlert problem={change.problem} shownFields={rendered} />
         )}
         <Toolbar>
