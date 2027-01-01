@@ -81,8 +81,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
 export type ShellMessageLoader = () => Promise<Readonly<Record<string, string>>>;
 
 /**
- * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, kept as it was for
- * applications that wire it by hand). Each is its own file (`shell-messages.de.ts`, ...) so a person's first download carries one language and not twelve; a language whose file cannot be loaded shows English.
+ * The shell's own texts per language, one lazy file each, for the languages other than English (which is {@link shellMessages}, always there) and Czech (which is {@link shellMessagesCs}, complete, and exported so that an
+ * application can wire it by hand). Each is its own file (`shell-messages.de.ts`, ...) so a person's first download carries one language and not twelve; a language whose file cannot be loaded shows English.
  */
 const shellMessageLoaders: Readonly<Record<string, ShellMessageLoader>> = {
   de: () => import("./shell-messages.de.ts").then((loaded) => loaded.default),
@@ -355,6 +355,15 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Enter a number, for example 12.50.",
   "shell.validation.email": "Enter an e-mail address, for example name@example.com.",
   "shell.validation.guid": "Enter an identifier of the form 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json": "This is not valid JSON. Check the braces, quotes and commas.",
+  "shell.validation.jsonObject": "Enter a JSON object: names and values between curly braces.",
+  "shell.validation.jsonDepth": "Use at most {max} levels of nesting.",
+  "shell.validation.jsonCharacter": "Remove the character U+0000.",
+  "shell.validation.jsonLength": "Use at most {max} characters, not counting spaces and line breaks.",
+  "shell.code.expand": "Expand",
+  "shell.code.copy": "Copy",
+  "shell.code.copied": "Copied",
+  "shell.code.done": "Done",
   "shell.palette.open": "Go to…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -428,7 +437,12 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "The file has {count} rows and the limit is {limit}. Split it into smaller files.",
   "shell.import.problem.tooLarge": "The file is too large. Split it into smaller files.",
-  "shell.import.problem.unreadable": "The file could not be read. Is it an Excel file (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "The file could not be read. Save it as an Excel workbook (.xlsx) and choose it again.",
+  "shell.import.problem.csv":
+    "A .csv file cannot be imported. Save it as an Excel workbook (.xlsx) and choose it again.",
+  "shell.import.problem.notXlsx":
+    "This is not an Excel workbook (.xlsx). Save it as an Excel workbook (.xlsx) and choose it again.",
   "shell.import.problem.forbidden": "You are not allowed to import into this list.",
   "shell.import.problem.serverLimit":
     "The server takes fewer rows at once than this file has. Split it into smaller files.",
@@ -444,14 +458,17 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.import.cell.dateAsText": "The cell holds a date where text belongs. Format the column as text.",
   "shell.import.cell.option": "Use one of: {options}.",
   "shell.import.cell.guid": "Not an identifier.",
+  "shell.import.cell.json": "This is not a JSON object.",
   "shell.import.cell.bool": "Write {yes} or {no}.",
-  "shell.import.cell.integer": "Not a whole number.",
-  "shell.import.cell.decimal": "Not a number that can be read in one way.",
-  "shell.import.cell.date": "Not a date, or it can be read two ways. Write it as 2026-03-04.",
-  "shell.import.cell.datetime": "Not a date and time. Write it as 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Not a whole number. Write it like {example}.",
+  "shell.import.cell.decimal": "Not a number that can be read in one way. Write it like {example}.",
+  "shell.import.cell.date": "Not a date, or it can be read two ways. Write it like {example} or 2026-03-25.",
+  "shell.import.cell.datetime": "Not a date and time. Write it like {example}.",
   "shell.import.code.required": "This value is required.",
   "shell.import.code.invalid": "The value is not valid.",
   "shell.import.code.duplicate": "This record is already there, or twice in the file.",
+  "shell.import.code.duplicateRows": "Rows {rows} of the file are the same record. Keep at most one of them.",
+  "shell.import.code.exists": "A record with this value is already there.",
   "shell.import.code.ambiguous": "More than one record matches. Write its key instead.",
   "shell.import.code.unknown": "No record or value matches.",
 };
@@ -687,6 +704,15 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Zadejte číslo, například 12,50.",
   "shell.validation.email": "Zadejte e-mailovou adresu, například jmeno@example.com.",
   "shell.validation.guid": "Zadejte identifikátor ve tvaru 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json": "Toto není platný JSON. Zkontrolujte závorky, uvozovky a čárky.",
+  "shell.validation.jsonObject": "Zadejte objekt JSON: názvy a hodnoty ve složených závorkách.",
+  "shell.validation.jsonDepth": "Použijte nejvýše {max} úrovní vnoření.",
+  "shell.validation.jsonCharacter": "Odstraňte znak U+0000.",
+  "shell.validation.jsonLength": "Použijte nejvýše {max} znaků, mezery a konce řádků se nepočítají.",
+  "shell.code.expand": "Rozbalit",
+  "shell.code.copy": "Kopírovat",
+  "shell.code.copied": "Zkopírováno",
+  "shell.code.done": "Hotovo",
   "shell.import.button": "Import z Excelu",
   "shell.import.title": "Import z Excelu: {title}",
   "shell.import.intro":
@@ -728,7 +754,12 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.import.problem.missingColumns": "Chybějící povinné sloupce: {names}.",
   "shell.import.problem.tooMany": "Soubor má {count} řádků a limit je {limit}. Rozdělte ho na menší soubory.",
   "shell.import.problem.tooLarge": "Soubor je příliš velký. Rozdělte ho na menší soubory.",
-  "shell.import.problem.unreadable": "Soubor nelze přečíst. Je to soubor Excelu (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Soubor nelze přečíst. Uložte ho jako sešit Excelu (.xlsx) a vyberte znovu.",
+  "shell.import.problem.csv":
+    "Soubor .csv nelze importovat. Uložte ho jako sešit Excelu (.xlsx) a vyberte znovu.",
+  "shell.import.problem.notXlsx":
+    "Toto není sešit Excelu (.xlsx). Uložte soubor jako sešit Excelu (.xlsx) a vyberte ho znovu.",
   "shell.import.problem.forbidden": "Do tohoto seznamu nesmíte importovat.",
   "shell.import.problem.serverLimit":
     "Server přijímá najednou méně řádků, než má tento soubor. Rozdělte ho na menší soubory.",
@@ -744,14 +775,19 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.import.cell.dateAsText": "Buňka obsahuje datum tam, kde patří text. Naformátujte sloupec jako text.",
   "shell.import.cell.option": "Použijte jednu z hodnot: {options}.",
   "shell.import.cell.guid": "Toto není identifikátor.",
+  "shell.import.cell.json": "Toto není objekt JSON.",
   "shell.import.cell.bool": "Napište {yes} nebo {no}.",
-  "shell.import.cell.integer": "Toto není celé číslo.",
-  "shell.import.cell.decimal": "Toto není číslo, které lze číst jediným způsobem.",
-  "shell.import.cell.date": "Toto není datum, nebo ho lze číst dvěma způsoby. Napište ho jako 2026-03-04.",
-  "shell.import.cell.datetime": "Toto není datum a čas. Napište je jako 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Toto není celé číslo. Napište ho například jako {example}.",
+  "shell.import.cell.decimal":
+    "Toto není číslo, které lze číst jediným způsobem. Napište ho například jako {example}.",
+  "shell.import.cell.date":
+    "Toto není datum, nebo ho lze číst dvěma způsoby. Napište ho například jako {example} nebo 2026-03-25.",
+  "shell.import.cell.datetime": "Toto není datum a čas. Napište je například jako {example}.",
   "shell.import.code.required": "Tato hodnota je povinná.",
   "shell.import.code.invalid": "Hodnota není platná.",
   "shell.import.code.duplicate": "Tento záznam už existuje, nebo je v souboru dvakrát.",
+  "shell.import.code.duplicateRows": "Řádky {rows} souboru jsou tentýž záznam. Ponechte nejvýše jeden.",
+  "shell.import.code.exists": "Záznam s touto hodnotou už existuje.",
   "shell.import.code.ambiguous": "Odpovídá více záznamů. Napište jeho klíč.",
   "shell.import.code.unknown": "Žádný záznam ani hodnota neodpovídá.",
 };

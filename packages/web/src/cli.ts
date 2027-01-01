@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // eolent-web: the web project of an Eolent application, for any backend. The .NET and Kotlin command lines call it
 // (`npx @eolent/web@<version> ...`); it works with what every Eolent host publishes, so the screens never depend on the
-// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong, 3 (upgrade, soft-delete)
+// backend's language. Exit codes: 0 done, 1 a step failed, 2 the command line is wrong, 3 (upgrade, soft-delete, import)
 // done but files were left for a hand merge. With --json the only output on
 // stdout is one report: { command, ok, dryRun, steps: [{ action, target, status, detail? }], error, next? }.
 import { execFileSync } from "node:child_process";
@@ -20,6 +20,7 @@ import {
   registerModule,
   screenFiles,
 } from "./screens.ts";
+import { importScreens } from "./import-screens.ts";
 import { softDeleteScreens } from "./soft-delete-screens.ts";
 import { registerSection, sectionFiles, sectionLines, sectionsOf } from "./sections.ts";
 import { addWeb, foreignFolder, webFolderState } from "./template.ts";
@@ -77,6 +78,11 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       says (softDelete): the removal's question, Undo, the Deleted view and the tests. Edits of your own are kept; a file
       edited where the soft delete changes it is left and listed (exit code 3). The command line calls it from
       entity soft-delete; a repeat changes nothing.
+  import --definition <file> [--web <folder>]
+      Puts Import from Excel into the screens that screens wrote for an entity that had no import when they were written
+      (its definition now says import): the button of the list, the import's file and its test. Edits of your own are kept;
+      a page changed where the button goes is left and listed, and nothing is written; a test changed there is listed
+      and the rest written (exit code 3). A screen that has the import's file is left alone; a repeat changes nothing.
   upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name <Name> --auth oidc|own|proxy --api-url <url>]
       Moves the @eolent/* pins to <version> and brings the template of that version into the web project: a file the
       project never edited is replaced, a new one is written, an edited one is left and listed with the template's change.
@@ -85,7 +91,7 @@ const usage = `eolent-web <command> [options] [--json] [--dry-run]
       ${settingsFile} (which add writes); a project made before it passes --name, --auth and --api-url once.
 
 Exit codes: 0 done, 1 a step failed, 2 the command line is wrong (or the versions are equal), 3 done but edited files
-were left for a hand merge (soft-delete and upgrade).
+were left for a hand merge (soft-delete, import and upgrade).
 `;
 
 class UsageError extends Error {}
@@ -410,6 +416,26 @@ function softDelete(report: Report, options: Map<string, string>): number {
   return unread.length > 0 || files.some((f) => f.status === "left") ? 3 : 0;
 }
 
+function importButton(report: Report, options: Map<string, string>): number {
+  const folder = resolve(options.get("web") ?? "web");
+  const definition = parseDefinition(
+    JSON.parse(readFileSync(required(options, "definition"), "utf8")) as unknown,
+  );
+  const module = join(folder, "src", "modules", moduleFolder(definition.module));
+  const files = importScreens(definition, module);
+  for (const file of files) {
+    if (file.status === "write" && !report.dryRun) writeFileSync(file.path, file.text ?? "");
+    report.steps.push({
+      action: "edit",
+      target: file.path,
+      status: file.status === "write" ? (report.dryRun ? "planned" : "done") : file.status,
+      ...(file.detail === undefined ? {} : { detail: file.detail }),
+    });
+  }
+  report.next = [`cd ${folder} && npm run typecheck && npm test`];
+  return files.some((f) => f.status === "left") ? 3 : 0;
+}
+
 function childSections(
   definition: EntityDefinition,
   definitionPath: string,
@@ -549,6 +575,7 @@ export async function main(argv: readonly string[], render: OldRenderer = render
     else if (command === "screens") screens(report, options);
     else if (command === "collection-action") collectionAction(report, options);
     else if (command === "soft-delete") code = softDelete(report, options);
+    else if (command === "import") code = importButton(report, options);
     else if (command === "upgrade") code = upgrade(report, options, render);
     else throw new UsageError(`unknown command '${command}'`);
   } catch (error) {

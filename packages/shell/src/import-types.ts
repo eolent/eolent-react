@@ -1,6 +1,7 @@
 /** The description of an import: what a screen gives `ListPage` (`importRows`) so that it can offer _Import from Excel_ (hub spec/import.md). */
 
-export type ImportFieldType = "string" | "int" | "long" | "decimal" | "bool" | "date" | "datetime" | "guid";
+export type ImportFieldType =
+  "string" | "int" | "long" | "decimal" | "bool" | "date" | "datetime" | "guid" | "json";
 
 /** One column of the file: a property of the create request that a person may set. A secret and a field only the server writes are never one. */
 export interface ImportColumn {

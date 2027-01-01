@@ -194,6 +194,15 @@ const messages: Readonly<Record<string, string>> = {
   "shell.validation.decimal": "Zadajte číslo, napríklad 12,50.",
   "shell.validation.email": "Zadajte e-mailovú adresu, napríklad meno@example.com.",
   "shell.validation.guid": "Zadajte identifikátor v tvare 0198c4a2-6f1e-7b3a-9c52-3d5e8f1a2b4c.",
+  "shell.validation.json": "Toto nie je platný JSON. Skontrolujte zátvorky, úvodzovky a čiarky.",
+  "shell.validation.jsonObject": "Zadajte objekt JSON: názvy a hodnoty v zložených zátvorkách.",
+  "shell.validation.jsonDepth": "Použite najviac {max} úrovní vnorenia.",
+  "shell.validation.jsonCharacter": "Odstráňte znak U+0000.",
+  "shell.validation.jsonLength": "Použite najviac {max} znakov, medzery a konce riadkov sa nepočítajú.",
+  "shell.code.expand": "Rozbaliť",
+  "shell.code.copy": "Kopírovať",
+  "shell.code.copied": "Skopírované",
+  "shell.code.done": "Hotovo",
   "shell.palette.open": "Prejsť na…",
   "shell.palette.shortcut": "Ctrl K",
   "shell.palette.shortcutMac": "⌘ K",
@@ -269,7 +278,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "Súbor má {count} riadkov a limit je {limit}. Rozdeľte ho na menšie súbory.",
   "shell.import.problem.tooLarge": "Súbor je príliš veľký. Rozdeľte ho na menšie súbory.",
-  "shell.import.problem.unreadable": "Súbor sa nedá prečítať. Je to súbor Excelu (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Súbor sa nedá prečítať. Uložte ho ako zošit Excelu (.xlsx) a vyberte znova.",
+  "shell.import.problem.csv":
+    "Súbor .csv nemožno importovať. Uložte ho ako zošit Excelu (.xlsx) a vyberte znova.",
+  "shell.import.problem.notXlsx":
+    "Toto nie je zošit Excelu (.xlsx). Uložte súbor ako zošit Excelu (.xlsx) a vyberte ho znova.",
   "shell.import.problem.forbidden": "Do tohto zoznamu nesmiete importovať.",
   "shell.import.problem.serverLimit":
     "Server prijíma naraz menej riadkov, než má tento súbor. Rozdeľte ho na menšie súbory.",
@@ -285,14 +299,19 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.dateAsText": "Bunka obsahuje dátum tam, kde patrí text. Naformátujte stĺpec ako text.",
   "shell.import.cell.option": "Použite jednu z hodnôt: {options}.",
   "shell.import.cell.guid": "Toto nie je identifikátor.",
+  "shell.import.cell.json": "Toto nie je objekt JSON.",
   "shell.import.cell.bool": "Napíšte {yes} alebo {no}.",
-  "shell.import.cell.integer": "Toto nie je celé číslo.",
-  "shell.import.cell.decimal": "Toto nie je číslo, ktoré sa dá čítať jediným spôsobom.",
-  "shell.import.cell.date": "Toto nie je dátum, alebo sa dá čítať dvoma spôsobmi. Napíšte ho ako 2026-03-04.",
-  "shell.import.cell.datetime": "Toto nie je dátum a čas. Napíšte ich ako 2026-03-04 15:30.",
+  "shell.import.cell.integer": "Toto nie je celé číslo. Napíšte ho napríklad ako {example}.",
+  "shell.import.cell.decimal":
+    "Toto nie je číslo, ktoré sa dá čítať jediným spôsobom. Napíšte ho napríklad ako {example}.",
+  "shell.import.cell.date":
+    "Toto nie je dátum, alebo sa dá čítať dvoma spôsobmi. Napíšte ho napríklad ako {example} alebo 2026-03-25.",
+  "shell.import.cell.datetime": "Toto nie je dátum a čas. Napíšte ich napríklad ako {example}.",
   "shell.import.code.required": "Táto hodnota je povinná.",
   "shell.import.code.invalid": "Hodnota nie je platná.",
   "shell.import.code.duplicate": "Tento záznam už existuje, alebo je v súbore dvakrát.",
+  "shell.import.code.duplicateRows": "Riadky {rows} súboru sú ten istý záznam. Ponechajte najviac jeden.",
+  "shell.import.code.exists": "Záznam s touto hodnotou už existuje.",
   "shell.import.code.ambiguous": "Zodpovedá viac záznamov. Napíšte jeho kľúč.",
   "shell.import.code.unknown": "Žiadny záznam ani hodnota nezodpovedá.",
 };

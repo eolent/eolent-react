@@ -3,6 +3,7 @@
  * nothing; loaded only when a person imports.
  */
 import type { ImportColumn } from "./import-types.ts";
+import { jsonOrNull, jsonProblem } from "./json-field.ts";
 import type { MessageValues } from "./translator.ts";
 import type { SheetCell, SheetContents } from "./xlsx-read.ts";
 
@@ -352,6 +353,21 @@ const partsOf = (date: Date): DateParts => {
   };
 };
 
+/** How each kind of value is written in the language of the screens: what a refusal gives as its example, and what the readers above take. */
+export function typedExamples(culture: string): Record<"integer" | "decimal" | "date" | "datetime", string> {
+  const number = (value: number, digits: number): string =>
+    new Intl.NumberFormat(culture, { minimumFractionDigits: digits }).format(value);
+  // The 25th, which no order of day and month reads as anything else.
+  const date = new Intl.DateTimeFormat(culture, {
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+    calendar: "gregory",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(2026, 2, 25)));
+  return { integer: number(1200, 0), decimal: number(1234.5, 2), date, datetime: `${date} 14:30` };
+}
+
 function converter(
   culture: string,
   t: Translate,
@@ -361,6 +377,7 @@ function converter(
   const wrong = (key: string, values?: MessageValues): Converted => ({
     error: t(`shell.import.cell.${key}`, values),
   });
+  const examples = typedExamples(culture);
   return (cell, column) => {
     const typed = typeof cell === "string" ? cell.trim() : undefined;
     const digits = typeof cell === "object" && "number" in cell ? decimalText(cell.number) : undefined;
@@ -381,6 +398,14 @@ function converter(
       return text === undefined ? wrong("dateAsText") : { value: text };
     }
     switch (column.type) {
+      case "json": {
+        if (typed === undefined) {
+          return wrong("json");
+        }
+        // The rules of the form; how long the value may be is not in the description of the import, so the server says that.
+        const problem = jsonProblem(typed, undefined, t);
+        return problem === undefined ? { value: jsonOrNull(typed) } : { error: problem };
+      }
       case "guid":
         return typed !== undefined && guid.test(typed) ? { value: typed } : wrong("guid");
       case "bool": {
@@ -399,28 +424,32 @@ function converter(
         const number = digits ?? (typed === undefined ? undefined : typedNumber(typed, culture));
         return number !== undefined && /^-?\d+$/.test(number)
           ? { value: jsonNumber(number) }
-          : wrong("integer");
+          : wrong("integer", { example: examples.integer });
       }
       case "decimal": {
         const number = digits ?? (typed === undefined ? undefined : typedNumber(typed, culture));
         return number !== undefined && /^-?\d+(\.\d+)?$/.test(number)
           ? { value: jsonNumber(number) }
-          : wrong("decimal");
+          : wrong("decimal", { example: examples.decimal });
       }
       case "date": {
         const parts = date === undefined ? typedDate(typed ?? "", culture) : partsOf(date);
         // A time would be cut off without a word.
         return parts !== undefined && parts.hour + parts.minute + parts.second === 0
           ? { value: day(parts) }
-          : wrong("date");
+          : wrong("date", { example: examples.date });
       }
       case "datetime": {
         // A time with its own zone is the one moment it says.
         if (typed !== undefined && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(typed)) {
-          return Number.isNaN(Date.parse(typed)) ? wrong("datetime") : { value: typed };
+          return Number.isNaN(Date.parse(typed))
+            ? wrong("datetime", { example: examples.datetime })
+            : { value: typed };
         }
         const parts = date === undefined ? typedDate(typed ?? "", culture) : partsOf(date);
-        return parts === undefined ? wrong("datetime") : { value: moment(parts) };
+        return parts === undefined
+          ? wrong("datetime", { example: examples.datetime })
+          : { value: moment(parts) };
       }
     }
   };

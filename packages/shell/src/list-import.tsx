@@ -23,6 +23,7 @@ import { newIdempotencyKey, problemOf } from "./data.tsx";
 import { useCulture, useT } from "./i18n.tsx";
 import type { ImportAnswer, ImportColumn, ImportDescription } from "./import-types.ts";
 import type { SheetError, SheetRows } from "./import-rows.ts";
+import type { MessageValues } from "./translator.ts";
 import { ProblemAlert } from "./problem.tsx";
 import { saveFile } from "./save-file.ts";
 import { useToast } from "./toast.tsx";
@@ -42,6 +43,8 @@ export const defaultImportLimit = 5000;
 // A workbook of the limit of rows is a few megabytes; a file far beyond that would only freeze the page.
 const largestFile = 20 * 1024 * 1024;
 const shownErrors = 100;
+
+type Translate = (key: string, values?: MessageValues) => string;
 
 const ImportLimit = createContext(defaultImportLimit);
 
@@ -221,7 +224,9 @@ function ImportForm(props: {
       try {
         contents = await readSheetContents(file);
       } catch {
-        setRefusal(t("shell.import.problem.unreadable"));
+        const extension = file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
+        const why = extension === "csv" ? "csv" : extension === "xlsx" ? "unreadable" : "notXlsx";
+        setRefusal(t(`shell.import.problem.${why}`));
         return;
       }
       signal.throwIfAborted();
@@ -254,7 +259,12 @@ function ImportForm(props: {
         headers,
         rows: [],
         textColumns: description.columns.flatMap((column, at) =>
-          column.type === "string" || column.type === "guid" || column.textName !== undefined ? [at] : [],
+          column.type === "string" ||
+          column.type === "guid" ||
+          column.type === "json" ||
+          column.textName !== undefined
+            ? [at]
+            : [],
         ),
       });
       // eslint-disable-next-line no-control-regex -- a control character is one of the things a file name cannot hold
@@ -327,7 +337,8 @@ function ImportForm(props: {
             hidden
             type="file"
             aria-label={t("shell.import.file")}
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            // The others are offered too, so that a person who chooses one is told what to do.
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,.xls,.ods"
             onChange={(event) => {
               const [file] = event.target.files ?? [];
               // The same name chosen again, after it was corrected, is read again.
@@ -463,11 +474,7 @@ function ImportForm(props: {
 }
 
 /** What is wrong, in the order of the sheet: what the cells themselves say, and what the server says about the rows, once per cell. */
-function errorsOf(
-  checked: Checked,
-  description: ImportDescription,
-  t: (key: string) => string,
-): readonly SheetError[] {
+function errorsOf(checked: Checked, description: ImportDescription, t: Translate): readonly SheetError[] {
   const local = checked.rows.errors;
   if (checked.answer === undefined) {
     return local;
@@ -489,9 +496,41 @@ function errorsOf(
     }
     // Only a column of the description has a value here; a secret is never one.
     const value = found === undefined ? "" : (checked.rows.typed[error.row - 1]?.[found.name] ?? "");
-    return [{ row, column, value, message: messageOf(error.code, error.detail, t) }];
+    const message =
+      error.code === "Eolent.Validation.Duplicate"
+        ? duplicateOf(checked.rows, description, error.row - 1, found?.name, t)
+        : undefined;
+    return [{ row, column, value, message: message ?? messageOf(error.code, error.detail, t) }];
   });
   return [...local, ...server].sort((a, b) => a.row - b.row);
+}
+
+// Rows of the file that are one record are told apart from a record that is there already: the server's code is the same for both.
+function duplicateOf(
+  rows: SheetRows,
+  description: ImportDescription,
+  at: number,
+  field: string | undefined,
+  t: Translate,
+): string | undefined {
+  const keys = [description.keyName ?? []].flat();
+  const names = field === undefined || keys.includes(field) ? keys : [field];
+  if (names.length === 0) return undefined;
+  const properties = names.map((name) => description.columns.find((c) => c.name === name)?.textName ?? name);
+  const valueOf = (row: Readonly<Record<string, unknown>>): string =>
+    JSON.stringify(
+      properties.map((p) => {
+        const value = row[p];
+        return typeof value === "string" ? value.trim().toLowerCase() : (value ?? "");
+      }),
+    );
+  const mine = valueOf(rows.rows[at] ?? {});
+  const same = rows.rowNumbers.filter((_, i) => valueOf(rows.rows[i] ?? {}) === mine);
+  if (same.length > 1) {
+    const shown = same.slice(0, 10).join(", ");
+    return t("shell.import.code.duplicateRows", { rows: same.length > 10 ? `${shown}, …` : shown });
+  }
+  return field === undefined ? undefined : t("shell.import.code.exists");
 }
 
 const codes: Readonly<Record<string, string>> = {
