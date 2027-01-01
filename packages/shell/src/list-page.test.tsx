@@ -355,9 +355,7 @@ describe("ListPage", () => {
       answer?.();
       await Promise.resolve();
     });
-    await waitFor(() => {
-      expect(scrolled).toHaveBeenCalledTimes(1);
-    });
+    expect(scrolled).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(search);
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });

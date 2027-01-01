@@ -68,16 +68,18 @@ export function OpenedRecord(props: {
       if (target === null) {
         return false;
       }
+      // A person who is typing is left where they are: neither the page nor the focus moves.
+      if (typing(document.activeElement)) {
+        return true;
+      }
       // jsdom and old browsers have no scrolling.
       if ("scrollIntoView" in node) {
         node.scrollIntoView({ block: "start" });
       }
-      if (!typing(document.activeElement)) {
-        if (!target.hasAttribute("tabindex")) {
-          target.setAttribute("tabindex", "-1");
-        }
-        target.focus({ preventScroll: true });
+      if (!target.hasAttribute("tabindex")) {
+        target.setAttribute("tabindex", "-1");
       }
+      target.focus({ preventScroll: true });
       return true;
     };
     if (show()) {
