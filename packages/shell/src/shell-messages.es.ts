@@ -98,6 +98,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Editar",
   "shell.record.save": "Guardar",
   "shell.record.cancel": "Cancelar",
+  "shell.warnings.title": "Compruebe antes de continuar",
+  "shell.warnings.confirm": "Continuar de todos modos",
+  "shell.warnings.unnamed": "Una regla pide que lo confirme.",
   "shell.record.close": "Cerrar",
   "shell.record.stale.title": "Este registro ha cambiado entretanto",
   "shell.record.stale.detail":
@@ -158,6 +161,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "No se pudo: {count, plural, one {# registro} other {# registros}} de {total}.",
   "shell.bulk.refused.more": "Hay más registros con errores de los que se muestran.",
+  "shell.bulk.refused.ownPage":
+    "Abra un registro rechazado y haga lo mismo en su página. Una advertencia solo se puede confirmar allí.",
   "shell.bulk.refused.deselect": "Deseleccionarlos",
   "shell.bulk.refused.dismiss": "Cerrar",
   "shell.bulk.error.notFound": "Ya no existe o no puede cambiarlo.",

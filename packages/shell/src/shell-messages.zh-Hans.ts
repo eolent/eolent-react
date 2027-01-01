@@ -96,6 +96,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "编辑",
   "shell.record.save": "保存",
   "shell.record.cancel": "取消",
+  "shell.warnings.title": "继续前请检查",
+  "shell.warnings.confirm": "仍然继续",
+  "shell.warnings.unnamed": "有一条规则要求您确认。",
   "shell.record.close": "关闭",
   "shell.record.stale.title": "此记录在此期间已被更改",
   "shell.record.stale.detail":
@@ -149,6 +152,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "未做任何修改",
   "shell.bulk.refused.detail": "{total} 条记录中无法处理的：{count, plural, other {# 条}}",
   "shell.bulk.refused.more": "出错的记录多于此处列出的记录。",
+  "shell.bulk.refused.ownPage": "请打开被拒绝的记录，在其页面上执行相同操作。警告只能在那里确认。",
   "shell.bulk.refused.deselect": "取消选择这些记录",
   "shell.bulk.refused.dismiss": "关闭",
   "shell.bulk.error.notFound": "记录已不存在，或您无权修改。",

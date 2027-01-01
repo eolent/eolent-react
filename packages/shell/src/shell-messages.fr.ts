@@ -99,6 +99,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Modifier",
   "shell.record.save": "Enregistrer",
   "shell.record.cancel": "Annuler",
+  "shell.warnings.title": "À vérifier avant de continuer",
+  "shell.warnings.confirm": "Continuer quand même",
+  "shell.warnings.unnamed": "Une règle demande une confirmation.",
   "shell.record.close": "Fermer",
   "shell.record.stale.title": "Cet enregistrement a été modifié entre-temps",
   "shell.record.stale.detail":
@@ -169,6 +172,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Non traités : {count, plural, one {# enregistrement} other {# enregistrements}} sur {total}.",
   "shell.bulk.refused.more": "Plus d’enregistrements sont en erreur que ceux indiqués.",
+  "shell.bulk.refused.ownPage":
+    "Ouvrez un enregistrement refusé et faites la même chose sur sa page. Un avertissement ne peut être confirmé que là.",
   "shell.bulk.refused.deselect": "Les désélectionner",
   "shell.bulk.refused.dismiss": "Fermer",
   "shell.bulk.error.notFound": "Il n’existe plus, ou vous ne pouvez pas le modifier.",

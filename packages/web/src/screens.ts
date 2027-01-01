@@ -800,6 +800,43 @@ function bulkHooks(e: EntityDefinition): string {
   ].join("\n");
 }
 
+/** The test of several records at once: the delete of the chosen ones, and the refusal that names what stops it. */
+function bulkTests(names: Names): string {
+  const e = names.definition;
+  if (e.bulk === undefined || !e.delete) return "";
+  return [
+    "",
+    "",
+    '  it("deletes the chosen @pluralwords@ in one request with their versions, or says why none was", async () => {',
+    "    const { client, calls } = fakeClient({",
+    '      "GET /api/v1/@plural@": list([@entity@]),',
+    '      "POST /api/v1/@plural@/actions/delete-many": () => ({',
+    "        changed: 0,",
+    "        items: [],",
+    '        errors: [{ row: 1, id: @entity@.id, code: "@Module@.@Entity@.Refused", detail: "A rule refuses it." }],',
+    "      }),",
+    "    });",
+    `    page(client, [...readAndCreate, "@Module@.@Plural@.${e.deletePermission}", "@Module@.@Plural@.DeleteMany"]);`,
+    '    await screen.findByRole("link", { name: "@DisplayValue@" });',
+    '    fireEvent.click(screen.getByRole("button", { name: "Select all" }));',
+    '    fireEvent.click(screen.getByRole("button", { name: "Delete" }));',
+    '    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));',
+    '    expect((await screen.findByRole("alert")).textContent).toContain("A rule refuses it.");',
+    '    const sent = calls.find((c) => c.method === "POST")?.options as { body: unknown };',
+    "    expect(sent.body).toEqual({ items: [{ id: @entity@.id, version: @entity@.version }] });",
+    "  });",
+  ].join("\n");
+}
+
+/** The testing library's `within`, which the test of several records reads a dialog with. */
+function withWithin(text: string): string {
+  return text.replace(/import \{ ([^}]*) \} from "@testing-library\/react";/, (line, imported: string) =>
+    imported.split(", ").includes("within")
+      ? line
+      : `import { ${imported}, within } from "@testing-library/react";`,
+  );
+}
+
 /** The `bulk` of the list page: the calls the entity has. */
 function bulkOption(names: Names, display: FieldDefinition): string {
   const e = names.definition;
@@ -2237,18 +2274,23 @@ function test(names: Names, targets: Map<string, Target>): string {
     ["@@SEARCH_TEST@@", e.search === true ? searchTest : ""],
     [
       "@@REFERENCE_TESTS@@",
-      referenceTests(names, targets) + ownerTests(e) + lineTests(names, headSteps) + historyTests(names),
+      referenceTests(names, targets) +
+        ownerTests(e) +
+        lineTests(names, headSteps) +
+        historyTests(names) +
+        bulkTests(names),
     ],
     ...typedTokens(e),
   ]);
   const written = scopedToFields(fill(resource("test.tsx"), names, tokens));
   // A JSON value is read in a read-only box (the kit's `CodeBlock`): what a reader must not get is a box that takes text.
-  return e.fields.some((f) => f.type === "json")
+  const result = e.fields.some((f) => f.type === "json")
     ? written.replace(
         'querySelector("input, select, textarea")',
         () => 'querySelector("input, select, textarea:not([readonly])")',
       )
     : written;
+  return bulkTests(names) === "" ? result : withWithin(result);
 }
 
 /** The test of the search box of a list that has one: what is typed goes to the list as `q`. */

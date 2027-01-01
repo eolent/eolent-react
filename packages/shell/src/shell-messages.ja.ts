@@ -98,6 +98,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "編集",
   "shell.record.save": "保存",
   "shell.record.cancel": "キャンセル",
+  "shell.warnings.title": "続行する前に確認してください",
+  "shell.warnings.confirm": "このまま続行",
+  "shell.warnings.unnamed": "ルールにより確認が必要です。",
   "shell.record.close": "閉じる",
   "shell.record.stale.title": "このレコードは途中で変更されました",
   "shell.record.stale.detail":
@@ -156,6 +159,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "何も変更されていません",
   "shell.bulk.refused.detail": "{total}件中、処理できなかったレコード：{count, plural, other {#件}}",
   "shell.bulk.refused.more": "表示されている以外にもエラーのあるレコードがあります。",
+  "shell.bulk.refused.ownPage":
+    "拒否されたレコードを開き、そのページで同じ操作をしてください。警告はそのページでのみ確認できます。",
   "shell.bulk.refused.deselect": "これらの選択を解除",
   "shell.bulk.refused.dismiss": "閉じる",
   "shell.bulk.error.notFound": "レコードが存在しないか、変更する権限がありません。",

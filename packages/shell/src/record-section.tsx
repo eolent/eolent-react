@@ -19,6 +19,7 @@ import { errorWithin } from "./field-errors.ts";
 import type { FieldSpec, Values } from "./forms.tsx";
 import { useT } from "./i18n.tsx";
 import { ErrorBoundary, ProblemAlert } from "./problem.tsx";
+import { itemDetails, shownByField } from "./warnings.tsx";
 import { LinesTable, LinesView, submitOnModEnter, useLines } from "./lines.tsx";
 import type { LineDraft, LinesSpec, LinesState } from "./lines.tsx";
 import { useToast, useToastsShown } from "./toast.tsx";
@@ -473,7 +474,7 @@ function RecordView<R extends object>(
         />
       ) : (
         <Stack>
-          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} allItems />}
           <RecordFields specs={readFields} record={record} />
           {props.lines === undefined ? null : <LinesView spec={props.lines} record={record} />}
         </Stack>
@@ -544,6 +545,8 @@ function RecordForm<R extends object>(props: {
       errors[spec.name] = own;
     }
   }
+  const rendered = [...fields.map((spec) => spec.name), ...(props.lines === undefined ? [] : ["lines"])];
+  const refused = Object.keys(change.fields);
   return (
     <form
       noValidate
@@ -617,8 +620,13 @@ function RecordForm<R extends object>(props: {
             );
           }}
         />
-        {change.problem === undefined || change.stale || Object.keys(change.fields).length > 0 ? null : (
-          <ProblemAlert problem={change.problem} />
+        {change.problem === undefined ||
+        change.stale ||
+        // A refusal that only the form's fields explain needs no alert; an item that no field shows does.
+        (refused.length > 0 &&
+          refused.every((field) => shownByField(field, rendered)) &&
+          itemDetails(change.problem, "withoutField", rendered).length === 0) ? null : (
+          <ProblemAlert problem={change.problem} shownFields={rendered} />
         )}
         <Toolbar>
           <Button type="submit" disabled={change.pending || !dirty}>

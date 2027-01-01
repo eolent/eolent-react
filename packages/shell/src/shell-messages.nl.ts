@@ -98,6 +98,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Bewerken",
   "shell.record.save": "Opslaan",
   "shell.record.cancel": "Annuleren",
+  "shell.warnings.title": "Controleer dit voordat u doorgaat",
+  "shell.warnings.confirm": "Toch doorgaan",
+  "shell.warnings.unnamed": "Een regel vraagt om bevestiging.",
   "shell.record.close": "Sluiten",
   "shell.record.stale.title": "Dit record is intussen gewijzigd",
   "shell.record.stale.detail":
@@ -159,6 +162,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "Er is niets gewijzigd",
   "shell.bulk.refused.detail": "Niet gelukt: {count, plural, one {# record} other {# records}} van {total}.",
   "shell.bulk.refused.more": "Meer records hebben fouten dan hier staan.",
+  "shell.bulk.refused.ownPage":
+    "Open een geweigerd record en doe hetzelfde op de eigen pagina. Alleen daar kan een waarschuwing worden bevestigd.",
   "shell.bulk.refused.deselect": "Deze deselecteren",
   "shell.bulk.refused.dismiss": "Sluiten",
   "shell.bulk.error.notFound": "Het bestaat niet meer, of u mag het niet wijzigen.",

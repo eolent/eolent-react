@@ -99,6 +99,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Bearbeiten",
   "shell.record.save": "Speichern",
   "shell.record.cancel": "Abbrechen",
+  "shell.warnings.title": "Vor dem Fortfahren prüfen",
+  "shell.warnings.confirm": "Trotzdem fortfahren",
+  "shell.warnings.unnamed": "Eine Regel verlangt eine Bestätigung.",
   "shell.record.close": "Schließen",
   "shell.record.stale.title": "Dieser Datensatz wurde zwischenzeitlich geändert",
   "shell.record.stale.detail":
@@ -162,6 +165,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nicht möglich: {count, plural, one {# Datensatz} other {# Datensätze}} von {total}.",
   "shell.bulk.refused.more": "Mehr Datensätze haben Fehler, als aufgeführt sind.",
+  "shell.bulk.refused.ownPage":
+    "Öffnen Sie einen abgelehnten Datensatz und erledigen Sie dasselbe auf seiner Seite. Eine Warnung lässt sich nur dort bestätigen.",
   "shell.bulk.refused.deselect": "Diese abwählen",
   "shell.bulk.refused.dismiss": "Schließen",
   "shell.bulk.error.notFound": "Er ist nicht mehr vorhanden, oder Sie dürfen ihn nicht ändern.",

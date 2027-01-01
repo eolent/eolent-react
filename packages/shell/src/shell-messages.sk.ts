@@ -98,6 +98,9 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Upraviť",
   "shell.record.save": "Uložiť",
   "shell.record.cancel": "Zrušiť",
+  "shell.warnings.title": "Pred pokračovaním skontrolujte",
+  "shell.warnings.confirm": "Napriek tomu pokračovať",
+  "shell.warnings.unnamed": "Pravidlo žiada o potvrdenie.",
   "shell.record.close": "Zavrieť",
   "shell.record.stale.title": "Záznam sa medzitým zmenil",
   "shell.record.stale.detail":
@@ -164,6 +167,8 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nepodarilo sa spracovať: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamov}} z {total}.",
   "shell.bulk.refused.more": "Chyby má viac záznamov, než je uvedených.",
+  "shell.bulk.refused.ownPage":
+    "Odmietnutý záznam otvorte a urobte to isté na jeho stránke. Upozornenie možno potvrdiť len tam.",
   "shell.bulk.refused.deselect": "Zrušiť ich výber",
   "shell.bulk.refused.dismiss": "Zavrieť",
   "shell.bulk.error.notFound": "Záznam už neexistuje, alebo ho nesmiete meniť.",

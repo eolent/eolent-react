@@ -269,6 +269,9 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.record.edit": "Edit",
   "shell.record.save": "Save",
   "shell.record.cancel": "Cancel",
+  "shell.warnings.title": "Check before you continue",
+  "shell.warnings.confirm": "Continue anyway",
+  "shell.warnings.unnamed": "A rule asks you to confirm this.",
   "shell.record.close": "Close",
   "shell.record.stale.title": "This record changed meanwhile",
   "shell.record.stale.detail":
@@ -325,6 +328,8 @@ export const shellMessages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "Nothing was changed",
   "shell.bulk.refused.detail": "Not done: {count, plural, one {# record} other {# records}} of {total}.",
   "shell.bulk.refused.more": "More records have errors than are listed.",
+  "shell.bulk.refused.ownPage":
+    "To see a refused record on its own, open it and do the same on its page. A warning can be confirmed only there.",
   "shell.bulk.refused.deselect": "Unselect these",
   "shell.bulk.refused.dismiss": "Dismiss",
   "shell.bulk.error.notFound": "It is no longer there, or you may not change it.",
@@ -633,6 +638,9 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.record.edit": "Upravit",
   "shell.record.save": "Uložit",
   "shell.record.cancel": "Zrušit",
+  "shell.warnings.title": "Před pokračováním zkontrolujte",
+  "shell.warnings.confirm": "Přesto pokračovat",
+  "shell.warnings.unnamed": "Pravidlo žádá o potvrzení.",
   "shell.record.close": "Zavřít",
   "shell.record.stale.title": "Záznam se mezitím změnil",
   "shell.record.stale.detail":
@@ -698,6 +706,8 @@ export const shellMessagesCs: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail":
     "Nešlo zpracovat: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} z {total}.",
   "shell.bulk.refused.more": "Chyby má víc záznamů, než je uvedeno.",
+  "shell.bulk.refused.ownPage":
+    "Odmítnutý záznam otevřete a udělejte totéž na jeho stránce. Varování lze potvrdit jen tam.",
   "shell.bulk.refused.deselect": "Zrušit jejich výběr",
   "shell.bulk.refused.dismiss": "Zavřít",
   "shell.bulk.error.notFound": "Záznam už neexistuje, nebo ho nesmíte měnit.",

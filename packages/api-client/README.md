@@ -97,10 +97,18 @@ const client = createClientFor<paths, FilterableProperties>({
 
 The client sends `Authorization: Bearer <token>` whenever `getToken` returns a token (a call without one sends no `Authorization` header, and a `401` for it only says that nobody is signed in: `onUnauthorized` is told so by `sentToken`).
 
+### Warnings that a person may confirm
+
+A rule of the backend can refuse a request with a warning (hub `spec/warnings.md`): a `400 Eolent.Validation` whose items carry a key, `confirm`. When every item has one, the client asks the handler and, on `true`, sends the same request again with `Eolent-Confirm` and a new `Idempotency-Key`; the call then resolves as if nothing had happened. With `false` it throws the refusal, with `declined` set. An item without a key is an error (or a warning that this person may not confirm), and nobody is asked. The handler is `confirmWarnings` of `createClient`, else the one of `setWarningHandler`, which `@eolent/shell` sets. It must ask a person: a program that integrates with a backend does not confirm on its own. A file upload is not asked about.
+
 ## API
 
 ### `@eolent/api-client`
 
+- `setWarningHandler` (function): Sets who asks the person about warnings, for every client without `confirmWarnings`; returns the function that takes it back.
+- `confirmableWarnings` (function): The warnings of a problem that can be confirmed, or undefined: a validation refusal in which every item has a key.
+- `Warning` (interface): One warning: `code`, `detail`, `pointer`, `confirm`.
+- `WarningHandler` (type): `(warnings) => Promise<boolean>`: `true` sends the request again.
 - `ApiError` (class): A response that was not a success: the problem details the backend sent, or a synthetic one when the body was not problem details.
 - `createClient` (function): Creates the client of the default description (the sample's description); a backend with other modules makes its own with `createClientFor`.
 - `createClientFor` (function): Creates a client typed by a description: `client.get("/api/v1/widgets", { query: { limit: 10 } })`. The path, the options and the result are typed from the description the types were generated from, so a path that does not exist, a missing path parameter or a wrong body is a compile error. A response that is not a success throws an `ApiError`; a `204` returns `undefined`.

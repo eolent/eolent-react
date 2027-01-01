@@ -4,6 +4,7 @@ import { ApiError } from "@eolent/api-client";
 import type { Problem } from "@eolent/api-client";
 import { Alert, AlertActions, AlertDescription, AlertTitle, Button } from "@eolent/ui";
 import { useT } from "./i18n.tsx";
+import { itemDetails } from "./warnings.tsx";
 
 /**
  * The title to show for a problem. The client makes up `Eolent.Unexpected` when a response was not an Eolent error (a proxy's page, a gateway message): its title is not the backend's words. A backend that has no message for the
@@ -51,8 +52,17 @@ export function useCopy(
   };
 }
 
-/** Shows what the backend said went wrong: its title and detail, and the trace id to quote to support. The code is for branching, never for display. */
-export function ProblemAlert(props: { readonly problem: Problem; readonly onRetry?: () => void }): ReactNode {
+/**
+ * Shows what the backend said went wrong: its title and detail, the messages of refused rules, and the trace id to quote to support. The code is for branching, never for display.
+ * A form leaves out the messages of its fields; where there is no form, `allItems` shows them too.
+ */
+export function ProblemAlert(props: {
+  readonly problem: Problem;
+  readonly onRetry?: () => void;
+  readonly allItems?: boolean;
+  /** The fields the form renders: the message of any other field is shown here. */
+  readonly shownFields?: readonly string[];
+}): ReactNode {
   const t = useT();
   const { problem } = props;
   const detail = problemDetail(problem);
@@ -72,6 +82,11 @@ export function ProblemAlert(props: { readonly problem: Problem; readonly onRetr
     <Alert variant="destructive" ref={ref}>
       <AlertTitle>{problemTitle(problem, t)}</AlertTitle>
       {detail === undefined ? null : <AlertDescription>{detail}</AlertDescription>}
+      {itemDetails(problem, props.allItems === true ? "all" : "withoutField", props.shownFields).map(
+        (item) => (
+          <AlertDescription key={item}>{item}</AlertDescription>
+        ),
+      )}
       {problem.traceId === "" ? null : (
         <AlertDescription
           action={

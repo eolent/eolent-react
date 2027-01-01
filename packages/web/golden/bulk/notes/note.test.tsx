@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@eolent/api-client";
 import { Providers, fakeClient, stubDialogs } from "../../test-support.tsx";
@@ -42,6 +42,25 @@ describe("the Note screens", () => {
     const { client } = fakeClient({ "GET /api/v1/notes": list([note]) });
     page(client, readAndCreate);
     expect(await screen.findByRole("link", { name: "Sample title" })).toBeTruthy();
+  });
+
+  it("deletes the chosen notes in one request with their versions, or says why none was", async () => {
+    const { client, calls } = fakeClient({
+      "GET /api/v1/notes": list([note]),
+      "POST /api/v1/notes/actions/delete-many": () => ({
+        changed: 0,
+        items: [],
+        errors: [{ row: 1, id: note.id, code: "Notes.Note.Refused", detail: "A rule refuses it." }],
+      }),
+    });
+    page(client, [...readAndCreate, "Notes.Notes.Delete", "Notes.Notes.DeleteMany"]);
+    await screen.findByRole("link", { name: "Sample title" });
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("A rule refuses it.");
+    const sent = calls.find((c) => c.method === "POST")?.options as { body: unknown };
+    expect(sent.body).toEqual({ items: [{ id: note.id, version: note.version }] });
   });
 
   it("sends nothing while a required field is empty, and says so under the field", async () => {

@@ -181,6 +181,7 @@ describe("several records in a list page", () => {
     expect(report.textContent).toContain("Nothing was changed");
     expect(report.textContent).toContain("Not done: 1 record of 2.");
     expect(report.textContent).toContain("Beta: Someone else has changed it since you saw it.");
+    expect(report.textContent).not.toContain("its own page");
     // The version moved, so the list is read again.
     await waitFor(() => {
       expect(c.load).toHaveBeenCalledTimes(2);
@@ -212,6 +213,8 @@ describe("several records in a list page", () => {
     const report = await screen.findByRole("alert");
     expect(c.change).toHaveBeenCalledWith([{ id: "a", version: "1" }], "note", "seen");
     expect(report.textContent).toContain("Alpha: Note: The record is locked.");
+    // It may be a warning, which is never confirmed for several records.
+    expect(report.textContent).toContain("do the same on its page");
   });
 
   it("sends no for a checkbox that is left unchecked, not an empty value", async () => {

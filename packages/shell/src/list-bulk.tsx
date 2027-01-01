@@ -442,6 +442,9 @@ function BulkRefusal(props: {
     return field === undefined ? text : `${field}: ${text}`;
   };
   const wrong = new Set(answer.errors.map((e) => e.id)).size;
+  // An item of a refused request does not say whether it is a warning (nothing is confirmed in bulk, hub spec/warnings.md section 6), so
+  // the advice, worded for any refusal, is given for every refusal by a rule of the application.
+  const byRule = answer.errors.some((e) => !e.code.startsWith("Eolent."));
   return (
     <Alert variant="destructive">
       <AlertTitle>{t("shell.bulk.refused.title")}</AlertTitle>
@@ -455,6 +458,7 @@ function BulkRefusal(props: {
           ))}
         </ul>
         {answer.errorsTruncated === true ? <Text size="base">{t("shell.bulk.refused.more")}</Text> : null}
+        {byRule ? <Text size="base">{t("shell.bulk.refused.ownPage")}</Text> : null}
       </AlertDescription>
       <AlertActions>
         <Stack direction="horizontal" gap="sm">
