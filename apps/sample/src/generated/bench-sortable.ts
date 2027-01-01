@@ -13,6 +13,10 @@ export interface SortableProperties {
   "/api/v1/job-runs": "scheduledAt";
   "/api/v1/notes": "createdAt";
   "/api/v1/notes/{noteId}/files": "createdAt" | "name" | "size";
+  "/api/v1/order-lines": "orderId";
+  "/api/v1/orders": "createdAt";
+  "/api/v1/quote-lines": "quoteId";
+  "/api/v1/quotes": "createdAt";
   "/api/v1/registers": "createdAt";
   "/api/v1/registers/{registerId}/files": "createdAt" | "name" | "size";
   "/api/v1/roles": "createdAt";
@@ -20,6 +24,8 @@ export interface SortableProperties {
   "/api/v1/tickets": "createdAt";
   "/api/v1/user-lookup": "displayName";
   "/api/v1/users": "createdAt";
+  "/api/v1/visit-lines": "visitId";
+  "/api/v1/visits": "createdAt";
   "/api/v1/webhook-deliveries": "createdAt";
   "/api/v1/widgets": "name" | "createdAt";
   "/api/v1/widgets/{widgetId}/files": "createdAt" | "name" | "size";
