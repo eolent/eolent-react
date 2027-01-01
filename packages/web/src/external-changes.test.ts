@@ -279,6 +279,11 @@ describe("columns", () => {
   it("names fields and createdAt, each once", () => {
     expect(() => listed(["colour"])).toThrow("columns");
     expect(() => listed(["createdAt", "createdAt"])).toThrow("columns");
+    expect(() => parseDefinition({ ...two, createdAt: false, columns: ["createdAt"] })).toThrow(
+      "do not carry",
+    );
+    const long = two.fields.map((f) => (f.name === "kind" ? { ...f, long: true } : f));
+    expect(() => parseDefinition({ ...two, fields: long, columns: ["kind"] })).toThrow("no columns");
   });
 });
 

@@ -1,5 +1,5 @@
 ---
-"@eolent/ui": patch
+"@eolent/ui": minor
 "@eolent/shell": patch
 "@eolent/web": patch
 ---

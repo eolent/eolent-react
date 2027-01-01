@@ -497,13 +497,21 @@ export function parseDefinition(json: unknown): EntityDefinition {
     problem("createdAt must be true or false");
   if (d.columns !== undefined) {
     const named = Array.isArray(d.fields) ? (d.fields as { name?: unknown }[]).map((f) => f.name) : [];
-    const listed = d.columns as unknown[];
+    const names = d.columns as unknown[];
     if (
       !Array.isArray(d.columns) ||
-      !listed.every((name) => name === "createdAt" || named.includes(name)) ||
-      new Set(listed).size !== listed.length
+      !names.every((name) => name === "createdAt" || named.includes(name)) ||
+      new Set(names).size !== names.length
     )
       problem("columns must be a list of field names and createdAt, each once");
+    else {
+      // A name the list could not show would be dropped without a word.
+      const fields = Array.isArray(d.fields) ? (d.fields as FieldDefinition[]) : [];
+      const hidden = fields.filter((f) => !listed(f) && names.includes(f.name)).map((f) => f.name);
+      if (hidden.length > 0) problem(`columns names ${hidden.join(", ")}: long text and JSON are no columns`);
+      if (d.createdAt === false && names.includes("createdAt"))
+        problem("columns names createdAt, which records with createdAt false do not carry");
+    }
     if (!v2) problem("columns needs definitionVersion 2");
   }
   if (d.sameRecordAs !== undefined) {
