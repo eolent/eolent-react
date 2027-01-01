@@ -87,8 +87,10 @@ export function sectionNames(section: ChildSection): {
   readonly prop: string;
 } {
   const { parent, child, field } = section;
-  // A child that refers to the parent twice (an author and a reviewer) gets one section per field, named after it.
-  const twice = child.fields.filter((f) => f.reference === field.reference).length > 1;
+  // A child that refers to the parent twice (an author and a reviewer, or the record and one that is the same record) gets one section per field, named after it.
+  const ofParent = [parent.entity, ...(parent.sameRecordAs ?? [])];
+  const twice =
+    child.fields.filter((f) => f.reference !== undefined && ofParent.includes(f.reference)).length > 1;
   const byField = twice ? pascalOf(field.name.replace(/Id$/, "")) : "";
   return {
     file: `${kebab(parent.entity)}-${kebab(child.plural)}${twice ? "-" + kebab(byField) : ""}.tsx`,
