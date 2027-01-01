@@ -28,6 +28,7 @@ import {
   lineTargetsOf,
   lineTests,
 } from "./lines.ts";
+import { applyHistory, historyPart, historyTests } from "./history.ts";
 
 /** The line above which the imports of the children sections go in a page of version 2. */
 export const sectionImportsMarker =
@@ -855,7 +856,9 @@ function page(names: Names, targets: Map<string, Target>): string {
     ["@@SECTION_IMPORTS@@", e.definitionVersion === 2 ? sectionImportsMarker : ""],
     [
       "@@RELATED@@",
-      e.definitionVersion === 2 ? `      related={[\n${filesPart(e)}        ${relatedMarker}\n      ]}` : "",
+      e.definitionVersion === 2
+        ? `      related={[\n${filesPart(e)}        ${relatedMarker}\n${historyPart(names)}      ]}`
+        : "",
     ],
     ...newFilesTokens(e),
     [
@@ -869,6 +872,7 @@ function page(names: Names, targets: Map<string, Target>): string {
       "@@DETAIL_T@@",
       e.delete ||
       e.attachments === true ||
+      e.history === true ||
       e.display === "id" ||
       [...targets.values(), ...lineTargetsOf(e).values()].some((t) => t.display === "id")
         ? "  const t = useT();"
@@ -933,7 +937,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     template = softDeleteTemplate(template);
   }
   if (e.lines !== undefined) template = applyLines(template, names);
-  const text = withoutUnusedTextOf(fill(template, names, tokens));
+  const text = withoutUnusedTextOf(applyHistory(fill(template, names, tokens), names));
   // Only the update form reads the values of the open record back as text.
   return e.update ? withJsonValues(text, names.camel, formFieldsOf(fields)) : text;
 }
@@ -1202,6 +1206,7 @@ function imports(
     "RecordLink",
     "RecordSection",
     ...(e.attachments === true ? ["RecordFiles"] : []),
+    ...(e.history === true ? ["RecordHistory"] : []),
     ...(e.attachments === true && e.create ? ["FilesToAdd", "useFilesAtCreation"] : []),
     ...(e.softDelete === true
       ? [
@@ -2065,7 +2070,7 @@ function test(names: Names, targets: Map<string, Target>): string {
     ["@@SOFT_TEST_IMPORTS@@", e.softDelete === true ? softTestImports(e.create) : ""],
     [
       "@@TEST_IMPORT@@",
-      e.create || e.update || e.delete || e.owner !== undefined || e.search === true
+      e.create || e.update || e.delete || e.history === true || e.owner !== undefined || e.search === true
         ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
         : referenceTests(names, targets) !== ""
           ? 'import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";'
@@ -2085,7 +2090,10 @@ function test(names: Names, targets: Map<string, Target>): string {
         "]",
     ],
     ["@@SEARCH_TEST@@", e.search === true ? searchTest : ""],
-    ["@@REFERENCE_TESTS@@", referenceTests(names, targets) + ownerTests(e) + lineTests(names, headSteps)],
+    [
+      "@@REFERENCE_TESTS@@",
+      referenceTests(names, targets) + ownerTests(e) + lineTests(names, headSteps) + historyTests(names),
+    ],
     ...typedTokens(e),
   ]);
   const written = scopedToFields(fill(resource("test.tsx"), names, tokens));
