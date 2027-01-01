@@ -47,5 +47,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.pause.done": "Plán je pozastavený. Prebiehajúci beh pokračuje.",
   "jobs.action.resume": "Pokračovať",
   "jobs.action.resume.done": "Plán znova beží. Behy, ktoré sa počas pozastavenia zmeškali, sa nespustia.",
+  "jobs.schedule.queue": "Spúšťa, čo aplikácia pridá",
+  "jobs.run.addedAt": "Pridané",
+  "jobs.run.key": "Kľúč",
+  "jobs.run.actions": "Akcie",
+  "jobs.action.retry": "Spustiť znova",
+  "jobs.action.retry.of": "Spustiť znova položku {key}",
+  "jobs.action.retry.done": "Položka sa spustí znova",
+  "jobs.action.retryFailed": "Spustiť znova všetky neúspešné",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Žiadna položka nezlyhala.} one {# neúspešná položka sa spustí znova.} few {# neúspešné položky sa spustia znova.} many {# neúspešnej položky sa spustí znova.} other {# neúspešných položiek sa spustí znova.}}",
+  "jobs.action.pause.queueDone":
+    "Pozastavené. Nové položky počkajú, kým úlohu neobnovíte; bežiace spustenie dobehne.",
+  "jobs.action.resume.queueDone": "Obnovené. Čakajúce položky sa teraz spustia.",
 };
 export default messages;

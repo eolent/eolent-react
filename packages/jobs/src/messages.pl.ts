@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Wznów",
   "jobs.action.resume.done":
     "Harmonogram znowu działa. Wykonania pominięte podczas wstrzymania nie zostaną uruchomione.",
+  "jobs.schedule.queue": "Uruchamia to, co doda aplikacja",
+  "jobs.run.addedAt": "Dodano",
+  "jobs.run.key": "Klucz",
+  "jobs.run.actions": "Akcje",
+  "jobs.action.retry": "Uruchom ponownie",
+  "jobs.action.retry.of": "Uruchom ponownie pozycję {key}",
+  "jobs.action.retry.done": "Pozycja zostanie uruchomiona ponownie",
+  "jobs.action.retryFailed": "Uruchom ponownie wszystkie nieudane",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Żadna pozycja nie zakończyła się błędem.} one {# nieudana pozycja zostanie uruchomiona ponownie.} few {# nieudane pozycje zostaną uruchomione ponownie.} many {# nieudanych pozycji zostanie uruchomionych ponownie.} other {# nieudanej pozycji zostanie uruchomione ponownie.}}",
+  "jobs.action.pause.queueDone":
+    "Wstrzymano. Nowe pozycje czekają do wznowienia; trwające uruchomienie zostanie dokończone.",
+  "jobs.action.resume.queueDone": "Wznowiono. Oczekujące pozycje są teraz uruchamiane.",
 };
 export default messages;

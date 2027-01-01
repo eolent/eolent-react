@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Fortsetzen",
   "jobs.action.resume.done":
     "Der Zeitplan läuft wieder. Die während der Pause verpassten Läufe werden nicht nachgeholt.",
+  "jobs.schedule.queue": "Führt aus, was die Anwendung hinzufügt",
+  "jobs.run.addedAt": "Hinzugefügt",
+  "jobs.run.key": "Schlüssel",
+  "jobs.run.actions": "Aktionen",
+  "jobs.action.retry": "Erneut ausführen",
+  "jobs.action.retry.of": "Eintrag {key} erneut ausführen",
+  "jobs.action.retry.done": "Der Eintrag wird erneut ausgeführt",
+  "jobs.action.retryFailed": "Alle fehlgeschlagenen erneut ausführen",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Kein Eintrag war fehlgeschlagen.} one {# fehlgeschlagener Eintrag wird erneut ausgeführt.} other {# fehlgeschlagene Einträge werden erneut ausgeführt.}}",
+  "jobs.action.pause.queueDone":
+    "Angehalten. Neue Einträge warten, bis Sie fortsetzen; ein laufender Durchlauf wird beendet.",
+  "jobs.action.resume.queueDone": "Fortgesetzt. Die wartenden Einträge werden jetzt ausgeführt.",
 };
 export default messages;
