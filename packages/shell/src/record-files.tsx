@@ -4,6 +4,7 @@ import {
   EmptyState,
   Inline,
   Input,
+  Link,
   LoadMore,
   Stack,
   Table,
@@ -33,6 +34,8 @@ export interface RecordFile {
   readonly createdAt: string;
   /** Who added it, by name, when the backend knows. */
   readonly createdByName?: string | null | undefined;
+  /** The address of the published copy of a picture (hub `spec/files.md` section 8), when it is published. */
+  readonly publicUrl?: string | null | undefined;
 }
 
 /** The props of `RecordFiles`. */
@@ -55,6 +58,13 @@ export interface RecordFilesProps {
   ) => Promise<unknown>;
   /** Removes a file. Left out for a person who may not: there is then no _Remove_. The section asks before it calls this. */
   readonly remove?: (file: RecordFile) => Promise<unknown>;
+  /**
+   * Publishes a copy of a picture at an address that opens without sign-in (`PUT .../files/{fileId}/public-image`). Left out for a person who may not, or when the entity has no public pictures.
+   * The section offers it for JPEG and PNG files and asks first.
+   */
+  readonly publish?: (file: RecordFile) => Promise<unknown>;
+  /** Takes a public address back (`DELETE .../public-image`). Left out for a person who may not: the address is then shown, without _Take back_. */
+  readonly unpublish?: (file: RecordFile) => Promise<unknown>;
   /** The `accept` of the file chooser (`.pdf,image/*`), when the record takes only some kinds; the backend decides what it accepts. */
   readonly accept?: string;
   /** Called after a file was added or removed (a record page that shows a count reloads it). */
@@ -66,6 +76,16 @@ interface Sending {
   readonly name: string;
   readonly percent: number;
   readonly problem: Problem | undefined;
+}
+
+/** The published copy is linked only at an address of the web: a relative one, or http and https, never one a click would run. */
+function isLinkable(address: string): boolean {
+  try {
+    const { protocol } = new URL(address, window.location.href);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 const units = ["B", "KB", "MB", "GB"] as const;
@@ -224,7 +244,33 @@ export function RecordFiles(props: RecordFilesProps): ReactNode {
     }
   };
 
-  const columns = props.remove === undefined ? 4 : 5;
+  const share = async (
+    file: RecordFile,
+    call: ((file: RecordFile) => Promise<unknown>) | undefined,
+    done: string,
+  ): Promise<void> => {
+    if (call === undefined) {
+      return;
+    }
+    setBusy(file.id);
+    setProblem(undefined);
+    try {
+      await call(file);
+      toasts.notify(t(done, { name: file.name }), "success");
+      list.reload();
+      latest.current.onChanged?.();
+    } catch (error) {
+      fail(problemOf(error));
+    } finally {
+      if (mounted.current) {
+        setBusy(undefined);
+      }
+    }
+  };
+
+  // The column is there only where there is something in it.
+  const publishing = props.publish !== undefined || list.items.some((file) => Boolean(file.publicUrl));
+  const columns = 4 + (publishing ? 1 : 0) + (props.remove === undefined ? 0 : 1);
   return (
     <Stack gap="md">
       {props.upload !== undefined && (
@@ -289,6 +335,7 @@ export function RecordFiles(props: RecordFilesProps): ReactNode {
               <TableHead>{t("shell.files.size")}</TableHead>
               <TableHead>{t("shell.files.addedOn")}</TableHead>
               <TableHead>{t("shell.files.by")}</TableHead>
+              {publishing && <TableHead>{t("shell.files.public")}</TableHead>}
               {props.remove !== undefined && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -309,6 +356,71 @@ export function RecordFiles(props: RecordFilesProps): ReactNode {
                 <TableCell>{sizeOf(file.size, culture)}</TableCell>
                 <TableCell>{dateTime(file.createdAt)}</TableCell>
                 <TableCell>{file.createdByName ?? ""}</TableCell>
+                {publishing && (
+                  <TableCell>
+                    {file.publicUrl ? (
+                      <Inline gap="sm" wrap>
+                        {isLinkable(file.publicUrl) ? (
+                          <Link
+                            href={file.publicUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={t("shell.files.publicAddressLabel", { name: file.name })}
+                          >
+                            {t("shell.files.publicAddress")}
+                          </Link>
+                        ) : (
+                          file.publicUrl
+                        )}
+                        {props.unpublish !== undefined && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy !== undefined}
+                            aria-label={t("shell.files.unpublishLabel", { name: file.name })}
+                            onClick={() => {
+                              ask(
+                                {
+                                  title: t("shell.files.unpublishTitle", { name: file.name }),
+                                  detail: t("shell.files.unpublishDetail"),
+                                  confirmLabel: t("shell.files.unpublish"),
+                                  cancelLabel: t("shell.record.cancel"),
+                                  destructive: true,
+                                },
+                                () => void share(file, latest.current.unpublish, "shell.files.unpublished"),
+                              );
+                            }}
+                          >
+                            {t("shell.files.unpublish")}
+                          </Button>
+                        )}
+                      </Inline>
+                    ) : (
+                      props.publish !== undefined &&
+                      (file.contentType === "image/jpeg" || file.contentType === "image/png") && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy !== undefined}
+                          aria-label={t("shell.files.publishLabel", { name: file.name })}
+                          onClick={() => {
+                            ask(
+                              {
+                                title: t("shell.files.publishTitle", { name: file.name }),
+                                detail: t("shell.files.publishDetail"),
+                                confirmLabel: t("shell.files.publish"),
+                                cancelLabel: t("shell.record.cancel"),
+                              },
+                              () => void share(file, latest.current.publish, "shell.files.published"),
+                            );
+                          }}
+                        >
+                          {t("shell.files.publish")}
+                        </Button>
+                      )
+                    )}
+                  </TableCell>
+                )}
                 {props.remove !== undefined && (
                   <TableCell>
                     <Button
