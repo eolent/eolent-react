@@ -2192,13 +2192,13 @@ function test(names: Names, targets: Map<string, Target>): string {
   ]);
   const written = scopedToFields(fill(resource("test.tsx"), names, tokens));
   // A JSON value is read in a read-only box (the kit's `CodeBlock`): what a reader must not get is a box that takes text.
-  const typed = e.fields.some((f) => f.type === "json")
+  const result = e.fields.some((f) => f.type === "json")
     ? written.replace(
         'querySelector("input, select, textarea")',
         () => 'querySelector("input, select, textarea:not([readonly])")',
       )
     : written;
-  return bulkTests(names) === "" ? typed : withWithin(typed);
+  return bulkTests(names) === "" ? result : withWithin(result);
 }
 
 /** The test of the search box of a list that has one: what is typed goes to the list as `q`. */
