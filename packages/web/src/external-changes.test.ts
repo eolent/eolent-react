@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
 import { screenFiles, typedSample } from "./screens.ts";
-import { sectionFiles, sectionsOf } from "./sections.ts";
+import { sectionFiles, sectionNames, sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
   definitionVersion: 2,
@@ -198,6 +198,19 @@ describe("sameRecordAs", () => {
     const parents = sectionsOf(parsed.line, all).map((s) => `${s.parent.entity} ${s.field.name}`);
     expect(parents).toEqual(["Sale saleId", "Order saleId"]);
     expect(sectionsOf(parsed.order, all).map((s) => s.child.entity)).toEqual(["Line"]);
+  });
+
+  it("names the sections apart when a child refers to the record and to one that is the same record", () => {
+    const both = parseDefinition({
+      ...line,
+      fields: [...line.fields, { name: "orderId", type: "guid", required: false, reference: "Order" }],
+      references: {
+        ...line.references,
+        orderId: { entity: "Order", plural: "Orders", apiPath: "orders", idParam: "orderId", display: "id" },
+      },
+    });
+    const files = sectionsOf(both, [parsed.sale, parsed.order, both]).map((s) => sectionNames(s).file);
+    expect(new Set(files).size).toBe(files.length);
   });
 
   it("shows a reference that has a name before the other columns of a section", () => {
