@@ -228,3 +228,55 @@ describe("the files of a record", () => {
     expect(await screen.findByText("second.txt")).toBeDefined();
   });
 });
+
+describe("the public address of a picture", () => {
+  const picture: RecordFile = { ...file("p1", "shop.jpg"), contentType: "image/jpeg" };
+
+  it("is offered for a picture only, and publishes after a question that says who will see it", async () => {
+    const publish = vi.fn(() => Promise.resolve());
+    show({ publish }, [picture, file("f1", "contract.pdf")]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Publish shop.jpg" }));
+    expect(screen.queryByRole("button", { name: "Publish contract.pdf" })).toBeNull();
+    expect(publish).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/without signing in/)).toBeDefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
+
+    await waitFor(() => {
+      expect(publish).toHaveBeenCalledWith(picture);
+    });
+  });
+
+  it("is no link where the address is not one of the web", async () => {
+    show({}, [{ ...picture, publicUrl: "javascript:alert(1)" }]);
+    expect(await screen.findByText("javascript:alert(1)")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "Public address of shop.jpg" })).toBeNull();
+  });
+
+  it("is shown to whoever sees the files, and taken back only where that is offered", async () => {
+    const published = { ...picture, publicUrl: "/api/v1/public-images/abc" };
+    show({}, [published]);
+    const link = await screen.findByRole("link", { name: "Public address of shop.jpg" });
+    expect(link.getAttribute("href")).toBe("/api/v1/public-images/abc");
+    expect(screen.queryByRole("button", { name: /Take back/ })).toBeNull();
+    cleanup();
+
+    const unpublish = vi.fn(() => Promise.resolve());
+    show({ unpublish }, [published]);
+    fireEvent.click(await screen.findByRole("button", { name: "Take back the public address of shop.jpg" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/may keep the picture/)).toBeDefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take back" }));
+
+    await waitFor(() => {
+      expect(unpublish).toHaveBeenCalledWith(published);
+    });
+  });
+
+  it("adds no column to a list with nothing published and no permission", async () => {
+    show({}, [picture]);
+    await screen.findByText("shop.jpg");
+    expect(screen.queryByText("Public")).toBeNull();
+  });
+});
