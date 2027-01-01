@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "@eolent/api-client";
-import { ProblemAlert, RecordLink, RecordSection, useCulture, useSelectedRecord, useT } from "@eolent/shell";
-import { useList, useResource } from "@eolent/shell/data";
+import {
+  ProblemAlert,
+  RecordLink,
+  RecordSection,
+  useCulture,
+  useSelectedRecord,
+  useT,
+  useToast,
+} from "@eolent/shell";
+import { useChange, useList, useResource } from "@eolent/shell/data";
 import type { FieldSpec } from "@eolent/shell/forms";
 import {
   Badge,
+  Button,
   Code,
   EmptyState,
   LoadMore,
@@ -70,7 +79,7 @@ function Schedule(props: { readonly job: Job }): ReactNode {
   if (none(schedule)) {
     return (
       <Text as="span" tone="muted">
-        {t("jobs.schedule.manual")}
+        {t(props.job.queue === true ? "jobs.schedule.queue" : "jobs.schedule.manual")}
       </Text>
     );
   }
@@ -114,7 +123,8 @@ export function HostJobsPage(): ReactNode {
 
 /**
  * The jobs of a scope: each with its schedule as written, its next occurrence in the reader's time zone and whether it is paused; the job that is open (`<base>/<name>`, so it can be linked and reloaded) shows its
- * runs, newest first, and the actions the caller may take: _Run now_ when the backend says the caller may start it (`canBeStarted`), _Pause_ and _Resume_ with the scope's permission.
+ * runs, newest first, and the actions the caller may take: _Run now_ when the backend says the caller may start it (`canBeStarted`), _Pause_ and _Resume_ with the scope's permission. A queued job (`queue`) has entries
+ * instead of a schedule: each run shows its key, and a caller the backend says may run failed entries again (`canRetry`) gets _Run again_ on a failed one and _Run all failed again_ on the job.
  */
 export function JobsPage(props: { readonly scope: JobScope }): ReactNode {
   const t = useT();
@@ -212,6 +222,7 @@ function JobDetail(props: {
   const t = useT();
   const { api } = props;
   const { name } = props.job;
+  const toasts = useToast();
   const fields = useCallback(
     (job: JobRecord): readonly FieldSpec[] => [
       ...(job.paused
@@ -227,7 +238,16 @@ function JobDetail(props: {
         : []),
       { name: "name", label: t("jobs.field.id"), display: "code", readOnly: true },
       none(job.schedule)
-        ? { name: "cron", label: t("jobs.field.schedule"), readOnly: true }
+        ? {
+            name: "cron",
+            label: t("jobs.field.schedule"),
+            readOnly: true,
+            // A value with options, so the text follows a change of the language: the record itself is not loaded again for that.
+            options: [
+              { value: "manual", label: t("jobs.schedule.manual") },
+              { value: "queue", label: t("jobs.schedule.queue") },
+            ],
+          }
         : {
             name: "cron",
             label: t("jobs.field.schedule"),
@@ -235,12 +255,17 @@ function JobDetail(props: {
             readOnly: true,
             help: zoneOf(job.schedule, t),
           },
-      {
-        name: "next",
-        label: t("jobs.field.next"),
-        readOnly: true,
-        ...(job.paused ? {} : { display: "datetime" }),
-      },
+      // A queued job has no next time: its entries run as they are added.
+      ...(job.queue === true && !job.paused
+        ? []
+        : [
+            {
+              name: "next",
+              label: t("jobs.field.next"),
+              readOnly: true,
+              ...(job.paused ? {} : ({ display: "datetime" } as const)),
+            },
+          ]),
       ...(none(job.description) || job.description === ""
         ? []
         : [{ name: "description", label: t("jobs.field.description"), readOnly: true, wide: true }]),
@@ -263,7 +288,7 @@ function JobDetail(props: {
         }
         return {
           ...job,
-          cron: none(job.schedule) ? t("jobs.schedule.manual") : job.schedule.cron,
+          cron: none(job.schedule) ? (job.queue === true ? "queue" : "manual") : job.schedule.cron,
           next: job.paused ? t("jobs.state.paused") : (job.nextOccurrenceAt ?? undefined),
           state: job.paused ? "paused" : "active",
         };
@@ -283,18 +308,34 @@ function JobDetail(props: {
           id: "pause",
           label: t("jobs.action.pause"),
           permission: api.manage,
-          shown: (job) => !none(job.schedule) && !job.paused,
+          shown: (job) => (!none(job.schedule) || job.queue === true) && !job.paused,
           run: () => api.pause(name),
-          success: t("jobs.action.pause.done"),
+          success: t(props.job.queue === true ? "jobs.action.pause.queueDone" : "jobs.action.pause.done"),
         },
         {
           id: "resume",
           label: t("jobs.action.resume"),
           permission: api.manage,
-          shown: (job) => !none(job.schedule) && job.paused,
+          shown: (job) => (!none(job.schedule) || job.queue === true) && job.paused,
           run: () => api.resume(name),
-          success: t("jobs.action.resume.done"),
+          success: t(props.job.queue === true ? "jobs.action.resume.queueDone" : "jobs.action.resume.done"),
         },
+        ...(api.retryFailed === undefined
+          ? []
+          : [
+              {
+                id: "retryFailed",
+                label: t("jobs.action.retryFailed"),
+                shown: (job: JobRecord) => job.queue === true && job.canRetry === true,
+                run: () => api.retryFailed?.(name) ?? Promise.resolve(undefined),
+                // The toast says how many entries were queued, which only the answer knows.
+                success: null,
+                then: (result: unknown) => {
+                  const { count } = result as { readonly count: number | string };
+                  toasts.notify(t("jobs.action.retryFailed.done", { count: Number(count) }), "success");
+                },
+              },
+            ]),
       ]}
       related={[
         {
@@ -316,6 +357,8 @@ function Runs(props: { readonly api: ScopeApi; readonly job: Job }): ReactNode {
   const { api, job } = props;
   const [status, setStatus] = useState("");
   const runs = useList((cursor, signal) => api.runs(job.name, status, cursor, signal), [api, job, status]);
+  const queued = job.queue === true;
+  const canRetry = queued && job.canRetry === true && api.retry !== undefined;
   return (
     <Stack>
       <Toolbar>
@@ -343,19 +386,26 @@ function Runs(props: { readonly api: ScopeApi; readonly job: Job }): ReactNode {
         <Table aria-label={t("jobs.runs.title")}>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("jobs.run.scheduledAt")}</TableHead>
+              <TableHead>{t(queued ? "jobs.run.addedAt" : "jobs.run.scheduledAt")}</TableHead>
               <TableHead>{t("jobs.run.status")}</TableHead>
-              <TableHead>{t("jobs.run.trigger")}</TableHead>
+              <TableHead>{t(queued ? "jobs.run.key" : "jobs.run.trigger")}</TableHead>
               <TableHead>{t("jobs.run.attempt")}</TableHead>
               <TableHead>{t("jobs.run.startedAt")}</TableHead>
               <TableHead>{t("jobs.run.finishedAt")}</TableHead>
               <TableHead>{t("jobs.run.error")}</TableHead>
+              {canRetry ? <TableHead>{t("jobs.run.actions")}</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
             {runs.items.map((run) => (
               // Keyed by the status too: a reload that answers a newer state of the same run replaces the row's own copy.
-              <RunRow key={`${run.id}:${run.status}:${String(run.attempt)}`} api={api} run={run} />
+              <RunRow
+                key={`${run.id}:${run.status}:${String(run.attempt)}`}
+                api={api}
+                run={run}
+                queued={queued}
+                canRetry={canRetry}
+              />
             ))}
           </TableBody>
         </Table>
@@ -372,12 +422,28 @@ function Runs(props: { readonly api: ScopeApi; readonly job: Job }): ReactNode {
 }
 
 /** One run; a run that has not ended is read again every few seconds until it does, so the row follows it without the list being loaded again. */
-function RunRow(props: { readonly api: ScopeApi; readonly run: JobRun }): ReactNode {
+function RunRow(props: {
+  readonly api: ScopeApi;
+  readonly run: JobRun;
+  readonly queued: boolean;
+  readonly canRetry: boolean;
+}): ReactNode {
   const t = useT();
   const moment = useMoment();
   const [run, setRun] = useState(props.run);
   const { api } = props;
   const pending = unfinished.includes(run.status);
+  const change = useChange();
+  const runAgain = (): void => {
+    void change
+      .run(async () => api.retry?.(run.id), { success: t("jobs.action.retry.done"), failure: "toast" })
+      .then((again) => {
+        // The entry keeps its id and key; the row then follows it like any run that has not ended.
+        if (again !== undefined) {
+          setRun(again);
+        }
+      });
+  };
   useEffect(() => {
     if (!pending) {
       return;
@@ -406,7 +472,13 @@ function RunRow(props: { readonly api: ScopeApi; readonly run: JobRun }): ReactN
       <TableCell>
         <StatusBadge status={run.status} />
       </TableCell>
-      <TableCell>{t(run.trigger === "manual" ? "jobs.trigger.manual" : "jobs.trigger.schedule")}</TableCell>
+      <TableCell>
+        {props.queued ? (
+          <Code size="sm">{run.key ?? ""}</Code>
+        ) : (
+          t(run.trigger === "manual" ? "jobs.trigger.manual" : "jobs.trigger.schedule")
+        )}
+      </TableCell>
       <TableCell>{run.attempt}</TableCell>
       <TableCell>{moment(run.startedAt)}</TableCell>
       <TableCell>{moment(run.finishedAt)}</TableCell>
@@ -415,6 +487,22 @@ function RunRow(props: { readonly api: ScopeApi; readonly run: JobRun }): ReactN
           ? t("jobs.run.nextAttempt", { at: moment(run.nextAttemptAt) })
           : (run.error ?? "")}
       </TableCell>
+      {props.canRetry ? (
+        <TableCell>
+          {run.status === "failed" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={change.pending}
+              aria-label={t("jobs.action.retry.of", { key: run.key ?? "" })}
+              onClick={runAgain}
+            >
+              {t("jobs.action.retry")}
+            </Button>
+          ) : null}
+          {change.problem === undefined ? null : <ProblemAlert problem={change.problem} />}
+        </TableCell>
+      ) : null}
     </TableRow>
   );
 }

@@ -41,6 +41,10 @@ export interface ScopeApi {
   readonly run: (job: string, idempotencyKey: string) => Promise<JobRun>;
   readonly pause: (job: string) => Promise<Job>;
   readonly resume: (job: string) => Promise<Job>;
+  /** Runs a failed entry of a queued job again; only the tenant scope has it, a queued job is always of a tenant. */
+  readonly retry?: (id: string) => Promise<JobRun>;
+  /** Runs every failed entry of a queued job again and answers how many it queued; only the tenant scope has it. */
+  readonly retryFailed?: (job: string) => Promise<{ readonly count: number | string }>;
 }
 
 /** The paths and permissions of each scope, in one place: the pages take the scope and never name a path themselves. */
@@ -93,5 +97,8 @@ export function scopeApi(client: Client, scope: JobScope): ScopeApi {
       }),
     pause: (job) => client.post("/api/v1/jobs/{jobName}/actions/pause", { path: { jobName: job } }),
     resume: (job) => client.post("/api/v1/jobs/{jobName}/actions/resume", { path: { jobName: job } }),
+    retry: (id) => client.post("/api/v1/job-runs/{jobRunId}/actions/retry", { path: { jobRunId: id } }),
+    retryFailed: (job) =>
+      client.post("/api/v1/jobs/{jobName}/actions/retry-failed", { path: { jobName: job } }),
   };
 }

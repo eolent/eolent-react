@@ -50,6 +50,18 @@ export const jobsMessages: Readonly<Record<string, Readonly<Record<string, strin
     "jobs.action.pause.done": "The schedule is paused. A run in progress continues.",
     "jobs.action.resume": "Resume",
     "jobs.action.resume.done": "The schedule runs again. The runs it missed while paused do not run.",
+    "jobs.schedule.queue": "Runs what the application adds",
+    "jobs.run.addedAt": "Added",
+    "jobs.run.key": "Key",
+    "jobs.run.actions": "Actions",
+    "jobs.action.retry": "Run again",
+    "jobs.action.retry.of": "Run again the entry {key}",
+    "jobs.action.retry.done": "The entry will run again",
+    "jobs.action.retryFailed": "Run all failed again",
+    "jobs.action.retryFailed.done":
+      "{count, plural, =0 {No entry had failed.} one {# failed entry will run again.} other {# failed entries will run again.}}",
+    "jobs.action.pause.queueDone": "Paused. New entries wait until you resume; a run in progress continues.",
+    "jobs.action.resume.queueDone": "Resumed. The entries that waited run now.",
   },
   cs: {
     "jobs.menu.tenant": "Úlohy",
@@ -99,6 +111,19 @@ export const jobsMessages: Readonly<Record<string, Readonly<Record<string, strin
     "jobs.action.pause.done": "Plán je pozastaven. Běžící spuštění doběhne.",
     "jobs.action.resume": "Obnovit",
     "jobs.action.resume.done": "Plán znovu běží. Spuštění, která během pozastavení vypadla, se nedoženou.",
+    "jobs.schedule.queue": "Spouští, co aplikace přidá",
+    "jobs.run.addedAt": "Přidáno",
+    "jobs.run.key": "Klíč",
+    "jobs.run.actions": "Akce",
+    "jobs.action.retry": "Spustit znovu",
+    "jobs.action.retry.of": "Spustit znovu položku {key}",
+    "jobs.action.retry.done": "Položka se spustí znovu",
+    "jobs.action.retryFailed": "Spustit znovu všechny neúspěšné",
+    "jobs.action.retryFailed.done":
+      "{count, plural, =0 {Žádná položka neselhala.} one {# neúspěšná položka se spustí znovu.} few {# neúspěšné položky se spustí znovu.} many {# neúspěšné položky se spustí znovu.} other {# neúspěšných položek se spustí znovu.}}",
+    "jobs.action.pause.queueDone":
+      "Pozastaveno. Nové položky počkají, dokud úlohu neobnovíte; běžící spuštění doběhne.",
+    "jobs.action.resume.queueDone": "Obnoveno. Čekající položky se teď spustí.",
   },
 };
 

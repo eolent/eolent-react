@@ -386,3 +386,89 @@ describe("the jobs screen", () => {
     expect(screen.getByText("Spouští se jen ručně")).toBeTruthy();
   });
 });
+
+const send = {
+  name: "Widgets.Jobs.Send",
+  displayName: "Send the widgets",
+  description: null,
+  tenancy: "perTenant",
+  schedule: null,
+  nextOccurrenceAt: null,
+  paused: false,
+  canBeStarted: false,
+  queue: true,
+  canRetry: true,
+};
+
+const entry = (status: string, id = "e1", key = "widget-7") => ({
+  ...run(status, id),
+  job: "Widgets.Jobs.Send",
+  trigger: "queue",
+  startedBy: undefined,
+  key,
+});
+
+const queueAnswers = (job: object, runs: readonly object[]) => ({
+  "GET /api/v1/jobs": () => ({ items: [job], nextCursor: null }),
+  "GET /api/v1/job-runs": () => ({ items: runs, nextCursor: null }),
+});
+
+function renderQueue(client: Client): void {
+  window.history.replaceState(null, "", "/jobs");
+  render(
+    <Wrapper client={client} permissions={["Jobs.Runs.Read", "Jobs.Schedules.Manage"]}>
+      <TenantJobsPage />
+    </Wrapper>,
+  );
+}
+
+describe("a queued job", () => {
+  it("lists its entries with their keys and runs a failed one again", async () => {
+    const { client, calls } = fakeClient({
+      ...queueAnswers(send, [entry("failed"), entry("succeeded", "e2", "widget-8")]),
+      "POST /api/v1/job-runs/{jobRunId}/actions/retry": () => entry("queued"),
+      "GET /api/v1/job-runs/{jobRunId}": () => entry("succeeded"),
+    });
+    renderQueue(client);
+    const detail = await open("Send the widgets");
+
+    expect(await within(detail).findByText("widget-7")).toBeTruthy();
+    expect(within(detail).queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(within(detail).queryByText("Next run")).toBeNull();
+    // Only the failed entry offers it.
+    const buttons = within(detail).getAllByRole("button", { name: /^Run again the entry/ });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(within(detail).getByRole("button", { name: "Run again the entry widget-7" }));
+
+    await waitFor(() => {
+      expect(within(detail).queryByRole("button", { name: "Run again the entry widget-7" })).toBeNull();
+    });
+    expect(calls.find((call) => call.method === "POST")?.options).toEqual({ path: { jobRunId: "e1" } });
+  });
+
+  it("runs all failed entries again and says how many", async () => {
+    const { client, calls } = fakeClient({
+      ...queueAnswers(send, [entry("failed")]),
+      "POST /api/v1/jobs/{jobName}/actions/retry-failed": () => ({ count: 2 }),
+    });
+    renderQueue(client);
+    const detail = await open("Send the widgets");
+
+    fireEvent.click(await within(detail).findByRole("button", { name: "Run all failed again" }));
+
+    expect(await screen.findByText("2 failed entries will run again.")).toBeTruthy();
+    expect(calls.find((call) => call.method === "POST")?.options).toEqual({
+      path: { jobName: "Widgets.Jobs.Send" },
+    });
+  });
+
+  it("offers nothing to run again to a caller who may not, and can still be paused", async () => {
+    const { client } = fakeClient(queueAnswers({ ...send, canRetry: false }, [entry("failed")]));
+    renderQueue(client);
+    const detail = await open("Send the widgets");
+
+    expect(await within(detail).findByText("widget-7")).toBeTruthy();
+    expect(within(detail).queryByRole("button", { name: /Run (all failed )?again/ })).toBeNull();
+    expect(within(detail).getByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+});

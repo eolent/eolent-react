@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Reprendre",
   "jobs.action.resume.done":
     "La planification reprend. Les exécutions manquées pendant la pause n’ont pas lieu.",
+  "jobs.schedule.queue": "Exécute ce que l’application ajoute",
+  "jobs.run.addedAt": "Ajoutée",
+  "jobs.run.key": "Clé",
+  "jobs.run.actions": "Actions",
+  "jobs.action.retry": "Relancer",
+  "jobs.action.retry.of": "Relancer l’entrée {key}",
+  "jobs.action.retry.done": "L’entrée sera relancée",
+  "jobs.action.retryFailed": "Relancer toutes les entrées en échec",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Aucune entrée n’avait échoué.} one {# entrée en échec sera relancée.} many {# entrées en échec seront relancées.} other {# entrées en échec seront relancées.}}",
+  "jobs.action.pause.queueDone":
+    "En pause. Les nouvelles entrées attendent la reprise ; une exécution en cours continue.",
+  "jobs.action.resume.queueDone": "Reprise. Les entrées en attente s’exécutent maintenant.",
 };
 export default messages;
