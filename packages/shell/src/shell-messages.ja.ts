@@ -5,6 +5,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header}: 開始",
   "shell.grid.to": "{header}: 終了",
   "shell.grid.any": "すべて",
+  "shell.grid.more": "さらに入力して絞り込んでください。",
   "shell.grid.columns": "列",
   "shell.grid.created": "作成日",
   "shell.grid.clear": "フィルターをクリア",

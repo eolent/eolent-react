@@ -5,6 +5,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.grid.from": "{header}：从",
   "shell.grid.to": "{header}：到",
   "shell.grid.any": "全部",
+  "shell.grid.more": "继续输入以缩小范围。",
   "shell.grid.columns": "列",
   "shell.grid.created": "创建时间",
   "shell.grid.clear": "清除筛选器",

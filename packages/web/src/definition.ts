@@ -158,6 +158,11 @@ export interface EntityDefinition {
   readonly externalChanges?: boolean;
   /** `false` when the records carry no `createdAt` (an imported table without such a column): the list then has no _Created_ column. */
   readonly createdAt?: boolean;
+  /**
+   * Version 2: the columns of the list after the display field, in their order: wire names of fields and `createdAt`. A list has a filter only on a column it shows.
+   * Left out, the list shows the first fields, then _Created_.
+   */
+  readonly columns?: readonly string[];
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
   /**
@@ -490,6 +495,25 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  if (d.columns !== undefined) {
+    const named = Array.isArray(d.fields) ? (d.fields as { name?: unknown }[]).map((f) => f.name) : [];
+    const names = d.columns as unknown[];
+    if (
+      !Array.isArray(d.columns) ||
+      !names.every((name) => name === "createdAt" || named.includes(name)) ||
+      new Set(names).size !== names.length
+    )
+      problem("columns must be a list of field names and createdAt, each once");
+    else {
+      // A name the list could not show would be dropped without a word.
+      const fields = Array.isArray(d.fields) ? (d.fields as FieldDefinition[]) : [];
+      const hidden = fields.filter((f) => !listed(f) && names.includes(f.name)).map((f) => f.name);
+      if (hidden.length > 0) problem(`columns names ${hidden.join(", ")}: long text and JSON are no columns`);
+      if (d.createdAt === false && names.includes("createdAt"))
+        problem("columns names createdAt, which records with createdAt false do not carry");
+    }
+    if (!v2) problem("columns needs definitionVersion 2");
+  }
   if (d.sameRecordAs !== undefined) {
     if (
       !Array.isArray(d.sameRecordAs) ||
