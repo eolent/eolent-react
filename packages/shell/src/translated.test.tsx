@@ -75,6 +75,14 @@ describe("the texts of the other languages", () => {
     ).toBeUndefined();
   });
 
+  it("leaves a language the form does not mention", () => {
+    expect(
+      translationsPatch({ en: { name: "Chair" }, de: { name: "Stuhl" } }, { en: { name: "Seat" } }),
+    ).toEqual({
+      en: { name: "Seat" },
+    });
+  });
+
   it("answers the localized text, else the main one", () => {
     expect(localizedText({ name: "Židle", localized: { language: "en", name: "Chair" } }, "name")).toBe(
       "Chair",

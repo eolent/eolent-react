@@ -373,6 +373,8 @@ export function lineMessages(names: Names): {
   const lineKey = keyOfLines(names);
   const domain: [string, string][] = [
     [`${key}.lines`, humanize(lines.plural)],
+    // What one line is called in the history of the record.
+    ...(e.history === true ? [[`${lineKey}.name`, humanize(lines.entity)] as [string, string]] : []),
     ...lines.fields.map((f): [string, string] => [`${lineKey}.field.${f.name}`, fieldLabel(f, lines.fields)]),
     ...lines.computed.map((c): [string, string] => [`${lineKey}.field.${c.name}`, humanize(capital(c.name))]),
     ...lines.totals.map((c): [string, string] => [`${key}.field.${c.name}`, humanize(capital(c.name))]),

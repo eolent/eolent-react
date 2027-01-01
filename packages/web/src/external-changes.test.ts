@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import type { EntityDefinition } from "./definition.ts";
 import { screenFiles, typedSample } from "./screens.ts";
-import { sectionsOf } from "./sections.ts";
+import { sectionFiles, sectionNames, sectionsOf } from "./sections.ts";
 
 const product: EntityDefinition = {
   definitionVersion: 2,
@@ -155,6 +155,100 @@ describe("a moment in a list", () => {
     expect(text).toContain("const dateTime = useDateTime();");
     expect(text).toContain("cell: (product) => dateTime(textOf(product.soldAt)),");
     expect(page(product)).not.toContain("useDateTime");
+  });
+});
+
+describe("sameRecordAs", () => {
+  const sale: EntityDefinition = {
+    ...product,
+    entity: "Sale",
+    plural: "Sales",
+    apiPath: "sales",
+    idParam: "saleId",
+    operationPrefix: "salesSales",
+  };
+  const order: EntityDefinition = {
+    ...sale,
+    entity: "Order",
+    plural: "Orders",
+    apiPath: "orders",
+    idParam: "orderId",
+    operationPrefix: "salesOrders",
+    sameRecordAs: ["Sale"],
+  };
+  const line: EntityDefinition = {
+    ...product,
+    entity: "Line",
+    plural: "Lines",
+    apiPath: "lines",
+    idParam: "lineId",
+    operationPrefix: "salesLines",
+    fields: [
+      { name: "saleId", type: "guid", required: true, reference: "Sale" },
+      { name: "name", type: "string", required: true, length: 100 },
+    ],
+    references: {
+      saleId: { entity: "Sale", plural: "Sales", apiPath: "sales", idParam: "saleId", display: "id" },
+    },
+  };
+  const parsed = { sale: parseDefinition(sale), order: parseDefinition(order), line: parseDefinition(line) };
+  const all = Object.values(parsed);
+
+  it("puts the sections of the referred entity under the record that is it", () => {
+    const parents = sectionsOf(parsed.line, all).map((s) => `${s.parent.entity} ${s.field.name}`);
+    expect(parents).toEqual(["Sale saleId", "Order saleId"]);
+    expect(sectionsOf(parsed.order, all).map((s) => s.child.entity)).toEqual(["Line"]);
+  });
+
+  it("names the sections apart when a child refers to the record and to one that is the same record", () => {
+    const both = parseDefinition({
+      ...line,
+      fields: [...line.fields, { name: "orderId", type: "guid", required: false, reference: "Order" }],
+      references: {
+        ...line.references,
+        orderId: { entity: "Order", plural: "Orders", apiPath: "orders", idParam: "orderId", display: "id" },
+      },
+    });
+    const files = sectionsOf(both, [parsed.sale, parsed.order, both]).map((s) => sectionNames(s).file);
+    expect(new Set(files).size).toBe(files.length);
+  });
+
+  it("shows a reference that has a name before the other columns of a section", () => {
+    const wide = parseDefinition({
+      ...line,
+      fields: [
+        ...line.fields,
+        { name: "quantity", type: "int", required: true },
+        { name: "price", type: "decimal", required: true },
+        { name: "note", type: "string", required: false, length: 100 },
+        { name: "productId", type: "guid", required: false, reference: "Product" },
+      ],
+      display: "name",
+      references: {
+        ...line.references,
+        productId: {
+          entity: "Product",
+          plural: "Products",
+          apiPath: "products",
+          idParam: "productId",
+          display: "name",
+        },
+      },
+    });
+    const [section] = sectionsOf(wide, [parsed.sale, wide]);
+    const text = section === undefined ? "" : (sectionFiles(section)[0]?.text ?? "");
+    const heads = [...text.matchAll(/<TableHead>\{t\("sales\.line\.field\.(\w+)"\)\}/g)].map((m) => m[1]);
+    expect(heads).toEqual(["name", "productId", "quantity", "price"]);
+  });
+
+  it("changes nothing without it", () => {
+    const own = parseDefinition({ ...order, sameRecordAs: [] });
+    const found = sectionsOf(parsed.line, [parsed.sale, own, parsed.line]);
+    expect(found.map((s) => s.parent.entity)).toEqual(["Sale"]);
+  });
+
+  it("must be a list of entity names", () => {
+    expect(() => parseDefinition({ ...order, sameRecordAs: "Sale" })).toThrow("sameRecordAs");
   });
 });
 

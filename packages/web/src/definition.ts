@@ -145,6 +145,8 @@ export interface EntityDefinition {
   readonly search?: boolean;
   /** Version 2: the entity's records carry files (`eolent attachments add`): the detail gets a _Files_ part that lists, downloads, adds and removes them. */
   readonly attachments?: boolean;
+  /** Version 2: the entity's records have a history (hub `spec/history.md`, `eolent history add`): the detail gets a _History_ part, who changed the record, when and what, for a person who holds `<Module>.<Plural>.ReadHistory`. */
+  readonly history?: boolean;
   /**
    * Version 2: the entity's records are owned (`eolent entity add --owned person|department`). Its owner property (`ownerUserId` or `departmentId`) may stay among `fields`, where a backend wrote it before this block existed, or be left out: the screens
    * take it from here either way. A person-owned record shows its owner read-only; a department-owned one gets a department picker in its forms.
@@ -158,6 +160,11 @@ export interface EntityDefinition {
   readonly createdAt?: boolean;
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
+  /**
+   * Version 2: other entities of the module whose records include these, under the same id (an imported record that is also in an entity over its first table alone: a sales order and the sale it is).
+   * The sections of the entities that refer to one of them are put under this entity's record too.
+   */
+  readonly sameRecordAs?: readonly string[];
   /** With `import`: the wire name of the field that tells records apart, whose existing rows the import skips. Left out for an entity without a key: sending a file again then creates its rows again. */
   readonly importKey?: string;
 }
@@ -472,6 +479,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
     if (typeof d.attachments !== "boolean") problem("attachments must be true or false");
     if (!v2) problem("attachments needs definitionVersion 2");
   }
+  if (d.history !== undefined) {
+    if (typeof d.history !== "boolean") problem("history must be true or false");
+    if (!v2) problem("history needs definitionVersion 2");
+  }
   if (d.import !== undefined) {
     if (typeof d.import !== "boolean") problem("import must be true or false");
     if (!v2) problem("import needs definitionVersion 2");
@@ -479,6 +490,14 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   if (d.createdAt !== undefined && typeof d.createdAt !== "boolean")
     problem("createdAt must be true or false");
+  if (d.sameRecordAs !== undefined) {
+    if (
+      !Array.isArray(d.sameRecordAs) ||
+      !(d.sameRecordAs as unknown[]).every((name) => typeof name === "string" && pascal.test(name))
+    )
+      problem("sameRecordAs must be a list of PascalCase entity names");
+    if (!v2) problem("sameRecordAs needs definitionVersion 2");
+  }
   // Only a table of another application lacks the column, and such an entity is not soft-deletable (hub ADR 0039).
   if (d.createdAt === false && d.softDelete === true) problem("softDelete needs records with createdAt");
   if (d.listFilters !== undefined && typeof d.listFilters !== "boolean")

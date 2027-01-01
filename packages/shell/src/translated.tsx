@@ -60,14 +60,14 @@ export function localizedText<K extends string>(
 
 /**
  * The `translations` of a merge patch from what the record had to what the form has: only what changed, null for a text that was emptied, and undefined when nothing changed. For a create, `before` is
- * empty, so the answer holds the texts that were written.
+ * empty, so the answer holds the texts that were written. A language `after` does not mention is left as it is.
  */
 export function translationsPatch(
   before: Translations,
   after: Translations,
 ): Record<string, Record<string, string | null>> | undefined {
   const patch: Record<string, Record<string, string | null>> = {};
-  for (const language of new Set([...Object.keys(before), ...Object.keys(after)])) {
+  for (const language of Object.keys(after)) {
     const old = before[language] ?? {};
     const now = after[language] ?? {};
     for (const property of new Set([...Object.keys(old), ...Object.keys(now)])) {
