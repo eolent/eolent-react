@@ -1020,3 +1020,21 @@ textarea.plain-control {
 .plain-toast[data-tone="error"] {
   border-inline-start: 4px solid var(--destructive);
 }
+
+.plain-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+table td .plain-field {
+  min-width: 6rem;
+}
+
+/* A field's list opened in a cell must not be cut off by the scrolling frame. */
+.plain-table-frame:has([role="listbox"]) {
+  padding-bottom: 16rem;
+}

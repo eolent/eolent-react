@@ -56,6 +56,20 @@ const messages: Readonly<Record<string, string>> = {
   "shell.record.copied": "Skopiowano",
   "shell.record.copyLabel": "Kopiuj: {label}",
   "shell.record.copiedLabel": "Skopiowano: {label}",
+  "shell.lines.cell": "{field}, wiersz {line}",
+  "shell.lines.line": "Wiersz {line}",
+  "shell.lines.remove": "Usuń",
+  "shell.lines.removeLine": "Usuń wiersz {line}",
+  "shell.lines.removed": "Usunięto: {line}",
+  "shell.lines.undo": "Cofnij",
+  "shell.lines.undoRemove": "Cofnij usunięcie: {line}",
+  "shell.lines.none": "Nie ma jeszcze wierszy.",
+  "shell.lines.add": "Dodaj wiersz",
+  "shell.lines.keys": "Enter: wiersz niżej. {remove}: usuń wiersz. {save}: zapisz.",
+  "shell.lines.keys.remove": "Ctrl+Shift+Backspace",
+  "shell.lines.keys.save": "Ctrl+Enter",
+  "shell.lines.updating": "Trwa przeliczanie kwot…",
+  "shell.lines.previewFailed": "Nie można teraz obliczyć kwot. Zostaną obliczone przy zapisie.",
   "shell.record.edit": "Edytuj",
   "shell.record.save": "Zapisz",
   "shell.record.cancel": "Anuluj",
@@ -217,7 +231,12 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.problem.tooMany":
     "Plik ma {count} wierszy, a limit wynosi {limit}. Podziel go na mniejsze pliki.",
   "shell.import.problem.tooLarge": "Plik jest za duży. Podziel go na mniejsze pliki.",
-  "shell.import.problem.unreadable": "Nie można odczytać pliku. Czy to plik Excela (.xlsx)?",
+  "shell.import.problem.unreadable":
+    "Nie można odczytać pliku. Zapisz go jako skoroszyt Excela (.xlsx) i wybierz ponownie.",
+  "shell.import.problem.csv":
+    "Nie można zaimportować pliku .csv. Zapisz go jako skoroszyt Excela (.xlsx) i wybierz ponownie.",
+  "shell.import.problem.notXlsx":
+    "To nie jest skoroszyt Excela (.xlsx). Zapisz plik jako skoroszyt Excela (.xlsx) i wybierz go ponownie.",
   "shell.import.problem.forbidden": "Nie możesz importować do tej listy.",
   "shell.import.problem.serverLimit":
     "Serwer przyjmuje naraz mniej wierszy, niż ma ten plik. Podziel go na mniejsze pliki.",
@@ -236,14 +255,17 @@ const messages: Readonly<Record<string, string>> = {
   "shell.import.cell.guid": "To nie jest identyfikator.",
   "shell.import.cell.json": "To nie jest obiekt JSON.",
   "shell.import.cell.bool": "Wpisz {yes} lub {no}.",
-  "shell.import.cell.integer": "To nie jest liczba całkowita.",
-  "shell.import.cell.decimal": "To nie jest liczba, którą można odczytać tylko w jeden sposób.",
+  "shell.import.cell.integer": "To nie jest liczba całkowita. Napisz ją na przykład tak: {example}.",
+  "shell.import.cell.decimal":
+    "To nie jest liczba, którą można odczytać tylko w jeden sposób. Napisz ją na przykład tak: {example}.",
   "shell.import.cell.date":
-    "To nie jest data albo można ją odczytać na dwa sposoby. Wpisz ją jako 2026-03-04.",
-  "shell.import.cell.datetime": "To nie jest data z godziną. Wpisz ją jako 2026-03-04 15:30.",
+    "To nie jest data albo można ją odczytać na dwa sposoby. Napisz ją na przykład tak: {example} lub 2026-03-25.",
+  "shell.import.cell.datetime": "To nie jest data z godziną. Napisz ją na przykład tak: {example}.",
   "shell.import.code.required": "Ta wartość jest wymagana.",
   "shell.import.code.invalid": "Wartość jest nieprawidłowa.",
   "shell.import.code.duplicate": "Ten rekord już istnieje lub występuje w pliku dwa razy.",
+  "shell.import.code.duplicateRows": "Wiersze {rows} pliku to ten sam rekord. Zostaw najwyżej jeden.",
+  "shell.import.code.exists": "Rekord z tą wartością już istnieje.",
   "shell.import.code.ambiguous": "Pasuje więcej niż jeden rekord. Wpisz jego klucz.",
   "shell.import.code.unknown": "Żaden rekord ani wartość nie pasuje.",
 };
