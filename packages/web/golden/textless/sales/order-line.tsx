@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, usePermission } from "@eolent/core/react";
 import { ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, useCreateRequest, useDate, useListPage, useT } from "@eolent/shell";
-import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
+import { Fields, FormActions, PickerFilter, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
 import { Button, Dialog, Stack } from "@eolent/ui";
+import type { GridFilterControl } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
@@ -93,6 +94,8 @@ export function OrderLinePage(): ReactNode {
   const productNames = useCallback((id: string): string => productNamesRef.current(id), []);
   const orderNamesReader = useOrderNamesReader();
   const productNamesReader = useProductNamesReader();
+  const readsOrders = usePermission("Sales.Orders.Read");
+  const readsProducts = usePermission("Sales.Products.Read");
   const date = useDate();
   // The columns keep one identity while what they read stays the same, as useListPage asks.
   const columns = useCallback(
@@ -125,6 +128,26 @@ export function OrderLinePage(): ReactNode {
         {
           id: "orderId",
           header: t("sales.orderLine.field.orderId"),
+          ...(readsOrders
+            ? {
+                filter: {
+                  kind: "custom" as const,
+                  render: (control: GridFilterControl) => (
+                    <PickerFilter>
+                      <OrderPicker
+                        id="filter-orderId"
+                        label={control.label}
+                        searchLabel={control.label}
+                        moreLabel={t("shell.grid.more")}
+                        value={control.value}
+                        onChange={control.onChange}
+                        emptyLabel={t("shell.grid.any")}
+                      />
+                    </PickerFilter>
+                  ),
+                },
+              }
+            : {}),
           cell: (orderLine) =>
             textOf(orderLine.orderId) === "" ? "" : (
               <Allowed permission="Sales.Orders.Read" fallback={orderNames(textOf(orderLine.orderId))}>
@@ -137,6 +160,26 @@ export function OrderLinePage(): ReactNode {
         {
           id: "productId",
           header: t("sales.orderLine.field.productId"),
+          ...(readsProducts
+            ? {
+                filter: {
+                  kind: "custom" as const,
+                  render: (control: GridFilterControl) => (
+                    <PickerFilter>
+                      <ProductPicker
+                        id="filter-productId"
+                        label={control.label}
+                        searchLabel={control.label}
+                        moreLabel={t("shell.grid.more")}
+                        value={control.value}
+                        onChange={control.onChange}
+                        emptyLabel={t("shell.grid.any")}
+                      />
+                    </PickerFilter>
+                  ),
+                },
+              }
+            : {}),
           cell: (orderLine) =>
             textOf(orderLine.productId) === "" ? "" : (
               <Allowed permission="Sales.Products.Read" fallback={productNames(textOf(orderLine.productId))}>
@@ -148,7 +191,7 @@ export function OrderLinePage(): ReactNode {
         },
         { id: "createdAt", header: t("shell.grid.created"), cell: (orderLine) => date(orderLine.createdAt) },
       ]),
-    [declared, t, date, orderNames, productNames],
+    [declared, t, date, orderNames, productNames, readsOrders, readsProducts],
   );
   const page = useListPage<OrderLineRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("sales.orderLine.title"),

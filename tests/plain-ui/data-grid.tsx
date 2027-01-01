@@ -131,6 +131,15 @@ function Filter<T extends object>({
       </Select>
     );
   }
+  if (filter.kind === "custom") {
+    return filter.render({
+      value: filters[id] ?? "",
+      label: labels.filterBy(header),
+      onChange: (value) => {
+        onChange({ [id]: value });
+      },
+    });
+  }
   return (
     <div className="plain-range">
       {(["gte", "lte"] as const).map((bound) => {

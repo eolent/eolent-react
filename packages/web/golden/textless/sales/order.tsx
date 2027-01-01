@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { ifMatch } from "@eolent/api-client";
 import { Allowed, useAccess, usePermission } from "@eolent/core/react";
 import { OwnerScopeFilter, ProblemAlert, RecordLink, RecordSection, declaredColumns, pageParameters, useCreateRequest, useDate, useListPage, useOwnerScope, useT } from "@eolent/shell";
-import { Fields, FormActions, useValidation } from "@eolent/shell/forms";
+import { Fields, FormActions, PickerFilter, useValidation } from "@eolent/shell/forms";
 import type { FieldSpec, Values } from "@eolent/shell/forms";
 import { useChange } from "@eolent/shell/data";
 import { Button, Dialog, Stack } from "@eolent/ui";
+import type { GridFilterControl } from "@eolent/ui";
 import { useAppClient } from "../../client-context.tsx";
 import type { operations } from "../../generated/schema.d.ts";
 import { lists } from "../../generated/lists.ts";
@@ -84,6 +85,7 @@ export function OrderPage(): ReactNode {
   const productNamesRef = useRef<(id: string) => string>(() => "");
   const productNames = useCallback((id: string): string => productNamesRef.current(id), []);
   const productNamesReader = useProductNamesReader();
+  const readsProducts = usePermission("Sales.Products.Read");
   // Who is "mine" is the caller's own user record; a backend that does not say it leaves the choice out.
   const readsAll = usePermission("Sales.Orders.ReadAll");
   const userId = useAccess()?.userId;
@@ -124,6 +126,26 @@ export function OrderPage(): ReactNode {
         {
           id: "productId",
           header: t("sales.order.field.productId"),
+          ...(readsProducts
+            ? {
+                filter: {
+                  kind: "custom" as const,
+                  render: (control: GridFilterControl) => (
+                    <PickerFilter>
+                      <ProductPicker
+                        id="filter-productId"
+                        label={control.label}
+                        searchLabel={control.label}
+                        moreLabel={t("shell.grid.more")}
+                        value={control.value}
+                        onChange={control.onChange}
+                        emptyLabel={t("shell.grid.any")}
+                      />
+                    </PickerFilter>
+                  ),
+                },
+              }
+            : {}),
           cell: (order) =>
             textOf(order.productId) === "" ? "" : (
               <Allowed permission="Sales.Products.Read" fallback={productNames(textOf(order.productId))}>
@@ -140,7 +162,7 @@ export function OrderPage(): ReactNode {
         },
         { id: "createdAt", header: t("shell.grid.created"), cell: (order) => date(order.createdAt) },
       ]),
-    [declared, t, date, productNames, ownerNames],
+    [declared, t, date, productNames, readsProducts, ownerNames],
   );
   const page = useListPage<OrderRow, (typeof declared.sortable)[number], (typeof declared.filterable)[number]>({
     title: t("sales.order.title"),
