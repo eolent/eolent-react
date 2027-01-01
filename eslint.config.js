@@ -25,6 +25,8 @@ export default defineConfig(
       "packages/web/golden/**",
       // The Notes screens of the sample are written by `eolent-web screens` from note.definition.json (tests/sample-notes.test.ts keeps them equal to its output); a generated application lints them with its own rules.
       "apps/sample/src/notes/modules/**",
+      // The Quotes screens, a record with lines, the same way (tests/sample-quotes.test.ts).
+      "apps/sample/src/sales/modules/**",
     ],
   },
   js.configs.recommended,

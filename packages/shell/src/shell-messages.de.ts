@@ -129,6 +129,44 @@ const messages: Readonly<Record<string, string>> = {
   "shell.deleted.purge.detail":
     "Der Datensatz wird mit seinen Dateien endgültig entfernt und kann nicht zurückgeholt werden.",
   "shell.deleted.purge.confirm": "Endgültig löschen",
+  "shell.bulk.select": "Auswahl",
+  "shell.bulk.selectRow": "{name} auswählen",
+  "shell.bulk.selectAll": "Alle auswählen",
+  "shell.bulk.group": "Ausgewählte Datensätze",
+  "shell.bulk.selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+  "shell.bulk.clear": "Auswahl aufheben",
+  "shell.bulk.delete": "Löschen",
+  "shell.bulk.change": "Ändern…",
+  "shell.bulk.tooMany": "Höchstens {limit} Datensätze auf einmal.",
+  "shell.bulk.delete.title": "{count, plural, one {# Datensatz löschen?} other {# Datensätze löschen?}}",
+  "shell.bulk.delete.soft":
+    "Sie werden gemeinsam gelöscht: Geht es bei einem nicht, wird keiner gelöscht. Sie lassen sich in der Ansicht „Gelöscht“ wiederherstellen.",
+  "shell.bulk.delete.hard":
+    "Sie werden gemeinsam und endgültig gelöscht: Geht es bei einem nicht, wird keiner gelöscht.",
+  "shell.bulk.delete.done": "{count, plural, one {# Datensatz gelöscht} other {# Datensätze gelöscht}}",
+  "shell.bulk.restore.title":
+    "{count, plural, one {# Datensatz wiederherstellen?} other {# Datensätze wiederherstellen?}}",
+  "shell.bulk.restore.done":
+    "{count, plural, one {# Datensatz wiederhergestellt} other {# Datensätze wiederhergestellt}}",
+  "shell.bulk.allOrNone": "Alle oder keiner.",
+  "shell.bulk.change.title": "{count, plural, one {# Datensatz ändern} other {# Datensätze ändern}}",
+  "shell.bulk.change.field": "Feld",
+  "shell.bulk.change.apply": "{count, plural, one {# Datensatz ändern} other {# Datensätze ändern}}",
+  "shell.bulk.change.ask": "{count, plural, one {# Datensatz ändern?} other {# Datensätze ändern?}}",
+  "shell.bulk.change.set":
+    "„{field}“ erhält in jedem denselben Wert. Geht es bei einem nicht, wird keiner geändert.",
+  "shell.bulk.change.clear":
+    "„{field}“ wird in jedem geleert. Geht es bei einem nicht, wird keiner geändert.",
+  "shell.bulk.change.done": "{count, plural, one {# Datensatz geändert} other {# Datensätze geändert}}",
+  "shell.bulk.refused.title": "Nichts wurde geändert",
+  "shell.bulk.refused.detail":
+    "Nicht möglich: {count, plural, one {# Datensatz} other {# Datensätze}} von {total}.",
+  "shell.bulk.refused.more": "Mehr Datensätze haben Fehler, als aufgeführt sind.",
+  "shell.bulk.refused.deselect": "Diese abwählen",
+  "shell.bulk.refused.dismiss": "Schließen",
+  "shell.bulk.error.notFound": "Er ist nicht mehr vorhanden, oder Sie dürfen ihn nicht ändern.",
+  "shell.bulk.error.stale": "Jemand anderes hat ihn inzwischen geändert.",
+  "shell.bulk.error.refused": "Abgelehnt ({code}).",
   "shell.deleted.undo": "Rückgängig",
   "shell.deleted.none": "Keine gelöschten Datensätze.",
   "shell.deleted.banner.title": "Dieser Datensatz wurde gelöscht",
