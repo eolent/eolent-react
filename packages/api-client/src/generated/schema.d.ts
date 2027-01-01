@@ -69,6 +69,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a deal. */
+        post: operations["dealsDealsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deals/actions/change-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["dealsDealsChangeMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deals/actions/delete-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["dealsDealsDeleteMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deals/actions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check (dryRun) or create many records from rows, all of them or none. A row has the properties of the create request; a reference xId may be given as the text x. A wrong row is reported in errors, with 200. */
+        post: operations["dealsDealsImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deals/{dealId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One deal. */
+        get: operations["dealsDealsGet"];
+        put?: never;
+        post?: never;
+        /** Delete a deal. */
+        delete: operations["dealsDealsDelete"];
+        options?: never;
+        head?: never;
+        /** Change a deal (JSON Merge Patch). */
+        patch: operations["dealsDealsUpdate"];
+        trace?: never;
+    };
     "/api/v1/departments": {
         parameters: {
             query?: never;
@@ -286,7 +373,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+        /** Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
         post: operations["jobsHostJobsRun"];
         delete?: never;
         options?: never;
@@ -589,6 +676,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/job-runs/{jobRunId}/actions/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+        post: operations["jobsJobRunsRetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -640,6 +744,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{jobName}/actions/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run every failed entry of a queued job again; needs the job's own run permission. 404 for a job that is not queued. */
+        post: operations["jobsJobsRetryFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobName}/actions/run": {
         parameters: {
             query?: never;
@@ -649,8 +770,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+        /** Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
         post: operations["jobsJobsRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/localization/content-languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The languages in which the tenant keeps texts. Any signed-in user. */
+        get: operations["localizationContentLanguagesGet"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -720,6 +858,57 @@ export interface paths {
         put?: never;
         /** Create a note. */
         post: operations["notesNotesCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/actions/change-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["notesNotesChangeMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/actions/delete-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["notesNotesDeleteMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/actions/restore-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore several deleted records, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["notesNotesRestoreMany"];
         delete?: never;
         options?: never;
         head?: never;
@@ -831,6 +1020,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notes/{noteId}/files/{fileId}/public-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Publish a picture of the record at a public address. */
+        put: operations["notesNoteFilesPublish"];
+        post?: never;
+        /** Take a published picture back. */
+        delete: operations["notesNoteFilesUnpublish"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/order-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of the orders that the caller may read. */
+        get: operations["salesOrderLinesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The orders of the current tenant, without their lines. */
+        get: operations["salesOrdersList"];
+        put?: never;
+        /** Create a order with its lines. */
+        post: operations["salesOrdersCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/actions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The amounts that a save of this order would store; nothing is saved. */
+        post: operations["salesOrdersPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order with its lines. */
+        get: operations["salesOrdersGet"];
+        put?: never;
+        post?: never;
+        /** Delete a order with its lines. */
+        delete: operations["salesOrdersDelete"];
+        options?: never;
+        head?: never;
+        /** Change a order; lines, when sent, are the whole set. */
+        patch: operations["salesOrdersUpdate"];
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/actions/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a deleted record for good, with its files and secrets. A record that is not deleted is 404; nothing can be restored afterwards. */
+        post: operations["salesOrdersPurge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/actions/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a deleted record back, with its files and values. A record that is not deleted is 404. */
+        post: operations["salesOrdersRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed the record and when, newest first. */
+        get: operations["salesOrdersHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partners": {
         parameters: {
             query?: never;
@@ -857,6 +1186,111 @@ export interface paths {
         };
         /** The permissions a role may be granted: every permission of tenant scope that an installed module declares, with its parent and module. */
         get: operations["identityPermissionsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public-images/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A published picture. Public. */
+        get: operations["filesPublicImageGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quote-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of the quotes that the caller may read. */
+        get: operations["salesQuoteLinesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The quotes of the current tenant, without their lines. */
+        get: operations["salesQuotesList"];
+        put?: never;
+        /** Create a quote with its lines. */
+        post: operations["salesQuotesCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotes/actions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The amounts that a save of this quote would store; nothing is saved. */
+        post: operations["salesQuotesPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One quote with its lines. */
+        get: operations["salesQuotesGet"];
+        put?: never;
+        post?: never;
+        /** Delete a quote with its lines. */
+        delete: operations["salesQuotesDelete"];
+        options?: never;
+        head?: never;
+        /** Change a quote; lines, when sent, are the whole set. */
+        patch: operations["salesQuotesUpdate"];
+        trace?: never;
+    };
+    "/api/v1/quotes/{quoteId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed the record and when, newest first. */
+        get: operations["salesQuotesHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1078,6 +1512,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stamps/actions/change-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["notesStampsChangeMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stamps/actions/delete-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["notesStampsDeleteMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stamps/{stampId}": {
         parameters: {
             query?: never;
@@ -1093,7 +1561,8 @@ export interface paths {
         delete: operations["notesStampsDelete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change a stamp (JSON Merge Patch). */
+        patch: operations["notesStampsUpdate"];
         trace?: never;
     };
     "/api/v1/tenants": {
@@ -1201,6 +1670,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/actions/change-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["registersTicketsChangeMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/actions/delete-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+        post: operations["registersTicketsDeleteMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/{ticketId}": {
         parameters: {
             query?: never;
@@ -1212,7 +1715,8 @@ export interface paths {
         get: operations["registersTicketsGet"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a ticket for good. */
+        delete: operations["registersTicketsDelete"];
         options?: never;
         head?: never;
         /** Change a ticket (JSON Merge Patch). */
@@ -1336,6 +1840,94 @@ export interface paths {
         post?: never;
         /** Take a role from a user. The last administrator keeps the administrator role. */
         delete: operations["identityUsersRolesUnassign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visit-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of the visits that the caller may read. */
+        get: operations["salesVisitLinesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The visits of the current tenant, without their lines. */
+        get: operations["salesVisitsList"];
+        put?: never;
+        /** Create a visit with its lines. */
+        post: operations["salesVisitsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/actions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The amounts that a save of this visit would store; nothing is saved. */
+        post: operations["salesVisitsPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visits/{visitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One visit with its lines. */
+        get: operations["salesVisitsGet"];
+        put?: never;
+        post?: never;
+        /** Delete a visit with its lines. */
+        delete: operations["salesVisitsDelete"];
+        options?: never;
+        head?: never;
+        /** Change a visit; lines, when sent, are the whole set. */
+        patch: operations["salesVisitsUpdate"];
+        trace?: never;
+    };
+    "/api/v1/visits/{visitId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed the record and when, newest first. */
+        get: operations["salesVisitsHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1932,6 +2524,652 @@ export interface operations {
             };
             /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+                /** @description The keys of the warnings that a person confirmed, comma-separated: the confirm values of the errors of the refusal. Send them only after asking the person. */
+                "Eolent-Confirm"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string | null;
+                    amount: number | null;
+                    discount: number | null;
+                    state: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Create a deal. */
+            201: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        amount: number;
+                        discount: number;
+                        state: string;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsChangeMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                    set: {
+                        name?: string | null;
+                        amount?: number | null;
+                        discount?: number | null;
+                        state?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsDeleteMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dryRun: boolean;
+                    rows: Record<string, never>[];
+                };
+            };
+        };
+        responses: {
+            /** @description Check (dryRun) or create many records from rows, all of them or none. A row has the properties of the create request; a reference xId may be given as the text x. A wrong row is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dryRun: boolean;
+                        wouldCreate?: number | null;
+                        created?: number | null;
+                        skipped: number;
+                        errors: {
+                            row: number;
+                            field?: string | null;
+                            code: string;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The body is larger than the web server accepts (more rows than the limit is a 400). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One deal. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        amount: number;
+                        discount: number;
+                        state: string;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The keys of the warnings that a person confirmed, comma-separated: the confirm values of the errors of the refusal. Send them only after asking the person. */
+                "Eolent-Confirm"?: string;
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a deal. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dealsDealsUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The keys of the warnings that a person confirmed, comma-separated: the confirm values of the errors of the refusal. Send them only after asking the person. */
+                "Eolent-Confirm"?: string;
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": {
+                    name?: string | null;
+                    amount?: number | null;
+                    discount?: number | null;
+                    state?: string | null;
+                };
+                "application/json": {
+                    name?: string | null;
+                    amount?: number | null;
+                    discount?: number | null;
+                    state?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Change a deal (JSON Merge Patch). */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        amount: number;
+                        discount: number;
+                        state: string;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2762,6 +4000,8 @@ export interface operations {
                             nextAttemptAt?: string | null;
                             error?: string | null;
                             traceparent?: string | null;
+                            /** @default null */
+                            key?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -2839,6 +4079,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -2910,6 +4152,10 @@ export interface operations {
                             nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
+                            /** @default false */
+                            queue?: boolean;
+                            /** @default false */
+                            canRetry?: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -2966,6 +4212,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -3038,6 +4288,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -3090,7 +4344,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -3120,6 +4374,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -3159,7 +4415,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the host now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4581,6 +5837,8 @@ export interface operations {
                             nextAttemptAt?: string | null;
                             error?: string | null;
                             traceparent?: string | null;
+                            /** @default null */
+                            key?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -4658,6 +5916,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -4699,6 +5959,99 @@ export interface operations {
             };
         };
     };
+    jobsJobRunsRetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        job: string;
+                        /** Format: uuid */
+                        tenantId?: string | null;
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        trigger: string;
+                        startedBy?: {
+                            type: string;
+                            /** Format: uuid */
+                            id: string | null;
+                        } | null;
+                        status: string;
+                        attempt: number;
+                        /** Format: date-time */
+                        startedAt?: string | null;
+                        /** Format: date-time */
+                        finishedAt?: string | null;
+                        /** Format: date-time */
+                        nextAttemptAt?: string | null;
+                        error?: string | null;
+                        traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Run a failed entry of a queued job again; needs the job's own run permission. 409 Jobs.Runs.NotFailed for anything else. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     jobsJobsList: {
         parameters: {
             query?: never;
@@ -4729,6 +6082,10 @@ export interface operations {
                             nextOccurrenceAt?: string | null;
                             paused: boolean;
                             canBeStarted: boolean;
+                            /** @default false */
+                            queue?: boolean;
+                            /** @default false */
+                            canRetry?: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -4794,6 +6151,10 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
                     };
                 };
             };
@@ -4866,6 +6227,70 @@ export interface operations {
                         nextOccurrenceAt?: string | null;
                         paused: boolean;
                         canBeStarted: boolean;
+                        /** @default false */
+                        queue?: boolean;
+                        /** @default false */
+                        canRetry?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    jobsJobsRetryFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run every failed entry of a queued job again; needs the job's own run permission. 404 for a job that is not queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
                     };
                 };
             };
@@ -4921,7 +6346,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -4951,6 +6376,8 @@ export interface operations {
                         nextAttemptAt?: string | null;
                         error?: string | null;
                         traceparent?: string | null;
+                        /** @default null */
+                        key?: string | null;
                     };
                 };
             };
@@ -4990,7 +6417,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress. */
+            /** @description Start a run of a job of the current tenant now; needs the job's own run permission and an Idempotency-Key. 409 Jobs.Runs.AlreadyRunning when a run of the job is in progress, Jobs.Runs.QueuedJob for a queued job. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5010,6 +6437,55 @@ export interface operations {
             };
             /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    localizationContentLanguagesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The languages in which the tenant keeps texts. Any signed-in user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        languages: string[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5189,6 +6665,7 @@ export interface operations {
                             id: string;
                             title: string;
                             code: string | null;
+                            label: string | null;
                             version: string;
                             /** Format: date-time */
                             createdAt: string;
@@ -5246,6 +6723,7 @@ export interface operations {
                 "application/json": {
                     title?: string;
                     code?: string | null;
+                    label?: string | null;
                 };
             };
         };
@@ -5263,6 +6741,7 @@ export interface operations {
                         id: string;
                         title: string;
                         code: string | null;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -5304,6 +6783,292 @@ export interface operations {
             };
         };
     };
+    notesNotesChangeMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                    set: {
+                        title?: string;
+                        label?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notesNotesDeleteMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notesNotesRestoreMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Restore several deleted records, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     notesNotesGet: {
         parameters: {
             query?: never;
@@ -5328,6 +7093,7 @@ export interface operations {
                         id: string;
                         title: string;
                         code: string | null;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -5472,10 +7238,12 @@ export interface operations {
                 "application/merge-patch+json": {
                     title?: string;
                     code?: string | null;
+                    label?: string | null;
                 };
                 "application/json": {
                     title?: string;
                     code?: string | null;
+                    label?: string | null;
                 };
             };
         };
@@ -5493,6 +7261,7 @@ export interface operations {
                         id: string;
                         title: string;
                         code: string | null;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -5639,6 +7408,7 @@ export interface operations {
                         id: string;
                         title: string;
                         code: string | null;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -5729,6 +7499,8 @@ export interface operations {
                             createdBy?: string | null;
                             /** @default null */
                             createdByName?: string | null;
+                            /** @default null */
+                            publicUrl?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -5818,6 +7590,8 @@ export interface operations {
                         createdBy?: string | null;
                         /** @default null */
                         createdByName?: string | null;
+                        /** @default null */
+                        publicUrl?: string | null;
                     };
                 };
             };
@@ -6011,6 +7785,1005 @@ export interface operations {
             };
         };
     };
+    notesNoteFilesPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publish a picture of the record at a public address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        contentType: string;
+                        size: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /**
+                         * Format: uuid
+                         * @default null
+                         */
+                        createdBy?: string | null;
+                        /** @default null */
+                        createdByName?: string | null;
+                        /** @default null */
+                        publicUrl?: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Publish a picture of the record at a public address. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notesNoteFilesUnpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Take a published picture back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrderLinesList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines of the orders that the caller may read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            orderId: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The orders of the current tenant, without their lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            note: string | null;
+                            accountNumber: string | null;
+                            /** Format: uuid */
+                            widgetId: string | null;
+                            total: number;
+                            number: number | null;
+                            /** Format: uuid */
+                            ownerUserId: string | null;
+                            version: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: date-time */
+                            deletedAt: string | null;
+                            /** Format: uuid */
+                            deletedBy: string | null;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Create a order with its lines. */
+            201: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string | null;
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The amounts that a save of this order would store; nothing is saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number | null;
+                        lines: {
+                            amount: number | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One order with its lines. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a order with its lines. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": {
+                    title?: string | null;
+                    note?: string | null;
+                    accountNumber?: string | null;
+                    /** Format: uuid */
+                    widgetId?: string | null;
+                    lines?: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Change a order; lines, when sent, are the whole set. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersPurge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove a deleted record for good, with its files and secrets. A record that is not deleted is 404; nothing can be restored afterwards. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bring a deleted record back, with its files and values. A record that is not deleted is 404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesOrdersHistory: {
+        parameters: {
+            query?: {
+                /** @description The entries of a page, 1 to 200; 20 when absent. */
+                limit?: number;
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who changed the record and when, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            occurredAt: string;
+                            actor: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            onBehalfOf?: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            kind: string;
+                            action?: string;
+                            resource: {
+                                type: string;
+                                id?: string;
+                            };
+                            parent?: {
+                                type: string;
+                                id?: string;
+                            };
+                            changes?: {
+                                path: string;
+                                old?: unknown;
+                                new?: unknown;
+                                oldName?: string;
+                                newName?: string;
+                                redacted?: boolean;
+                            }[];
+                            changesTruncated?: boolean;
+                            count?: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     contractsPartnersCreate: {
         parameters: {
             query?: never;
@@ -6119,6 +8892,766 @@ export interface operations {
             };
             /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    filesPublicImageGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A published picture. Public. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A published picture. Public. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuoteLinesList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines of the quotes that the caller may read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            quoteId: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quotes of the current tenant, without their lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            note: string | null;
+                            accountNumber: string | null;
+                            /** Format: uuid */
+                            widgetId: string | null;
+                            total: number;
+                            number: number | null;
+                            /** Format: uuid */
+                            ownerUserId: string | null;
+                            version: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: date-time */
+                            deletedAt: string | null;
+                            /** Format: uuid */
+                            deletedBy: string | null;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Create a quote with its lines. */
+            201: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string | null;
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The amounts that a save of this quote would store; nothing is saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number | null;
+                        lines: {
+                            amount: number | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One quote with its lines. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a quote with its lines. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": {
+                    title?: string | null;
+                    note?: string | null;
+                    accountNumber?: string | null;
+                    /** Format: uuid */
+                    widgetId?: string | null;
+                    lines?: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Change a quote; lines, when sent, are the whole set. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesQuotesHistory: {
+        parameters: {
+            query?: {
+                /** @description The entries of a page, 1 to 200; 20 when absent. */
+                limit?: number;
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who changed the record and when, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            occurredAt: string;
+                            actor: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            onBehalfOf?: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            kind: string;
+                            action?: string;
+                            resource: {
+                                type: string;
+                                id?: string;
+                            };
+                            parent?: {
+                                type: string;
+                                id?: string;
+                            };
+                            changes?: {
+                                path: string;
+                                old?: unknown;
+                                new?: unknown;
+                                oldName?: string;
+                                newName?: string;
+                                redacted?: boolean;
+                            }[];
+                            changesTruncated?: boolean;
+                            count?: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6564,6 +10097,8 @@ export interface operations {
                             createdBy?: string | null;
                             /** @default null */
                             createdByName?: string | null;
+                            /** @default null */
+                            publicUrl?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -6653,6 +10188,8 @@ export interface operations {
                         createdBy?: string | null;
                         /** @default null */
                         createdByName?: string | null;
+                        /** @default null */
+                        publicUrl?: string | null;
                     };
                 };
             };
@@ -7641,6 +11178,7 @@ export interface operations {
                 "application/json": {
                     title?: string;
                     code?: string | null;
+                    label?: string | null;
                 };
             };
         };
@@ -7657,6 +11195,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         title: string;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -7694,6 +11233,198 @@ export interface operations {
             };
         };
     };
+    notesStampsChangeMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                    set: {
+                        title?: string;
+                        label?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notesStampsDeleteMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     notesStampsGet: {
         parameters: {
             query?: never;
@@ -7717,6 +11448,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         title: string;
+                        label: string | null;
                         version: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -7783,6 +11515,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    notesStampsUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                stampId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": {
+                    title?: string;
+                    label?: string | null;
+                };
+                "application/json": {
+                    title?: string;
+                    label?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Change a stamp (JSON Merge Patch). */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        label: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
             };
             /** @description The request is malformed or fails validation, or a tenant is required. */
             400: {
@@ -8398,6 +12232,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             title: string;
+                            label: string | null;
                             /** Format: uuid */
                             ownerUserId: string | null;
                             version: string;
@@ -8452,6 +12287,7 @@ export interface operations {
             content: {
                 "application/json": {
                     title?: string;
+                    label?: string | null;
                 };
             };
         };
@@ -8468,6 +12304,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         title: string;
+                        label: string | null;
                         /** Format: uuid */
                         ownerUserId: string | null;
                         version: string;
@@ -8507,6 +12344,198 @@ export interface operations {
             };
         };
     };
+    registersTicketsChangeMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                    set: {
+                        title?: string;
+                        label?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Give several records the same values, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    registersTicketsDeleteMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key chosen by the client for this request: a repeated request with the same key and body returns the original response, the same key with another body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        id: string;
+                        version: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Delete several records, all of them or none. A wrong record is reported in errors, with 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                        items: {
+                            id: string;
+                            version?: string | null;
+                        }[];
+                        errors: {
+                            row: number;
+                            id: string;
+                            code: string;
+                            /** @default null */
+                            field?: string | null;
+                            /** @default null */
+                            detail?: string | null;
+                        }[];
+                        /** @default false */
+                        errorsTruncated?: boolean;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The Idempotency-Key was used with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request with the same Idempotency-Key is still being processed, or the service is unavailable; retry after the number of seconds in the Retry-After header. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     registersTicketsGet: {
         parameters: {
             query?: never;
@@ -8530,6 +12559,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         title: string;
+                        label: string | null;
                         /** Format: uuid */
                         ownerUserId: string | null;
                         version: string;
@@ -8578,6 +12608,83 @@ export interface operations {
             };
         };
     };
+    registersTicketsDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a ticket for good. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     registersTicketsUpdate: {
         parameters: {
             query?: never;
@@ -8594,9 +12701,11 @@ export interface operations {
             content: {
                 "application/merge-patch+json": {
                     title?: string;
+                    label?: string | null;
                 };
                 "application/json": {
                     title?: string;
+                    label?: string | null;
                 };
             };
         };
@@ -8613,6 +12722,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         title: string;
+                        label: string | null;
                         /** Format: uuid */
                         ownerUserId: string | null;
                         version: string;
@@ -9471,6 +13581,717 @@ export interface operations {
             };
         };
     };
+    salesVisitLinesList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines of the visits that the caller may read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            visitId: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsList: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                includeTotal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visits of the current tenant, without their lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            note: string | null;
+                            accountNumber: string | null;
+                            /** Format: uuid */
+                            widgetId: string | null;
+                            total: number;
+                            number: number | null;
+                            /** Format: uuid */
+                            ownerUserId: string | null;
+                            version: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: date-time */
+                            deletedAt: string | null;
+                            /** Format: uuid */
+                            deletedBy: string | null;
+                        }[];
+                        nextCursor: string | null;
+                        /** @default null */
+                        totalCount?: number | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Create a visit with its lines. */
+            201: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string | null;
+                    title: string | null;
+                    note: string | null;
+                    accountNumber: string | null;
+                    /** Format: uuid */
+                    widgetId: string | null;
+                    lines: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The amounts that a save of this visit would store; nothing is saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number | null;
+                        lines: {
+                            amount: number | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One visit with its lines. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a visit with its lines. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the resource this change is based on, as a strong entity tag: the ETag of the resource. */
+                "If-Match": string;
+            };
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": {
+                    title?: string | null;
+                    note?: string | null;
+                    accountNumber?: string | null;
+                    /** Format: uuid */
+                    widgetId?: string | null;
+                    lines?: {
+                        id: string | null;
+                        description: string | null;
+                        code: string | null;
+                        quantity: number | null;
+                        unitPrice: number | null;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Change a visit; lines, when sent, are the whole set. */
+            200: {
+                headers: {
+                    /** @description The strong entity tag of the resource: its version in double quotes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            code: string | null;
+                            quantity: number;
+                            unitPrice: number;
+                            amount: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        note: string | null;
+                        accountNumber: string | null;
+                        /** Format: uuid */
+                        widgetId: string | null;
+                        total: number;
+                        number: number | null;
+                        /** Format: uuid */
+                        ownerUserId: string | null;
+                        version: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: date-time */
+                        deletedAt: string | null;
+                        /** Format: uuid */
+                        deletedBy: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match does not match the current version of the resource. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description If-Match is required and missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    salesVisitsHistory: {
+        parameters: {
+            query?: {
+                /** @description The entries of a page, 1 to 200; 20 when absent. */
+                limit?: number;
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who changed the record and when, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            occurredAt: string;
+                            actor: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            onBehalfOf?: {
+                                type: string;
+                                /** Format: uuid */
+                                id?: string;
+                                level?: string;
+                                name?: string;
+                            };
+                            kind: string;
+                            action?: string;
+                            resource: {
+                                type: string;
+                                id?: string;
+                            };
+                            parent?: {
+                                type: string;
+                                id?: string;
+                            };
+                            changes?: {
+                                path: string;
+                                old?: unknown;
+                                new?: unknown;
+                                oldName?: string;
+                                newName?: string;
+                                redacted?: boolean;
+                            }[];
+                            changesTruncated?: boolean;
+                            count?: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The request is malformed or fails validation, or a tenant is required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing, invalid or expired credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller lacks the permission, the feature is off, or the tenant is suspended or does not match. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource does not exist or is not visible to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     webhooksDeliveriesList: {
         parameters: {
             query?: {
@@ -10060,6 +14881,8 @@ export interface operations {
                 cursor?: string;
                 sort?: string;
                 includeTotal?: boolean;
+                q?: string;
+                language?: string;
             };
             header?: never;
             path?: never;
@@ -10083,6 +14906,14 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            translations?: {
+                                [key: string]: {
+                                    [key: string]: string;
+                                };
+                            } | null;
+                            localized?: {
+                                [key: string]: string;
+                            } | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -10133,6 +14964,8 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
+                    /** @default null */
+                    translations?: unknown;
                 };
             };
         };
@@ -10154,6 +14987,14 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        translations?: {
+                            [key: string]: {
+                                [key: string]: string;
+                            };
+                        } | null;
+                        localized?: {
+                            [key: string]: string;
+                        } | null;
                     };
                 };
             };
@@ -10206,7 +15047,9 @@ export interface operations {
     };
     widgetsWidgetsGet: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path: {
                 widgetId: string;
@@ -10232,6 +15075,14 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        translations?: {
+                            [key: string]: {
+                                [key: string]: string;
+                            };
+                        } | null;
+                        localized?: {
+                            [key: string]: string;
+                        } | null;
                     };
                 };
             };
@@ -10289,9 +15140,11 @@ export interface operations {
             content: {
                 "application/merge-patch+json": {
                     name?: string;
+                    translations?: unknown;
                 };
                 "application/json": {
                     name?: string;
+                    translations?: unknown;
                 };
             };
         };
@@ -10313,6 +15166,14 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        translations?: {
+                            [key: string]: {
+                                [key: string]: string;
+                            };
+                        } | null;
+                        localized?: {
+                            [key: string]: string;
+                        } | null;
                     };
                 };
             };
@@ -10412,6 +15273,8 @@ export interface operations {
                             createdBy?: string | null;
                             /** @default null */
                             createdByName?: string | null;
+                            /** @default null */
+                            publicUrl?: string | null;
                         }[];
                         nextCursor: string | null;
                         /** @default null */
@@ -10501,6 +15364,8 @@ export interface operations {
                         createdBy?: string | null;
                         /** @default null */
                         createdByName?: string | null;
+                        /** @default null */
+                        publicUrl?: string | null;
                     };
                 };
             };

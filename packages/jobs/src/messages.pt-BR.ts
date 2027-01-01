@@ -48,5 +48,18 @@ const messages: Readonly<Record<string, string>> = {
   "jobs.action.resume": "Retomar",
   "jobs.action.resume.done":
     "O agendamento volta a executar. As execuções perdidas durante a pausa não são executadas.",
+  "jobs.schedule.queue": "Executa o que o aplicativo adiciona",
+  "jobs.run.addedAt": "Adicionada",
+  "jobs.run.key": "Chave",
+  "jobs.run.actions": "Ações",
+  "jobs.action.retry": "Executar novamente",
+  "jobs.action.retry.of": "Executar novamente a entrada {key}",
+  "jobs.action.retry.done": "A entrada será executada novamente",
+  "jobs.action.retryFailed": "Executar novamente todas com falha",
+  "jobs.action.retryFailed.done":
+    "{count, plural, =0 {Nenhuma entrada havia falhado.} one {# entrada com falha será executada novamente.} many {# entradas com falha serão executadas novamente.} other {# entradas com falha serão executadas novamente.}}",
+  "jobs.action.pause.queueDone":
+    "Pausada. Novas entradas aguardam até você retomar; uma execução em andamento continua.",
+  "jobs.action.resume.queueDone": "Retomada. As entradas que aguardavam são executadas agora.",
 };
 export default messages;

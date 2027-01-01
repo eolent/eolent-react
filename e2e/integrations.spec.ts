@@ -27,7 +27,9 @@ test("tenant A runs a job now, sees the run end, and pauses and resumes a schedu
   const touch = page
     .getByRole("row")
     .filter({ hasText: "Widgets.Jobs.Touch" })
-    .or(page.getByRole("row").filter({ hasText: "Create a widget" }));
+    .or(
+      page.getByRole("row").filter({ has: page.getByRole("link", { name: "Create a widget", exact: true }) }),
+    );
   await touch.getByRole("link").click();
   await expect(page).toHaveURL(/\/jobs\/Widgets\.Jobs\.Touch$/);
   const detail = page.getByRole("region").filter({ has: page.getByRole("button", { name: "Run now" }) });
