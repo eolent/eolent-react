@@ -76,6 +76,8 @@ export interface FieldSpecBase {
   readonly required?: boolean;
   /** For a text field: the longest value, counted in UTF-16 code units like the backend's `MaximumLength` (an emoji counts two), so a value the client accepts is not refused by the server for its length. */
   readonly maxLength?: number;
+  /** For a value shown as a `number`: at least this many decimal places are written (with 2, an amount of 207.9 reads 207.90); a value with more keeps them all. */
+  readonly decimals?: number;
   /** A format the value must have: `guid` is the textual form of a UUID. The types `email`, `integer` and `decimal` have their own formats. */
   readonly format?: "guid";
   /** In a form of two columns, and in the read view, the field takes the whole row (a textarea always does). */
@@ -183,6 +185,8 @@ export function Fields(props: {
   readonly disabled?: boolean;
   /** Two columns from the small breakpoint up, for a long form that has room (a record's own page, not a dialog). Default one. */
   readonly columns?: 1 | 2;
+  /** False where the focus is moved by the caller (the cells of a `LinesEditor`): a newly refused field then does not take it. */
+  readonly focusErrors?: boolean;
 }): ReactNode {
   // When a refusal names fields that were not named before, focus goes to the first of them (in the order of the form), which scrolls it into view: the error of a field below the fold, in a long dialog, is not missed. Typing in a field that is still refused does not move focus again.
   const { loose, groups } = groupSpecs(props.specs);
@@ -198,10 +202,10 @@ export function Fields(props: {
     const now = invalidKey === "" ? [] : invalidKey.split("|");
     const first = now.find((field) => !named.current.has(field));
     named.current = new Set(now);
-    if (first !== undefined) {
+    if (first !== undefined && props.focusErrors !== false) {
       document.getElementById(`${prefix}-${first}`)?.focus();
     }
-  }, [invalidKey, prefix]);
+  }, [invalidKey, prefix, props.focusErrors]);
   const Wrapper = props.columns === 2 ? TwoColumns : Fragment;
   const field = (spec: FieldSpec): ReactNode => {
     const id = `${props.prefix}-${spec.name}`;
@@ -410,7 +414,8 @@ type Translate = Translator["t"];
 // The same form as `integerOrNull` converts: a leading + is not one (the value would be sent as text).
 const integerPattern = /^-?\d+$/;
 const decimalPattern = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The parts after the @ hold no dot themselves, so the match cannot backtrack between them.
+const emailPattern = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -961,7 +966,7 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
       const amount = numberValue(value);
       return amount === undefined
         ? textOf(value)
-        : formatNumber(culture, amount, undefined, decimalsOf(amount));
+        : formatNumber(culture, amount, undefined, decimalsOf(amount), spec.decimals);
     }
     case "money": {
       const amount = numberValue(value);
@@ -1021,6 +1026,7 @@ function formatNumber(
   amount: number | `${number}`,
   currency?: string,
   decimals?: number,
+  atLeast = 0,
 ): string {
   try {
     return new Intl.NumberFormat(
@@ -1028,8 +1034,8 @@ function formatNumber(
       currency !== undefined
         ? { style: "currency", currency }
         : decimals === undefined
-          ? {}
-          : { maximumFractionDigits: decimals },
+          ? { minimumFractionDigits: atLeast }
+          : { minimumFractionDigits: atLeast, maximumFractionDigits: Math.max(atLeast, decimals) },
     ).format(amount);
   } catch {
     return currency === undefined ? String(amount) : `${String(amount)} ${currency}`;

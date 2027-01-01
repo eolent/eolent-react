@@ -65,6 +65,8 @@ export interface GridColumn<T extends object> {
   readonly hideable?: boolean;
   /** Starts hidden (the columns menu shows it), for a column that is useful to filter by but would crowd the table. A column whose filter is set when the grid first renders (a linked address) starts visible, so no filter is applied without its control. */
   readonly initiallyHidden?: boolean;
+  /** A column of numbers: its header and cells are aligned to the end. */
+  readonly numeric?: boolean;
   readonly className?: string;
 }
 
@@ -388,6 +390,7 @@ export function DataGrid<T extends object>({
                   <TableHead
                     key={header.id}
                     scope="col"
+                    numeric={byId.get(column.id)?.numeric === true}
                     className={byId.get(column.id)?.className}
                     aria-sort={
                       !column.getCanSort()
@@ -454,7 +457,11 @@ export function DataGrid<T extends object>({
               <TableRow key={row.id} aria-selected={row.id === selectedId}>
                 {row.getAllCells().map((cell) =>
                   cell.column.getIsVisible() ? (
-                    <TableCell key={cell.id} className={byId.get(cell.column.id)?.className}>
+                    <TableCell
+                      key={cell.id}
+                      numeric={byId.get(cell.column.id)?.numeric === true}
+                      className={byId.get(cell.column.id)?.className}
+                    >
                       <CellContent render={byId.get(cell.column.id)?.cell} row={cell.row.original} />
                     </TableCell>
                   ) : null,

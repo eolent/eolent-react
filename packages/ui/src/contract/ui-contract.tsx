@@ -329,6 +329,18 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(control.getAttribute("aria-describedby")).toBe("name-help name-error");
       });
 
+      it("a form field with a hidden label keeps its name, its help and its error", () => {
+        render(
+          <ui.FieldLabelsHidden>
+            <ui.FormField htmlFor="cell" label="Quantity, line 3" error="Required">
+              <ui.Input id="cell" aria-invalid="true" aria-describedby="cell-error" />
+            </ui.FormField>
+          </ui.FieldLabelsHidden>,
+        );
+        expect(screen.getByRole("textbox", { name: "Quantity, line 3" })).toBeDefined();
+        expect(screen.getByRole("alert").id).toBe("cell-error");
+      });
+
       it("a form field's label has an id, so a value that is not a control can be named by it", () => {
         render(
           <ui.FormField htmlFor="id" label="Id">
@@ -455,6 +467,21 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
             expect(cell.getAttribute(prop)).toBeNull();
           }
         }
+      });
+
+      it("the heading of a column of numbers is still a header cell and leaks no prop", () => {
+        render(
+          <ui.Table>
+            <ui.TableHeader>
+              <ui.TableRow>
+                <ui.TableHead numeric>Amount</ui.TableHead>
+              </ui.TableRow>
+            </ui.TableHeader>
+          </ui.Table>,
+        );
+        const heading = screen.getByRole("columnheader", { name: "Amount" });
+        expect(heading.tagName).toBe("TH");
+        expect(heading.getAttribute("numeric")).toBeNull();
       });
     });
 
@@ -1755,6 +1782,19 @@ export function describeUiContract({ name, ui, stylesheet }: ContractOptions): v
         expect(onFiltersChange).toHaveBeenLastCalledWith({ ownerId: "42" });
         fireEvent.click(screen.getByRole("checkbox", { name: "Owner" }));
         expect(onFiltersChange).toHaveBeenLastCalledWith({ ownerId: "" });
+      });
+
+      it("aligns a column of numbers without leaking a prop", () => {
+        const numbers: readonly GridColumn<Person>[] = [
+          { id: "name", header: "Amount", cell: (p) => p.name, numeric: true },
+        ];
+        render(<ui.DataGrid columns={numbers} rows={rows} getRowId={(p) => p.id} labels={labels} />);
+        for (const cell of [
+          screen.getByRole("columnheader", { name: "Amount" }),
+          ...screen.getAllByRole("cell"),
+        ]) {
+          expect(cell.getAttribute("numeric")).toBeNull();
+        }
       });
 
       it("starts a column hidden when it says so, unless its filter is already set, and the columns menu shows it", () => {

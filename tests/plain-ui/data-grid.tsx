@@ -262,6 +262,7 @@ export function DataGrid<T extends object>({
                 <TableHead
                   key={column.id}
                   scope="col"
+                  numeric={column.numeric === true}
                   className={column.className}
                   aria-sort={
                     column.sortable !== true
@@ -323,7 +324,7 @@ export function DataGrid<T extends object>({
               return (
                 <TableRow key={id} aria-selected={id === selectedId}>
                   {visible.map((column) => (
-                    <TableCell key={column.id} className={column.className}>
+                    <TableCell key={column.id} numeric={column.numeric === true} className={column.className}>
                       {column.cell(row)}
                     </TableCell>
                   ))}

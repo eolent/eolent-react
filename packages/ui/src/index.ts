@@ -20,6 +20,7 @@ export {
   DialogFooter,
   EmptyState,
   Fieldset,
+  FieldLabelsHidden,
   FormField,
   Input,
   Label,
@@ -54,6 +55,7 @@ export type {
   SelectProps,
   TextareaProps,
   TableCellProps,
+  TableHeadProps,
 } from "./components.tsx";
 export { DataGrid } from "./data-grid.tsx";
 export type {
