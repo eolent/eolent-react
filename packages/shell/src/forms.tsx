@@ -78,6 +78,8 @@ export interface FieldSpecBase {
   readonly maxLength?: number;
   /** For a value shown as a `number`: at least this many decimal places are written (with 2, an amount of 207.9 reads 207.90); a value with more keeps them all. */
   readonly decimals?: number;
+  /** `false` for a value shown as a `number` that is a number people use (an order number, a year): it is written without the culture's grouping (1238, not 1,238). */
+  readonly grouping?: boolean;
   /** A format the value must have: `guid` is the textual form of a UUID. The types `email`, `integer` and `decimal` have their own formats. */
   readonly format?: "guid";
   /** In a form of two columns, and in the read view, the field takes the whole row (a textarea always does). */
@@ -979,7 +981,7 @@ export function RecordValue(props: { readonly spec: FieldSpec; readonly record: 
       const amount = numberValue(value);
       return amount === undefined
         ? textOf(value)
-        : formatNumber(culture, amount, undefined, decimalsOf(amount), spec.decimals);
+        : formatNumber(culture, amount, undefined, decimalsOf(amount), spec.decimals, spec.grouping);
     }
     case "money": {
       const amount = numberValue(value);
@@ -1040,15 +1042,18 @@ function formatNumber(
   currency?: string,
   decimals?: number,
   atLeast = 0,
+  grouping = true,
 ): string {
   try {
     return new Intl.NumberFormat(
       culture,
       currency !== undefined
         ? { style: "currency", currency }
-        : decimals === undefined
-          ? { minimumFractionDigits: atLeast }
-          : { minimumFractionDigits: atLeast, maximumFractionDigits: Math.max(atLeast, decimals) },
+        : {
+            minimumFractionDigits: atLeast,
+            ...(decimals === undefined ? {} : { maximumFractionDigits: Math.max(atLeast, decimals) }),
+            ...(grouping ? {} : { useGrouping: false }),
+          },
     ).format(amount);
   } catch {
     return currency === undefined ? String(amount) : `${String(amount)} ${currency}`;

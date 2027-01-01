@@ -23,6 +23,10 @@ export interface FieldDefinition {
   readonly default?: string;
   /** The API answers the value and takes none (a column the server or the other application writes): it is in the list and on the record page, never on a form. */
   readonly readOnly?: boolean;
+  /** Version 2, a `decimal` field: its decimal places. The screens write at least two of them (or all, when it has fewer), so 879 of an amount reads 879.00. Left out, a value is written with the places it has. */
+  readonly scale?: number;
+  /** Version 2, an `int` or `long` field: `false` for a number people use (an order number, a year), which is written without grouping (1238, not 1,238). */
+  readonly grouping?: boolean;
 }
 
 /** Version 2: fields shown together under a title, on the form and on the record's page. */
@@ -170,6 +174,8 @@ export interface EntityDefinition {
   readonly columns?: readonly string[];
   /** `false` when the list operation takes no filters (an imported entity): no section of these records is put under a record they refer to, which would have to filter the list. */
   readonly listFilters?: boolean;
+  /** Version 2: `false` leaves the entity out of the menu: a table that others share and that people reach through them (the people under customers and suppliers). Its page and its address stay. */
+  readonly menu?: boolean;
   /**
    * Version 2: other entities of the module whose records include these, under the same id (an imported record that is also in an entity over its first table alone: a sales order and the sale it is).
    * The sections of the entities that refer to one of them are put under this entity's record too.
@@ -283,6 +289,21 @@ function checkFields(
       const longest = Math.max(...codes.map((code) => String(code).length));
       if (typeof f.length === "number" && longest > f.length)
         problem(`a value of ${f.name} is longer than its length`);
+    }
+    if (f.scale !== undefined) {
+      if (!v2) problem(`the scale of ${f.name} needs definitionVersion 2`);
+      if (
+        f.type !== "decimal" ||
+        !Number.isInteger(f.scale) ||
+        (f.scale as number) < 0 ||
+        (f.scale as number) > 28
+      )
+        problem(`the scale of ${f.name} must be 0 to 28, on a decimal only`);
+    }
+    if (f.grouping !== undefined) {
+      if (!v2) problem(`grouping of ${f.name} needs definitionVersion 2`);
+      if ((f.type !== "int" && f.type !== "long") || typeof f.grouping !== "boolean")
+        problem(`grouping of ${f.name} is true or false, of an int or long only`);
     }
     if (f.default !== undefined && !(Array.isArray(f.values) && (f.values as unknown[]).includes(f.default)))
       problem(`the default of ${f.name} must be one of its values`);
@@ -549,6 +570,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
   if (d.createdAt === false && d.softDelete === true) problem("softDelete needs records with createdAt");
   if (d.listFilters !== undefined && typeof d.listFilters !== "boolean")
     problem("listFilters must be true or false");
+  if (d.menu !== undefined) {
+    if (typeof d.menu !== "boolean") problem("menu must be true or false");
+    if (!v2) problem("menu needs definitionVersion 2");
+  }
   if (d.externalChanges !== undefined && typeof d.externalChanges !== "boolean")
     problem("externalChanges must be true or false");
   if (d.importKey !== undefined) {

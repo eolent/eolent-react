@@ -293,11 +293,13 @@ export function registerInModule(text: string, definition: EntityDefinition): st
     `{ id: "${key}.${route}", path: "/${route}", component: ${entity}Page, permission: "${module}.${plural}.Read" },`,
     `{ id: "${key}.${route}.record", path: "/${route}/:id", component: ${entity}Page, permission: "${module}.${plural}.Read" },`,
   );
-  text = insertBefore(
-    text,
-    "// eolent:menu",
-    `{ id: "${key}.menu.${route}", label: "${routeBase}.menu", route: "${key}.${route}", permission: "${module}.${plural}.Read" },`,
-  );
+  if (definition.menu !== false) {
+    text = insertBefore(
+      text,
+      "// eolent:menu",
+      `{ id: "${key}.menu.${route}", label: "${routeBase}.menu", route: "${key}.${route}", permission: "${module}.${plural}.Read" },`,
+    );
+  }
   if (definition.create) {
     text = insertBefore(
       text,
@@ -471,7 +473,7 @@ export function readSide(
       case "int":
       case "long":
       case "decimal":
-        return ', display: "number"';
+        return `, display: "number"${numberOptions(field)}`;
       case "bool":
         return ', display: "boolean"';
       case "date":
@@ -639,6 +641,7 @@ function column(
     ...(target !== undefined && picked.has(field.name) ? pickerFilterLines(field, target) : []),
     // A number of 64 bits may arrive as a string of digits: the file of an export still gets a number.
     ...(exportsWholeNumber(field) ? [`      value: (${row}) => wholeNumberCell(${value}),`] : []),
+    ...(isScaled(field) && !isDisplay ? ["      numeric: true,"] : []),
   ];
   if (isDisplay) {
     const id = `${row}.id`;
@@ -665,6 +668,13 @@ function column(
       "        </RecordLink>",
       "      ),",
     );
+  } else if (isScaled(field)) {
+    // Written as the record's page writes it: a list of amounts is even.
+    lines.push(
+      `      cell: (${row}) => (`,
+      `        <RecordValue spec={{ name: "${field.name}", label: "", display: "number"${numberOptions(field)} }} record={${row}} />`,
+      "      ),",
+    );
   } else {
     const [first, ...rest] = plainValue(field, value, key, targets, "      ");
     lines.push(
@@ -677,6 +687,14 @@ function column(
   lines.push("    },");
   return lines.join("\n");
 }
+
+/** A decimal whose definition says its places. */
+const isScaled = (field: FieldDefinition): boolean => field.type === "decimal" && field.scale !== undefined;
+
+/** What the `number` display of a field is told besides: the places a column of amounts is even with, and no grouping for a number people use. */
+const numberOptions = (field: FieldDefinition): string =>
+  (isScaled(field) ? `, decimals: ${String(Math.min(field.scale ?? 2, 2))}` : "") +
+  (field.grouping === false ? ", grouping: false" : "");
 
 /** The column of a total of the lines: aligned to the end and written like the record's page writes it. */
 function totalColumn(e: EntityDefinition, total: FieldDefinition, key: string): string {
@@ -1396,7 +1414,10 @@ function imports(
     ...(pickedTargets.length > 0 ? ["PickerFilter"] : []),
     ...(json.length > 0 && edit ? ["jsonOrNull"] : []),
     ...(json.length > 0 && e.update ? ["jsonText"] : []),
-    ...((e.lines?.totals.length ?? 0) > 0 ? ["RecordValue"] : []),
+    ...((e.lines?.totals.length ?? 0) > 0 ||
+    shownOf(e).some((f) => f.name !== displayOf(e).name && isScaled(f))
+      ? ["RecordValue"]
+      : []),
   ].sort(ordinal);
   if (fromForms.length > 0) lines.push(`import { ${fromForms.join(", ")} } from "@eolent/shell/forms";`);
   const values = e.create || (e.update && e.lines !== undefined);
