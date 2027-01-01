@@ -152,7 +152,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.title": "未做任何修改",
   "shell.bulk.refused.detail": "{total} 条记录中无法处理的：{count, plural, other {# 条}}",
   "shell.bulk.refused.more": "出错的记录多于此处列出的记录。",
-  "shell.bulk.refused.ownPage": "无法一次为多条记录确认警告。请打开该记录，在其页面上单独操作。",
+  "shell.bulk.refused.ownPage": "请打开被拒绝的记录，在其页面上执行相同操作。警告只能在那里确认。",
   "shell.bulk.refused.deselect": "取消选择这些记录",
   "shell.bulk.refused.dismiss": "关闭",
   "shell.bulk.error.notFound": "记录已不存在，或您无权修改。",

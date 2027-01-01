@@ -162,7 +162,7 @@ const messages: Readonly<Record<string, string>> = {
     "Não foi possível: {count, plural, one {# registro} other {# registros}} de {total}.",
   "shell.bulk.refused.more": "Há mais registros com erros do que os listados.",
   "shell.bulk.refused.ownPage":
-    "Um aviso não pode ser confirmado para vários registros de uma vez. Abra esse registro e faça isso na página dele.",
+    "Abra um registro recusado e faça o mesmo na página dele. Um aviso só pode ser confirmado lá.",
   "shell.bulk.refused.deselect": "Desmarcar estes",
   "shell.bulk.refused.dismiss": "Fechar",
   "shell.bulk.error.notFound": "Ele não existe mais, ou você não pode alterá-lo.",

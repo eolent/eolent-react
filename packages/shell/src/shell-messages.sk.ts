@@ -168,7 +168,7 @@ const messages: Readonly<Record<string, string>> = {
     "Nepodarilo sa spracovať: {count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamov}} z {total}.",
   "shell.bulk.refused.more": "Chyby má viac záznamov, než je uvedených.",
   "shell.bulk.refused.ownPage":
-    "Upozornenie nemožno potvrdiť pre viac záznamov naraz. Taký záznam otvorte a urobte to na jeho stránke.",
+    "Odmietnutý záznam otvorte a urobte to isté na jeho stránke. Upozornenie možno potvrdiť len tam.",
   "shell.bulk.refused.deselect": "Zrušiť ich výber",
   "shell.bulk.refused.dismiss": "Zavrieť",
   "shell.bulk.error.notFound": "Záznam už neexistuje, alebo ho nesmiete meniť.",

@@ -163,7 +163,7 @@ const messages: Readonly<Record<string, string>> = {
   "shell.bulk.refused.detail": "Niet gelukt: {count, plural, one {# record} other {# records}} van {total}.",
   "shell.bulk.refused.more": "Meer records hebben fouten dan hier staan.",
   "shell.bulk.refused.ownPage":
-    "Een waarschuwing kan niet voor meerdere records tegelijk worden bevestigd. Open zo'n record en doe het op de eigen pagina.",
+    "Open een geweigerd record en doe hetzelfde op de eigen pagina. Alleen daar kan een waarschuwing worden bevestigd.",
   "shell.bulk.refused.deselect": "Deze deselecteren",
   "shell.bulk.refused.dismiss": "Sluiten",
   "shell.bulk.error.notFound": "Het bestaat niet meer, of u mag het niet wijzigen.",

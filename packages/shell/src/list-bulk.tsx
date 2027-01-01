@@ -443,7 +443,7 @@ function BulkRefusal(props: {
   };
   const wrong = new Set(answer.errors.map((e) => e.id)).size;
   // An item of a refused request does not say whether it is a warning (nothing is confirmed in bulk, hub spec/warnings.md section 6), so
-  // the advice is given for every refusal by a rule of the application.
+  // the advice, worded for any refusal, is given for every refusal by a rule of the application.
   const byRule = answer.errors.some((e) => !e.code.startsWith("Eolent."));
   return (
     <Alert variant="destructive">
