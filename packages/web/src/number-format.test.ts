@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDefinition } from "./definition.ts";
 import { moduleIndex, registerInModule, screenFiles } from "./screens.ts";
+import { sectionFiles, sectionsOf } from "./sections.ts";
 
 const order = {
   definitionVersion: 2,
@@ -53,5 +54,52 @@ describe("numbers of a definition", () => {
     expect(index).not.toContain("sales.menu.orders");
     expect(index).toContain('path: "/orders"');
     expect(registerInModule(moduleIndex("Sales"), parseDefinition(order))).toContain("sales.menu.orders");
+  });
+});
+
+describe("the records of another entity under a record", () => {
+  const customer = parseDefinition({
+    ...order,
+    entity: "Customer",
+    plural: "Customers",
+    apiPath: "customers",
+    idParam: "customerId",
+    operationPrefix: "customer",
+    fields: [{ name: "title", type: "string", required: true }],
+  });
+  const child = parseDefinition({
+    ...order,
+    fields: [
+      ...order.fields,
+      { name: "customerId", type: "guid", required: true, reference: "Customer" },
+      { name: "flag", type: "bool", required: true },
+      { name: "remark", type: "string", required: false },
+      { name: "placedOn", type: "date", required: false },
+    ],
+    columns: ["customerId", "amount", "number", "placedOn"],
+    references: {
+      customerId: {
+        entity: "Customer",
+        plural: "Customers",
+        apiPath: "customers",
+        idParam: "customerId",
+        display: "title",
+      },
+    },
+  });
+  const [section] = sectionsOf(child, [customer]);
+  const text = section === undefined ? "" : (sectionFiles(section)[0]?.text ?? "");
+
+  it("has the columns of their own list, without the record they are under", () => {
+    const heads = [...text.matchAll(/<TableHead[^>]*>\{t\("sales\.order\.field\.(\w+)"\)\}/g)];
+    expect(heads.map((m) => m[1])).toEqual(["title", "amount", "number", "placedOn"]);
+  });
+
+  it("writes its numbers as the list does", () => {
+    expect(text).toContain(
+      '<RecordValue spec={{ name: "amount", label: "", display: "number", decimals: 2 }} record={order} />',
+    );
+    expect(text).toContain('display: "number", grouping: false }} record={order} />');
+    expect(text).toContain('import { RecordValue } from "@eolent/shell/forms";');
   });
 });
