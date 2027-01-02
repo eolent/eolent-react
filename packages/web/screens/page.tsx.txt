@@ -29,7 +29,7 @@ const kinds = {
 /** The fields, once for everything that shows them: the form of a new @entityword@, the open record as text (`display`, `labelField`) and the form that changes it (`type`, `picker`). */
 function use@Entity@Specs(@@SPECS_PARAMS@@): readonly FieldSpec[] {
   const t = useT();
-@@READS@@
+@@SPEC_READS@@
 @@OWNER_SPEC_HOOKS@@
   return [
 @@SPECS@@

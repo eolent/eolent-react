@@ -164,8 +164,10 @@ export class Names {
 }
 
 export interface Target extends ReferenceTargetDefinition {
-  /** The module whose Read permission lets a person read it. */
-  readonly readModule: string;
+  /** The permission that lets a person read it. */
+  readonly permission: string;
+  /** Whether a name of one of its records links to a page of that record. */
+  readonly linked: boolean;
   readonly pickerFile: string;
   readonly component: string;
   /** Version 2: the hook that reads the names of its records for a list (`useTicketNames`), in the picker's file. */
@@ -181,7 +183,9 @@ export function targetsOf(definition: EntityDefinition): Map<string, Target> {
     if (target !== undefined) {
       targets.set(field.name, {
         ...target,
-        readModule: target.module ?? definition.module,
+        permission:
+          target.readPermission ?? `${target.module ?? definition.module}.${target.plural ?? ""}.Read`,
+        linked: target.plural !== undefined && target.page !== false,
         pickerFile: kebab(target.entity) + "-picker.tsx",
         component: target.entity + "Picker",
         namesHook: `use${target.entity}Names`,
@@ -489,7 +493,7 @@ export function readSide(
   const e = names.definition;
   // Version 1 does not say where the page of the record is: its name is shown as text.
   const link =
-    target.plural === undefined
+    target.plural === undefined || !target.linked
       ? ""
       : `\n      ...(${readsOf(target)} ? ({ display: "record", recordBase: "/${kebab(target.plural)}" } as const) : {}),`;
   const alone = target.lookup === true && field.required;
@@ -734,9 +738,10 @@ function plainValue(
   if (target?.plural !== undefined) {
     const id = `textOf(${value})`;
     const names = namesOf(target);
+    if (!target.linked) return [`${id} === "" ? "" : ${names}(${id})`];
     return [
       `${id} === "" ? "" : (`,
-      `${indent}    <Allowed permission="${target.readModule}.${target.plural}.Read" fallback={${names}(${id})}>`,
+      `${indent}    <Allowed permission="${target.permission}" fallback={${names}(${id})}>`,
       `${indent}      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
       `${indent}        {${names}(${id})}`,
       `${indent}      </RecordLink>`,
@@ -955,11 +960,7 @@ function page(names: Names, targets: Map<string, Target>): string {
   ]);
   namesBefore.push(...namedTargets.map((t) => `  const ${readerOf(t)} = ${readerHookOf(t)}();`));
   namesBefore.push(...filterLookups.map((t) => `  const ${optionsOf(t)} = ${t.optionsHook}();`));
-  namesBefore.push(
-    ...pickedTargets.map(
-      (t) => `  const ${readsOf(t)} = usePermission("${t.readModule}.${t.plural ?? ""}.Read");`,
-    ),
-  );
+  namesBefore.push(...pickedTargets.map((t) => `  const ${readsOf(t)} = usePermission("${t.permission}");`));
   const namesAfter = namedTargets.map((t) => {
     const fields = shown.filter((f) => targets.get(f.name)?.entity === t.entity);
     const ids = fields.map((f) => `textOf(${names.camel}.${f.name})`).join(", ");
@@ -981,7 +982,12 @@ function page(names: Names, targets: Map<string, Target>): string {
   const reads = distinctTargets(targets)
     .filter((t) => t.plural !== undefined)
     .sort(byEntity)
-    .map((t) => `  const ${readsOf(t)} = usePermission("${t.readModule}.${t.plural ?? ""}.Read");`);
+    .map((t) => `  const ${readsOf(t)} = usePermission("${t.permission}");`);
+  // The fields use it for the link to a record's page only; a target without one has none.
+  const specReads = distinctTargets(targets)
+    .filter((t) => t.linked)
+    .sort(byEntity)
+    .map((t) => `  const ${readsOf(t)} = usePermission("${t.permission}");`);
   const defaultLoad = [
     "    load: (query, signal) =>",
     `      client.get("/api/v1/${e.apiPath}", {`,
@@ -1071,6 +1077,7 @@ function page(names: Names, targets: Map<string, Target>): string {
     ],
     ["@@TITLE@@", titleCode(e, display, names.camel)],
     ["@@READS@@", reads.join("\n")],
+    ["@@SPEC_READS@@", specReads.join("\n")],
     ["@@LOAD@@", load(names, targets, owner)],
     [
       "@@NAMED_TYPE@@",
@@ -1381,7 +1388,7 @@ function imports(
   lines.push('import type { ReactNode } from "react";');
   if (e.update || e.delete) lines.push('import { ifMatch } from "@eolent/api-client";');
   const core: string[] = [];
-  if (e.create || namedTargets.length > 0) core.push("Allowed");
+  if (e.create || namedTargets.some((t) => t.linked)) core.push("Allowed");
   if (
     [...targets.values()].some((t) => t.plural !== undefined) ||
     e.attachments === true ||
@@ -1494,7 +1501,7 @@ function importTest(names: Names, targets: Map<string, Target>): string {
     ...distinctTargets(targets)
       .filter((t) => t.plural !== undefined && t.entity !== e.entity)
       .sort(byEntity)
-      .map((t) => `"${t.readModule}.${t.plural ?? ""}.Read"`),
+      .map((t) => `"${t.permission}"`),
   ];
   const tokens = new Map<string, string>([
     [
@@ -1545,17 +1552,16 @@ function naming(
 function namesReaderText(target: Target, module: string): string {
   const by = naming(target, module);
   const many = humanize(target.plural ?? target.entity).toLowerCase();
-  const permission = `${target.readModule}.${target.plural ?? ""}.Read`;
+  const permission = target.permission;
+  const whole = target.whole === true;
   return withoutUnusedTextOf(`// How an export to Excel reads the names of ${many}, for the lists of this module that hold their ids. Generated by \`eolent entity add --ui\`; it is ordinary code, so edit it.
 import { useMemo } from "react";
-import { usePermission } from "@eolent/core/react";
-import { byIds, takesIds } from "@eolent/shell/data";${by.import}
+import { usePermission } from "@eolent/core/react";${whole ? "" : '\nimport { byIds, takesIds } from "@eolent/shell/data";'}${by.import}
 import type { NamesReader } from "@eolent/shell/data";
 ${importLine("useAppClient", "../../client-context.tsx")}
-${importLine("lists", "../../generated/lists.ts")}
-${importLine("textOf", "../fields.ts")}
+${whole ? "" : `${importLine("lists", "../../generated/lists.ts")}\n`}${importLine("textOf", "../fields.ts")}
 
-/** Many names in one call where the list of ${many} takes \`filter[id]\`, else one by one. Undefined without ${permission}: the file then has the ids, as the list does. */
+/** ${whole ? "One read per record" : `Many names in one call where the list of ${many} takes \`filter[id]\`, else one by one`}. Undefined without ${permission}: the file then has the ids, as the list does. */
 export function ${readerHookOf(target)}(): NamesReader | undefined {
   const client = useAppClient();
   const allowed = usePermission("${permission}");${by.hook}
@@ -1565,12 +1571,16 @@ export function ${readerHookOf(target)}(): NamesReader | undefined {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
       return ${by.name("record")};
     };
-    const many = async (ids: readonly string[], signal: AbortSignal) => {
+${
+  whole
+    ? "    return { one };\n"
+    : `    const many = async (ids: readonly string[], signal: AbortSignal) => {
       const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: ids.length }, ...byIds(ids), signal });
       return new Map(page.items.map((record) => [record.id, ${by.name("record")}] as const));
     };
     return { one, many: takesIds(lists["/api/v1/${target.apiPath}"]) ? many : undefined };
-  }, [client, allowed${by.dep}]);
+`
+}  }, [client, allowed${by.dep}]);
 }
 `);
 }
@@ -1586,10 +1596,10 @@ function withNames(text: string, target: Target, module: string): string {
   return withoutUnusedTextOf(
     imports +
       `
-/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${target.readModule}.${target.plural ?? ""}.Read is needed to read them; without it nothing is read and a row shows the id). */
+/** The names of ${humanize(target.plural ?? target.entity).toLowerCase()} for a list that shows which one a row points at: one read per distinct id, kept while the list grows (${target.permission} is needed to read them; without it nothing is read and a row shows the id). */
 export function ${target.namesHook}(ids: readonly string[]): (id: string) => string {
   const client = useAppClient();
-  const allowed = usePermission("${target.readModule}.${target.plural ?? ""}.Read");${by.hook}
+  const allowed = usePermission("${target.permission}");${by.hook}
   const read = useCallback(
     async (id: string, signal: AbortSignal) => {
       const record = await client.get("/api/v1/${target.apiPath}/{${target.idParam}}", { path: { ${target.idParam}: id }, signal });
@@ -1618,8 +1628,8 @@ const all = 200;
 /** All the ${humanize(target.plural ?? target.entity).toLowerCase()}, in their order, for the picker and the filter of a list's column; null while they are read. */
 export function ${target.optionsHook}(): readonly { readonly id: string; readonly name: string }[] | null {
   const client = useAppClient();
-  // Without ${target.readModule}.${target.plural ?? ""}.Read nothing is read: the select offers only the empty choice.
-  const allowed = usePermission("${target.readModule}.${target.plural ?? ""}.Read");
+  // Without ${target.permission} nothing is read: the select offers only the empty choice.
+  const allowed = usePermission("${target.permission}");
   const [options, setOptions] = useState<readonly { readonly id: string; readonly name: string }[] | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -1689,7 +1699,8 @@ function pickerText(target: Target, module: string): string {
       : "";
   const q = target.display === "id" ? "q" : "query";
   // In the order of the names, where the list can be sorted by them (a list without it is in the order the API gives).
-  const named = target.display !== "id";
+  const whole = target.whole === true;
+  const named = target.display !== "id" && !whole;
   const byName = named
     ? `      const byName = declared["/api/v1/${target.apiPath}"]?.sortable.includes("${target.display}") === true;\n`
     : "";
@@ -1728,12 +1739,22 @@ export function ${target.component}(props: {
   const client = useAppClient();${by.hook}
   const search = useCallback(
     async (query: string, signal: AbortSignal) => {${query}
-${byName}      const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: matches, ...(${q} === "" ? {} : { q: ${q} })${order} }, signal });
+${
+  whole
+    ? `      // The list answers every row at once: what was typed is looked for in the names here.
+      const page = await client.get("/api/v1/${target.apiPath}", { signal });
+      const wanted = ${q}.trim().toLowerCase();
+      const found = page.items
+        .map((record) => ({ id: record.id, name: ${by.name("record")} }))
+        .filter((option) => option.name.toLowerCase().includes(wanted));
+      return { options: found.slice(0, matches), more: found.length > matches };`
+    : `${byName}      const page = await client.get("/api/v1/${target.apiPath}", { query: { limit: matches, ...(${q} === "" ? {} : { q: ${q} })${order} }, signal });
       return {
         options: page.items.map((record) => ({ id: record.id, name: ${by.name("record")} })),
         // The cursor of the next page says that more match; a list made before cursors went with a search answers a full page without one.
         more: (page.nextCursor ?? null) !== null || (${q} !== "" && page.items.length >= matches),
-      };
+      };`
+}
     },
     [client${by.dep}],
   );
@@ -2073,9 +2094,9 @@ function referenceTests(names: Names, targets: Map<string, Target>): string {
   const lines: string[] = [];
   // Without the first column: where that is a reference, its link goes to the row itself.
   for (const t of namedTargetsOf(targets, shownOf(e).slice(1))) {
-    if (t.entity === e.entity) continue;
+    if (t.entity === e.entity || !t.linked) continue;
     const words = humanize(t.entity).toLowerCase();
-    const read = `"${t.readModule}.${t.plural ?? ""}.Read"`;
+    const read = `"${t.permission}"`;
     lines.push(
       "",
       `  it("shows the ${words} of a row by its name, as a link to its page", async () => {`,
@@ -2280,7 +2301,7 @@ function test(names: Names, targets: Map<string, Target>): string {
           ...distinctTargets(allTargets)
             .filter((t) => t.plural !== undefined && t.entity !== e.entity)
             .sort(byEntity)
-            .map((t) => `"${t.readModule}.${t.plural ?? ""}.Read"`),
+            .map((t) => `"${t.permission}"`),
         ].join(", ") +
         "]",
     ],
@@ -2340,6 +2361,7 @@ const lineTokens = new Set([
   "@@NEW_FILES_FIELD@@",
   "@@DETAIL_T@@",
   "@@READS@@",
+  "@@SPEC_READS@@",
   "@@PICKER_ANSWERS@@",
   "@@OWNER_SPEC_HOOKS@@",
   "@@OWNER_LIST_HOOKS@@",

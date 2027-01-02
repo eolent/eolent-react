@@ -47,8 +47,8 @@ const readable = (targets: ReadonlyMap<string, Target>): Target[] => {
   return [...seen.values()].sort((a, b) => (a.entity < b.entity ? -1 : 1));
 };
 
-const readsConst = (e: EntityDefinition, target: Target): string =>
-  `  const reads${target.plural ?? ""} = usePermission("${e.module}.${target.plural ?? ""}.Read");`;
+const readsConst = (target: Target): string =>
+  `  const reads${target.plural ?? ""} = usePermission("${target.permission}");`;
 
 const computes = (lines: LinesDefinition): boolean => lines.computed.length + lines.totals.length > 0;
 
@@ -120,7 +120,8 @@ function declarations(names: Names): string {
       "",
     );
   }
-  const reads = readable(targets);
+  // A field uses it for the link to a record's page only; a target without one has none.
+  const reads = readable(targets).filter((t) => t.linked);
   const specs = writable.map(
     (f) => `      ${spec(f, lineKey, readSide(names, f, targets.get(f.name), lineKey))}`,
   );
@@ -135,7 +136,7 @@ function declarations(names: Names): string {
     `/** The lines of @aentity@, saved together with it: the fields of a line, and what the server computes for a line and for the record. */`,
     `function use@Entity@Lines(): RecordLines<@Entity@Record> {`,
     "  const t = useT();",
-    ...reads.map((t) => readsConst(e, t)),
+    ...reads.map((t) => readsConst(t)),
     ...(preview && e.update ? ["  const ask = use@Entity@Preview();"] : []),
     "  return {",
     `    title: t("${key}.lines"),`,
@@ -204,7 +205,7 @@ export function applyLines(template: string, names: Names): string {
     text = at(
       text,
       "@@READS@@\n@@OWNER_DETAIL_HOOKS@@",
-      `@@READS@@\n${extraReads.map((t) => readsConst(e, t)).join("\n")}\n@@OWNER_DETAIL_HOOKS@@`,
+      `@@READS@@\n${extraReads.map((t) => readsConst(t)).join("\n")}\n@@OWNER_DETAIL_HOOKS@@`,
     );
   }
 

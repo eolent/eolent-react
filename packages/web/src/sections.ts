@@ -65,6 +65,9 @@ export function sectionsOf(
     // The section is the child's list filtered by the parent: none where the list takes no filters.
     if (child.listFilters === false) continue;
     for (const field of child.fields) {
+      // An add-on's record of the same name as an entity here is another record: its page is the add-on's.
+      const target = child.references[field.name];
+      if (target?.module !== undefined && target.module !== child.module) continue;
       const referred = v2.find((d) => d.entity === field.reference);
       // A lookup (a category) is named by many records: its page lists none of them.
       if (referred === undefined || referred.entity === child.entity || referred.lookup === true) continue;
@@ -607,7 +610,7 @@ function sectionTest(section: ChildSection): string {
   const pickerReads = distinctTargets(targets)
     .filter((t) => t.plural !== undefined)
     .sort(byEntity)
-    .map((t) => `"${child.module}.${t.plural ?? ""}.Read"`);
+    .map((t) => `"${t.permission}"`);
   const parts: string[] = [
     "// @vitest-environment jsdom",
     `import { cleanup, ${child.create ? "fireEvent, " : ""}render, screen${child.create ? ", waitFor" : ""} } from "@testing-library/react";`,
