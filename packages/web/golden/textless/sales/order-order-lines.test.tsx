@@ -54,7 +54,7 @@ describe("the order lines of an order", () => {
       "POST /api/v1/orderlines": () => orderLine,
     });
     section(client, ["Sales.OrderLines.Read", "Sales.OrderLines.Create", "Sales.Products.Read"]);
-    await screen.findByText("Order line c1");
+    await screen.findByRole("link", { name: "Sample name" });
     fireEvent.change(await screen.findByLabelText(/^Quantity/), { target: { value: "12.5" } });
     fireEvent.change(await screen.findByLabelText(/^Product$/), { target: { value: "Sample" } });
     fireEvent.click(await screen.findByRole("option", { name: "Sample name" }));
