@@ -334,18 +334,12 @@ function checkTargets(
 ): void {
   if (typeof references !== "object" || references === null)
     problem(`${where}references must be an object (empty when no field refers)`);
-  // The screens name the records of one entity once, so the references to it may not disagree.
-  const labels = new Map<string, unknown>();
   for (const [name, target] of Object.entries(references as Record<string, unknown>)) {
     const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
     if (typeof t.entity !== "string" || !pascal.test(t.entity))
       problem(`the entity of references.${name} must be a PascalCase name`);
     if (t.label !== undefined && !isLabel(t.label))
       problem(`the label of references.${name} must be ${labelShape}`);
-    const referred = `${String(t.module)}.${t.entity}`;
-    if (labels.has(referred) && labels.get(referred) !== t.label)
-      problem(`the label of references.${name} differs from that of another reference to ${t.entity}`);
-    labels.set(referred, t.label);
     for (const key of ["apiPath", "idParam", "display"]) {
       if (!shaped(t[key], key))
         problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
@@ -369,6 +363,20 @@ function checkTargets(
           ? `lookup of references.${name} must be true or false`
           : `lookup of references.${name} needs definitionVersion 2`,
       );
+  }
+}
+
+// The screens name the records of one entity once, so the references to it may not disagree.
+function checkSameLabels(
+  targets: readonly ReferenceTargetDefinition[],
+  problem: (message: string) => never,
+): void {
+  const labels = new Map<string, string | undefined>();
+  for (const { module, entity, label } of targets) {
+    const referred = `${module ?? ""}.${entity}`;
+    if (labels.has(referred) && labels.get(referred) !== label)
+      problem(`the label of one reference to ${entity} differs from that of another`);
+    labels.set(referred, label);
   }
 }
 
@@ -628,6 +636,10 @@ export function parseDefinition(json: unknown): EntityDefinition {
   const definition = json as EntityDefinition;
   checkReferred(definition.fields, definition.references, problem);
   if (d.lines !== undefined) checkLines(d.lines, names, v2, problem);
+  checkSameLabels(
+    [...Object.values(definition.references), ...Object.values(definition.lines?.references ?? {})],
+    problem,
+  );
   if (d.display !== undefined && !shaped(d.display, "display")) problem("display must be a camelCase name");
   if (
     definition.display !== undefined &&
