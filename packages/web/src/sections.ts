@@ -210,7 +210,6 @@ function sectionText(section: ChildSection): string {
   const camel = camelOf(child.entity);
   const key = `${moduleKey}.${camel}`;
   const route = kebab(child.plural);
-  const display = displayOf(child);
   const rowName = rowNameOf(child, field);
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
