@@ -55,8 +55,8 @@ describe("the order lines of an order", () => {
     });
     section(client, ["Sales.OrderLines.Read", "Sales.OrderLines.Create", "Sales.Products.Read"]);
     await screen.findByRole("link", { name: "Sample name" });
-    fireEvent.change(await screen.findByLabelText(/^Quantity/), { target: { value: "12.5" } });
-    fireEvent.change(await screen.findByLabelText(/^Product$/), { target: { value: "Sample" } });
+    fireEvent.change(await screen.findByLabelText(/^Quantity/, { selector: "input, select, textarea, button" }), { target: { value: "12.5" } });
+    fireEvent.change(await screen.findByLabelText(/^Product$/, { selector: "input, select, textarea, button" }), { target: { value: "Sample" } });
     fireEvent.click(await screen.findByRole("option", { name: "Sample name" }));
     fireEvent.click(screen.getByRole("button", { name: "New order line" }));
     await waitFor(() => {

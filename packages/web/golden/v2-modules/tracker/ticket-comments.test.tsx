@@ -52,7 +52,7 @@ describe("the comments of a ticket", () => {
     });
     section(client, ["Tracker.Comments.Read", "Tracker.Comments.Create"]);
     await screen.findByText("Sample body");
-    fireEvent.change(await screen.findByLabelText(/^Body/), { target: { value: "xxxxxx" } });
+    fireEvent.change(await screen.findByLabelText(/^Body/, { selector: "input, select, textarea, button" }), { target: { value: "xxxxxx" } });
     fireEvent.click(screen.getByRole("button", { name: "New comment" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);

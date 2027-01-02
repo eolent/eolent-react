@@ -52,7 +52,7 @@ describe("the deliveries of an order line", () => {
     });
     section(client, ["Sales.Deliveries.Read", "Sales.Deliveries.Create"]);
     await screen.findByText("Sample carrier");
-    fireEvent.change(await screen.findByLabelText(/^Carrier/), { target: { value: "xxxxxx" } });
+    fireEvent.change(await screen.findByLabelText(/^Carrier/, { selector: "input, select, textarea, button" }), { target: { value: "xxxxxx" } });
     fireEvent.click(screen.getByRole("button", { name: "New delivery" }));
     await waitFor(() => {
       expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);

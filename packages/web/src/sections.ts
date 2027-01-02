@@ -738,5 +738,12 @@ function sectionTest(section: ChildSection): string {
     );
   }
   parts.push("});", "");
-  return parts.filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
+  return onlyControls(parts.filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n"));
 }
+
+// A section, its table and a field may have one name (a field labelled like its records): a label is looked up among the controls.
+const onlyControls = (test: string): string =>
+  test.replace(
+    /(ByLabelText\(\/(?:\\.|[^/\\\n])*\/)\)/g,
+    '$1, { selector: "input, select, textarea, button" })',
+  );

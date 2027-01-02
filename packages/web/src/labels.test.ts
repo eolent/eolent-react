@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import schema from "../definition.schema.json" with { type: "json" };
 import { parseDefinition } from "./definition.ts";
 import { screenFiles } from "./screens.ts";
+import { sectionFiles, sectionsOf } from "./sections.ts";
 
 const definition = {
   definitionVersion: 2,
@@ -86,6 +87,35 @@ describe("the labels of a definition", () => {
       },
     });
     expect(text).toContain('"Find an IBAN"');
+  });
+
+  it("are looked up among the controls in a section's test, where the section may have the name of a field", () => {
+    const mail = parseDefinition({
+      ...definition,
+      entity: "Mail",
+      plural: "Mails",
+      label: "Email",
+      pluralLabel: "Emails",
+      apiPath: "mails",
+      idParam: "mailId",
+      fields: [
+        { name: "address", type: "string", required: true, length: 100, label: "Email" },
+        { name: "fornecedorId", type: "guid", required: true, reference: "Fornecedor" },
+      ],
+      references: {
+        fornecedorId: {
+          entity: "Fornecedor",
+          apiPath: "fornecedors",
+          idParam: "fornecedorId",
+          display: "nome",
+          plural: "Fornecedors",
+        },
+      },
+    });
+    const [section] = sectionsOf(mail, [parseDefinition(definition)]);
+    if (section === undefined) throw new Error("no section");
+    const test = sectionFiles(section).find((file) => file.path.endsWith(".test.tsx"))?.text ?? "";
+    expect(test).toContain('findByLabelText(/^Email/, { selector: "input, select, textarea, button" })');
   });
 
   it("may not end a string of the generated code", () => {
