@@ -54,6 +54,12 @@ export interface ReferenceTargetDefinition {
   readonly module?: string;
   /** Version 2: it is a lookup (a short list a tenant manages): its picker is a select of all its rows, by `sortOrder`. */
   readonly lookup?: boolean;
+  /** Version 2: the permission that lets a person read it, where that is not `<module>.<plural>.Read` (the products of Invoicing: `Invoicing.Catalog.Read`). */
+  readonly readPermission?: string;
+  /** Version 2: `false` where one of its records has no page of its own (`/<plural>/:id`): its name is shown as text, not as a link. */
+  readonly page?: boolean;
+  /** Version 2: its list answers every row at once and takes no search (an add-on's short list): the picker searches the names it got. */
+  readonly whole?: boolean;
 }
 
 /** How an entity's records are owned (hub ADR 0034, `spec/record-access.md`): by a person (the server sets `ownerUserId`) or by a department (the client names `departmentId`). */
@@ -341,11 +347,25 @@ function checkTargets(
           ? `the module of references.${name} must be a PascalCase name`
           : `the module of references.${name} needs definitionVersion 2`,
       );
-    if (t.lookup !== undefined && (typeof t.lookup !== "boolean" || !v2))
+    for (const key of ["lookup", "page", "whole"]) {
+      if (t[key] !== undefined && (typeof t[key] !== "boolean" || !v2))
+        problem(
+          v2
+            ? `${key} of references.${name} must be true or false`
+            : `${key} of references.${name} needs definitionVersion 2`,
+        );
+    }
+    // It goes into the generated code as the name of a permission.
+    if (
+      t.readPermission !== undefined &&
+      (typeof t.readPermission !== "string" ||
+        !/^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*){2}$/.test(t.readPermission) ||
+        !v2)
+    )
       problem(
         v2
-          ? `lookup of references.${name} must be true or false`
-          : `lookup of references.${name} needs definitionVersion 2`,
+          ? `readPermission of references.${name} must be a permission name (Module.Plural.Read)`
+          : `readPermission of references.${name} needs definitionVersion 2`,
       );
   }
 }
