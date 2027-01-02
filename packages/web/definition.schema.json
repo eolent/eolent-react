@@ -37,6 +37,18 @@
       "$ref": "#/$defs/pascal",
       "description": "Its plural (WorkItems): the permissions are <Module>.<Plural>.Read and so on."
     },
+    "label": {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
+      "description": "What the screens call one record, where the words of entity do not read well."
+    },
+    "pluralLabel": {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
+      "description": "What the screens call the records together: the title of the list and the menu."
+    },
     "display": {
       "type": "string",
       "pattern": "^[a-z][A-Za-z0-9]*$",
@@ -283,6 +295,12 @@
       "additionalProperties": false,
       "required": ["name", "type", "required"],
       "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
+          "description": "What the screens call the field, where the words of name do not read well."
+        },
         "name": {
           "type": "string",
           "pattern": "^[a-z][A-Za-z0-9]*$",
@@ -351,6 +369,12 @@
         "idParam": {
           "type": "string",
           "pattern": "^[a-z][A-Za-z0-9]*$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
+          "description": "What the screens call one record of the target."
         },
         "display": {
           "type": "string",
