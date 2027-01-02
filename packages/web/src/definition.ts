@@ -9,6 +9,8 @@ export type FieldType =
 export interface FieldDefinition {
   /** The name on the wire (camelCase). */
   readonly name: string;
+  /** What the screens call the field, where the words of `name` do not read well (a column of another application). */
+  readonly label?: string;
   readonly type: FieldType;
   readonly required: boolean;
   /** The longest text of a string field; of a `json` field, the most characters its value takes without white space. */
@@ -42,6 +44,8 @@ export interface GroupDefinition {
 /** An entity a reference field points at, as its picker needs it. */
 export interface ReferenceTargetDefinition {
   readonly entity: string;
+  /** What the screens call one record of it: the `label` of its own definition. */
+  readonly label?: string;
   /** The path of its list under /api/v1 (`tickets`, `work-items`). */
   readonly apiPath: string;
   /** The name of the id in the path of its record (`ticketId`). */
@@ -113,6 +117,10 @@ export interface EntityDefinition {
   readonly entity: string;
   /** Its plural (PascalCase, `WorkItems`): the permissions are `<module>.<plural>.Read` and so on. */
   readonly plural: string;
+  /** What the screens call one record, where the words of `entity` do not read well. */
+  readonly label?: string;
+  /** What the screens call the records together (the title of the list, the menu); where a `label` is given and this is not, the words of `plural` are written. */
+  readonly pluralLabel?: string;
   /** The path of its list under /api/v1, as the backend serves it (`work-items`; `workitems` for an entity an earlier .NET release made). */
   readonly apiPath: string;
   /** The id parameter of its record's path (`workItemId`; `workitemId` for an entity an earlier .NET release made). */
@@ -305,11 +313,17 @@ function checkFields(
       if ((f.type !== "int" && f.type !== "long") || typeof f.grouping !== "boolean")
         problem(`grouping of ${f.name} is true or false, of an int or long only`);
     }
+    if (f.label !== undefined && !isLabel(f.label)) problem(`the label of ${f.name} must be ${labelShape}`);
     if (f.default !== undefined && !(Array.isArray(f.values) && (f.values as unknown[]).includes(f.default)))
       problem(`the default of ${f.name} must be one of its values`);
   }
   return names;
 }
+
+// A label goes into messages and into the text of generated tests: one line, and nothing that ends a string or a template.
+const isLabel = (value: unknown): boolean =>
+  typeof value === "string" && value.trim() === value && /^[^"'`\\<>{}$\p{Cc}]{1,60}$/u.test(value);
+const labelShape = "one line of at most 60 characters, without quotes, backslashes, braces, $ or < >";
 
 /** The checks of the targets of reference fields, the record's own and those of its lines. */
 function checkTargets(
@@ -324,6 +338,8 @@ function checkTargets(
     const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
     if (typeof t.entity !== "string" || !pascal.test(t.entity))
       problem(`the entity of references.${name} must be a PascalCase name`);
+    if (t.label !== undefined && !isLabel(t.label))
+      problem(`the label of references.${name} must be ${labelShape}`);
     for (const key of ["apiPath", "idParam", "display"]) {
       if (!shaped(t[key], key))
         problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
@@ -446,6 +462,9 @@ export function parseDefinition(json: unknown): EntityDefinition {
   }
   for (const key of ["create", "update", "delete"]) {
     if (typeof d[key] !== "boolean") problem(`${key} must be true or false`);
+  }
+  for (const key of ["label", "pluralLabel"]) {
+    if (d[key] !== undefined && !isLabel(d[key])) problem(`${key} must be ${labelShape}`);
   }
   const names = checkFields(d.fields, v2, problem, "");
   if (d.groups !== undefined) {

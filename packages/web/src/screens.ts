@@ -57,7 +57,7 @@ export const nameCode = (module: string, entity: string, display: string, record
     : `textOf(${record}.${display})`;
 
 /** A name by a short id, as the generated tests expect it. */
-export const shortSample = (entity: string, id: string): string => `${humanize(entity)} ${id.slice(-8)}`;
+export const shortSample = (label: string, id: string): string => `${label} ${id.slice(-8)}`;
 
 /** Takes textOf out of the import of a file that names everything by a short id and reads no other text. */
 export function withoutUnusedTextOf(text: string): string {
@@ -110,8 +110,25 @@ export function kebab(name: string): string {
 
 const pascalOf = (wire: string): string => wire.charAt(0).toUpperCase() + wire.slice(1);
 
-/** The label of a field: its words; a reference drops the trailing "id" unless another field would then have the same label. */
+/** A label in the middle of a sentence: a word that is written with one capital loses it, an abbreviation (CNPJ) keeps its own. */
+export const inSentence = (label: string): string =>
+  label.replace(/(?<![\p{L}\p{N}])\p{Lu}(?=\p{Ll}|(?![\p{L}\p{N}]))/gu, (c) => c.toLowerCase());
+
+/** What the screens call one record of the entity. */
+export const entityLabel = (e: EntityDefinition): string => e.label ?? humanize(e.entity);
+
+/** What the screens call its records together. */
+export const pluralLabel = (e: EntityDefinition): string => e.pluralLabel ?? humanize(e.plural);
+
+/** What the screens call one record that a reference names. */
+export const targetLabel = (target: {
+  readonly entity: string;
+  readonly label?: string | undefined;
+}): string => target.label ?? humanize(target.entity);
+
+/** The label of a field: its own, else its words; a reference drops the trailing "id" unless another field would then have the same label. */
 export function fieldLabel(field: FieldDefinition, fields: readonly FieldDefinition[]): string {
+  if (field.label !== undefined) return field.label;
   const label = humanize(pascalOf(field.name));
   if (field.reference === undefined || !label.endsWith(" id")) {
     return label;
@@ -158,8 +175,8 @@ export class Names {
     this.file = kebab(definition.entity);
     this.camel = definition.entity.charAt(0).toLowerCase() + definition.entity.slice(1);
     this.route = kebab(definition.plural);
-    this.words = humanize(definition.entity).toLowerCase();
-    this.pluralWords = humanize(definition.plural).toLowerCase();
+    this.words = inSentence(entityLabel(definition));
+    this.pluralWords = inSentence(pluralLabel(definition));
   }
 }
 
@@ -1780,7 +1797,7 @@ export function softRemoveDetail(words: string): { readonly en: string; readonly
 function messages(names: Names): string {
   const e = names.definition;
   const key = `${names.moduleKey}.${names.camel}`;
-  const title = humanize(e.plural);
+  const title = pluralLabel(e);
   const en: [string, string][] = [
     [`${key}.title`, title],
     [`${key}.menu`, title],
@@ -1790,7 +1807,7 @@ function messages(names: Names): string {
   const ones: [string, string][] = [
     // Also for a key that is a reference: the section under the record it refers to names its rows by their short ids.
     ...(e.display === "id" || (e.display !== undefined && displayOf(e).reference !== undefined)
-      ? [[`${key}.one`, humanize(e.entity)] as [string, string]]
+      ? [[`${key}.one`, entityLabel(e)] as [string, string]]
       : []),
     ...[
       ...new Set(
@@ -1798,7 +1815,10 @@ function messages(names: Names): string {
           .filter((r) => r.display === "id" && r.entity !== e.entity)
           .map((r) => r.entity),
       ),
-    ].map((entity): [string, string] => [oneKeyOf(e.module, entity), humanize(entity)]),
+    ].map((entity): [string, string] => [
+      oneKeyOf(e.module, entity),
+      targetLabel(Object.values(e.references).find((r) => r.entity === entity) ?? { entity }),
+    ]),
   ];
   en.push(...ones);
   en.push(...e.fields.map((f): [string, string] => [`${key}.field.${f.name}`, fieldLabel(f, e.fields)]));
@@ -1814,7 +1834,8 @@ function messages(names: Names): string {
   // A lookup is picked from a select of all its rows: nothing to search, no first matches.
   const searched = references.filter((f) => e.references[f.name]?.lookup !== true);
   for (const reference of searched) {
-    const words = humanize(reference.reference ?? "").toLowerCase();
+    const target = e.references[reference.name];
+    const words = inSentence(target?.label ?? humanize(reference.reference ?? ""));
     en.push([
       `${key}.find.${reference.name}`,
       `Find ${"aeiou".includes(words.charAt(0)) ? "an" : "a"} ${words}`,
@@ -1959,7 +1980,7 @@ function pageAs(client: ReturnType<typeof fakeClient>["client"], permissions: re
 /** The id of the sample record every picker's fake answers with. */
 export const targetId = "11111111-1111-4111-8111-111111111111";
 export const targetName = (target: Target): string =>
-  target.display === "id" ? shortSample(target.entity, targetId) : `Sample ${target.display}`;
+  target.display === "id" ? shortSample(targetLabel(target), targetId) : `Sample ${target.display}`;
 
 /** The record a picker's fake answers with. */
 export const targetRecord = (target: Target): string =>
@@ -2369,7 +2390,7 @@ const keeps = (block: string, e: EntityDefinition): boolean =>
 /** What a sample row is called in the tests, and what another one is. */
 export function sampleName(e: EntityDefinition, id: string, word = "Sample"): string {
   const display = displayOf(e);
-  if (display.name === "id") return shortSample(e.entity, id);
+  if (display.name === "id") return shortSample(entityLabel(e), id);
   // A free text holds the word and its name; a fixed value and a key hold what the sample record holds.
   if (e.display === undefined && (display.values === undefined || word !== "Sample"))
     return `${word} ${display.name}`;

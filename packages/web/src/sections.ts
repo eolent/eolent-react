@@ -28,10 +28,13 @@ import {
   typedSample,
   sampleName,
   shortSample,
+  entityLabel,
+  inSentence,
   shownOf,
   writesNumber,
   nameCode,
   targetRecord,
+  targetName,
   withoutUnusedTextOf,
   formFieldsOf,
 } from "./screens.ts";
@@ -138,6 +141,27 @@ const rowNameOf = (child: EntityDefinition, field: FieldDefinition): string => {
   return name === field.name ? "id" : name;
 };
 
+/** The text of the link of a row: its name, or the name of the record that `lead` refers to, for a person who may read that one. */
+function rowNameLines(
+  own: string,
+  lead: FieldDefinition | undefined,
+  targets: ReadonlyMap<string, Target>,
+  camel: string,
+): string[] {
+  const target = lead === undefined ? undefined : targets.get(lead.name);
+  if (lead === undefined || target?.plural === undefined) return [`                    {${own}}`];
+  const id = `textOf(${camel}.${lead.name})`;
+  return [
+    `                    {${id} === "" ? (`,
+    `                      ${own}`,
+    "                    ) : (",
+    `                      <Allowed permission="${target.readModule}.${target.plural}.Read" fallback={${own}}>`,
+    `                        {${namesOf(target)}(${id})}`,
+    "                      </Allowed>",
+    "                    )}",
+  ];
+}
+
 /** The section's file and its test, as paths relative to the module's folder. */
 export function sectionFiles(section: ChildSection): { readonly path: string; readonly text: string }[] {
   const { file } = sectionNames(section);
@@ -146,6 +170,38 @@ export function sectionFiles(section: ChildSection): { readonly path: string; re
     { path: file.replace(/\.tsx$/, ".test.tsx"), text: sectionTest(section) },
   ];
 }
+
+/** The fields of a section's table after the one that names the row. */
+function shownOthersOf(
+  section: ChildSection,
+  targets: ReadonlyMap<string, Target>,
+): readonly FieldDefinition[] {
+  const { child, field } = section;
+  const display = displayOf(child);
+  // A reference shown by a name (the product of a line) says more of a row than its other fields, so it comes first.
+  const others = child.fields.filter((f) => f.name !== display.name && f !== field && listed(f));
+  const readable = (f: FieldDefinition): boolean => {
+    const target = targets.get(f.name);
+    return target?.plural !== undefined && target.display !== "id";
+  };
+  // The columns of the child's own list, where its definition says them: what is worth seeing of a row was chosen there.
+  return child.columns === undefined
+    ? [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(0, columns - 1)
+    : shownOf(child).filter((f) => f.name !== display.name && f !== field);
+}
+
+/** The reference that names a row which only a short code would name (a line without a text): one whose record has a name. */
+const leadOf = (
+  rowName: string,
+  shown: readonly FieldDefinition[],
+  targets: ReadonlyMap<string, Target>,
+): FieldDefinition | undefined =>
+  rowName === "id"
+    ? shown.find((f) => {
+        const target = targets.get(f.name);
+        return target?.plural !== undefined && target.display !== "id";
+      })
+    : undefined;
 
 function sectionText(section: ChildSection): string {
   const { parent, child, field } = section;
@@ -158,17 +214,7 @@ function sectionText(section: ChildSection): string {
   const rowName = rowNameOf(child, field);
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
-  // A reference shown by a name (the product of a line) says more of a row than its other fields, so it comes first.
-  const others = child.fields.filter((f) => f.name !== display.name && f !== field && listed(f));
-  const readable = (f: FieldDefinition): boolean => {
-    const target = targets.get(f.name);
-    return target?.plural !== undefined && target.display !== "id";
-  };
-  // The columns of the child's own list, where its definition says them: what is worth seeing of a row was chosen there.
-  const shownOthers =
-    child.columns === undefined
-      ? [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(0, columns - 1)
-      : shownOf(child).filter((f) => f.name !== display.name && f !== field);
+  const shownOthers = shownOthersOf(section, targets);
   const named = distinctTargets(
     new Map(
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),
@@ -282,8 +328,10 @@ function sectionText(section: ChildSection): string {
       `/** The permission that shows Remove: the one that gates the DELETE operation (${child.module}.${child.plural}.${child.deletePermission}). */`,
       `const removePermission = "${child.module}.${child.plural}.${child.deletePermission}";`,
     );
+  const lead = leadOf(rowName, shownOthers, targets);
+  const rest = shownOthers.filter((f) => f !== lead);
   const numeric = new Set(shownOthers.filter(isScaled).map((f) => f.name));
-  const heads = [rowName, ...shownOthers.map((f) => f.name)].map(
+  const heads = [lead?.name ?? rowName, ...rest.map((f) => f.name)].map(
     (name) =>
       `              <TableHead${numeric.has(name) ? " numeric" : ""}>{t("${name === "id" ? `${key}.one` : `${key}.field.${name}`}")}</TableHead>`,
   );
@@ -291,10 +339,10 @@ function sectionText(section: ChildSection): string {
   const cells = [
     "                <TableCell>",
     `                  <RecordLink base="/${route}" id={${camel}.id} variant="ghost" size="sm">`,
-    `                    {${nameCode(child.module, child.entity, rowName, camel)}}`,
+    ...rowNameLines(nameCode(child.module, child.entity, rowName, camel), lead, targets, camel),
     "                  </RecordLink>",
     "                </TableCell>",
-    ...shownOthers.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
+    ...rest.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
   ];
   if (remove)
     cells.push(
@@ -584,7 +632,14 @@ function sectionTest(section: ChildSection): string {
   const camel = camelOf(child.entity);
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   const rowName =
-    rowNameOf(child, field) === "id" ? shortSample(child.entity, "c1") : sampleName(child, "c1");
+    rowNameOf(child, field) === "id" ? shortSample(entityLabel(child), "c1") : sampleName(child, "c1");
+  // Where the row is named by a referred record, a person who may read that one sees its name.
+  const lead = leadOf(rowNameOf(child, field), shownOthersOf(section, targets), targets);
+  const leadTarget = lead === undefined ? undefined : targets.get(lead.name);
+  const shownToReader =
+    leadTarget === undefined
+      ? `findByText("${rowName}")`
+      : `findByRole("link", { name: "${targetName(leadTarget)}" })`;
   const parentId = "22222222-2222-4222-8222-222222222222";
   const record = [
     '  id: "c1",',
@@ -671,9 +726,9 @@ function sectionTest(section: ChildSection): string {
       `      "POST /api/v1/${child.apiPath}": () => ${camel},`,
       "    });",
       `    section(client, [${[read, `"${child.module}.${child.plural}.Create"`, ...pickerReads].join(", ")}]);`,
-      `    await screen.findByText("${rowName}");`,
+      `    await screen.${shownToReader};`,
       fill.replace(/\n$/, ""),
-      `    fireEvent.click(screen.getByRole("button", { name: "New ${humanize(child.entity).toLowerCase()}" }));`,
+      `    fireEvent.click(screen.getByRole("button", { name: "New ${inSentence(entityLabel(child))}" }));`,
       "    await waitFor(() => {",
       '      expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);',
       "    });",
