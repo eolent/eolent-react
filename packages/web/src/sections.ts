@@ -15,6 +15,7 @@ import {
   jsonSample,
   kebab,
   labelPattern,
+  isScaled,
   namesOf,
   ordinal,
   pickStep,
@@ -27,6 +28,8 @@ import {
   typedSample,
   sampleName,
   shortSample,
+  shownOf,
+  writesNumber,
   nameCode,
   targetRecord,
   withoutUnusedTextOf,
@@ -161,10 +164,11 @@ function sectionText(section: ChildSection): string {
     const target = targets.get(f.name);
     return target?.plural !== undefined && target.display !== "id";
   };
-  const shownOthers = [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(
-    0,
-    columns - 1,
-  );
+  // The columns of the child's own list, where its definition says them: what is worth seeing of a row was chosen there.
+  const shownOthers =
+    child.columns === undefined
+      ? [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(0, columns - 1)
+      : shownOf(child).filter((f) => f.name !== display.name && f !== field);
   const named = distinctTargets(
     new Map(
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),
@@ -209,9 +213,12 @@ function sectionText(section: ChildSection): string {
   const restores = remove && child.softDelete === true;
   lines.push(`import { ${restores ? "Allowed, usePermission" : "Allowed"} } from "@eolent/core/react";`);
   lines.push(`import { ${shell.join(", ")} } from "@eolent/shell";`);
+  const written = shownOthers.some(writesNumber) ? ["RecordValue"] : [];
+  if (!create && written.length > 0) lines.push('import { RecordValue } from "@eolent/shell/forms";');
   if (create) {
     const forms = [
       "Fields",
+      ...written,
       ...(formFields.some((f) => f.type === "json") ? ["jsonOrNull"] : []),
       "useValidation",
     ];
@@ -275,9 +282,10 @@ function sectionText(section: ChildSection): string {
       `/** The permission that shows Remove: the one that gates the DELETE operation (${child.module}.${child.plural}.${child.deletePermission}). */`,
       `const removePermission = "${child.module}.${child.plural}.${child.deletePermission}";`,
     );
+  const numeric = new Set(shownOthers.filter(isScaled).map((f) => f.name));
   const heads = [rowName, ...shownOthers.map((f) => f.name)].map(
     (name) =>
-      `              <TableHead>{t("${name === "id" ? `${key}.one` : `${key}.field.${name}`}")}</TableHead>`,
+      `              <TableHead${numeric.has(name) ? " numeric" : ""}>{t("${name === "id" ? `${key}.one` : `${key}.field.${name}`}")}</TableHead>`,
   );
   if (remove) heads.push(`              <TableHead>{t("${key}.remove")}</TableHead>`);
   const cells = [

@@ -72,7 +72,7 @@ export function withoutUnusedTextOf(text: string): string {
 }
 
 /** The fields the list shows: the display first, then those `columns` names, in its order; without it the others in order, as many as there are columns. Long text is no column. */
-const shownOf = (e: EntityDefinition): FieldDefinition[] => {
+export const shownOf = (e: EntityDefinition): FieldDefinition[] => {
   const display = displayOf(e);
   const others = e.fields.filter((f) => f.name !== display.name && listed(f));
   return e.columns === undefined
@@ -688,8 +688,12 @@ function column(
   return lines.join("\n");
 }
 
+/** A number whose definition says how it is written: the places of a decimal, or no grouping. */
+export const writesNumber = (field: FieldDefinition): boolean => isScaled(field) || field.grouping === false;
+
 /** A decimal whose definition says its places. */
-const isScaled = (field: FieldDefinition): boolean => field.type === "decimal" && field.scale !== undefined;
+export const isScaled = (field: FieldDefinition): boolean =>
+  field.type === "decimal" && field.scale !== undefined;
 
 /** What the `number` display of a field is told besides: the places a column of amounts is even with, and no grouping for a number people use. */
 const numberOptions = (field: FieldDefinition): string =>
@@ -751,6 +755,15 @@ export function plainCell(
   targets: ReadonlyMap<string, Target>,
   indent: string,
 ): string {
+  // Written as the list and the record's page write it; the section's file imports RecordValue (`writesNumber`).
+  if (writesNumber(field)) {
+    const record = value.slice(0, value.lastIndexOf("."));
+    return [
+      `${indent}<TableCell${isScaled(field) ? " numeric" : ""}>`,
+      `${indent}  <RecordValue spec={{ name: "${field.name}", label: "", display: "number"${numberOptions(field)} }} record={${record}} />`,
+      `${indent}</TableCell>`,
+    ].join("\n");
+  }
   const [first, ...rest] = plainValue(field, value, key, targets, indent);
   if (rest.length === 0) return `${indent}<TableCell>{${first ?? ""}}</TableCell>`;
   const last = rest.pop() ?? "";
