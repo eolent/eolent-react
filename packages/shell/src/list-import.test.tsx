@@ -429,4 +429,14 @@ describe("Import from Excel", () => {
       ["Number", "Amount", "Partner"],
     ]);
   });
+
+  it("reads a line break that the file holds as CR LF as one line feed", async () => {
+    const { readSheetContents } = await import("./xlsx-read.ts");
+    const written = await file([["first\r\nsecond", 1, "third\nfourth"]]);
+    expect((await readSheetContents(written)).rows[1]).toEqual([
+      "first\nsecond",
+      { number: "1" },
+      "third\nfourth",
+    ]);
+  });
 });
