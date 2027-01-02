@@ -40,13 +40,13 @@
     "label": {
       "type": "string",
       "maxLength": 60,
-      "pattern": "^[^\"'`\\\\<>{}$\\n]+$",
+      "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
       "description": "What the screens call one record, where the words of entity do not read well."
     },
     "pluralLabel": {
       "type": "string",
       "maxLength": 60,
-      "pattern": "^[^\"'`\\\\<>{}$\\n]+$",
+      "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
       "description": "What the screens call the records together: the title of the list and the menu."
     },
     "display": {
@@ -298,7 +298,7 @@
         "label": {
           "type": "string",
           "maxLength": 60,
-          "pattern": "^[^\"'`\\\\<>{}$\\n]+$",
+          "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
           "description": "What the screens call the field, where the words of name do not read well."
         },
         "name": {
@@ -373,7 +373,7 @@
         "label": {
           "type": "string",
           "maxLength": 60,
-          "pattern": "^[^\"'`\\\\<>{}$\\n]+$",
+          "pattern": "^[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f](?:[^\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\"'`\\\\<>{}$\\u0000-\\u001f\\u007f-\\u009f])?$",
           "description": "What the screens call one record of the target."
         },
         "display": {

@@ -1,5 +1,6 @@
 // The labels of a definition: what the screens call an entity and its fields where the names do not read well.
 import { describe, expect, it } from "vitest";
+import schema from "../definition.schema.json" with { type: "json" };
 import { parseDefinition } from "./definition.ts";
 import { screenFiles } from "./screens.ts";
 
@@ -35,6 +36,38 @@ describe("the labels of a definition", () => {
     expect(text).toContain('"CNPJ"');
     expect(text).not.toContain('"Fornecedors"');
     expect(text).not.toContain('"Cnpj"');
+  });
+
+  it("write the label for the records together where no plural label is given", () => {
+    const text = messages({ ...definition, pluralLabel: undefined });
+    expect(text).toContain('"sales.fornecedor.title": "Fornecedor de itens"');
+    expect(text).not.toContain('"Fornecedors"');
+  });
+
+  it("are refused by the schema as by the check of a definition", () => {
+    const pattern = new RegExp(schema.properties.label.pattern, "u");
+    for (const text of ["Order", "A", "Itens de venda"]) expect(pattern.test(text)).toBe(true);
+    for (const text of ["", " Order", "Order ", "a\tb", 'a"b', "a{b"]) {
+      expect(pattern.test(text)).toBe(false);
+      expect(() => parseDefinition({ ...definition, label: text })).toThrow(/label/);
+    }
+  });
+
+  it("are the same for every reference to one entity", () => {
+    const target = {
+      entity: "Group",
+      apiPath: "groups",
+      idParam: "groupId",
+      display: "name",
+      plural: "Groups",
+    };
+    const field = (name: string) => ({ name, type: "guid", required: false, reference: "Group" });
+    const json = {
+      ...definition,
+      fields: [...definition.fields, field("mainId"), field("otherId")],
+      references: { mainId: { ...target, label: "Grupo" }, otherId: target },
+    };
+    expect(() => parseDefinition(json)).toThrow(/differs/);
   });
 
   it("may not end a string of the generated code", () => {

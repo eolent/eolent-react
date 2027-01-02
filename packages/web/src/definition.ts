@@ -119,7 +119,7 @@ export interface EntityDefinition {
   readonly plural: string;
   /** What the screens call one record, where the words of `entity` do not read well. */
   readonly label?: string;
-  /** What the screens call the records together (the title of the list, the menu); where a `label` is given and this is not, the words of `plural` are written. */
+  /** What the screens call the records together (the title of the list, the menu); where a `label` is given and this is not, the `label` itself is written: no plural is guessed. */
   readonly pluralLabel?: string;
   /** The path of its list under /api/v1, as the backend serves it (`work-items`; `workitems` for an entity an earlier .NET release made). */
   readonly apiPath: string;
@@ -334,12 +334,18 @@ function checkTargets(
 ): void {
   if (typeof references !== "object" || references === null)
     problem(`${where}references must be an object (empty when no field refers)`);
+  // The screens name the records of one entity once, so the references to it may not disagree.
+  const labels = new Map<string, unknown>();
   for (const [name, target] of Object.entries(references as Record<string, unknown>)) {
     const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
     if (typeof t.entity !== "string" || !pascal.test(t.entity))
       problem(`the entity of references.${name} must be a PascalCase name`);
     if (t.label !== undefined && !isLabel(t.label))
       problem(`the label of references.${name} must be ${labelShape}`);
+    const referred = `${String(t.module)}.${t.entity}`;
+    if (labels.has(referred) && labels.get(referred) !== t.label)
+      problem(`the label of references.${name} differs from that of another reference to ${t.entity}`);
+    labels.set(referred, t.label);
     for (const key of ["apiPath", "idParam", "display"]) {
       if (!shaped(t[key], key))
         problem(`${key} of references.${name} must be ${shapes[key]?.[1] ?? "a text"}`);
