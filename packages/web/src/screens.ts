@@ -1836,10 +1836,7 @@ function messages(names: Names): string {
   for (const reference of searched) {
     const target = e.references[reference.name];
     const words = inSentence(target?.label ?? humanize(reference.reference ?? ""));
-    en.push([
-      `${key}.find.${reference.name}`,
-      `Find ${"aeiou".includes(words.charAt(0)) ? "an" : "a"} ${words}`,
-    ]);
+    en.push([`${key}.find.${reference.name}`, `Find ${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`]);
   }
   if (searched.length > 0)
     en.push([`${key}.pickMore`, "Only the first matches are shown: type more to narrow the list."]);
@@ -2430,8 +2427,7 @@ function fill(template: string, names: Names, tokens: Map<string, string>): stri
     text = text.split(token).join(value);
   }
   const display = e.fields.length > 0 ? displayOf(e) : undefined;
-  const aEntity =
-    (names.words.length > 0 && "aeiou".includes(names.words.charAt(0)) ? "an " : "a ") + names.words;
+  const aEntity = (/^[aeiou]/i.test(names.words) ? "an " : "a ") + names.words;
   const replacements: [string, string][] = [
     // The operation ids are the backend's (operationPrefix): .NET writes trackerWorkItems, Kotlin timeTrackingWorkItems for a module TimeTracking.
     ["@operationPrefix@", e.operationPrefix],

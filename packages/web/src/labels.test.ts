@@ -70,6 +70,24 @@ describe("the labels of a definition", () => {
     expect(() => parseDefinition(json)).toThrow(/differs/);
   });
 
+  it("take `an` before a vowel, also one that stays a capital", () => {
+    const text = messages({
+      ...definition,
+      fields: [...definition.fields, { name: "ownerId", type: "guid", required: false, reference: "Group" }],
+      references: {
+        ownerId: {
+          entity: "Group",
+          label: "IBAN",
+          apiPath: "groups",
+          idParam: "groupId",
+          display: "name",
+          plural: "Groups",
+        },
+      },
+    });
+    expect(text).toContain('"Find an IBAN"');
+  });
+
   it("may not end a string of the generated code", () => {
     expect(() => parseDefinition({ ...definition, pluralLabel: 'Itens "x"' })).toThrow(/pluralLabel/);
   });

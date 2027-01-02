@@ -621,7 +621,7 @@ function removeButton(child: EntityDefinition, key: string, camel: string): stri
 
 const article = (entity: string): string => {
   const words = humanize(entity).toLowerCase();
-  return ("aeiou".includes(words.charAt(0)) ? "an " : "a ") + words;
+  return (/^[aeiou]/i.test(words) ? "an " : "a ") + words;
 };
 
 function sectionTest(section: ChildSection): string {
