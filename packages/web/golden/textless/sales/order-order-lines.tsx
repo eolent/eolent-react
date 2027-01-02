@@ -88,12 +88,19 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
               {list.items.map((orderLine) => (
                 <TableRow key={orderLine.id}>
                   <TableCell>
+                    {textOf(orderLine.productId) === "" ? null : (
+                      <Allowed permission="Sales.Products.Read">
+                        <RecordLink base="/products" id={textOf(orderLine.productId)}>
+                          {productNames(textOf(orderLine.productId))}
+                        </RecordLink>{" "}
+                      </Allowed>
+                    )}
                     <RecordLink base="/order-lines" id={orderLine.id} variant="ghost" size="sm">
                       {textOf(orderLine.productId) === "" ? (
                         `${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`
                       ) : (
                         <Allowed permission="Sales.Products.Read" fallback={`${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`}>
-                          {productNames(textOf(orderLine.productId))}
+                          {t("sales.orderLine.one")}
                         </Allowed>
                       )}
                     </RecordLink>

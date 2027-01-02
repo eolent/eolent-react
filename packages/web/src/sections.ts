@@ -35,6 +35,7 @@ import {
   nameCode,
   targetRecord,
   targetName,
+  targetLabel,
   withoutUnusedTextOf,
   formFieldsOf,
 } from "./screens.ts";
@@ -141,24 +142,52 @@ const rowNameOf = (child: EntityDefinition, field: FieldDefinition): string => {
   return name === field.name ? "id" : name;
 };
 
-/** The text of the link of a row: its name, or the name of the record that `lead` refers to, for a person who may read that one. */
-function rowNameLines(
-  own: string,
+/**
+ * The cell that names a row, with the link to the row. A row that the record `lead` refers to names is, for a person who
+ * may read that one, its name with a link to it and beside it the link to the row under the entity's word.
+ */
+function rowNameCell(
+  child: EntityDefinition,
+  rowName: string,
   lead: FieldDefinition | undefined,
   targets: ReadonlyMap<string, Target>,
-  camel: string,
 ): string[] {
+  const camel = camelOf(child.entity);
+  const own = nameCode(child.module, child.entity, rowName, camel);
   const target = lead === undefined ? undefined : targets.get(lead.name);
-  if (lead === undefined || target?.plural === undefined) return [`                    {${own}}`];
+  const open = `                  <RecordLink base="/${kebab(child.plural)}" id={${camel}.id} variant="ghost" size="sm">`;
+  const close = "                  </RecordLink>";
+  if (lead === undefined || target?.plural === undefined) {
+    return [
+      "                <TableCell>",
+      open,
+      `                    {${own}}`,
+      close,
+      "                </TableCell>",
+    ];
+  }
   const id = `textOf(${camel}.${lead.name})`;
+  const permission = `${target.readModule}.${target.plural}.Read`;
+  const word = `t("${child.module.toLowerCase()}.${camel}.one")`;
   return [
+    "                <TableCell>",
+    `                  {${id} === "" ? null : (`,
+    `                    <Allowed permission="${permission}">`,
+    `                      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
+    `                        {${namesOf(target)}(${id})}`,
+    '                      </RecordLink>{" "}',
+    "                    </Allowed>",
+    "                  )}",
+    open,
     `                    {${id} === "" ? (`,
     `                      ${own}`,
     "                    ) : (",
-    `                      <Allowed permission="${target.readModule}.${target.plural}.Read" fallback={${own}}>`,
-    `                        {${namesOf(target)}(${id})}`,
+    `                      <Allowed permission="${permission}" fallback={${own}}>`,
+    `                        {${word}}`,
     "                      </Allowed>",
     "                    )}",
+    close,
+    "                </TableCell>",
   ];
 }
 
@@ -209,7 +238,6 @@ function sectionText(section: ChildSection): string {
   const moduleKey = child.module.toLowerCase();
   const camel = camelOf(child.entity);
   const key = `${moduleKey}.${camel}`;
-  const route = kebab(child.plural);
   const rowName = rowNameOf(child, field);
   // The other references of the child keep their pickers in the form and their names in the list.
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
@@ -336,11 +364,7 @@ function sectionText(section: ChildSection): string {
   );
   if (remove) heads.push(`              <TableHead>{t("${key}.remove")}</TableHead>`);
   const cells = [
-    "                <TableCell>",
-    `                  <RecordLink base="/${route}" id={${camel}.id} variant="ghost" size="sm">`,
-    ...rowNameLines(nameCode(child.module, child.entity, rowName, camel), lead, targets, camel),
-    "                  </RecordLink>",
-    "                </TableCell>",
+    ...rowNameCell(child, rowName, lead, targets),
     ...rest.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
   ];
   if (remove)
@@ -638,7 +662,7 @@ function sectionTest(section: ChildSection): string {
   const shownToReader =
     leadTarget === undefined
       ? `findByText("${rowName}")`
-      : `findByRole("link", { name: "${targetName(leadTarget)}" })`;
+      : `findAllByRole("link", { name: "${targetName(leadTarget)}" })`;
   const parentId = "22222222-2222-4222-8222-222222222222";
   const record = [
     '  id: "c1",',
@@ -698,6 +722,18 @@ function sectionTest(section: ChildSection): string {
     `    expect(read.filter).toEqual({ ${field.name}: "${parentId}" });`,
     "  });",
     "",
+    ...(lead === undefined || leadTarget?.plural === undefined
+      ? []
+      : [
+          `  it("names a row by its ${inSentence(targetLabel(leadTarget))}, with a link to it and one to the row", async () => {`,
+          "    const { client } = fakeClient(answers);",
+          `    section(client, [${read}, "${leadTarget.readModule}.${leadTarget.plural}.Read"]);`,
+          `    const named = await screen.findAllByRole("link", { name: "${targetName(leadTarget)}" });`,
+          `    expect(named.map((link) => link.getAttribute("href"))).toContain("/${kebab(leadTarget.plural)}/" + ${camel}.${lead.name});`,
+          `    expect(screen.getByRole("link", { name: "${entityLabel(child)}" }).getAttribute("href")).toBe("/${kebab(child.plural)}/c1");`,
+          "  });",
+          "",
+        ]),
     '  it("shows nothing to a person who may not read them", () => {',
     "    const { client, calls } = fakeClient(answers);",
     "    section(client, []);",

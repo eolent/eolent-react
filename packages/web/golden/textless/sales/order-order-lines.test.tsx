@@ -41,6 +41,14 @@ describe("the order lines of an order", () => {
     expect(read.filter).toEqual({ orderId: "22222222-2222-4222-8222-222222222222" });
   });
 
+  it("names a row by its product, with a link to it and one to the row", async () => {
+    const { client } = fakeClient(answers);
+    section(client, ["Sales.OrderLines.Read", "Sales.Products.Read"]);
+    const named = await screen.findAllByRole("link", { name: "Sample name" });
+    expect(named.map((link) => link.getAttribute("href"))).toContain("/products/" + orderLine.productId);
+    expect(screen.getByRole("link", { name: "Order line" }).getAttribute("href")).toBe("/order-lines/c1");
+  });
+
   it("shows nothing to a person who may not read them", () => {
     const { client, calls } = fakeClient(answers);
     section(client, []);
@@ -54,7 +62,7 @@ describe("the order lines of an order", () => {
       "POST /api/v1/orderlines": () => orderLine,
     });
     section(client, ["Sales.OrderLines.Read", "Sales.OrderLines.Create", "Sales.Products.Read"]);
-    await screen.findByRole("link", { name: "Sample name" });
+    await screen.findAllByRole("link", { name: "Sample name" });
     fireEvent.change(await screen.findByLabelText(/^Quantity/, { selector: "input, select, textarea, button" }), { target: { value: "12.5" } });
     fireEvent.change(await screen.findByLabelText(/^Product$/, { selector: "input, select, textarea, button" }), { target: { value: "Sample" } });
     fireEvent.click(await screen.findByRole("option", { name: "Sample name" }));
