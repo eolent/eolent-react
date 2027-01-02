@@ -28,10 +28,14 @@ import {
   typedSample,
   sampleName,
   shortSample,
+  entityLabel,
+  inSentence,
   shownOf,
   writesNumber,
   nameCode,
   targetRecord,
+  targetName,
+  targetLabel,
   withoutUnusedTextOf,
   formFieldsOf,
 } from "./screens.ts";
@@ -138,6 +142,55 @@ const rowNameOf = (child: EntityDefinition, field: FieldDefinition): string => {
   return name === field.name ? "id" : name;
 };
 
+/**
+ * The cell that names a row, with the link to the row. A row that the record `lead` refers to names is, for a person who
+ * may read that one, its name with a link to it and beside it the link to the row under the entity's word.
+ */
+function rowNameCell(
+  child: EntityDefinition,
+  rowName: string,
+  lead: FieldDefinition | undefined,
+  targets: ReadonlyMap<string, Target>,
+): string[] {
+  const camel = camelOf(child.entity);
+  const own = nameCode(child.module, child.entity, rowName, camel);
+  const target = lead === undefined ? undefined : targets.get(lead.name);
+  const open = `                  <RecordLink base="/${kebab(child.plural)}" id={${camel}.id} variant="ghost" size="sm">`;
+  const close = "                  </RecordLink>";
+  if (lead === undefined || target?.plural === undefined) {
+    return [
+      "                <TableCell>",
+      open,
+      `                    {${own}}`,
+      close,
+      "                </TableCell>",
+    ];
+  }
+  const id = `textOf(${camel}.${lead.name})`;
+  const permission = `${target.readModule}.${target.plural}.Read`;
+  const word = `t("${child.module.toLowerCase()}.${camel}.one")`;
+  return [
+    "                <TableCell>",
+    `                  {${id} === "" ? null : (`,
+    `                    <Allowed permission="${permission}">`,
+    `                      <RecordLink base="/${kebab(target.plural)}" id={${id}}>`,
+    `                        {${namesOf(target)}(${id})}`,
+    '                      </RecordLink>{" "}',
+    "                    </Allowed>",
+    "                  )}",
+    open,
+    `                    {${id} === "" ? (`,
+    `                      ${own}`,
+    "                    ) : (",
+    `                      <Allowed permission="${permission}" fallback={${own}}>`,
+    `                        {${word}}`,
+    "                      </Allowed>",
+    "                    )}",
+    close,
+    "                </TableCell>",
+  ];
+}
+
 /** The section's file and its test, as paths relative to the module's folder. */
 export function sectionFiles(section: ChildSection): { readonly path: string; readonly text: string }[] {
   const { file } = sectionNames(section);
@@ -147,17 +200,13 @@ export function sectionFiles(section: ChildSection): { readonly path: string; re
   ];
 }
 
-function sectionText(section: ChildSection): string {
-  const { parent, child, field } = section;
-  const { component, prop } = sectionNames(section);
-  const moduleKey = child.module.toLowerCase();
-  const camel = camelOf(child.entity);
-  const key = `${moduleKey}.${camel}`;
-  const route = kebab(child.plural);
+/** The fields of a section's table after the one that names the row. */
+function shownOthersOf(
+  section: ChildSection,
+  targets: ReadonlyMap<string, Target>,
+): readonly FieldDefinition[] {
+  const { child, field } = section;
   const display = displayOf(child);
-  const rowName = rowNameOf(child, field);
-  // The other references of the child keep their pickers in the form and their names in the list.
-  const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   // A reference shown by a name (the product of a line) says more of a row than its other fields, so it comes first.
   const others = child.fields.filter((f) => f.name !== display.name && f !== field && listed(f));
   const readable = (f: FieldDefinition): boolean => {
@@ -165,10 +214,34 @@ function sectionText(section: ChildSection): string {
     return target?.plural !== undefined && target.display !== "id";
   };
   // The columns of the child's own list, where its definition says them: what is worth seeing of a row was chosen there.
-  const shownOthers =
-    child.columns === undefined
-      ? [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(0, columns - 1)
-      : shownOf(child).filter((f) => f.name !== display.name && f !== field);
+  return child.columns === undefined
+    ? [...others.filter(readable), ...others.filter((f) => !readable(f))].slice(0, columns - 1)
+    : shownOf(child).filter((f) => f.name !== display.name && f !== field);
+}
+
+/** The reference that names a row which only a short code would name (a line without a text): one whose record has a name. */
+const leadOf = (
+  rowName: string,
+  shown: readonly FieldDefinition[],
+  targets: ReadonlyMap<string, Target>,
+): FieldDefinition | undefined =>
+  rowName === "id"
+    ? shown.find((f) => {
+        const target = targets.get(f.name);
+        return target?.plural !== undefined && target.display !== "id";
+      })
+    : undefined;
+
+function sectionText(section: ChildSection): string {
+  const { parent, child, field } = section;
+  const { component, prop } = sectionNames(section);
+  const moduleKey = child.module.toLowerCase();
+  const camel = camelOf(child.entity);
+  const key = `${moduleKey}.${camel}`;
+  const rowName = rowNameOf(child, field);
+  // The other references of the child keep their pickers in the form and their names in the list.
+  const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
+  const shownOthers = shownOthersOf(section, targets);
   const named = distinctTargets(
     new Map(
       [...targets].filter(([name, t]) => t.plural !== undefined && shownOthers.some((f) => f.name === name)),
@@ -282,19 +355,17 @@ function sectionText(section: ChildSection): string {
       `/** The permission that shows Remove: the one that gates the DELETE operation (${child.module}.${child.plural}.${child.deletePermission}). */`,
       `const removePermission = "${child.module}.${child.plural}.${child.deletePermission}";`,
     );
+  const lead = leadOf(rowName, shownOthers, targets);
+  const rest = shownOthers.filter((f) => f !== lead);
   const numeric = new Set(shownOthers.filter(isScaled).map((f) => f.name));
-  const heads = [rowName, ...shownOthers.map((f) => f.name)].map(
+  const heads = [lead?.name ?? rowName, ...rest.map((f) => f.name)].map(
     (name) =>
       `              <TableHead${numeric.has(name) ? " numeric" : ""}>{t("${name === "id" ? `${key}.one` : `${key}.field.${name}`}")}</TableHead>`,
   );
   if (remove) heads.push(`              <TableHead>{t("${key}.remove")}</TableHead>`);
   const cells = [
-    "                <TableCell>",
-    `                  <RecordLink base="/${route}" id={${camel}.id} variant="ghost" size="sm">`,
-    `                    {${nameCode(child.module, child.entity, rowName, camel)}}`,
-    "                  </RecordLink>",
-    "                </TableCell>",
-    ...shownOthers.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
+    ...rowNameCell(child, rowName, lead, targets),
+    ...rest.map((f) => plainCell(f, `${camel}.${f.name}`, key, targets, "                ")),
   ];
   if (remove)
     cells.push(
@@ -574,7 +645,7 @@ function removeButton(child: EntityDefinition, key: string, camel: string): stri
 
 const article = (entity: string): string => {
   const words = humanize(entity).toLowerCase();
-  return ("aeiou".includes(words.charAt(0)) ? "an " : "a ") + words;
+  return (/^[aeiou]/i.test(words) ? "an " : "a ") + words;
 };
 
 function sectionTest(section: ChildSection): string {
@@ -584,7 +655,14 @@ function sectionTest(section: ChildSection): string {
   const camel = camelOf(child.entity);
   const targets = new Map([...targetsOf(child)].filter(([name]) => name !== field.name));
   const rowName =
-    rowNameOf(child, field) === "id" ? shortSample(child.entity, "c1") : sampleName(child, "c1");
+    rowNameOf(child, field) === "id" ? shortSample(entityLabel(child), "c1") : sampleName(child, "c1");
+  // Where the row is named by a referred record, a person who may read that one sees its name.
+  const lead = leadOf(rowNameOf(child, field), shownOthersOf(section, targets), targets);
+  const leadTarget = lead === undefined ? undefined : targets.get(lead.name);
+  const shownToReader =
+    leadTarget === undefined
+      ? `findByText("${rowName}")`
+      : `findAllByRole("link", { name: "${targetName(leadTarget)}" })`;
   const parentId = "22222222-2222-4222-8222-222222222222";
   const record = [
     '  id: "c1",',
@@ -644,6 +722,18 @@ function sectionTest(section: ChildSection): string {
     `    expect(read.filter).toEqual({ ${field.name}: "${parentId}" });`,
     "  });",
     "",
+    ...(lead === undefined || leadTarget?.plural === undefined
+      ? []
+      : [
+          `  it("names a row by its ${inSentence(targetLabel(leadTarget))}, with a link to it and one to the row", async () => {`,
+          "    const { client } = fakeClient(answers);",
+          `    section(client, [${read}, "${leadTarget.readModule}.${leadTarget.plural}.Read"]);`,
+          `    const named = await screen.findAllByRole("link", { name: "${targetName(leadTarget)}" });`,
+          `    expect(named.map((link) => link.getAttribute("href"))).toContain("/${kebab(leadTarget.plural)}/" + ${camel}.${lead.name});`,
+          `    expect(screen.getByRole("link", { name: "${entityLabel(child)}" }).getAttribute("href")).toBe("/${kebab(child.plural)}/c1");`,
+          "  });",
+          "",
+        ]),
     '  it("shows nothing to a person who may not read them", () => {',
     "    const { client, calls } = fakeClient(answers);",
     "    section(client, []);",
@@ -671,9 +761,9 @@ function sectionTest(section: ChildSection): string {
       `      "POST /api/v1/${child.apiPath}": () => ${camel},`,
       "    });",
       `    section(client, [${[read, `"${child.module}.${child.plural}.Create"`, ...pickerReads].join(", ")}]);`,
-      `    await screen.findByText("${rowName}");`,
+      `    await screen.${shownToReader};`,
       fill.replace(/\n$/, ""),
-      `    fireEvent.click(screen.getByRole("button", { name: "New ${humanize(child.entity).toLowerCase()}" }));`,
+      `    fireEvent.click(screen.getByRole("button", { name: "New ${inSentence(entityLabel(child))}" }));`,
       "    await waitFor(() => {",
       '      expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);',
       "    });",
@@ -684,5 +774,12 @@ function sectionTest(section: ChildSection): string {
     );
   }
   parts.push("});", "");
-  return parts.filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
+  return onlyControls(parts.filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n"));
 }
+
+// A section, its table and a field may have one name (a field labelled like its records): a label is looked up among the controls.
+const onlyControls = (test: string): string =>
+  test.replace(
+    /(ByLabelText\(\/(?:\\.|[^/\\\n])*\/)\)/g,
+    '$1, { selector: "input, select, textarea, button" })',
+  );

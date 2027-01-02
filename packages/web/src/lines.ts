@@ -8,6 +8,7 @@ import {
   fieldLabel,
   formFieldsOf,
   humanize,
+  inSentence,
   jsonSample,
   labelPattern,
   nameCode,
@@ -391,11 +392,8 @@ export function lineMessages(names: Names): {
   const references = lines.fields.filter((f) => f.reference !== undefined);
   const searched = references.filter((f) => lines.references[f.name]?.lookup !== true);
   for (const reference of searched) {
-    const words = humanize(reference.reference ?? "").toLowerCase();
-    en.push([
-      `${lineKey}.find.${reference.name}`,
-      `Find ${"aeiou".includes(words.charAt(0)) ? "an" : "a"} ${words}`,
-    ]);
+    const words = inSentence(lines.references[reference.name]?.label ?? humanize(reference.reference ?? ""));
+    en.push([`${lineKey}.find.${reference.name}`, `Find ${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`]);
     cs.push([`${lineKey}.find.${reference.name}`, "Najít záznam"]);
   }
   if (searched.length > 0) {

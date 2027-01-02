@@ -79,7 +79,6 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
           <Table aria-label={t("sales.orderLine.title")}>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("sales.orderLine.one")}</TableHead>
                 <TableHead>{t("sales.orderLine.field.productId")}</TableHead>
                 <TableHead>{t("sales.orderLine.field.quantity")}</TableHead>
                 <TableHead>{t("sales.orderLine.remove")}</TableHead>
@@ -89,18 +88,22 @@ function OrderOrderLinesList(props: { readonly orderId: string }): ReactNode {
               {list.items.map((orderLine) => (
                 <TableRow key={orderLine.id}>
                   <TableCell>
-                    <RecordLink base="/order-lines" id={orderLine.id} variant="ghost" size="sm">
-                      {`${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>
-                    {textOf(orderLine.productId) === "" ? "" : (
-                      <Allowed permission="Sales.Products.Read" fallback={productNames(textOf(orderLine.productId))}>
+                    {textOf(orderLine.productId) === "" ? null : (
+                      <Allowed permission="Sales.Products.Read">
                         <RecordLink base="/products" id={textOf(orderLine.productId)}>
                           {productNames(textOf(orderLine.productId))}
-                        </RecordLink>
+                        </RecordLink>{" "}
                       </Allowed>
                     )}
+                    <RecordLink base="/order-lines" id={orderLine.id} variant="ghost" size="sm">
+                      {textOf(orderLine.productId) === "" ? (
+                        `${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`
+                      ) : (
+                        <Allowed permission="Sales.Products.Read" fallback={`${t("sales.orderLine.one")} ${orderLine.id.slice(-8)}`}>
+                          {t("sales.orderLine.one")}
+                        </Allowed>
+                      )}
+                    </RecordLink>
                   </TableCell>
                   <TableCell>{textOf(orderLine.quantity)}</TableCell>
                   <TableCell actions>
