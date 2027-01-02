@@ -25,9 +25,14 @@ export async function readSheetContents(file: Blob): Promise<SheetContents> {
   return {
     sheet: first?.sheet ?? "",
     otherSheets: Math.max(sheets.length - 1, 0),
-    rows: first?.data ?? [],
+    rows: (first?.data ?? []).map((row) => row.map(lineBreaks)),
     broken: await brokenFormulas(bytes),
   };
+}
+
+// XML reads a CR LF in a file as one LF (XML 1.0, 2.11) and the library keeps both. Excel for Mac writes CR LF for a line break within a cell.
+function lineBreaks<T>(cell: T): T | string {
+  return typeof cell === "string" ? cell.replaceAll("\r\n", "\n") : cell;
 }
 
 // The library reads a formula's error value, and a formula without a result, as an empty cell. A row would then be imported without what the person sees in it, so the first sheet's XML is looked at once more.
